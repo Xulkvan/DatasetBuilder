@@ -23,6 +23,12 @@ jobs:
         run: ruff check .
       - name: Ruff format check
         run: ruff format --check . || true
+      - name: UI debt ratchet
+        run: python scripts/check_ui_rules.py
+      - name: UI contracts (i18n keys, design tokens, debt)
+        run: pytest -q tests/test_i18n_contract.py tests/test_design_tokens.py tests/test_ui_rules.py
+      - name: i18n legacy report (non-blocking until 16.0 closure)
+        run: python scripts/check_i18n.py || true
       - name: Mypy (baseline)
         run: |
           pip install mypy-baseline

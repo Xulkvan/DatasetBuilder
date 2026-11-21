@@ -39,6 +39,17 @@
 
 ---
 
+## Для контрибьюторов и агентов
+
+- [AGENTS.md](AGENTS.md) — инженерный контракт: что нельзя ломать, куда класть код, definition of done.
+- [docs/16.0.0-plan.md](docs/16.0.0-plan.md) — технический план релиза 16.0.0.
+- [docs/design/DESIGN.md](docs/design/DESIGN.md) — дизайн-система (Apple Pro App).
+- [docs/design/motion-spec.md](docs/design/motion-spec.md) — токены движения и физика drag-n-drop.
+- [docs/design/icons.md](docs/design/icons.md) — иконки и замена эмодзи.
+- [docs/i18n-contract.md](docs/i18n-contract.md) — правила локализации.
+- [docs/IMAGE-PIPELINE.md](docs/IMAGE-PIPELINE.md) — model vs display ассеты.
+- [docs/TOOLING.md](docs/TOOLING.md) — установленные MCP, skills и Graphify.
+
 ## 🎬 Возможности
 
 ### 👥 Team Edition (Командная работа)

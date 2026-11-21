@@ -1,0 +1,114 @@
+﻿node.exe : 
+строка:1 знак:1
++ & "C:\Program Files\nodejs/node.exe" "C:\Program Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpecified: (:String) [], RemoteException
+    + FullyQualifiedErrorId : NativeCommandError
+ 
+1 file scanned with regex matching only (.css).
+Rules that need a parsed page (tiny-text, low-contrast and other element rules) did not run on them; findings are an un
+dercount, not a clean bill of health.
+For the full check, scan the running dev server (npx impeccable detect http://localhost:PORT) or a static site's built 
+.html.
+
+C:\Users\shsak\PycharmProjects\PythonProject\pig_dataset_builder\index.html
+  [low-contrast] 3.5:1 (need 4.5:1) тАФ text #ffffff on #ff3b30 (and 2 more)
+    тЖТ Text does not meet WCAG AA contrast requirements (4.5:1 for body, 3:1 for large text). Increase the contrast be
+tween text and background.
+  [low-contrast] 3.6:1 (need 4.5:1) тАФ text #ffffff on #0a84ff
+    тЖТ Text does not meet WCAG AA contrast requirements (4.5:1 for body, 3:1 for large text). Increase the contrast be
+tween text and background.
+  [broken-image] <img src="">
+    тЖТ <img> tags with empty src, missing src, or placeholder values ship as broken-image boxes. Use real images, gene
+rated assets, or remove the tag.
+  [broken-image] <img src="">
+    тЖТ <img> tags with empty src, missing src, or placeholder values ship as broken-image boxes. Use real images, gene
+rated assets, or remove the tag.
+  [undersized-ui-text] 10px functional text "╨б╤В╨░╤В╤Г╤Б" (below 11px floor)
+    тЖТ Interactive and content-bearing UI text (links, buttons, nav items, labels, table cells, meta rows, timecodes) 
+below 11px is a legibility failure, not a style choice. WCAG sets no absolute pixel floor, but functional text under 11
+px is a defensible quality bar: it fails on high-DPI and small viewports and it degrades tap and read targets. The 11px
+ floor holds even inside a footer; only non-interactive legal smallprint gets the softer 10px floor. Being ON the DESIG
+N.md size ramp does not exempt a value here: adding 8px to the ramp launders the token but not the legibility problem, 
+and that is exactly the escape hatch this rule closes. Exempts sup/sub, visually-hidden (sr-only) text, and code/termin
+al contexts. Decorative letterspaced micro-labels are still functional and stay in scope.
+  [undersized-ui-text] 10px functional text "╨в╨╡╨│╨╕" (below 11px floor)
+    тЖТ Interactive and content-bearing UI text (links, buttons, nav items, labels, table cells, meta rows, timecodes) 
+below 11px is a legibility failure, not a style choice. WCAG sets no absolute pixel floor, but functional text under 11
+px is a defensible quality bar: it fails on high-DPI and small viewports and it degrades tap and read targets. The 11px
+ floor holds even inside a footer; only non-interactive legal smallprint gets the softer 10px floor. Being ON the DESIG
+N.md size ramp does not exempt a value here: adding 8px to the ramp launders the token but not the legibility problem, 
+and that is exactly the escape hatch this rule closes. Exempts sup/sub, visually-hidden (sr-only) text, and code/termin
+al contexts. Decorative letterspaced micro-labels are still functional and stay in scope.
+  [undersized-ui-text] 10px functional text "╨д╨░╨╣╨╗╤Л" (below 11px floor)
+    тЖТ Interactive and content-bearing UI text (links, buttons, nav items, labels, table cells, meta rows, timecodes) 
+below 11px is a legibility failure, not a style choice. WCAG sets no absolute pixel floor, but functional text under 11
+px is a defensible quality bar: it fails on high-DPI and small viewports and it degrades tap and read targets. The 11px
+ floor holds even inside a footer; only non-interactive legal smallprint gets the softer 10px floor. Being ON the DESIG
+N.md size ramp does not exempt a value here: adding 8px to the ramp launders the token but not the legibility problem, 
+and that is exactly the escape hatch this rule closes. Exempts sup/sub, visually-hidden (sr-only) text, and code/termin
+al contexts. Decorative letterspaced micro-labels are still functional and stay in scope.
+  [undersized-ui-text] 10px functional text "╨Ш╨╝╨╡╨╜╨░ ╤Д╨░╨╣╨╗╨╛╨▓" (below 11px floor)
+    тЖТ Interactive and content-bearing UI text (links, buttons, nav items, labels, table cells, meta rows, timecodes) 
+below 11px is a legibility failure, not a style choice. WCAG sets no absolute pixel floor, but functional text under 11
+px is a defensible quality bar: it fails on high-DPI and small viewports and it degrades tap and read targets. The 11px
+ floor holds even inside a footer; only non-interactive legal smallprint gets the softer 10px floor. Being ON the DESIG
+N.md size ramp does not exempt a value here: adding 8px to the ramp launders the token but not the legibility problem, 
+and that is exactly the escape hatch this rule closes. Exempts sup/sub, visually-hidden (sr-only) text, and code/termin
+al contexts. Decorative letterspaced micro-labels are still functional and stay in scope.
+  [undersized-ui-text] 10px functional text "╨а╨░╨╖╨▒╨╕╨╡╨╜╨╕╨╡ ╨╜╨░ ╨▓╤Л╨▒╨╛╤А╨║╨╕" (below 11px floor)
+    тЖТ Interactive and content-bearing UI text (links, buttons, nav items, labels, table cells, meta rows, timecodes) 
+below 11px is a legibility failure, not a style choice. WCAG sets no absolute pixel floor, but functional text under 11
+px is a defensible quality bar: it fails on high-DPI and small viewports and it degrades tap and read targets. The 11px
+ floor holds even inside a footer; only non-interactive legal smallprint gets the softer 10px floor. Being ON the DESIG
+N.md size ramp does not exempt a value here: adding 8px to the ramp launders the token but not the legibility problem, 
+and that is exactly the escape hatch this rule closes. Exempts sup/sub, visually-hidden (sr-only) text, and code/termin
+al contexts. Decorative letterspaced micro-labels are still functional and stay in scope.
+  [undersized-ui-text] 10px functional text "Enterprise" (below 11px floor)
+    тЖТ Interactive and content-bearing UI text (links, buttons, nav items, labels, table cells, meta rows, timecodes) 
+below 11px is a legibility failure, not a style choice. WCAG sets no absolute pixel floor, but functional text under 11
+px is a defensible quality bar: it fails on high-DPI and small viewports and it degrades tap and read targets. The 11px
+ floor holds even inside a footer; only non-interactive legal smallprint gets the softer 10px floor. Being ON the DESIG
+N.md size ramp does not exempt a value here: adding 8px to the ramp launders the token but not the legibility problem, 
+and that is exactly the escape hatch this rule closes. Exempts sup/sub, visually-hidden (sr-only) text, and code/termin
+al contexts. Decorative letterspaced micro-labels are still functional and stay in scope.
+  [pulsing-dot] .icon-btn.training-pulse::after тАФ 8x8px dot with infinite "trainingPulse" animation
+    тЖТ Small pulsing status dots simulate liveness decoratively. Reserve pulse animation for indicators tied to genuin
+ely live, changing data; a static indicator with clear labeling is honest and calmer.
+  [dark-glow] Colored box-shadow glow (#0071e3) on dark page
+    тЖТ Colored glow shadows тАФ a zero-offset chromatic halo (box- or text-shadow) on any background, or any colored b
+lurred shadow on a dark background тАФ are the default "cool" look of AI-generated UIs. Use neutral elevation shadows a
+nd subtle, purposeful lighting instead.
+
+C:\Users\shsak\PycharmProjects\PythonProject\pig_dataset_builder\style.css
+  line 1581: [side-tab] border-left: 3px solid var(--warning)
+    тЖТ A bar down one side of a rounded box. Use a full border, a background tint, or a leading icon or label instead.
+
+13 anti-patterns found.
+
+тФАтФА Advisory (not counted as failures) тФАтФА
+
+C:\Users\shsak\PycharmProjects\PythonProject\pig_dataset_builder\index.html
+  [low-contrast] 4.49:1 (need 4.5:1) тАФ text #6e6e73 on #f1f1f1 (and 10 more)
+    тЖТ Text does not meet WCAG AA contrast requirements (4.5:1 for body, 3:1 for large text). Increase the contrast be
+tween text and background.
+  [low-contrast] :hover state 4.3:1 (need 4.5:1) тАФ text #ffffff on #0077ed (and 20 more)
+    тЖТ Text does not meet WCAG AA contrast requirements (4.5:1 for body, 3:1 for large text). Increase the contrast be
+tween text and background.
+  [clipped-overflow-container] div.app clips positioned div.sort-menu.filter-menu
+    тЖТ A clipping container (overflow hidden or clip) wrapping an absolutely-positioned child cuts off tooltips, menus
+, and popovers that need to escape. Let the overflow be visible, or move the positioned layer out of the clip.
+  [em-dash-overuse] 44 em-dashes in body text
+    тЖТ Em-dash saturation in body copy is an AI cadence tell. Advisory only: humans use em-dashes legitimately, so thi
+s fires only on saturation тАФ at least 8 em-dashes (тАФ or --) at a density near one per 500 characters of body text т
+АФ never on a long article that uses a few. Prefer commas, colons, periods, or parentheses.
+
+C:\Users\shsak\PycharmProjects\PythonProject\pig_dataset_builder\style.css
+  line 38: [bounce-easing] cubic-bezier(0.34, 1.56, 0.64, 1)
+    тЖТ Bounce and elastic easing feel dated and tacky. Real objects decelerate smoothly тАФ use exponential easing (ea
+se-out-quart/quint/expo) instead.
+  line 107: [bounce-easing] cubic-bezier(0.34, 1.4, 0.64, 1)
+    тЖТ Bounce and elastic easing feel dated and tacky. Real objects decelerate smoothly тАФ use exponential easing (ea
+se-out-quart/quint/expo) instead.
+
+6 advisory notes. Suppress with --no-advisory.

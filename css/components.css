@@ -340,9 +340,10 @@
   background: var(--surface-1);
   box-shadow: var(--elev-1);
   opacity: 0;
+  /* Width is geometry, not motion: it lands in one frame, the thumb slides
+     with transform (AGENTS §4.4). */
   transition:
     transform var(--dur-normal) var(--ease-emphasized),
-    width var(--dur-normal) var(--ease-emphasized),
     opacity var(--dur-fast) var(--ease-out);
   pointer-events: none;
 }

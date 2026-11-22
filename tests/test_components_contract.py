@@ -102,6 +102,40 @@ def test_one_css_block_per_component():
     assert "transition: all" not in declarations, "explicit properties only"
 
 
+LAYOUT_PROPS = (
+    "width", "height", "top", "left", "right", "bottom",
+    "margin", "padding", "box-shadow",
+)
+
+
+def test_kit_transitions_never_animate_layout():
+    """AGENTS.md §4.4: interaction feedback animates transform/opacity/filter only.
+
+    The segmented thumb is sized from the selected item's offset, so a
+    `transition: width` turns every switch into a layout animation. Width is
+    geometry: it lands in one frame while the thumb slides with `transform`.
+    """
+    # Blank comments while keeping their newlines so reported lines stay exact.
+    declarations = re.sub(
+        r"/\*.*?\*/",
+        lambda match: "\n" * match.group(0).count("\n"),
+        _read(CSS),
+        flags=re.S,
+    )
+    offenders = []
+    for match in re.finditer(r"transition(?:-property)?\s*:[^;]+;", declarations):
+        value = match.group(0)
+        for prop in LAYOUT_PROPS:
+            if re.search(rf"(?<![\w-]){re.escape(prop)}(?![\w-])", value):
+                line = declarations[: match.start()].count("\n") + 1
+                offenders.append(f"line {line}: {value.strip()}")
+                break
+    assert not offenders, (
+        "layout properties must not be transitioned (AGENTS §4.4): "
+        + " | ".join(offenders)
+    )
+
+
 def test_every_icon_reference_exists_in_the_sprite():
     html = _read(INDEX)
     used = set(re.findall(r'<use href="#(i-[a-z0-9-]+)"', html))

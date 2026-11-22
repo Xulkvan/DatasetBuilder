@@ -19,6 +19,7 @@ Setup date: 2026-11-21. Re-run the commands after a machine change.
 | `break-ui` | worst-case data stress test |
 | `better-accessibility` | keyboard, focus, ARIA, WCAG 2.2 |
 | `graphify` | query the code graph |
+| `motion` | Motion (motion/react, motion-v, framer-motion) + CSS animation: best practices, docs/examples search, CSS springs, MotionScore audits |
 
 Install/update example:
 
@@ -29,16 +30,18 @@ npx skills update
 
 ## MCP servers (`~/.config/opencode/opencode.jsonc`)
 
-| Server | State | Role |
-|---|---|---|
-| `browse` | connected | real Chrome session, screenshots |
-| `playwright` | connected | deterministic e2e / visual runs |
-| `chrome-devtools` | connected | console, network, performance, Lighthouse |
-| `iconify` | connected | find and fetch real SVG icons |
-| `context7` | connected | current library docs |
-| `github` | connected | issues/PRs |
-| `jetbrains` | disabled | PyCharm run configs, inspections, editors |
-| `dbhub` | disabled | DB inspection (point at a **copy** of the DB) |
+| Server | State                          | Role |
+|---|--------------------------------|---|
+| `browse` | connected                      | real Chrome session, screenshots |
+| `playwright` | connected                      | deterministic e2e / visual runs |
+| `chrome-devtools` | connected                      | console, network, performance, Lighthouse |
+| `iconify` | connected                      | find and fetch real SVG icons |
+| `context7` | connected                      | current library docs |
+| `github` | connected                      | issues/PRs |
+| `motion` | connected                      | Motion docs/examples/Motion UI search, no key needed |
+| `motion-plus` | connected (OAuth on first use) | MotionScore runtime audits, paid Motion+ content |
+| `jetbrains` | connected                      | PyCharm run configs, inspections, editors |
+| `dbhub` | disabled                       | DB inspection (point at a **copy** of the DB) |
 
 Enable JetBrains:
 
@@ -74,11 +77,34 @@ npx impeccable update
 Baseline report: `docs/design/impeccable-baseline-2026-11-21.txt`.
 Context files: `docs/design/PRODUCT.md`, `docs/design/DESIGN.md`.
 
+## Motion AI Kit (installed globally, 2026-11-22)
+
+`npx motion-ai` is an interactive, TTY-only installer (it refuses a piped
+stdin), so the global install was done by applying exactly what it does:
+
+| Part | Location |
+|---|---|
+| `motion` skill (11 files) | `~/.config/opencode/skills/motion/` |
+| MCP `motion` | `https://mcp.motion.dev` in `~/.config/opencode/opencode.jsonc` |
+| MCP `motion-plus` | `https://mcp.motion.dev/plus` (OAuth prompt on first use) |
+
+Both endpoints answer `initialize` with 200. Re-install / update:
+
+```powershell
+$d = "$env:TEMP\motion-ai"; npm pack motion-ai@latest --pack-destination $d
+tar -xzf "$d\motion-ai-<version>.tgz" -C $d
+Copy-Item -Recurse -Force "$d\package\content\skills\motion" `
+  "$env:USERPROFILE\.config\opencode\skills\motion"
+```
+
+To also target Claude Code or Cursor, run `npx motion-ai` yourself in a normal
+terminal and pick the agents — the CLI is the source of truth for their
+formats.
+
 ## Optional, not installed automatically
 
 | Tool | Command | Why it is optional |
 |---|---|---|
-| Motion AI Kit | `npx motion-ai` (interactive) | chooses install scope and agents; free MCP + `/motion` skill |
 | axe MCP | — | use Playwright + `axe-core` in a repo test instead |
 | Semgrep MCP | — | semgrep already runs in CI |
 | Figma MCP | — | only if design moves to Figma |

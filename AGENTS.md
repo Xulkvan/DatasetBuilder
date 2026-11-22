@@ -272,6 +272,7 @@ Use the right tool, not the most familiar one:
 | Deterministic e2e, visual baselines, drag simulation | `playwright` |
 | Console, network, performance trace, Lighthouse, a11y tree | `chrome-devtools` |
 | Library/API docs | `context7` |
+| Motion-specific docs, examples, Motion UI insert | `motion` MCP + `motion` skill |
 | Button/field/sheet/popover design decisions | `impeccable`, `apple-design`, `emil-design-eng` |
 | Motion design or critique | `animate`, `review-animations`, `improve-animations`, `choreograph`, `animation-performance` |
 | Edge-case data (long names, huge counts) | `break-ui` |

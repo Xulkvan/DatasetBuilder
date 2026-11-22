@@ -21,6 +21,26 @@ REQUIRED_TOKENS = {
     "--radius-card", "--dur-instant", "--dur-fast", "--dur-normal",
     "--dur-lift", "--dur-slow", "--ease-out", "--ease-in",
     "--ease-standard", "--ease-emphasized", "--ease-spring",
+    # V16 W1 — design foundation
+    "--surface-1", "--surface-2", "--surface-3",
+    "--text-tertiary", "--separator", "--fill-1", "--fill-2",
+    "--space-1", "--space-4", "--space-10",
+    "--control-sm", "--control-md", "--control-lg",
+    "--toolbar", "--statusbar",
+    "--radius-xs", "--radius-md", "--radius-lg", "--radius-xl",
+    "--elev-1", "--elev-2", "--elev-3",
+    "--font-11", "--font-13", "--font-17", "--font-28",
+}
+
+# Legacy names stay as aliases during the migration (AGENTS.md §4.3).
+LEGACY_ALIASES = {
+    "--bg-surface": "--surface-1",
+    "--bg-hover": "--fill-1",
+    "--hairline": "--separator",
+    "--hairline-strong": "--separator-strong",
+    "--radius-card": "--radius-lg",
+    "--shadow-soft": "--elev-1",
+    "--shadow-modal": "--elev-3",
 }
 
 
@@ -69,3 +89,24 @@ def test_reduced_motion_is_honoured():
     assert "prefers-reduced-motion" in _css(), (
         "style.css must keep a prefers-reduced-motion section"
     )
+
+
+def test_legacy_tokens_alias_the_system():
+    """Old names must resolve to the canonical tokens during the migration."""
+    root = _block(_css(), ":root")
+    for legacy, canonical in LEGACY_ALIASES.items():
+        pattern = rf"{re.escape(legacy)}\s*:\s*var\(\s*{re.escape(canonical)}\s*\)"
+        assert re.search(pattern, root), (
+            f"{legacy} must alias {canonical} so legacy CSS keeps working"
+        )
+
+
+def test_inter_is_self_hosted_and_preloaded():
+    """No CDN: the variable face ships with the app and is preloaded."""
+    css = _css()
+    assert "@font-face" in css
+    assert "fonts/InterVariable.woff2" in css
+    assert "font-display: swap" in css
+    assert (ROOT / "fonts" / "InterVariable.woff2").is_file()
+    index = (ROOT / "index.html").read_text(encoding="utf-8")
+    assert 'rel="preload"' in index and "InterVariable.woff2" in index

@@ -7,6 +7,7 @@ datas = [
     ("style.css", "."),
     ("i18n.js", "."),
     ("js", "js"),  # Фронтенд (модули)
+    ("fonts", "fonts"),  # Inter Variable (OFL), self-hosted
     ("icon.ico", "."),
     ("icon.png", "."),
 ]

@@ -37,6 +37,7 @@ import zipfile
 import tempfile
 import threading
 import subprocess
+import mimetypes
 # Windows: не показывать консольные окна для дочерних процессов (ffmpeg, yolo, mysqldump)
 _SUBPROC_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
@@ -974,7 +975,23 @@ class NoCacheStaticFiles(StarletteStaticFiles):
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         return response
 
+class CachedStaticFiles(StarletteStaticFiles):
+    """Long-lived assets whose URL rarely changes (self-hosted fonts)."""
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=86400"
+        return response
+
 app.mount("/js", NoCacheStaticFiles(directory=_js_dir), name="js")
+
+# V16.0.0: self-hosted type (Inter Variable, OFL — see fonts/Inter-LICENSE.txt).
+# Assets ship with the build; no runtime CDN. Fonts are cached for a day:
+# the file name is stable, so a face update needs a rename or a query version.
+mimetypes.add_type("font/woff2", ".woff2")
+_fonts_dir = os.path.join(BASE_DIR, "fonts")
+if os.path.isdir(_fonts_dir):
+    app.mount("/fonts", CachedStaticFiles(directory=_fonts_dir), name="fonts")
 
 # Stage 5.4 — request_id + contextvar.
 def _ensure_request_id(request: Request) -> str:

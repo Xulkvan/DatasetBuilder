@@ -39,12 +39,12 @@ for interaction feedback. Use `transform`, `opacity`, `filter`.
 
 | Interaction | Motion | Duration / curve |
 |---|---|---|
-| Hover (dense control) | background tint only | 120ms standard |
-| Press | `scale(.98)` | 90ms out, release 120ms |
-| Focus | ring opacity/offset | 120ms standard |
-| Tooltip open | fade + 2px rise | 120ms out, 0ms close |
-| Popover / menu | fade + `scale(.98→1)` from origin | 150ms out |
-| Modal | scrim fade + `scale(.98→1)` | 180ms emphasized |
+| Hover (dense control) | background tint only | 120ms standard (`--dur-fast`) |
+| Press | `scale(.98)` | 80ms out (`--dur-instant`), release 120ms (`--dur-fast`) |
+| Focus | ring opacity/offset | 120ms standard (`--dur-fast`) |
+| Tooltip open | fade + 2px rise | 120ms out (`--dur-fast`), 0ms close |
+| Popover / menu | fade + `scale(.98→1)` from origin | 180ms out (`--dur-normal`) |
+| Modal | scrim fade + `scale(.98→1)` | 180ms emphasized (`--dur-normal`) |
 | Sheet (right) | `translateX(100%→0)` + scrim | 240ms emphasized |
 | Toast | `translateY(8px→0)` + fade | 200ms out; exit 150ms in |
 | List reflow | FLIP, `translate` only | 220ms standard |

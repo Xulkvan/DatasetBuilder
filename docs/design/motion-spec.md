@@ -49,7 +49,7 @@ for interaction feedback. Use `transform`, `opacity`, `filter`.
 | Toast | `translateY(8px→0)` + fade | 200ms out; exit 150ms in |
 | List reflow | FLIP, `translate` only | 220ms standard |
 | View change (list ↔ trash) | crossfade 120ms + content 180ms | 240ms total |
-| Segmented thumb | matched-geometry slide (W2 `segmented.js`; the legacy control swaps in place) | 180ms spring-lite |
+| Segmented thumb | matched-geometry slide (W2 `segmented.js`; the legacy control swaps in place) | 180ms emphasized; width lands in one frame, only `transform` animates |
 | Switch | thumb slide + track tint (W2 `switch.js`; the legacy control only tints the track) | 220ms spring |
 | Progress | width is data, not motion; value tween ≤ 200ms | 200ms linear |
 | Row delete (non-drag) | collapse via FLIP, 1 idea | 220ms standard |
@@ -60,6 +60,11 @@ Rows that still carry literal millisecond values (Toast, List reflow, Row
 delete) describe components that do not exist yet. When they are built, map
 them to tokens: Toast `--dur-normal` in / `--dur-fast` out, reflow and row
 delete `--dur-lift`. No new hand-written duration enters a component.
+
+Known legacy exception (M2): the command palette still enters with
+`commandPaletteIn 260ms var(--ease-emphasized)` in `style.css`. It predates the
+token layer; W3 maps it to `--dur-lift` and reviews the scale/rise. Under
+reduced motion it is already zeroed by the global rule.
 
 ---
 

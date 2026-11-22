@@ -97,7 +97,8 @@ Semantic tokens first; palette values live only in the token blocks.
 | `--accent-fill-hover` | `#0068d1` | primary hover; darker, never lighter |
 | `--success` | `#248a3d` | |
 | `--warning` | `#b25000` | |
-| `--danger` | `#d70015` | |
+| `--danger` | `#d70015` | ink: delete icons, error text (5.38:1 on surface-1) |
+| `--danger-fill` | `#d70015` | danger button/badge fill; white text 5.38:1 |
 
 ### Dark
 
@@ -108,7 +109,10 @@ Semantic tokens first; palette values live only in the token blocks.
 `--fill-1 rgba(255,255,255,0.06)`, `--fill-2 rgba(255,255,255,0.10)`,
 `--accent #0a84ff`, `--accent-hover #0a63c4`, `--accent-fill #0a6fd8`,
 `--accent-fill-hover #0a63c4`, `--success #30d158`, `--warning #ff9f0a`,
-`--danger #ff453a`.
+`--danger #ff453a`, `--danger-fill #d70015`.
+
+`--danger` is ink only. Behind white text the bright red measured 3.54:1
+(light `#ff3b30`) and 3.30:1 (dark `#ff453a`), so fills use `--danger-fill`:
 
 Rules:
 
@@ -165,9 +169,14 @@ Glass only on chrome that floats over content. Never on a content card.
 ```
 
 - Sidebar: 340px (300 at ≤1100, 260 at ≤880, single column at ≤720).
-- The toolbar wraps: 62px at 1920 (one row), 104px at 1280 (two rows). The
-  `--toolbar` token (44px) is the single-row control height, not the measured
-  bar; both rows use the 36px control tier.
+- The toolbar is `inline-flex` + `width: fit-content`, so it is content-sized, not
+  full-width: **94px tall / 882px wide at 1280** (two rows) and **54px tall /
+  1158px wide at 1920** (one row), measured on HEAD 2026-11-23. Text buttons are
+  the 32px `--sm` tier, icon buttons the 36px `--lg` tier; `--toolbar` (44px) is
+  the single-row control height, not the measured bar.
+- The attribute bar is pinned and capped at **1100px** (`#attrBar max-width`);
+  it measures **126px** at 1920 and **157px at 1280**, where the tag-chips row
+  wraps. Both numbers are data-dependent by one 31px row.
 - **Vertical stack (16.0 W2a).** `.main` is a flex column with
   `overflow: hidden`: toolbar and attribute bar are `flex: none` and always in
   the viewport; `#canvasHost` is the only scroller (`flex: 1`, `overflow: auto`)
@@ -179,6 +188,8 @@ Glass only on chrome that floats over content. Never on a content card.
 - Sticky section headers inside long lists; 1px separator, no shadow.
 - Modals: max 720px wide; sheets slide from the right for detail/edit,
   centre for decisions. 38 legacy modals — migrate the top 10 only.
+  Measured widths on the migrated set: settings and export 520, import 400,
+  login 360, confirm dialog 460, training 640, metrics 760.
 - Focus mode hides both rails and keeps the canvas + attribute bar.
 
 ---
@@ -200,9 +211,9 @@ screens use the classes, W2b screens will call the factories.
 | IconButton | `.c-button.c-icon-button` | 28/32/36 square | `aria-label` mandatory, tooltip recommended, count badge `.c-icon-button__badge` |
 | Field | `.c-field` | 32 control | real `<label for>`, hint/error via `aria-describedby`, error is `role="alert"`; `control` = input / textarea / checkbox / radio / file |
 | Select | `.c-select` | 32 control | native `<select>`; the platform owns the menu; `upgradeSelect()` skips anything inside `.c-select` |
-| Segmented | `.c-segmented` | 28 (22 in `--sm`) | radiogroup, one tab stop, arrows, matched-geometry thumb |
+| Segmented | `.c-segmented` | 28 item (22 in `--sm`); 34 outer box | radiogroup, one tab stop, arrows, matched-geometry thumb (transform 180ms) |
 | Switch | `.c-switch` | 32×18 | checkbox with `role="switch"` |
-| Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus, `--inline` for the command list |
+| Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus, `--inline` for the command list. The inline variant resets `max-height`/`overflow`, so the command palette's screen block owns the 60vh scroll container |
 | Tooltip | declaration only | 12px | renders through `#global-tooltip` in `js/ui.js`; `title` is banned |
 | Sheet | `.c-sheet` | 400/560 | right slide, focus trap injected from `js/ui.js`; no 16.0 screen uses it after the owner decision to centre every dialog |
 | Modal | `.c-modal` | 400/520/720 | centre, scale .98→1, focus trap injected |
@@ -282,6 +293,9 @@ never colour alone). `.is-selected` is the row/segment selection state.
 | `.row` / list rows | fill-1 tint | fill-2 tint | lift, shadow |
 | Cards (`stat-card`, `upload-zone`) | tint / `--elev-1` | state change only | bounce, spring |
 
+`.btn-danger` and `.c-button--danger` paint `--danger-fill`, never the ink token,
+so white text stays at 5.38:1 in both themes; the badges use the same fill.
+
 ---
 
 ## 8. What changes from 15.8
@@ -309,6 +323,10 @@ never colour alone). `.is-selected` is the row/segment selection state.
     (`--accent-fill-hover`). Dark `--accent #0a84ff` with white text is 3.65:1;
     `#0a6fd8` is 4.91:1. The bright accent stays for ink, selection and focus,
     never behind small white text.
+13. Danger fills use `--danger-fill` for the same reason: white on the bright
+    red measured 3.54:1 (light `#ff3b30`) and 3.30:1 (dark `#ff453a`). Light
+    `--danger` ink moved to `#d70015` (DESIGN's documented value, 5.38:1 on
+    `--surface-1`); dark ink stays `#ff453a` (4.98:1 on `#1c1c1e`).
 
 Migration is incremental: tokens → primitives → screens. No big-bang rewrite of
 `style.css`, no framework, no build step.

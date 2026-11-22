@@ -256,7 +256,9 @@
           <span data-i18n="sidebar.upload.source">Источник</span>
         </button>
       </div>
+      <label class="sr-only" for="videoInput" data-i18n="sidebar.upload.video.aria">Извлечь кадры из видео</label>
       <input type="file" id="videoInput"
+             data-i18n-aria-label="sidebar.upload.video.aria" aria-label="Извлечь кадры из видео"
              accept="video/*,.mp4,.mov,.avi,.mkv,.webm,.m4v">
     </section>
 
@@ -330,6 +332,7 @@
       </h2>
 
       <div class="search-box">
+        <label class="sr-only" for="searchInput" data-i18n="sidebar.images.search.aria">Поиск по имени</label>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
         </svg>
@@ -772,7 +775,7 @@
     </div>
     <div class="modal-body">
       <div class="form-row" style="margin-bottom:12px; align-items:stretch; flex-direction:column; gap:6px;">
-        <label id="projectNameLabel" data-i18n="projectModal.nameLabel" style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); letter-spacing:0.04em; text-transform:uppercase;">Имя проекта</label>
+        <label id="projectNameLabel" for="projectNameInput" data-i18n="projectModal.nameLabel" style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); letter-spacing:0.04em; text-transform:uppercase;">Имя проекта</label>
         <input type="text" id="projectNameInput" class="modal-input"
                data-autofocus data-i18n-placeholder="projectModal.namePlaceholder"
                placeholder="Например, Коровы на пастбище"
@@ -780,7 +783,7 @@
                aria-label="Имя проекта" style="margin-bottom:0;">
       </div>
       <div class="form-row" style="margin-bottom:8px; align-items:stretch; flex-direction:column; gap:6px;">
-        <label id="projectClassLabel" data-i18n="projectModal.classLabel" style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); letter-spacing:0.04em; text-transform:uppercase;">Класс объекта</label>
+        <span id="projectClassLabel" class="form-row-label" data-i18n="projectModal.classLabel" style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); letter-spacing:0.04em; text-transform:uppercase;">Класс объекта</span>
         <div id="projectClassSearchHost" class="class-search-host"></div>
         <p class="form-hint" style="margin-top:0;" data-i18n="projectModal.classHint">
           Начни печатать название класса — список фильтруется по классам активной YOLO-модели.
@@ -933,9 +936,12 @@
         <button data-action="vpTogglePlay" id="vpPlayBtn">▶</button>
         <button data-action="vpStep" data-args="-1">◀</button>
         <button data-action="vpStep" data-args="1">▶</button>
-        <input type="range" id="vpSeekBar" min="0" max="100" value="0" step="0.1">
+        <label class="sr-only" for="vpSeekBar" data-i18n="video.position">Позиция видео</label>
+        <input type="range" id="vpSeekBar" min="0" max="100" value="0" step="0.1"
+               data-i18n-aria-label="video.position" aria-label="Позиция видео">
         <span id="vpTime" style="font-size:12px;min-width:80px;text-align:center;">0:00 / 0:00</span>
-        <select id="vpSpeed" data-change-action="vpSetSpeed" style="width:60px;padding:2px;font-size:12px;">
+        <label class="sr-only" for="vpSpeed" data-i18n="video.speed">Скорость воспроизведения</label>
+        <select id="vpSpeed" data-change-action="vpSetSpeed" data-i18n-aria-label="video.speed" aria-label="Скорость воспроизведения" style="width:60px;padding:2px;font-size:12px;">
           <option value="0.5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option>
         </select>
         <label style="font-size:12px;display:flex;align-items:center;gap:4px;cursor:pointer;">
@@ -1074,22 +1080,28 @@
       Создайте первого администратора. Эти логин и пароль вы будете использовать для входа в систему.
     </p>
     <div class="modal-body">
-      <div class="form-row" style="margin-bottom:8px;">
-        <input type="text" id="setupUsername" class="modal-input"
-               placeholder="Логин (мин. 3 символа)" autocomplete="off" spellcheck="false">
-      </div>
-      <div class="form-row" style="margin-bottom:8px;">
-        <input type="password" id="setupPassword" class="modal-input"
-               placeholder="Пароль (мин. 8 символов)" autocomplete="new-password">
-      </div>
-      <div class="form-row" style="margin-bottom:8px;">
-        <input type="password" id="setupPassword2" class="modal-input"
-               placeholder="Повторите пароль" autocomplete="new-password">
-      </div>
-      <div id="setupError" style="color:var(--danger);font-size:0.8125rem;display:none;"></div>
+      <form class="c-form" id="setupForm" novalidate>
+        <div class="c-field">
+          <label class="c-field__label" for="setupUsername" data-i18n="setup.username">Логин</label>
+          <input type="text" id="setupUsername" name="username" class="c-field__input"
+                 placeholder="Логин (мин. 3 символа)" autocomplete="username" spellcheck="false">
+        </div>
+        <div class="c-field">
+          <label class="c-field__label" for="setupPassword" data-i18n="setup.password">Пароль</label>
+          <input type="password" id="setupPassword" name="password" class="c-field__input"
+                 placeholder="Пароль (мин. 8 символов)" autocomplete="new-password">
+        </div>
+        <div class="c-field">
+          <label class="c-field__label" for="setupPassword2" data-i18n="setup.repeat">Повторите пароль</label>
+          <input type="password" id="setupPassword2" name="password-confirm" class="c-field__input"
+                 placeholder="Повторите пароль" autocomplete="new-password">
+        </div>
+      </form>
+      <div id="setupError" class="c-form__error" role="alert"
+           style="display:none;margin-top:8px;"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary" id="setupSubmitBtn">Создать администратора</button>
+      <button class="btn btn-primary" id="setupSubmitBtn" data-i18n="setup.submit">Создать администратора</button>
     </div>
   </div>
 </div>
@@ -1170,7 +1182,7 @@
            data-autofocus data-i18n-placeholder="tagCreate.namePlaceholder" data-i18n-aria-label="tagCreate.name.aria"
            placeholder="Имя тега" autocomplete="off" aria-label="Имя тега">
     <div class="form-row" style="margin-bottom:16px;">
-      <label data-i18n="tagCreate.color">Цвет</label>
+      <label for="newTagColorInline" data-i18n="tagCreate.color">Цвет</label>
       <input type="color" id="newTagColorInline" value="#0071e3" data-i18n-aria-label="tagCreate.color.aria" aria-label="Цвет тега">
     </div>
     <div class="modal-actions">
@@ -1489,7 +1501,7 @@
         </div>
       </button>
       <button class="import-source-item" data-action="importFromDarwin">
-        <span class="import-source-icon" aria-hidden="true" style="background:#0a84ff;">V7</span>
+        <span class="import-source-icon" aria-hidden="true" style="background:var(--accent-fill);">V7</span>
         <div>
           <div class="import-source-title">V7 Darwin</div>
           <div class="import-source-sub">api_key + team + dataset → COCO</div>
@@ -1619,7 +1631,7 @@
       <div class="settings-group">
         <div class="settings-group-title" data-i18n="settings.appearance">Внешний вид</div>
         <div class="form-row">
-          <label id="themeLabel" data-i18n="settings.theme">Тема оформления</label>
+          <span class="form-row-label" id="themeLabel" data-i18n="settings.theme">Тема оформления</span>
           <div class="segmented" id="themeSegment" role="radiogroup" aria-labelledby="themeLabel">
             <button data-mode="auto" type="button" role="radio" aria-checked="false" tabindex="-1" data-i18n="settings.theme.auto">Авто</button>
             <button data-mode="light" type="button" role="radio" aria-checked="false" tabindex="-1" data-i18n="settings.theme.light">Светлая</button>
@@ -1627,14 +1639,14 @@
           </div>
         </div>
         <div class="form-row" style="margin-top:10px;">
-          <label id="langLabel" data-i18n="settings.language">Язык интерфейса</label>
+          <span class="form-row-label" id="langLabel" data-i18n="settings.language">Язык интерфейса</span>
           <div class="segmented" id="langSegment" role="radiogroup" aria-labelledby="langLabel">
             <button data-lang="ru" type="button" role="radio" aria-checked="false" tabindex="-1">Рус</button>
             <button data-lang="en" type="button" role="radio" aria-checked="false" tabindex="-1">Eng</button>
           </div>
         </div>
         <div class="form-row" style="margin-top:10px;">
-          <label id="uiModeLabel" data-i18n="settings.ui_mode">Режим интерфейса</label>
+          <span class="form-row-label" id="uiModeLabel" data-i18n="settings.ui_mode">Режим интерфейса</span>
           <div class="segmented" id="uiModeSegment" role="radiogroup" aria-labelledby="uiModeLabel">
             <button data-mode="expert" type="button" role="radio" aria-checked="true" tabindex="0" data-i18n="settings.ui_mode.expert">Экспертный</button>
             <button data-mode="simple" type="button" role="radio" aria-checked="false" tabindex="-1" data-i18n="settings.ui_mode.simple">Простой</button>
@@ -1703,7 +1715,7 @@
         </div>
         <div id="modelDownloadStatus" role="status" aria-live="polite"
              style="display:none; padding:8px 10px; border-radius:8px; background:var(--accent-soft); color:var(--accent); font-size:0.75rem; margin-bottom:8px;"></div>
-        <div class="form-row" style="gap:6px; flex-wrap:wrap;">
+        <div class="form-row settings-sheet__selects" style="gap:6px; flex-wrap:wrap;">
           <select id="downloadFamily" style="flex:1; min-width:90px;" aria-label="Семейство">
             <option value="v8" selected>YOLOv8</option>
             <option value="v11">YOLO11</option>
@@ -1740,7 +1752,7 @@
             <div class="settings-group">
         <div class="settings-group-title" data-i18n="settings.autolabel">Авторазметка</div>
         <div class="form-row">
-          <label id="autolabelModeLabel" data-i18n="settings.autolabel.mode">Режим</label>
+          <span class="form-row-label" id="autolabelModeLabel" data-i18n="settings.autolabel.mode">Режим</span>
           <div class="segmented" id="autolabelModeSegment" role="radiogroup"
                aria-labelledby="autolabelModeLabel">
             <button data-mode="add" type="button" role="radio" aria-checked="true"
@@ -1788,7 +1800,7 @@
       <div class="settings-group">
         <div class="settings-group-title" data-i18n="settings.tags">Теги</div>
         <div class="form-row">
-          <label data-i18n="settings.tags.manage">Управление тегами</label>
+          <span class="form-row-label" data-i18n="settings.tags.manage">Управление тегами</span>
           <button class="btn btn-ghost btn-sm" data-action="openTagsManagerFromSettings">
             <span data-i18n="settings.tags.open">Открыть</span>
           </button>
@@ -1842,9 +1854,9 @@
       </p>
       <div id="trainForm">
         <div style="margin-bottom:12px;">
-          <label style="display:block;font-size:0.75rem;font-weight:600;color:var(--text-secondary);letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px;">
+          <span class="form-row-label" style="display:block;font-size:0.75rem;font-weight:600;color:var(--text-secondary);letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px;">
             <span data-i18n="train.task">Задача</span>
-          </label>
+          </span>
           <div class="segmented" id="trainTaskSegment" role="radiogroup" aria-label="Задача">
             <button data-task="detect" type="button" role="radio" aria-checked="true" data-i18n="train.task.detect">Детекция (рамки)</button>
             <button data-task="pose" type="button" role="radio" aria-checked="false" data-i18n="train.task.pose">Скелет (pose)</button>
@@ -2056,14 +2068,17 @@
     <div class="modal-body">
       <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--bg-hover);border-radius:10px;margin-bottom:12px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input type="text" id="whUrlInput" data-autofocus placeholder="https://example.com/webhook" style="flex:1;min-width:200px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;">
-          <select id="whEventSelect" style="padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem; width: 100%; max-width: 200px;">
+          <label class="sr-only" for="whUrlInput" data-i18n="webhooks.url">URL вебхука</label>
+          <input type="text" id="whUrlInput" data-autofocus placeholder="https://example.com/webhook" data-i18n-aria-label="webhooks.url" aria-label="URL вебхука" style="flex:1;min-width:200px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;">
+          <label class="sr-only" for="whEventSelect" data-i18n="webhooks.event">Событие вебхука</label>
+          <select id="whEventSelect" data-i18n-aria-label="webhooks.event" aria-label="Событие вебхука" style="padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem; width: 100%; max-width: 200px;">
             <option value="annotation.saved">annotation.saved</option>
             <option value="training.completed">training.completed</option>
           </select>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <input type="text" id="whSecretInput" placeholder="secret_key (опционально)" style="flex:1;min-width:200px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;">
+          <label class="sr-only" for="whSecretInput" data-i18n="webhooks.secret">Секрет вебхука</label>
+          <input type="text" id="whSecretInput" placeholder="secret_key (опционально)" data-i18n-aria-label="webhooks.secret" aria-label="Секрет вебхука" style="flex:1;min-width:200px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;">
           <button class="btn btn-primary btn-sm" data-action="createWebhook">Добавить</button>
         </div>
       </div>
@@ -2089,14 +2104,16 @@
       </p>
       <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--bg-hover);border-radius:10px;margin-bottom:12px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <label class="sr-only" for="streamUrlInput" data-i18n="streams.url">URL (rtsp://...)</label>
           <input type="text" id="streamUrlInput" data-autofocus
                  placeholder="rtsp://camera.local/stream1"
                  style="flex:1;min-width:200px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;"
-                 data-i18n-placeholder="streams.url">
+                 data-i18n-placeholder="streams.url" data-i18n-aria-label="streams.url" aria-label="URL (rtsp://...)">
+          <label class="sr-only" for="streamNameInput" data-i18n="streams.name">Название</label>
           <input type="text" id="streamNameInput"
                  placeholder="Название"
                  style="width:160px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;"
-                 data-i18n-placeholder="streams.name">
+                 data-i18n-placeholder="streams.name" data-i18n-aria-label="streams.name" aria-label="Название">
           <button class="btn btn-primary btn-sm" data-action="createStream" data-i18n="streams.add">Добавить</button>
         </div>
       </div>
@@ -2205,6 +2222,7 @@
         Выберите zip-архив, созданный через «📦 Полный бэкап проекта».
         Будет создан новый проект.
       </p>
+      <label class="sr-only" for="fi_file" data-i18n="backup.import.file">Архив бэкапа (.zip)</label>
       <input type="file" id="fi_file" accept=".zip" style="margin-bottom:12px;">
     </div>
     <div id="fullImportProgress" style="display:none;">
@@ -2248,19 +2266,30 @@
       </button>
     </div>
     <div class="modal-body">
-      <div style="display:flex;gap:8px;padding:10px 12px;background:var(--bg-hover);border-radius:10px;margin-bottom:12px;flex-wrap:wrap;">
-        <input type="text" id="newUserFullName" placeholder="ФИО (Иванов Иван)" style="flex:1;min-width:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--hairline);background:var(--bg-surface);color:var(--text-primary);">
-        <input type="text" id="newUserUsername" placeholder="username (логин)" style="flex:1;min-width:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--hairline);background:var(--bg-surface);color:var(--text-primary);">
-        <input type="password" id="newUserPassword" placeholder="пароль (пусто = авто)" style="flex:1;min-width:120px;padding:8px 10px;border-radius:8px;border:1px solid var(--hairline);background:var(--bg-surface);color:var(--text-primary);">
-        <select id="newUserRole"
-                style="padding:8px 10px;border-radius:8px;border:1px solid var(--hairline);background:var(--bg-surface);color:var(--text-primary);">
-          <option value="annotator">Annotator (Разметчик)</option>
-          <option value="reviewer">Reviewer (Проверяющий)</option>
-          <option value="manager">Manager (Менеджер)</option>
-          <option value="admin">Admin (Администратор)</option>
-        </select>
-        <button class="btn btn-primary btn-sm" data-action="createUserBtn">Добавить</button>
-      </div>
+      <form id="newUserForm" class="c-form" novalidate>
+        <div class="c-field">
+          <label class="sr-only" for="newUserFullName" data-i18n="users.fullName">ФИО</label>
+          <input type="text" id="newUserFullName" name="full-name" class="c-field__input" placeholder="ФИО (Иванов Иван)">
+        </div>
+        <div class="c-field">
+          <label class="sr-only" for="newUserUsername" data-i18n="users.username">Логин</label>
+          <input type="text" id="newUserUsername" name="username" class="c-field__input" placeholder="username (логин)" autocomplete="off">
+        </div>
+        <div class="c-field">
+          <label class="sr-only" for="newUserPassword" data-i18n="users.password">Пароль</label>
+          <input type="password" id="newUserPassword" name="password" class="c-field__input" placeholder="пароль (пусто = авто)" autocomplete="new-password">
+        </div>
+        <div class="c-field">
+          <label class="sr-only" for="newUserRole" data-i18n="users.role">Роль</label>
+          <select id="newUserRole" name="role" class="c-select__control">
+            <option value="annotator">Annotator (Разметчик)</option>
+            <option value="reviewer">Reviewer (Проверяющий)</option>
+            <option value="manager">Manager (Менеджер)</option>
+            <option value="admin">Admin (Администратор)</option>
+          </select>
+        </div>
+        <button class="btn btn-primary btn-sm" type="button" data-action="createUserBtn" data-i18n="users.add">Добавить</button>
+      </form>
       <div id="usersList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
     <div class="modal-actions">
@@ -2272,45 +2301,54 @@
 
 <!-- ===== Login Modal ===== -->
 <div class="modal-backdrop" id="loginModal">
-  <div class="modal" style="max-width: 360px;">
-    <h2>Вход в систему</h2>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="loginTitle" style="max-width: 360px;">
+    <h2 id="loginTitle" data-i18n="login.title">Вход в систему</h2>
     <div class="modal-body">
-      <div class="form-row"><input type="text" id="loginUsername" class="modal-input" placeholder="Логин" autocomplete="username"></div>
-      <div class="form-row"><input type="password" id="loginPassword" class="modal-input" placeholder="Пароль" autocomplete="current-password"></div>
-      <div id="loginError" style="color:var(--danger); font-size:0.8125rem; display:none; margin-top:8px;"></div>
+      <form class="c-form" id="loginForm" novalidate>
+        <div id="loginFields"></div>
+        <button type="submit" class="sr-only" tabindex="-1" data-i18n="login.submit">Войти</button>
+      </form>
+      <div id="loginError" class="c-form__error" role="alert" style="display:none; margin-top:10px;"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" data-action="closeLogin">Отмена</button>
-      <button class="btn btn-primary" data-action="submitLogin" type="button">Войти</button>
+      <button class="btn btn-ghost" data-action="closeLogin" data-i18n="common.cancel">Отмена</button>
+      <button class="btn btn-primary" data-action="submitLogin" type="button" data-i18n="login.submit">Войти</button>
     </div>
   </div>
 </div>
 
 <div class="modal-backdrop" id="profileModal">
-  <div class="modal" role="dialog" aria-modal="true" style="max-width: 400px;">
-    <h2>Профиль</h2>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="profileTitle" style="max-width: 400px;">
+    <h2 id="profileTitle" data-i18n="profile.title">Профиль</h2>
     <div class="modal-body">
-      <div class="form-row" style="margin-bottom:12px; flex-direction:column; align-items:flex-start; gap:4px;">
-        <label style="font-size:0.75rem; font-weight:600; color:var(--text-secondary);">ФИО (выдаётся администратором)</label>
-        <div id="profileFullName" style="font-weight:600; font-size:0.9375rem; color:var(--text-primary);">—</div>
+      <div class="c-field">
+        <span class="c-field__label" data-i18n="profile.fullName">ФИО (выдаётся администратором)</span>
+        <div id="profileFullName" class="profile-fullname">—</div>
       </div>
-      <div class="form-row" style="margin-bottom:8px;">
-        <input type="text" id="profileUsername" class="modal-input" placeholder="Логин" autocomplete="username">
-      </div>
-      <div class="form-row" style="margin-bottom:8px;">
-        <input type="password" id="profileOldPw" class="modal-input" placeholder="Текущий пароль (для смены)" autocomplete="current-password">
-      </div>
-      <div class="form-row" style="margin-bottom:8px;">
-        <input type="password" id="profileNewPw" class="modal-input" placeholder="Новый пароль (опционально)" autocomplete="new-password">
-      </div>
-      <div class="form-row" style="margin-bottom:8px;">
-        <input type="password" id="profileNewPw2" class="modal-input" placeholder="Повторите новый пароль" autocomplete="new-password">
-      </div>
-      <div id="profileError" style="color:var(--danger); font-size:0.8125rem; display:none; margin-top:8px;"></div>
+      <form class="c-form" id="profileForm" novalidate>
+        <div class="c-field">
+          <label class="c-field__label" for="profileUsername" data-i18n="login.username">Логин</label>
+          <input type="text" id="profileUsername" name="username" class="c-field__input" placeholder="Логин" autocomplete="username">
+        </div>
+        <div class="c-field">
+          <label class="c-field__label" for="profileOldPw" data-i18n="profile.currentPassword">Текущий пароль</label>
+          <input type="password" id="profileOldPw" name="current-password" class="c-field__input" placeholder="Текущий пароль (для смены)" autocomplete="current-password">
+        </div>
+        <div class="c-field">
+          <label class="c-field__label" for="profileNewPw" data-i18n="profile.newPassword">Новый пароль</label>
+          <input type="password" id="profileNewPw" name="new-password" class="c-field__input" placeholder="Новый пароль (опционально)" autocomplete="new-password">
+        </div>
+        <div class="c-field">
+          <label class="c-field__label" for="profileNewPw2" data-i18n="profile.repeatPassword">Повторите новый пароль</label>
+          <input type="password" id="profileNewPw2" name="new-password-confirm" class="c-field__input" placeholder="Повторите новый пароль" autocomplete="new-password">
+        </div>
+        <button type="submit" class="sr-only" tabindex="-1" data-i18n="common.save">Сохранить</button>
+      </form>
+      <div id="profileError" class="c-form__error" role="alert" style="display:none; margin-top:8px;"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" data-action="closeProfile">Отмена</button>
-      <button class="btn btn-primary" data-action="submitProfile">Сохранить</button>
+      <button class="btn btn-ghost" data-action="closeProfile" data-i18n="common.cancel">Отмена</button>
+      <button class="btn btn-primary" data-action="submitProfile" data-i18n="common.save">Сохранить</button>
     </div>
   </div>
 </div>
@@ -2318,20 +2356,32 @@
 <div class="modal-backdrop" id="changePasswordModal">
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="cpTitle" style="max-width: 400px;">
-    <h2 id="cpTitle" style="margin-top:0;">Сменить пароль</h2>
-    <div style="display:flex;flex-direction:column;gap:8px;">
-      <input type="password" id="cpOldPw" class="modal-input"
-             placeholder="Текущий пароль" autocomplete="current-password">
-      <input type="password" id="cpNewPw" class="modal-input"
-             placeholder="Новый пароль (мин. 8 символов)" autocomplete="new-password">
-      <input type="password" id="cpNewPw2" class="modal-input"
-             placeholder="Повторите новый пароль" autocomplete="new-password">
+    <h2 id="cpTitle" style="margin-top:0;" data-i18n="password.title">Сменить пароль</h2>
+    <div class="modal-body">
+      <form class="c-form" id="changePasswordForm" novalidate>
+        <div class="c-field">
+          <label class="c-field__label" for="cpOldPw" data-i18n="password.current">Текущий пароль</label>
+          <input type="password" id="cpOldPw" name="current-password" class="c-field__input"
+                 placeholder="Текущий пароль" autocomplete="current-password">
+        </div>
+        <div class="c-field">
+          <label class="c-field__label" for="cpNewPw" data-i18n="password.new">Новый пароль</label>
+          <input type="password" id="cpNewPw" name="new-password" class="c-field__input"
+                 placeholder="Новый пароль (мин. 8 символов)" autocomplete="new-password">
+        </div>
+        <div class="c-field">
+          <label class="c-field__label" for="cpNewPw2" data-i18n="password.repeat">Повторите новый пароль</label>
+          <input type="password" id="cpNewPw2" name="new-password-confirm" class="c-field__input"
+                 placeholder="Повторите новый пароль" autocomplete="new-password">
+        </div>
+        <button type="submit" class="sr-only" tabindex="-1" data-i18n="common.save">Сохранить</button>
+      </form>
+      <div id="cpError" class="c-form__error" role="alert"
+           style="display:none;margin-top:8px;"></div>
     </div>
-    <div id="cpError"
-         style="color:var(--danger);font-size:0.8125rem;display:none;margin-top:8px;"></div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" data-action="closeChangePassword">Отмена</button>
-      <button class="btn btn-primary" data-action="submitChangePassword">Сохранить</button>
+      <button class="btn btn-ghost" data-action="closeChangePassword" data-i18n="common.cancel">Отмена</button>
+      <button class="btn btn-primary" data-action="submitChangePassword" data-i18n="common.save">Сохранить</button>
     </div>
   </div>
 </div>
@@ -2350,18 +2400,18 @@
         Выбрано кадров: <b id="assignCount">0</b>. Выберите пользователя и режим.
       </p>
       <div class="form-row" style="margin-bottom:10px;">
-        <label style="min-width:80px;">Пользователь</label>
+        <label for="assignUserSelect" style="min-width:80px;" data-i18n="assign.user">Пользователь</label>
         <select id="assignUserSelect" style="flex:1;"></select>
       </div>
       <div class="form-row" style="margin-bottom:10px;">
-        <label style="min-width:80px;">Режим</label>
+        <label for="assignModeSelect" style="min-width:80px;" data-i18n="assign.mode">Режим</label>
         <select id="assignModeSelect" style="flex:1;">
-          <option value="direct">Всё выбранному пользователю</option>
-          <option value="round_robin">Поровну между выбранными</option>
+          <option value="direct" data-i18n="assign.mode.direct">Всё выбранному пользователю</option>
+          <option value="round_robin" data-i18n="assign.mode.roundRobin">Поровну между выбранными</option>
         </select>
       </div>
       <div class="form-row" id="assignMultiUserRow" style="margin-bottom:10px;display:none;">
-        <label style="min-width:80px;">Доп. пользователи</label>
+        <label for="assignUserMulti" style="min-width:80px;" data-i18n="assign.extraUsers">Доп. пользователи</label>
         <select id="assignUserMulti" multiple size="5"
                 style="flex:1;padding:4px;"></select>
       </div>

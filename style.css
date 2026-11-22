@@ -33,11 +33,14 @@
   /* --- separators and fills --- */
   --separator: rgba(0,0,0,0.08);
   --separator-strong: rgba(0,0,0,0.12);
+  --control-border: #8e8e93;
+  --segmented-track: #f5f5f7;
   --fill-1: rgba(0,0,0,0.04);
   --fill-2: rgba(0,0,0,0.08);
 
   /* --- accent and status (semantic only) --- */
-  --accent: #0071e3; --accent-hover: #0077ed; --accent-soft: rgba(0,113,227,0.08);
+  --accent: #0071e3; --accent-hover: #0068d1; --accent-soft: rgba(0,113,227,0.08);
+  --accent-fill: #0071e3; --accent-fill-hover: #0068d1;
   --bg-active: rgba(0,113,227,0.1);
   --text-on-accent: #ffffff;
   --fill-on-accent: rgba(255,255,255,0.22);
@@ -121,10 +124,13 @@ html[data-theme="dark"] {
 
   --separator: rgba(255,255,255,0.1);
   --separator-strong: rgba(255,255,255,0.16);
+  --control-border: #8e8e93;
+  --segmented-track: #2c2c2e;
   --fill-1: rgba(255,255,255,0.06);
   --fill-2: rgba(255,255,255,0.10);
 
-  --accent: #0a84ff; --accent-hover: #3395ff; --accent-soft: rgba(10,132,255,0.16);
+  --accent: #0a84ff; --accent-hover: #0a63c4; --accent-soft: rgba(10,132,255,0.16);
+  --accent-fill: #0a6fd8; --accent-fill-hover: #0a63c4;
   --bg-active: rgba(10,132,255,0.2);
   --text-on-accent: #ffffff;
   --fill-on-accent: rgba(255,255,255,0.24);
@@ -407,12 +413,12 @@ button.model-del:active:not(:disabled),
 
 /* Primary — the only tier that presses with scale. */
 .btn-primary {
-  background: var(--accent); color: #fff;
+  background: var(--accent-fill); color: var(--text-on-accent);
   transition: transform var(--dur-fast) var(--ease-out),
               background-color var(--dur-fast) var(--ease-standard),
               opacity var(--dur-fast) var(--ease-standard);
 }
-.btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+.btn-primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
 .btn-primary:active:not(:disabled) {
   transform: scale(0.98);
   transition-duration: var(--dur-instant);
@@ -1688,11 +1694,11 @@ input[type="color"]:hover { border-color: var(--text-secondary); }
 .model-row.active { background: var(--accent-soft); color: var(--accent); }
 .model-radio { flex: none; width: 16px; height: 16px;
   appearance: none; -webkit-appearance: none;
-  border-radius: 50%; border: 1.5px solid var(--hairline-strong);
-  cursor: pointer; margin: 0; position: relative;
+  border-radius: 50%; border: 1.5px solid var(--control-border);
+  cursor: default; margin: 0; position: relative; pointer-events: none;
   transition: border-color var(--dur-fast) var(--ease-standard),
               border-width var(--dur-fast) var(--ease-emphasized); }
-.model-radio:checked { border-color: var(--accent); border-width: 5px; }
+.model-row.active .model-radio { border-color: var(--accent); border-width: 5px; }
 .model-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
   color: var(--text-primary); font-weight: 500; }
 .model-meta { flex: none; font-size: 0.6875rem; color: var(--text-secondary);
@@ -1941,7 +1947,7 @@ input[type="color"]:hover { border-color: var(--text-secondary); }
 .custom-select-check svg { width: 12px; height: 12px; }
 .custom-select-option.selected .custom-select-check { opacity: 1; }
 
-select:not(.custom-select > select) {
+select:not(.custom-select > select):not(.c-select__control) {
   appearance: none; -webkit-appearance: none;
   padding: 8px 12px; border-radius: var(--radius-sm);
   border: 1px solid var(--hairline-strong);
@@ -2812,8 +2818,8 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   width: 34px; height: 34px;
   border-radius: 8px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--accent);
-  color: #fff;
+  background: var(--accent-fill);
+  color: var(--text-on-accent);
   font-weight: 700;
   font-size: 0.75rem;
   letter-spacing: 0.02em;

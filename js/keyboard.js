@@ -115,8 +115,12 @@ export function installKeyboardListeners() {
       if (e.key === 'Escape') {
         const popover = document.querySelector('.sort-menu.open, .custom-select.open, .color-picker-menu.open, .class-search.open');
         if (popover) { e.preventDefault(); window.closeAllPopovers(null); return; }
+        // A field inside a dialog must still close that dialog (defect #6).
+        // Let the modal branch below own the event; block every other key.
+        if (!(window.MODAL_STACK && window.MODAL_STACK.length)) return;
+      } else {
+        return;
       }
-      return;
     }
 
     const isHKey = e.code === 'KeyH';

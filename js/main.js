@@ -30,6 +30,8 @@ import {
 } from './ui.js';
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
+// V16 W2b screens 4–7 (settings, auth, export/import, toast host).
+import './features/w2b.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -142,6 +144,7 @@ function _showTrainingNotification(title, body) {
 /* ==== Custom Select ==== */
 function upgradeSelect(selectEl) {
   if (!selectEl || selectEl.dataset.customized === '1') return;
+  if (selectEl.closest('.c-select')) return;
   selectEl.dataset.customized = '1';
 
   const wrap = document.createElement('div');
@@ -390,6 +393,7 @@ function upgradeColorPicker(inputEl) {
   const hexInput = document.createElement('input');
   hexInput.type = 'text';
   hexInput.className = 'color-picker-hex';
+  hexInput.name = 'color_hex';
   hexInput.value = (inputEl.value || '#0071e3').toLowerCase();
   hexInput.maxLength = 7;
   hexInput.spellcheck = false;
@@ -7396,11 +7400,9 @@ async function loadModelsIntoUI() {
           if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); row.click(); }
         });
 
-        const radio = document.createElement('input');
-        radio.type = 'radio'; radio.className = 'model-radio';
-        radio.name = 'active_model_radio_' + m.kind;
-        radio.checked = (m.name === activeName);
-        radio.onclick = (ev) => { ev.preventDefault(); };
+        const radio = document.createElement('span');
+        radio.className = 'model-radio';
+        radio.setAttribute('aria-hidden', 'true');
         row.appendChild(radio);
 
         const name = document.createElement('span');
@@ -7429,6 +7431,8 @@ async function loadModelsIntoUI() {
 
         const actionsBtn = document.createElement('button');
         actionsBtn.className = 'model-actions-btn';
+        actionsBtn.setAttribute('aria-label', t('settings.models.actions', { name: m.name }));
+        actionsBtn.setAttribute('aria-haspopup', 'true');
         actionsBtn.style.cssText = 'width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:transparent;border:none;color:var(--text-secondary);cursor:pointer;';
         actionsBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>';
 
@@ -10397,9 +10401,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   installCanvasListeners();
   installKeyboardListeners();
   _installTooltipObserver();
-  _installThemeRadiogroup();
   _installDropZone();
-  _installLangSegment();
   if (window.applyI18nToDOM) window.applyI18nToDOM();
   applyTheme();
   applyUIMode();
@@ -10425,19 +10427,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }).catch(() => {});
 
   document.getElementById('selectAllCheck').addEventListener('change', toggleSelectAll);
-  document.getElementById('themeSegment').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-mode]');
-    if (!b) return;
-    setThemeMode(b.dataset.mode);
-  });
-  const _uiModeSeg = document.getElementById('uiModeSegment');
-  if (_uiModeSeg) {
-    _uiModeSeg.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-mode]');
-      if (!b) return;
-      setUIMode(b.dataset.mode);
-    });
-  }
   document.getElementById('hideHintsToggle').addEventListener('change', (e) => setHideHints(e.target.checked));
       // Developer Mode
       const _devCbInit = document.getElementById('developerModeToggle');

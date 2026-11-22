@@ -57,11 +57,11 @@
 .c-button--block { width: 100%; }
 
 .c-button--primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
   color: var(--text-on-accent);
 }
-.c-button--primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+.c-button--primary:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 .c-button--primary:active:not(:disabled) {
   transform: scale(0.98);
   transition-duration: var(--dur-instant);
@@ -183,7 +183,7 @@
 .c-field__input {
   height: var(--control-md);
   padding: 0 var(--space-2);
-  border: 1px solid var(--separator-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   background: var(--surface-1);
   color: var(--text-primary);
@@ -193,7 +193,7 @@
   transition: border-color var(--dur-fast) var(--ease-standard);
 }
 .c-field__input:hover { border-color: var(--text-tertiary); }
-.c-field__input::placeholder { color: var(--text-tertiary); }
+.c-field__input::placeholder { color: var(--text-secondary); opacity: 1; }
 .c-field__input:disabled { opacity: 0.4; cursor: not-allowed; }
 .c-field.is-invalid .c-field__input { border-color: var(--danger); }
 .c-field.is-invalid .c-field__input:focus-visible { outline-color: var(--danger); }
@@ -209,6 +209,80 @@
 }
 .c-field--inline .c-field__hint,
 .c-field--inline .c-field__error { flex-basis: 100%; }
+.c-field__textarea {
+  min-height: calc(var(--control-md) * 2);
+  padding: var(--space-2);
+  line-height: 1.45;
+  resize: vertical;
+}
+.c-field__input[type="file"] {
+  height: auto;
+  padding: var(--space-2);
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+}
+.c-field__input[type="file"]::file-selector-button {
+  height: var(--control-sm);
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.c-field__input[type="file"]::file-selector-button:hover { background: var(--fill-1); }
+
+/* Choice fields: one label, no dead zone, 24px target around a 16px box. */
+.c-field--choice { display: flex; }
+.c-choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 24px;
+  padding: var(--space-1) 0;
+  color: var(--text-primary);
+  font-size: var(--font-13);
+  cursor: pointer;
+}
+.c-choice__input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.c-choice__input[type="radio"] { border-radius: 50%; }
+.c-choice__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-choice__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.c-choice__label { font-size: var(--font-13); line-height: 1.35; }
+.c-choice__description { color: var(--text-secondary); font-size: var(--font-12); line-height: 1.35; }
+
+/* Fieldset used by the export naming/split groups. */
+.c-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.c-fieldset__legend {
+  margin-bottom: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 
 /* ---------- select ----------
    Native control; the platform owns the menu and keyboard model. */
@@ -229,7 +303,7 @@
 .c-select__control {
   height: var(--control-md);
   padding: 0 var(--space-6) 0 var(--space-2);
-  border: 1px solid var(--separator-strong);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-sm);
   background-color: var(--surface-1);
   color: var(--text-primary);
@@ -255,7 +329,7 @@
   gap: 2px;
   padding: 3px;
   border-radius: var(--radius-sm);
-  background: var(--surface-3);
+  background: var(--segmented-track);
 }
 .c-segmented__thumb {
   position: absolute;
@@ -320,6 +394,7 @@
   width: 32px;
   height: 18px;
   margin-top: 1px;
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-pill);
   background: var(--fill-2);
   transition: background-color var(--dur-fast) var(--ease-standard);
@@ -335,7 +410,7 @@
   box-shadow: var(--elev-1);
   transition: transform var(--dur-normal) var(--ease-spring);
 }
-.c-switch__input:checked + .c-switch__track { background: var(--accent); }
+.c-switch__input:checked + .c-switch__track { background: var(--accent-fill); border-color: var(--accent-fill); }
 .c-switch__input:checked + .c-switch__track .c-switch__thumb { transform: translateX(14px); }
 .c-switch__input:focus-visible + .c-switch__track {
   outline: 2px solid var(--accent);
@@ -390,6 +465,21 @@
 }
 .c-popover__item:hover { background: var(--fill-1); }
 .c-popover__item[aria-checked="true"] { color: var(--accent); background: var(--accent-soft); }
+.c-popover__item.active { color: var(--accent); background: var(--accent-soft); }
+.c-popover--menu { min-width: 200px; }
+.c-popover .check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  opacity: 0;
+  stroke: currentColor;
+  fill: none;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+.c-popover__item.active .check { opacity: 1; }
+.c-popover .menu-sep { margin: var(--space-1) var(--space-1); }
+.c-popover .bulk-tag-item { width: 100%; }
 
 /* ---------- modal ---------- */
 .c-modal-backdrop {
@@ -494,6 +584,72 @@
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--separator);
 }
+
+/* ---------- kit dialogs mounted through the legacy modal stack ----------
+   `js/ui.js` owns the stack, focus trap and focus return. These shells keep
+   their `.c-*` geometry but take visibility from `.open`, so one dialog stack
+   serves both the legacy markup and the kit. */
+.c-sheet-backdrop.is-legacy-stack { display: none; }
+.c-sheet-backdrop.is-legacy-stack.open { display: flex; }
+.c-sheet-backdrop.is-legacy-stack.closing { display: flex; }
+.c-sheet-backdrop.is-legacy-stack.open .c-sheet { transform: translateX(0); opacity: 1; }
+.c-sheet-backdrop.is-legacy-stack.closing .c-sheet { transform: translateX(16px); opacity: 0; }
+
+.c-modal-backdrop.is-legacy-stack { display: none; padding: var(--space-6); }
+.c-modal-backdrop.is-legacy-stack.open { display: flex; }
+.c-modal-backdrop.is-legacy-stack.closing { display: flex; }
+.c-modal-backdrop.is-legacy-stack.open .c-modal { transform: scale(1); opacity: 1; }
+.c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: scale(0.98); opacity: 0; }
+
+/* Settings sheet: the screen block itself. Density lives on the existing
+   `.settings-group` rows; this only removes the clipped first line and gives
+   the body a real scroll owner under the sticky header. */
+.c-sheet--settings .c-sheet__body { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+.c-sheet--settings .settings-group:first-child { padding-top: var(--space-2); }
+.c-sheet--settings .settings-group:last-child { border-bottom: 0; }
+.c-sheet--settings .settings-group + .settings-group { border-top: 1px solid var(--separator); }
+.settings-sheet__footer-actions { display: flex; gap: var(--space-2); margin-left: auto; }
+.settings-sheet__ttl { display: flex; align-items: center; gap: var(--space-2); }
+.settings-sheet__ttl-suffix { color: var(--text-secondary); font-size: var(--font-13); }
+.settings-sheet__selects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: var(--space-2);
+}
+.settings-sheet__select { min-width: 0; }
+.settings-sheet__select .c-select__control { width: 100%; }
+.settings-sheet__selects > .btn { grid-column: 1 / -1; justify-self: start; }
+.profile-fullname { font-weight: 600; font-size: var(--font-15); color: var(--text-primary); }
+/* Form caption for a composite control (segmented, search host, button).
+   A <label> without a labelable target is a browser form issue. */
+.form-row-label { flex: 1; font-size: var(--font-13); }
+
+/* Auth and export forms built from the kit. */
+.c-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.c-form__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-12);
+  line-height: 1.4;
+}
+.c-form__error[hidden] { display: none; }
+.c-form .c-field,
+.c-form .c-select { width: 100%; }
+.c-form .c-field__input,
+.c-form .c-select__control { width: 100%; }
+.c-form__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.c-modal .c-form { padding-top: var(--space-1); }
+.export-sheet__stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.export-sheet__choices { display: flex; flex-direction: column; gap: var(--space-1); }
+.export-sheet__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+.export-sheet__footer-end { display: flex; gap: var(--space-2); }
 
 /* ---------- toast ---------- */
 .c-toaster {

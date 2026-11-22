@@ -77,6 +77,7 @@ export function createToaster(options = {}, deps = {}) {
     const closeBtn = d.createElement('button');
     closeBtn.type = 'button';
     closeBtn.className = 'c-icon-button c-button--ghost c-button--sm c-toast__close';
+    closeBtn.setAttribute('data-i18n-aria-label', 'common.close');
     closeBtn.setAttribute('aria-label', translate(deps, 'common.close', 'Close'));
     closeBtn.innerHTML = '<svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-close"/></svg>';
     closeBtn.addEventListener('click', dismiss);

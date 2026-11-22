@@ -1,13 +1,13 @@
 {
   "version": 1,
   "rules": {
-    "cyrillic_html": 280,
+    "cyrillic_html": 260,
     "emoji": 491,
     "important_css": 78,
-    "inline_css": 316,
-    "main_js_lines": 12460,
+    "inline_css": 300,
+    "main_js_lines": 12449,
     "patch_tags": 267,
-    "raw_hex_css": 81,
+    "raw_hex_css": 79,
     "window_globals": 517
   }
 }

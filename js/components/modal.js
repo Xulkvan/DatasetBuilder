@@ -14,7 +14,7 @@
  *   focusTrap: (el) => trapFocus(el), onClose: () => {},
  * });
  */
-import { classes, getDocument, nextId, setLabel } from './_shared.js';
+import { classes, getDocument, nextId, setLabel, translate } from './_shared.js';
 
 /**
  * @typedef {import('./_shared.js').Deps} Deps
@@ -27,6 +27,8 @@ import { classes, getDocument, nextId, setLabel } from './_shared.js';
  * @property {'sm' | 'md' | 'lg'} [size]
  * @property {boolean} [dismissible] Esc / scrim closes; default true
  * @property {(root: HTMLElement) => void} [focusTrap] injected from js/ui.js
+ * @property {boolean} [trapOwnedExternally] the host calls `trapFocus` (legacy stack)
+ * @property {() => void} [onDismiss] X / Esc / scrim request; the host closes
  * @property {() => void} [onOpen]
  * @property {() => void} [onClose]
  * @property {string} [description] visually hidden description
@@ -46,6 +48,9 @@ export function createDialogShell(options, kind, deps = {}) {
   root.className = classes(`c-${kind}-backdrop`, []);
   root.hidden = true;
 
+  /** @type {() => void} */
+  let requestClose = () => {};
+
   const panel = d.createElement('div');
   panel.className = classes(`c-${kind}`, [options.size && `c-${kind}--${options.size}`]);
   panel.setAttribute('role', 'dialog');
@@ -64,9 +69,10 @@ export function createDialogShell(options, kind, deps = {}) {
   const closeBtn = d.createElement('button');
   closeBtn.type = 'button';
   closeBtn.className = 'c-icon-button c-button--ghost c-button--sm';
-  closeBtn.setAttribute('aria-label', options.title || options.titleKey || 'Close');
+  closeBtn.setAttribute('data-i18n-aria-label', 'common.close');
+  closeBtn.setAttribute('aria-label', translate(deps, 'common.close', 'Close'));
   closeBtn.innerHTML = '<svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-close"/></svg>';
-  closeBtn.addEventListener('click', () => close());
+  closeBtn.addEventListener('click', () => requestClose());
   header.appendChild(closeBtn);
   panel.appendChild(header);
 
@@ -98,10 +104,10 @@ export function createDialogShell(options, kind, deps = {}) {
   const onKeyDown = (/** @type {KeyboardEvent} */ event) => {
     if (event.key !== 'Escape' || !dismissible) return;
     event.preventDefault();
-    close();
+    requestClose();
   };
   const onScrim = (/** @type {MouseEvent} */ event) => {
-    if (event.target === root && dismissible) close();
+    if (event.target === root && dismissible) requestClose();
   };
 
   const open = () => {
@@ -132,9 +138,11 @@ export function createDialogShell(options, kind, deps = {}) {
     options.onClose?.();
   };
 
-  if (!options.focusTrap) {
+  if (!options.focusTrap && !options.trapOwnedExternally) {
     console.warn(`[c-${kind}] no focusTrap injected — focus is not trapped`);
   }
+
+  requestClose = options.onDismiss || close;
 
   return { root, panel, open, close, isOpen: () => opened };
 }

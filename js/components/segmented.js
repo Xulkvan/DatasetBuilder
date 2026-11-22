@@ -23,6 +23,7 @@ import { classes, getDocument, setLabel, translate } from './_shared.js';
  * @property {string} [label]
  * @property {string} [labelKey]
  * @property {string} [icon] sprite id, optional
+ * @property {Record<string, string>} [data] extra data-* values (legacy bridges)
  * @property {boolean} [disabled]
  * @typedef {Object} SegmentedOptions
  * @property {string} [label]
@@ -89,6 +90,9 @@ export function createSegmented(options, deps = {}) {
     btn.setAttribute('role', 'radio');
     btn.setAttribute('aria-checked', 'false');
     btn.dataset.value = item.value;
+    if (item.data) {
+      for (const [name, value] of Object.entries(item.data)) btn.dataset[name] = value;
+    }
     btn.disabled = Boolean(item.disabled) || Boolean(options.disabled);
     setLabel(btn, { text: item.label, textKey: item.labelKey }, deps);
     if (item.icon) {
@@ -100,10 +104,16 @@ export function createSegmented(options, deps = {}) {
       svg.appendChild(use);
       btn.prepend(svg);
     }
-    btn.addEventListener('click', () => setValue(item.value, true));
+    btn.addEventListener('click', (event) => {
+      // The segmented control owns its own selection: stop the legacy delegated
+      // click handlers on the former `.segmented` wrapper from acting twice.
+      event.stopPropagation();
+      setValue(item.value, true);
+    });
     btn.addEventListener('keydown', (event) => {
       if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'].includes(event.key)) return;
       event.preventDefault();
+      event.stopPropagation();
       const enabled = buttons.filter((b) => !b.disabled);
       const at = enabled.indexOf(btn);
       let next = at;

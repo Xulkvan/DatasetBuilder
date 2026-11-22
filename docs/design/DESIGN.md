@@ -87,10 +87,14 @@ Semantic tokens first; palette values live only in the token blocks.
 | `--text-secondary` | `#6e6e73` | |
 | `--text-tertiary` | `#8e8e93` | timestamps, placeholders |
 | `--separator` | `rgba(0,0,0,0.08)` | hairlines |
+| `--control-border` | `#8e8e93` | input/select boundary (3:1 on surface-1) |
+| `--segmented-track` | `#f5f5f7` | segmented track (keeps 4.5:1 for unselected text) |
 | `--fill-1` | `rgba(0,0,0,0.04)` | hover |
 | `--fill-2` | `rgba(0,0,0,0.08)` | pressed / track |
 | `--accent` | `#0071e3` | actions, selection |
-| `--accent-hover` | `#0077ed` | |
+| `--accent-hover` | `#0068d1` | accent text hover; darkens to keep contrast |
+| `--accent-fill` | `#0071e3` | primary button fill (white text 4.5:1) |
+| `--accent-fill-hover` | `#0068d1` | primary hover; darker, never lighter |
 | `--success` | `#248a3d` | |
 | `--warning` | `#b25000` | |
 | `--danger` | `#d70015` | |
@@ -100,8 +104,11 @@ Semantic tokens first; palette values live only in the token blocks.
 `--bg-app #000`, `--surface-1 #1c1c1e`, `--surface-2 #232325`,
 `--surface-3 #2c2c2e`, `--text-primary #f5f5f7`, `--text-secondary #a1a1a6`,
 `--text-tertiary #8e8e93`, `--separator rgba(255,255,255,0.10)`,
+`--control-border #8e8e93`, `--segmented-track #2c2c2e`,
 `--fill-1 rgba(255,255,255,0.06)`, `--fill-2 rgba(255,255,255,0.10)`,
-`--accent #0a84ff`, `--success #30d158`, `--warning #ff9f0a`, `--danger #ff453a`.
+`--accent #0a84ff`, `--accent-hover #0a63c4`, `--accent-fill #0a6fd8`,
+`--accent-fill-hover #0a63c4`, `--success #30d158`, `--warning #ff9f0a`,
+`--danger #ff453a`.
 
 Rules:
 
@@ -191,13 +198,13 @@ screens use the classes, W2b screens will call the factories.
 |---|---|---|---|
 | Button | `.c-button` + `--primary/--secondary/--ghost/--danger` | `--sm 28`, `--md 32`, `--lg 36` | kbd hint in `.c-button__kbd`; primary is the only press-scale |
 | IconButton | `.c-button.c-icon-button` | 28/32/36 square | `aria-label` mandatory, tooltip recommended, count badge `.c-icon-button__badge` |
-| Field | `.c-field` | 32 control | real `<label for>`, hint/error via `aria-describedby`, error is `role="alert"` |
-| Select | `.c-select` | 32 control | native `<select>`; the platform owns the menu |
+| Field | `.c-field` | 32 control | real `<label for>`, hint/error via `aria-describedby`, error is `role="alert"`; `control` = input / textarea / checkbox / radio / file |
+| Select | `.c-select` | 32 control | native `<select>`; the platform owns the menu; `upgradeSelect()` skips anything inside `.c-select` |
 | Segmented | `.c-segmented` | 28 (22 in `--sm`) | radiogroup, one tab stop, arrows, matched-geometry thumb |
 | Switch | `.c-switch` | 32×18 | checkbox with `role="switch"` |
-| Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap |
+| Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus |
 | Tooltip | declaration only | 12px | renders through `#global-tooltip` in `js/ui.js`; `title` is banned |
-| Sheet | `.c-sheet` | 400 (`--lg` 560) | right slide, focus trap injected from `js/ui.js` |
+| Sheet | `.c-sheet` | 400 (`--lg` 560) | right slide, focus trap injected from `js/ui.js`; settings uses 560 |
 | Modal | `.c-modal` | 400/520/720 | centre, scale .98→1, focus trap injected |
 | Toast | `.c-toast` + `.c-toaster` | — | one `role="status"` host, undo action |
 | EmptyState | `.c-empty-state` | — | icon 40 (20 compact), one sentence, one action |
@@ -206,8 +213,20 @@ screens use the classes, W2b screens will call the factories.
   outline), danger. Height 28/32/36. Press = 98% scale for 80ms
   (`--dur-instant`), no hover lift.
 - **IconButton** — 28/32 square, radius 6, hover fill-1, tooltip required.
-- **Segmented** — track surface-3, selected thumb surface-1 + elev-1,
+- **Segmented** — track `--segmented-track`, selected thumb surface-1 + elev-1,
   matched-geometry slide 180ms.
+- **Field variants (W2b)** — `control: 'input' | 'textarea' | 'checkbox' |
+  'radio' | 'file'`. A choice field is one `<label>` (16px box in a 24px row)
+  so the text is the accessible name and there is no dead zone. Errors stay
+  `role="alert"` + `aria-describedby`.
+- **Settings sheet (W2b)** — `#settingsModal` is a `c-sheet--lg` (560) mounted
+  through the legacy stack via `.is-legacy-stack`: the header is fixed, the
+  body owns the scroll, and the footer is always visible. `js/ui.js` still owns
+  the trap and focus return.
+- **Legacy menus (W2b)** — sort / filter / export / bulk tag / file operations
+  keep their ids and content nodes; `createPopover` owns placement, outside
+  click and Esc. The filter menu keeps native checkboxes and is a dialog, not a
+  menu.
 - **Field** — 32px, surface-1, 1px separator, focus ring accent; error text 12px.
 - **Select / Menu** — popover, radius 10, elev-2, 28px rows, checkmark on right.
 - **Checkbox / Radio / Switch** — 16/18/32px; switch thumb spring 220ms.
@@ -281,6 +300,10 @@ never colour alone). `.is-selected` is the row/segment selection state.
     `--separator`), not on the accent wash: 12px accent-on-`accent-soft` was
     3.86:1 (tag bulk chip) and 4.18:1 (bulk bar). This is the contrast fix for
     baseline defect #1, not a new aesthetic — the accent stays the ink.
+12. Primary fills use `--accent-fill` and darken on hover
+    (`--accent-fill-hover`). Dark `--accent #0a84ff` with white text is 3.65:1;
+    `#0a6fd8` is 4.91:1. The bright accent stays for ink, selection and focus,
+    never behind small white text.
 
 Migration is incremental: tokens → primitives → screens. No big-bang rewrite of
 `style.css`, no framework, no build step.

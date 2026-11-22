@@ -11,6 +11,7 @@
  * before the first fetch and boots on DOMContentLoaded. One import line, no
  * new globals.
  */
+import { installRequestDedupe } from './request-dedupe.js';
 import { installAccessibleNames } from './w2a/accessible-names.js';
 import { installAttrBar } from './w2a/attr-bar.js';
 import { installKeyboardGuard } from './w2a/keyboard-guard.js';
@@ -28,6 +29,10 @@ function boot() {
   installSelectionRestore();
   installKeyboardGuard();
 }
+
+// Installed at import time: `main.js` is evaluated after its imports, so this
+// wrap is in place before the first bootstrap request.
+installRequestDedupe();
 
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', boot, { once: true });

@@ -101,6 +101,25 @@ def test_legacy_tokens_alias_the_system():
         )
 
 
+def test_w1_surface_controls_use_compact_radius():
+    """W1 radius pass: 8px -> 6px for rows and inputs on touched surfaces."""
+    css = _css()
+    selectors = (".attr-input", ".attr-btn", ".beh-btn", ".sort-menu button")
+    for selector in selectors:
+        body = _block(css, selector + " {")
+        assert "border-radius: var(--radius-sm)" in body, (
+            f"{selector} must use --radius-sm (6px) after the W1 radius pass"
+        )
+
+
+def test_w1_attribute_bar_card_uses_sheet_radius():
+    """W1 radius pass: the attribute-bar card goes from 16px to --radius-lg."""
+    body = _block(_css(), ".attr-bar {")
+    assert "border-radius: var(--radius-lg)" in body, (
+        ".attr-bar must use --radius-lg (14px) after the W1 radius pass"
+    )
+
+
 def test_inter_is_self_hosted_and_preloaded():
     """No CDN: the variable face ships with the app and is preloaded."""
     css = _css()

@@ -532,7 +532,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   from { opacity: 0; transform: translateY(-4px) scale(0.97); }
   to   { opacity: 1; transform: translateY(0) scale(1); } }
 .sort-menu button { display: flex; align-items: center; gap: 8px;
-  width: 100%; padding: 8px 10px; background: transparent; border: none; border-radius: 8px;
+  width: 100%; padding: 8px 10px; background: transparent; border: none; border-radius: var(--radius-sm);
   font-size: 0.8125rem; font-weight: 500;
   color: var(--text-primary); text-align: left; cursor: pointer; }
 .sort-menu button:hover { background: var(--bg-hover); transform: none; box-shadow: none; }
@@ -2988,7 +2988,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   -webkit-backdrop-filter: blur(20px) saturate(180%);
   backdrop-filter: blur(20px) saturate(180%);
   border: 1px solid var(--glass-modal-border);
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
   box-shadow: var(--shadow-soft);
   max-width: 900px;
   width: 100%;
@@ -3009,7 +3009,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 }
 .behavior-buttons { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .beh-btn {
-  padding: 6px 12px; border-radius: 8px;
+  padding: 6px 12px; border-radius: var(--radius-sm);
   border: 1px solid var(--hairline-strong);
   background: transparent; color: var(--text-primary);
   font-family: inherit; font-size: 0.75rem; font-weight: 500;
@@ -3032,7 +3032,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .beh-btn[data-beh="active"].active { background: rgba(255,59,48,0.14); color: #ff3b30; border-color: #ff3b30; }
 .beh-clear { min-width: 28px; padding: 4px 8px; font-size: 0.875rem; color: var(--text-secondary); }
 .attr-input {
-  width: 80px; padding: 5px 8px; border-radius: 8px;
+  width: 80px; padding: 5px 8px; border-radius: var(--radius-sm);
   border: 1px solid var(--hairline-strong);
   background: var(--bg-surface); color: var(--text-primary);
   font-family: inherit; font-size: 0.8125rem;
@@ -3042,7 +3042,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .attr-btn {
   width: 28px; height: 28px;
   display: inline-flex; align-items: center; justify-content: center;
-  padding: 0; border-radius: 8px;
+  padding: 0; border-radius: var(--radius-sm);
   border: 1px solid var(--hairline-strong);
   background: transparent; color: var(--text-primary);
   font-family: inherit; font-size: 0.9375rem; font-weight: 600;

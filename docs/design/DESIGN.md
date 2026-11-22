@@ -33,6 +33,14 @@ headlines inside the app, decorative glass on every surface.
 `-apple-system, "SF Pro Text", "Segoe UI", system-ui` fallback.
 No CDN — CSP is `font-src 'self' data:`.
 
+- Asset: `fonts/InterVariable.woff2` (weight axis 100–900), licence in
+  `fonts/Inter-LICENSE.txt`. Served from `/fonts/`, also bundled by `build.spec`.
+- `@font-face` uses `font-display: swap`; `index.html` preloads the file with
+  `as="font" crossorigin` so first paint does not reflow.
+- Root stays `100%` (user text size is respected); the app chrome base is
+  **13px**. The legacy rem scale is now honest: `0.8125rem = 13px`,
+  `0.9375rem = 15px`, `1.0625rem = 17px`.
+
 | Token | Size / line | Weight | Use |
 |---|---|---|---|
 | `--font-11` | 11 / 1.35 | 500 | badges, meta, table captions |
@@ -47,6 +55,9 @@ No CDN — CSP is `font-src 'self' data:`.
 Rules:
 
 - Base UI text is **13px**, not 17px. 17px is for document-like surfaces only.
+- Document surfaces (guide, version history) read at `--font-15`; modal
+  titles stay `--font-17`. Everything else in the app is 11–15px.
+- No UI text below **11px**; badges use 11 rather than 9–10.
 - Numbers in stats, counts, timers and metrics use
   `font-variant-numeric: tabular-nums`.
 - Letter-spacing: `-0.01em` at 20px+, `0` at 13px, `0.01em` for all-caps labels.
@@ -101,22 +112,28 @@ Rules:
 ## 4. Space, radius, elevation
 
 **Spacing (4px grid):** `--space-1 4`, `--space-2 8`, `--space-3 12`,
-`--space-4 16`, `--space-5 20`, `--space-6 24`, `--space-8 32`, `--space-10 40`.
+`--space-4 16`, `--space-5 20`, `--space-6 24`, `--space-7 28`, `--space-8 32`,
+`--space-9 36`, `--space-10 40`.
 
 **Control heights:** `--control-sm 28`, `--control-md 32`, `--control-lg 36`,
 `--toolbar 44`, `--statusbar 28`.
 
-**Radius:** `--radius-xs 4`, `--radius-sm 6` (rows, inputs),
-`--radius-md 10` (cards, popovers), `--radius-lg 14` (sheets, modals),
+**Radius:** `--radius-xs 4`, `--radius-sm 6` (rows, controls, inputs),
+`--radius-md 10` (popovers, menus), `--radius-lg 14` (cards, sheets, modals),
 `--radius-xl 20` (rare containers), `--radius-pill 999`.
+Legacy `--radius-card` aliases `--radius-lg`.
 
 **Elevation:**
 
-| Token | Light | Use |
-|---|---|---|
-| `--elev-1` | `0 1px 2px rgba(0,0,0,.05)` | rows, sticky headers |
-| `--elev-2` | `0 4px 16px rgba(0,0,0,.08)` | popover, menu, drag ghost |
-| `--elev-3` | `0 16px 48px rgba(0,0,0,.18)` | modal, sheet |
+| Token | Light | Dark | Use |
+|---|---|---|---|
+| `--elev-1` | `0 1px 2px rgba(0,0,0,.05)` | `0 1px 2px rgba(0,0,0,.55)` | rows, sticky headers |
+| `--elev-2` | `0 4px 16px rgba(0,0,0,.08)` | `0 6px 20px rgba(0,0,0,.60)` | popover, menu, drag ghost |
+| `--elev-3` | `0 16px 48px rgba(0,0,0,.18)` | `0 24px 64px rgba(0,0,0,.72)` | modal, sheet |
+
+The six legacy shadow names remain as aliases:
+`--shadow-soft → elev-1`, `--shadow-glass/hover/lift/lift-accent → elev-2`,
+`--shadow-modal → elev-3`. No component declares a new shadow.
 
 Glass: `--glass-bg` + `--glass-border` + `backdrop-filter: blur(20px) saturate(180%)`.
 Glass only on chrome that floats over content. Never on a content card.
@@ -151,7 +168,8 @@ Each component has: default, hover, active/pressed, focus-visible, selected,
 disabled, loading, error. No component ships without dark values.
 
 - **Button** — primary (accent fill), secondary (fill-1), ghost (transparent),
-  danger. Height 28/32/36. Press = 98% scale for 90ms, no hover lift.
+  danger. Height 28/32/36. Press = 98% scale for 80ms (`--dur-instant`), no hover
+  lift.
 - **IconButton** — 28/32 square, radius 6, hover fill-1, tooltip required.
 - **Segmented** — track surface-3, selected thumb surface-1 + elev-1,
   matched-geometry slide 180ms.
@@ -174,13 +192,25 @@ disabled, loading, error. No component ships without dark values.
 | State | Treatment |
 |---|---|
 | Hover | fill-1 tint, 120ms; no movement on dense controls |
-| Pressed | 98% scale 90ms, or fill-2 tint |
+| Pressed | 98% scale 80ms (`--dur-instant`, primary only), or fill-2 tint |
 | Focus | 2px accent ring, 2px offset; never `outline: none` |
 | Selected | accent 10–14% tint + 2px accent inset marker |
 | Disabled | 40% opacity, no hover/active response |
 | Loading | inline 14px spinner, preserve layout width |
 | Error | danger border + 12px message, never colour alone |
 | Dragging | source 40% opacity, ghost elev-2 + 2° tilt max |
+
+**Tiers** (one vocabulary, no global `button:hover` transform):
+
+| Tier | Hover | Press | Never |
+|---|---|---|---|
+| `.btn-primary` | accent-hover fill | `scale(.98)` for `--dur-instant` | lift, shadow growth |
+| `.btn-secondary` | accent-soft tint | `--bg-active` tint | lift |
+| `.btn-ghost` | fill-1 tint | fill-2 tint | lift |
+| `.btn-danger` | brightness +8% | brightness −6% | bounce |
+| `.icon-btn` | fill-1 tint, text-primary | fill-2 tint | scale, travel |
+| `.row` / list rows | fill-1 tint | fill-2 tint | lift, shadow |
+| Cards (`stat-card`, `upload-zone`) | tint / `--elev-1` | state change only | bounce, spring |
 
 ---
 

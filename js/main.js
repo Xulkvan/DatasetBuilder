@@ -28,6 +28,8 @@ import {
   showAlert, showConfirm, showPrompt, _openDialog, _closeDialog, _openCustomDialog,
   _installTooltipObserver, hideTooltip, convertTitlesIn
 } from './ui.js';
+// V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
+import './features/w2a.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -8662,8 +8664,6 @@ function updateSaveIndicator() {
   if (!el) return;
   el.classList.remove('clean', 'dirty');
   el.classList.add(isDirty ? 'dirty' : 'clean');
-  el.setAttribute('aria-label', isDirty ? 'Есть несохранённые изменения' : 'Все изменения сохранены');
-  el.setAttribute('title', isDirty ? t('msg_155aee') : 'Все изменения сохранены');
 }
 function pulseSaveIndicator() {
   const el = document.getElementById('saveIndicator');
@@ -10351,19 +10351,6 @@ window.addEventListener('pdb-auth-loaded', _applyAuthVisibility);
 document.addEventListener('DOMContentLoaded', async () => {
   initEventDelegation();
   _installTooltipObserver();
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   setTimeout(makeModalsDraggable, 100);
 

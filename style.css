@@ -39,6 +39,8 @@
   /* --- accent and status (semantic only) --- */
   --accent: #0071e3; --accent-hover: #0077ed; --accent-soft: rgba(0,113,227,0.08);
   --bg-active: rgba(0,113,227,0.1);
+  --text-on-accent: #ffffff;
+  --fill-on-accent: rgba(255,255,255,0.22);
   --success: #34c759; --warning: #ff9500; --danger: #ff3b30;
 
   /* --- glass (chrome only) --- */
@@ -124,6 +126,8 @@ html[data-theme="dark"] {
 
   --accent: #0a84ff; --accent-hover: #3395ff; --accent-soft: rgba(10,132,255,0.16);
   --bg-active: rgba(10,132,255,0.2);
+  --text-on-accent: #ffffff;
+  --fill-on-accent: rgba(255,255,255,0.24);
   --success: #30d158; --warning: #ff9f0a; --danger: #ff453a;
 
   --bg-glass: rgba(28,28,30,0.86);
@@ -3800,3 +3804,286 @@ body.auth-locked .auth-allowed { pointer-events: auto !important; opacity: 1 !im
 html[data-ui-mode="simple"] [data-expert-only="true"] {
   display: none !important;
 }
+
+/* =========================================================
+   W2a вЂ” screen layout: chrome fixed, canvas scrolls
+   The attribute bar is the primary editing surface: it stays
+   inside the viewport at 1280x900 instead of falling below the
+   fold (baseline defect #7). The canvas gets the remaining
+   height and scrolls on its own; `.main` never scrolls, so the
+   toolbar width cannot change when a vertical scrollbar appears
+   (#8, `scrollbar-gutter: stable` on both scrollers).
+   ========================================================= */
+.main {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  scrollbar-gutter: stable;
+  padding: var(--space-4) var(--space-6) 0;
+}
+.main > .toolbar,
+.main > .status-bar,
+.main > .active-learning-banner,
+.main > .attr-bar,
+.main > .tag-chips-bar { flex: 0 0 auto; }
+#canvasHost {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-gutter: stable;
+  padding-bottom: var(--space-2);
+  text-align: center;
+}
+#canvasHost > .hint { margin-bottom: var(--space-3); margin-inline: auto; text-align: left; }
+.attr-bar { margin-top: var(--space-3); margin-bottom: var(--space-3); }
+
+@media (max-width: 720px) {
+  .main { padding: var(--space-3) var(--space-3) 0; }
+}
+
+/* --- W2a: brand header actions --- */
+.brand {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: var(--space-3);
+  align-items: start;
+}
+.brand__meta { grid-column: 1; grid-row: 1 / span 2; min-width: 0; }
+.brand-actions {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.brand-actions--secondary { grid-row: 2; margin-top: var(--space-1); }
+
+/* --- W2a: toolbar --- */
+.toolbar {
+  position: static;
+  gap: var(--space-2);
+  row-gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  margin-bottom: var(--space-3);
+  box-shadow: var(--elev-1), inset 0 1px 0 var(--glass-modal-inner);
+}
+.toolbar-divider {
+  width: 1px;
+  height: 20px;
+  align-self: center;
+  margin: 0 var(--space-1);
+  background: var(--separator);
+}
+.toolbar .save-wrap { gap: 2px; }
+
+/* --- W2a: attribute bar --- */
+.attr-bar {
+  gap: var(--space-2);
+  padding: var(--space-3);
+  max-width: 1100px;
+}
+.attr-row { gap: var(--space-2); }
+.attr-row--between { justify-content: space-between; }
+.attr-actions {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.attr-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
+}
+.attr-select { width: 140px; }
+.attr-number { width: 72px; }
+.attr-bar .attr-input {
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  font-size: var(--font-13);
+}
+/* Adapter: the legacy custom-select replaces the native control at boot.
+   Keep its trigger on the 28px tier until c-select takes over (W2b). */
+.attr-bar .custom-select { width: 140px; }
+.attr-bar .custom-select-trigger {
+  min-height: var(--control-sm);
+  padding: 0 var(--space-2);
+  font-size: var(--font-13);
+}
+.attr-counter {
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- W2a: sidebar list rows on the 32px tier ---
+   `#projects > div` is ID-scoped in the legacy sheet, so the row contract is
+   re-stated here with the same specificity instead of fighting it. */
+#projects > div {
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  padding-right: 60px;
+  gap: var(--space-2);
+  border: 0;
+  font-size: var(--font-13);
+}
+#projects > div.active-project {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+#projects .proj-count {
+  color: var(--text-primary);
+  background: var(--fill-1);
+  font-size: var(--font-11);
+}
+#projects > div.active-project .proj-count { background: var(--surface-1); }
+
+/* --- W2a: contrast pass on the migrated surfaces ---
+   Baseline #1: `.brand a.author` 3.07:1 in light (opacity), selected project
+   name and `.proj-count` ~4.0:1. Names now use label colour, numbers use the
+   primary ink, and the author line loses its 75% opacity. */
+.brand .author { opacity: 1; }
+
+/* --- W2a: focus order in the sidebar list --- */
+#projects > div:focus-visible { outline-offset: -2px; }
+
+
+/* --- W2a: trash counter lives outside the button ---
+   The count is part of the accessible name ("РљРѕСЂР·РёРЅР° (4)") but not a text
+   node of the button: axe's label-content-name rule reads the nested badge as
+   the button's visible label even when the name already contains it. */
+.sidebar-trash { position: relative; display: inline-flex; }
+
+/* --- W2a: image-row density ---
+   The hard-flag slot used to reserve 14px on every row even when empty; the
+   filename is the row's content, so the slot collapses until the flag exists. */
+.img-row { gap: 6px; }
+.img-hard:not(.flagged) { display: none; }
+
+/* The row checkbox keeps the 16px look at 24px, which is the smallest target
+   the WCAG 2.2 target-size rule accepts; the tick geometry moves with the box. */
+.img-check {
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  outline: 1.5px solid var(--hairline-strong);
+  outline-offset: -4px;
+  background: transparent;
+}
+.img-check:hover { outline-color: var(--text-secondary); }
+.img-check:checked,
+.img-check:indeterminate {
+  padding: 4px;
+  outline-color: var(--accent);
+  background: var(--accent);
+  background-clip: content-box;
+}
+.img-check:checked::after {
+  left: 8px;
+  top: 4px;
+  width: 5px;
+  height: 10px;
+}
+.img-check:indeterminate::after {
+  left: 5px;
+  top: 11px;
+  width: 11px;
+}
+
+/* --- W2a: image-row actions ---
+   The legacy rule animated `width` 0 -> 26px, which reflowed the row on hover
+   (banned by AGENTS 4.4) and produced a 9.9px hit target mid-transition.
+   At rest the actions are hidden and take no width, so the filename keeps the
+   whole row; on hover/active they take their 24px and the name truncates
+   once, with no width animation. */
+.img-row .img-action {
+  flex: 0 0 auto;
+  width: 0;
+  max-width: 0;
+  height: 24px;
+  margin: 0;
+  opacity: 0;
+  visibility: hidden;
+  transition: none;
+}
+/* The legacy sheet forces the actions open on `.active` (0,3,0); reset it
+   before the hover/focus reveal so the selected row keeps its filename. */
+.img-row.active .img-action {
+  width: 0;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.img-row:hover .img-action,
+.img-row .img-action:focus-visible,
+.img-row:focus-within .img-action {
+  width: 24px;
+  max-width: 24px;
+  margin-left: 2px;
+  opacity: 1;
+  visibility: visible;
+}
+/* Touch and pen never hover: the actions are always available there. */
+@media (hover: none) {
+  .img-row .img-action,
+  .img-row.active .img-action {
+    width: 24px;
+    max-width: 24px;
+    margin-left: 2px;
+    opacity: 1;
+    visibility: visible;
+  }
+}
+ 
+/* --- W2a: contrast on selection feedback ---
+   Accent ink on the accent-soft wash lands at 4.18:1 (bulk bar) and 3.86:1
+   (tag bulk chip) for 12px text. Both keep the accent ink and move to a solid
+   surface, which restores 4.6:1 without introducing a new colour. */
+.bulk-bar {
+  background: var(--surface-1);
+  border: 1px solid var(--separator);
+  color: var(--accent);
+}
+.tag-chips-bulk {
+  background: var(--surface-1);
+  border: 1px solid var(--separator);
+  color: var(--accent);
+}
+/* --- W2a: badge inside an icon button ---
+   The legacy `.btn.btn-icon .badge` rule no longer matches now that the header
+   buttons use the kit; the filter count keeps its look and stays aria-hidden
+   (the accessible name is the button's label). */
+.c-icon-button .badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  line-height: 16px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-on-accent);
+  background: var(--danger);
+  pointer-events: none;
+}
+/* --- W2a: sidebar action row ---
+   Replaces the inline flex wrapper around the create-project button. */
+.sidebar-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+.sidebar-actions .c-button { flex: 1; }

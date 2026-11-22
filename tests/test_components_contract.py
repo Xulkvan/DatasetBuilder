@@ -100,3 +100,55 @@ def test_one_css_block_per_component():
     declarations = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
     assert "!important" not in declarations, "the kit must never need !important"
     assert "transition: all" not in declarations, "explicit properties only"
+
+
+def test_every_icon_reference_exists_in_the_sprite():
+    html = _read(INDEX)
+    used = set(re.findall(r'<use href="#(i-[a-z0-9-]+)"', html))
+    defined = set(re.findall(r'<symbol id="(i-[a-z0-9-]+)"', html))
+    missing = used - defined
+    assert not missing, f"icons referenced but not defined: {sorted(missing)}"
+    assert len(defined) >= 50, "sprite should carry the W2 icon set"
+
+
+def test_w2a_is_wired_once_from_main():
+    main = _read(ROOT / "js" / "main.js")
+    assert main.count("import './features/w2a.js';") == 1, (
+        "js/main.js must wire the W2a feature with exactly one import"
+    )
+
+
+def test_w2a_modules_stay_one_purpose():
+    """The split exists so W2b cannot grow w2a.js into a second monolith."""
+    folder = ROOT / "js" / "features" / "w2a"
+    expected = {
+        "legacy.js",
+        "save-indicator.js",
+        "accessible-names.js",
+        "sidebar-rows.js",
+        "list-keyboard.js",
+        "selection-restore.js",
+        "keyboard-guard.js",
+        "attr-bar.js",
+    }
+    assert expected <= {p.name for p in folder.glob("*.js")}, "a W2a module is missing"
+    wiring = _read(ROOT / "js" / "features" / "w2a.js")
+    assert len(wiring.splitlines()) <= 45, (
+        "js/features/w2a.js is wiring only; put behaviour in ./w2a/*.js"
+    )
+
+
+def test_dynamic_i18n_keys_exist_with_their_plural_forms():
+    """Plural keys are composed at runtime, so the contract test cannot see them."""
+    i18n = _read(ROOT / "i18n.js")
+    en_at = i18n.find("\n  en: {")
+    ru, en = i18n[:en_at], i18n[en_at:]
+    for key in (
+        "trash.aria_one",
+        "trash.aria_few",
+        "trash.aria_many",
+        "save.clean",
+        "save.dirty",
+    ):
+        assert f"'{key}'" in ru, f"{key} missing from the RU dictionary"
+        assert f"'{key}'" in en, f"{key} missing from the EN dictionary"

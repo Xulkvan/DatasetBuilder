@@ -10,18 +10,26 @@
  */
 
 /**
+ * Install a roving tab stop on a list.
+ *
+ * One item is in the Tab order; arrows/Home/End move focus, Enter/Space click
+ * the focused item. Used by the two sidebar lists and by the command palette
+ * result list.
+ *
  * @param {HTMLElement | null} container
  * @param {string} selector
+ * @param {{ ariaSelected?: boolean }} [options]
  */
-function installRovingTabStop(container, selector) {
+export function installRovingTabStop(container, selector, options = {}) {
   if (!container) return;
   const items = () => Array.from(container.querySelectorAll(selector));
+  const syncAria = options.ariaSelected || selector.startsWith('.img-row');
   /** @param {Element | null} current @param {Element} fallback */
   const makeTabStop = (current, fallback) => {
     for (const item of items()) {
       const isStop = item === current || (!current && item === fallback);
       item.setAttribute('tabindex', isStop ? '0' : '-1');
-      if (selector.startsWith('.img-row')) {
+      if (syncAria) {
         item.setAttribute('aria-selected', item.classList.contains('active') ? 'true' : 'false');
       }
     }
@@ -29,9 +37,10 @@ function installRovingTabStop(container, selector) {
   const ensureTabStop = () => {
     const rows = items();
     if (!rows.length) return;
-    if (rows.some((row) => row.getAttribute('tabindex') === '0')) return;
-    const selected = rows.find((row) => row.classList.contains('active') || row.classList.contains('active-project'));
-    makeTabStop(selected || null, /** @type {Element} */ (rows[0]));
+    const active = rows.find((row) => row.classList.contains('active') || row.classList.contains('active-project')) || null;
+    const current = rows.find((row) => row.getAttribute('tabindex') === '0') || null;
+    if (current && (!active || current === active)) return;
+    makeTabStop(active, current || /** @type {Element} */ (rows[0]));
   };
 
   makeTabStop(null, /** @type {Element} */ (items()[0] || container));

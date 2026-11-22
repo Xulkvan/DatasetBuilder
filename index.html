@@ -755,10 +755,10 @@
              data-i18n-placeholder="palette.placeholder"
              data-i18n-aria-label="palette.aria.input"
              placeholder="Команда, действие, проект…" autocomplete="off" spellcheck="false"
-             aria-label="Команда">
+             aria-label="Команда" aria-controls="commandList">
       <kbd class="command-input-hint">Esc</kbd>
     </div>
-    <div class="command-list" id="commandList" role="listbox"
+    <div class="c-popover c-popover--inline command-list" id="commandList" role="listbox"
          data-i18n-aria-label="palette.aria.list" aria-label="Команды"></div>
   </div>
 </div>
@@ -1715,7 +1715,7 @@
         </div>
         <div id="modelDownloadStatus" role="status" aria-live="polite"
              style="display:none; padding:8px 10px; border-radius:8px; background:var(--accent-soft); color:var(--accent); font-size:0.75rem; margin-bottom:8px;"></div>
-        <div class="form-row settings-sheet__selects" style="gap:6px; flex-wrap:wrap;">
+        <div class="form-row settings-modal__selects" style="gap:6px; flex-wrap:wrap;">
           <select id="downloadFamily" style="flex:1; min-width:90px;" aria-label="Семейство">
             <option value="v8" selected>YOLOv8</option>
             <option value="v11">YOLO11</option>

@@ -30,6 +30,11 @@ export function decorateRow(row) {
   row.querySelectorAll('.proj-settings, .proj-del').forEach((el) => {
     el.classList.add('c-row__action');
   });
+  const trashActions = row.querySelector('.trash-actions');
+  if (trashActions) trashActions.classList.add('c-row__actions');
+  row.querySelectorAll('.trash-act').forEach((el) => {
+    el.classList.add('c-row__action');
+  });
   // Row actions are invisible until the row is hovered/focused, so they must
   // not be tab stops of their own; `list-keyboard.js` opens them on row focus.
   row.querySelectorAll('.img-action').forEach((el) => el.setAttribute('tabindex', '-1'));

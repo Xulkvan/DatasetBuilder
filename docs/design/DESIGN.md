@@ -202,9 +202,9 @@ screens use the classes, W2b screens will call the factories.
 | Select | `.c-select` | 32 control | native `<select>`; the platform owns the menu; `upgradeSelect()` skips anything inside `.c-select` |
 | Segmented | `.c-segmented` | 28 (22 in `--sm`) | radiogroup, one tab stop, arrows, matched-geometry thumb |
 | Switch | `.c-switch` | 32×18 | checkbox with `role="switch"` |
-| Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus |
+| Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus, `--inline` for the command list |
 | Tooltip | declaration only | 12px | renders through `#global-tooltip` in `js/ui.js`; `title` is banned |
-| Sheet | `.c-sheet` | 400 (`--lg` 560) | right slide, focus trap injected from `js/ui.js`; settings uses 560 |
+| Sheet | `.c-sheet` | 400/560 | right slide, focus trap injected from `js/ui.js`; no 16.0 screen uses it after the owner decision to centre every dialog |
 | Modal | `.c-modal` | 400/520/720 | centre, scale .98→1, focus trap injected |
 | Toast | `.c-toast` + `.c-toaster` | — | one `role="status"` host, undo action |
 | EmptyState | `.c-empty-state` | — | icon 40 (20 compact), one sentence, one action |
@@ -219,14 +219,19 @@ screens use the classes, W2b screens will call the factories.
   'radio' | 'file'`. A choice field is one `<label>` (16px box in a 24px row)
   so the text is the accessible name and there is no dead zone. Errors stay
   `role="alert"` + `aria-describedby`.
-- **Settings sheet (W2b)** — `#settingsModal` is a `c-sheet--lg` (560) mounted
-  through the legacy stack via `.is-legacy-stack`: the header is fixed, the
-  body owns the scroll, and the footer is always visible. `js/ui.js` still owns
-  the trap and focus return.
+- **Settings modal (W2b)** — owner decision 2026-11-23: every dialog is
+  centred. `#settingsModal` is a `c-modal` (520) with a fixed header, a body
+  that owns the scroll and an always-visible footer. `js/ui.js` owns the trap
+  and focus return. The kit also keeps `createSheet` for a future right-side
+  detail panel; no 16.0 screen uses it today.
 - **Legacy menus (W2b)** — sort / filter / export / bulk tag / file operations
   keep their ids and content nodes; `createPopover` owns placement, outside
   click and Esc. The filter menu keeps native checkboxes and is a dialog, not a
-  menu.
+  menu. The command palette result list uses the same block in its inline
+  variant and the shared roving tab stop.
+- **Row actions (W2b)** — row actions are real `<button>`s, not
+  `span[role=button]`. Image and trash actions reveal on hover or row focus;
+  project settings/delete reveal on hover or `:focus-within`.
 - **Field** — 32px, surface-1, 1px separator, focus ring accent; error text 12px.
 - **Select / Menu** — popover, radius 10, elev-2, 28px rows, checkmark on right.
 - **Checkbox / Radio / Switch** — 16/18/32px; switch thumb spring 220ms.

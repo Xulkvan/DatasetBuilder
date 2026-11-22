@@ -1526,28 +1526,22 @@ function _renderProjectsList(projects) {
     cnt.textContent = p.images_count;
     d.appendChild(cnt);
 
-    const settings = document.createElement('span');
+    const settings = document.createElement('button');
+    settings.type = 'button';
     settings.className = 'proj-settings';
-    settings.setAttribute('role', 'button');
-    settings.setAttribute('tabindex', '0');
     settings.setAttribute('aria-label', `Настройки проекта «${p.name}»`);
     settings.dataset.tooltip = 'Настройки проекта';
     settings.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-    settings.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
     settings.addEventListener('click', async (e) => { e.stopPropagation(); await openProjectEdit(p.id, p); });
-    onActivate(settings, () => openProjectEdit(p.id, p), { stop: true });
     d.appendChild(settings);
 
-    const del = document.createElement('span');
+    const del = document.createElement('button');
+    del.type = 'button';
     del.className = 'proj-del';
-    del.setAttribute('role', 'button');
-    del.setAttribute('tabindex', '0');
     del.setAttribute('aria-label', `Удалить проект «${p.name}»`);
     del.dataset.tooltip = 'Удалить проект';
     del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-    del.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
     del.addEventListener('click', async (e) => { e.stopPropagation(); await confirmDeleteProject(p.id, p.name, p.images_count); });
-    onActivate(del, () => confirmDeleteProject(p.id, p.name, p.images_count), { stop: true });
     d.appendChild(del);
 
     d.onclick = () => {
@@ -3280,21 +3274,18 @@ function makeMainRow(img, index) {
   name.dataset.tooltip = img.filename;
   row.appendChild(name);
   if (img.tag_ids && img.tag_ids.length) row.appendChild(makeTagsMini(img.tag_ids));
-  const rename = document.createElement('span');
+  const rename = document.createElement('button');
+  rename.type = 'button';
   rename.className = 'img-action img-rename';
-  rename.setAttribute('role', 'button');
-  rename.setAttribute('tabindex', '0');
   rename.setAttribute('aria-label', `Переименовать ${img.filename}`);
   rename.dataset.tooltip = 'Переименовать';
   rename.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
   rename.onclick = (e) => { e.stopPropagation(); renameImage(img.id, img.filename); };
-  onActivate(rename, () => renameImage(img.id, img.filename), { stop: true });
   row.appendChild(rename);
   // V8.1.0: «Показать на диске»
-  const reveal = document.createElement('span');
+  const reveal = document.createElement('button');
+  reveal.type = 'button';
   reveal.className = 'img-action img-reveal';
-  reveal.setAttribute('role', 'button');
-  reveal.setAttribute('tabindex', '0');
   reveal.setAttribute('aria-label', `Показать ${img.filename} на диске`);
   reveal.dataset.tooltip = 'Показать на диске';
   reveal.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg>';
@@ -3303,17 +3294,14 @@ function makeMainRow(img, index) {
     try { await api(`/api/images/${img.id}/reveal`, { method: 'POST' }); }
     catch (err) { setError(t('msg_4a64be')) + String(err.message).slice(0, 120); }
   };
-  onActivate(reveal, () => reveal.click(), { stop: true });
   row.appendChild(reveal);
-  const del = document.createElement('span');
+  const del = document.createElement('button');
+  del.type = 'button';
   del.className = 'img-action img-del';
-  del.setAttribute('role', 'button');
-  del.setAttribute('tabindex', '0');
   del.setAttribute('aria-label', `Удалить ${img.filename}`);
   del.dataset.tooltip = 'Удалить';
   del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   del.onclick = (e) => { e.stopPropagation(); deleteImage(img.id, img.filename); };
-  onActivate(del, () => deleteImage(img.id, img.filename), { stop: true });
   row.appendChild(del);
   _makeRowDraggable(row, img);
   return row;
@@ -3337,7 +3325,8 @@ function makeTrashRow(img, index) {
   row.dataset.imageId = img.id;
   row.dataset.index = index;
   row.dataset.kind = 'image';
-  row.setAttribute('role', 'button');
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
   row.setAttribute('tabindex', '0');
   const check = document.createElement('input');
   check.type = 'checkbox';
@@ -3388,7 +3377,6 @@ function makeTrashRow(img, index) {
     if (e.target.classList.contains('img-check')) return;
     openPreview(img.id, img.filename, img.days_left);
   };
-  onActivate(row, () => openPreview(img.id, img.filename, img.days_left));
   return row;
 }
 function makeProjectTrashRow(item, index) {
@@ -3397,7 +3385,8 @@ function makeProjectTrashRow(item, index) {
   row.dataset.imageId = 'p' + item.id;
   row.dataset.index = index;
   row.dataset.kind = 'project';
-  row.setAttribute('role', 'button');
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
   row.setAttribute('tabindex', '0');
   const icon = document.createElement('span');
   icon.className = 'img-project-icon';
@@ -6246,7 +6235,9 @@ async function openModelCompare() {
   body.innerHTML = '';
   const mkSelect = (side) => {
     const sel = document.createElement('select');
-    sel.style.cssText = 'flex:1;padding:8px 12px;border-radius:10px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);';
+    sel.className = 'c-select__control';
+    sel.style.cssText = 'flex:1;min-width:0;';
+    sel.setAttribute('aria-label', t(side === 'L' ? 'metrics.compare.left' : 'metrics.compare.right'));
     list.items.forEach((r, i) => {
       const o = document.createElement('option');
       o.value = r.folder;

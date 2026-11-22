@@ -32,6 +32,9 @@
  *   pickFullBackupFile?: () => void,
  *   startFullBackup?: () => void,
  *   renderBulkTagMenu?: () => void,
+ *   getTrainTask?: () => string,
+ *   setTrainTask?: (task: string) => void,
+ *   closeCommandPalette?: () => void,
  * }} W2bWindow
  */
 

@@ -1,20 +1,21 @@
 // @ts-check
 /**
- * Screen 4 — settings sheet.
+ * Screen 4 — settings modal.
  *
- * The legacy dialog becomes a right-side `c-sheet` with a real header, a body
- * that owns its scroll and a footer that cannot be covered. The appearance and
- * model controls are rebuilt from the kit (`c-segmented`, `c-switch`,
- * `c-field`); every id the legacy controller reads is preserved, so
+ * The owner decision (2026-11-23) is that every dialog is centred, so the kit
+ * shell is `createModal` (520), not a side sheet. The legacy dialog keeps a
+ * real header, a body that owns its scroll and a footer that cannot be covered.
+ * The appearance and model controls are rebuilt from the kit (`c-segmented`,
+ * `c-switch`, `c-field`); every id the legacy controller reads is preserved, so
  * `openSettings` / `saveSettings` / `setThemeMode` keep working unchanged.
  *
  * Escape and focus return stay with `js/ui.js` (one stack). The keyboard fix
  * for Escape inside a field lives in `js/keyboard.js`.
  */
 import { createField } from '../../components/field.js';
+import { createModal } from '../../components/modal.js';
 import { createSegmented } from '../../components/segmented.js';
 import { createSelect } from '../../components/select.js';
-import { createSheet } from '../../components/sheet.js';
 import { createSwitch } from '../../components/switch.js';
 import { mountLegacyDialog } from './dialog-shell.js';
 import { app, getStorage, tr } from './legacy.js';
@@ -95,7 +96,7 @@ function upgradeTrashField() {
   const input = /** @type {HTMLInputElement | null} */ (document.getElementById('trashTtlInput'));
   if (!input) return;
   const row = input.closest('.form-row');
-  const suffix = row?.querySelector('.settings-sheet__ttl-suffix')
+  const suffix = row?.querySelector('.settings-modal__ttl-suffix')
     || row?.querySelector('span[data-i18n="settings.trash.days"]');
   const field = createField(
     {
@@ -110,7 +111,7 @@ function upgradeTrashField() {
   );
   input.replaceWith(field.root);
   if (row && suffix) {
-    row.classList.add('settings-sheet__ttl');
+    row.classList.add('settings-modal__ttl');
     row.appendChild(suffix);
   }
 }
@@ -121,7 +122,7 @@ function upgradeTrashField() {
  * screen reader) is the one the user gets.
  */
 function upgradeDownloadSelects() {
-  const row = document.querySelector('.settings-sheet__selects');
+  const row = document.querySelector('.settings-modal__selects');
   if (!row) return;
   for (const id of ['downloadFamily', 'downloadTask', 'downloadPretrain', 'downloadSize']) {
     const old = /** @type {HTMLSelectElement | null} */ (document.getElementById(id));
@@ -143,7 +144,7 @@ function upgradeDownloadSelects() {
       },
       deps,
     );
-    select.root.classList.add('settings-sheet__select');
+    select.root.classList.add('settings-modal__select');
     old.replaceWith(select.root);
   }
 }
@@ -204,7 +205,7 @@ function installControls() {  const themeOld = document.getElementById('themeSeg
   return { theme: setTheme, lang: setLang, uiMode: setUIMode };
 }
 
-export function installSettingsSheet() {
+export function installSettingsModal() {
   const previous = document.getElementById('settingsModal');
   if (!previous) return;
   const panel = previous.querySelector('.modal');
@@ -213,20 +214,20 @@ export function installSettingsSheet() {
   if (!panel || !body || !actions) return;
 
   const content = document.createElement('div');
-  content.className = 'settings-sheet__content';
+  content.className = 'settings-modal__content';
   while (body.firstChild) content.appendChild(body.firstChild);
 
   const footer = document.createElement('div');
-  footer.className = 'settings-sheet__footer';
+  footer.className = 'settings-modal__footer';
   const footerActions = document.createElement('div');
-  footerActions.className = 'settings-sheet__footer-actions';
+  footerActions.className = 'settings-modal__footer-actions';
   while (actions.firstChild) footerActions.appendChild(actions.firstChild);
   footer.appendChild(footerActions);
 
-  const sheet = createSheet(
+  const modal = createModal(
     {
       id: 'settingsModal',
-      size: 'lg',
+      size: 'md',
       titleKey: 'settings.title',
       content,
       footer,
@@ -235,8 +236,8 @@ export function installSettingsSheet() {
     },
     deps,
   );
-  sheet.panel.classList.add('c-sheet--settings');
-  mountLegacyDialog(sheet, 'settingsModal', previous);
+  modal.panel.classList.add('c-modal--settings');
+  mountLegacyDialog(modal, 'settingsModal', previous);
 
   const controls = installControls();
 
@@ -257,8 +258,8 @@ export function installSettingsSheet() {
 
   sync();
   new MutationObserver(() => {
-    if (sheet.root.classList.contains('open')) sync();
-  }).observe(sheet.root, { attributes: true, attributeFilter: ['class'] });
+    if (modal.root.classList.contains('open')) sync();
+  }).observe(modal.root, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('pdb-lang-change', () => {
     controls?.lang(app.getLang?.() || 'ru');
   });

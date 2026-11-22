@@ -466,6 +466,23 @@
 .c-popover__item:hover { background: var(--fill-1); }
 .c-popover__item[aria-checked="true"] { color: var(--accent); background: var(--accent-soft); }
 .c-popover__item.active { color: var(--accent); background: var(--accent-soft); }
+/* Inline variant: the command palette list uses the popover block inside its
+   dialog instead of floating over the page. */
+.c-popover--inline {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+}
 .c-popover--menu { min-width: 200px; }
 .c-popover .check {
   flex: none;
@@ -601,26 +618,32 @@
 .c-modal-backdrop.is-legacy-stack.open .c-modal { transform: scale(1); opacity: 1; }
 .c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: scale(0.98); opacity: 0; }
 
-/* Settings sheet: the screen block itself. Density lives on the existing
+/* Settings modal: the screen block itself. Density lives on the existing
    `.settings-group` rows; this only removes the clipped first line and gives
-   the body a real scroll owner under the sticky header. */
-.c-sheet--settings .c-sheet__body { padding-top: var(--space-2); padding-bottom: var(--space-2); }
-.c-sheet--settings .settings-group:first-child { padding-top: var(--space-2); }
-.c-sheet--settings .settings-group:last-child { border-bottom: 0; }
-.c-sheet--settings .settings-group + .settings-group { border-top: 1px solid var(--separator); }
-.settings-sheet__footer-actions { display: flex; gap: var(--space-2); margin-left: auto; }
-.settings-sheet__ttl { display: flex; align-items: center; gap: var(--space-2); }
-.settings-sheet__ttl-suffix { color: var(--text-secondary); font-size: var(--font-13); }
-.settings-sheet__selects {
+   the body a real scroll owner under the fixed header/footer. */
+.c-modal--settings .c-modal__body { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+.c-modal--settings .settings-group:first-child { padding-top: var(--space-2); }
+.c-modal--settings .settings-group:last-child { border-bottom: 0; }
+.c-modal--settings .settings-group + .settings-group { border-top: 1px solid var(--separator); }
+.settings-modal__footer-actions { display: flex; gap: var(--space-2); margin-left: auto; }
+.settings-modal__ttl { display: flex; align-items: center; gap: var(--space-2); }
+.settings-modal__ttl-suffix { color: var(--text-secondary); font-size: var(--font-13); }
+.settings-modal__selects {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: end;
   gap: var(--space-2);
 }
-.settings-sheet__select { min-width: 0; }
-.settings-sheet__select .c-select__control { width: 100%; }
-.settings-sheet__selects > .btn { grid-column: 1 / -1; justify-self: start; }
+.settings-modal__select { min-width: 0; }
+.settings-modal__select .c-select__control { width: 100%; }
+.settings-modal__selects > .btn { grid-column: 1 / -1; justify-self: start; }
 .profile-fullname { font-weight: 600; font-size: var(--font-15); color: var(--text-primary); }
+/* Training rows keep the two-column rhythm with kit controls. */
+.training-field { display: flex; width: 100%; margin-bottom: var(--space-2); }
+.training-field .c-field__label,
+.training-field .c-select__label { flex: 0 0 190px; }
+.training-field .c-field__hint,
+.training-field .c-field__error { flex-basis: 100%; }
 /* Form caption for a composite control (segmented, search host, button).
    A <label> without a labelable target is a browser form issue. */
 .form-row-label { flex: 1; font-size: var(--font-13); }
@@ -779,12 +802,16 @@
   flex: none;
   gap: 2px;
   opacity: 0;
+  visibility: hidden;
   transition: opacity var(--dur-fast) var(--ease-standard);
 }
 .c-row:hover .c-row__actions,
 .c-row:focus-within .c-row__actions,
 .c-row.is-selected .c-row__actions,
-.c-row.active .c-row__actions { opacity: 1; }
+.c-row.active .c-row__actions { opacity: 1; visibility: visible; }
+@media (hover: none) {
+  .c-row__actions { opacity: 1; visibility: visible; }
+}
 .c-row__action {
   display: inline-flex;
   align-items: center;
@@ -816,6 +843,7 @@
   .c-row {
     transition: none;
   }
+  .train-progress-fill { transition: none; }
   .c-button--primary:active:not(:disabled) { transform: none; }
   .c-modal { transform: none; }
   .c-sheet { transform: none; }

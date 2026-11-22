@@ -11,17 +11,23 @@
  * before `main.js` binds its own listeners on DOMContentLoaded.
  */
 import { installAuthForms } from './w2b/auth-forms.js';
+import { installCommandPaletteList } from './w2b/command-palette.js';
 import { installExportImport } from './w2b/export-import.js';
 import { installMenus } from './w2b/menus.js';
-import { installSettingsSheet } from './w2b/settings-sheet.js';
+import { installSettingsModal } from './w2b/settings-modal.js';
 import { installToaster } from './w2b/toaster.js';
+import { installTrainingView } from './w2b/training-view.js';
+import { installTrashView } from './w2b/trash-view.js';
 
 function boot() {
   installToaster();
   installMenus();
-  installSettingsSheet();
+  installSettingsModal();
   installAuthForms();
   installExportImport();
+  installTrashView();
+  installCommandPaletteList();
+  installTrainingView();
 }
 
 if (document.readyState === 'loading') {

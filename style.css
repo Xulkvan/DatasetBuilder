@@ -626,6 +626,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   display: inline-flex; align-items: center; justify-content: center;
   color: var(--text-secondary);
   border-radius: 6px;
+  padding: 0; border: 0; font: inherit;
   opacity: 0; visibility: hidden;
   transition:
     opacity var(--dur-fast) var(--ease-standard),
@@ -641,7 +642,8 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 #projects > div:hover .proj-del,
-#projects > div.active-project:hover .proj-del { opacity: 1; visibility: visible; }
+#projects > div.active-project:hover .proj-del,
+#projects > div:focus-within .proj-del { opacity: 1; visibility: visible; }
 #projects > div.active-project .proj-del { opacity: 0.4; visibility: visible; }
 #projects > div.active-project .proj-del:hover {
   opacity: 1; background: rgba(255,69,58,0.14); color: var(--danger);
@@ -669,6 +671,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
     transform var(--dur-fast) var(--ease-out);
   user-select: none; cursor: pointer;
   background: transparent;
+  padding: 0; border: 0; font: inherit;
 }
 #projects .proj-settings svg {
   width: 13px; height: 13px;
@@ -676,7 +679,8 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
 }
 #projects > div:hover .proj-settings,
-#projects > div.active-project:hover .proj-settings { opacity: 1; visibility: visible; }
+#projects > div.active-project:hover .proj-settings,
+#projects > div:focus-within .proj-settings { opacity: 1; visibility: visible; }
 #projects > div.active-project .proj-settings { opacity: 0.4; visibility: visible; }
 #projects > div.active-project .proj-settings:hover {
   opacity: 1; background: var(--accent-soft); color: var(--accent);
@@ -870,6 +874,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   text-align: center; color: var(--text-secondary); border-radius: var(--radius-sm);
   user-select: none; align-self: center;
   align-items: center; justify-content: center;
+  border: 0; background: transparent; font: inherit;
   cursor: pointer; opacity: 0; overflow: hidden; padding: 0; margin: 0;
   transition: width 0.2s var(--ease-standard), opacity 0.2s var(--ease-standard), max-width 0.2s var(--ease-standard);
 }
@@ -890,7 +895,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
 .img-del:hover { background: rgba(255,69,58,0.14); color: var(--danger); }
 .img-row.trash-row { cursor: pointer; }
 .img-days { flex: none; font-size: 0.6875rem; color: var(--text-secondary);
-  padding: 1px 6px; border-radius: 5px; background: var(--bg-hover);
+  padding: 1px 6px; border-radius: 5px; background: var(--surface-2);
   font-variant-numeric: tabular-nums; }
 .trash-actions { display: flex; gap: 4px; flex: none; }
 .trash-act { display: inline-flex; align-items: center; justify-content: center;
@@ -1718,10 +1723,10 @@ input[type="color"]:hover { border-color: var(--text-secondary); }
   padding: 12px; border-radius: 10px;
   max-height: 240px; overflow-y: auto;
   white-space: pre-wrap; word-break: break-all; }
-.train-progress-track { height: 8px; background: var(--bg-hover);
-  border-radius: 4px; overflow: hidden; margin: 8px 0; }
+.train-progress-track { height: 4px; background: var(--surface-3);
+  border-radius: 2px; overflow: hidden; margin: 8px 0; }
 .train-progress-fill { height: 100%; width: 0%;
-  background: var(--accent); border-radius: 4px;
+  background: var(--accent-fill); border-radius: 2px;
   transition: width var(--dur-slow) var(--ease-emphasized); }
 .train-status-badge { display: inline-flex; align-items: center; gap: 6px;
   padding: 3px 10px; border-radius: 999px;
@@ -2571,6 +2576,8 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .metrics-image-block { margin-bottom: 20px; }
 .metrics-image {
   width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
   border-radius: 12px;
   border: 1px solid var(--hairline);
   background: var(--bg-canvas);

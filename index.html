@@ -2359,6 +2359,7 @@
     <h2 id="cpTitle" style="margin-top:0;" data-i18n="password.title">Сменить пароль</h2>
     <div class="modal-body">
       <form class="c-form" id="changePasswordForm" novalidate>
+        <input type="text" id="cpUsername" name="username" autocomplete="username" hidden readonly>
         <div class="c-field">
           <label class="c-field__label" for="cpOldPw" data-i18n="password.current">Текущий пароль</label>
           <input type="password" id="cpOldPw" name="current-password" class="c-field__input"

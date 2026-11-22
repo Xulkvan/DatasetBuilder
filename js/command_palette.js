@@ -405,6 +405,22 @@ export function _runCommand(idx) {
 
 export function _installCommandPaletteListeners() {
   const input = document.getElementById('commandInput');
+  const list = document.getElementById('commandList');
+  // The shared roving tab stop (W2b) moves DOM focus with the arrow keys while
+  // the palette owns `_paletteActiveIdx`. Without this sync the highlight stays
+  // on the old row and Enter runs a command the user is not looking at.
+  if (list && !list.__paletteFocusBound) {
+    list.__paletteFocusBound = true;
+    list.addEventListener('focusin', (e) => {
+      const item = e.target instanceof Element ? e.target.closest('.command-item') : null;
+      if (!item) return;
+      const idx = parseInt(item.dataset.idx, 10);
+      if (!Number.isNaN(idx) && idx !== _paletteActiveIdx) {
+        _paletteActiveIdx = idx;
+        _highlightPaletteItem();
+      }
+    });
+  }
   if (!input || input.__paletteBound) return;
   input.__paletteBound = true;
   input.addEventListener('input', () => {

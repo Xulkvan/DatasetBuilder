@@ -30,6 +30,8 @@ REQUIRED_TOKENS = {
     "--radius-xs", "--radius-md", "--radius-lg", "--radius-xl",
     "--elev-1", "--elev-2", "--elev-3",
     "--font-11", "--font-13", "--font-17", "--font-28",
+    # V16 M2 — danger fill (white text on --danger was 3.54:1)
+    "--danger-fill",
 }
 
 # Legacy names stay as aliases during the migration (AGENTS.md §4.3).
@@ -117,6 +119,42 @@ def test_w1_attribute_bar_card_uses_sheet_radius():
     body = _block(_css(), ".attr-bar {")
     assert "border-radius: var(--radius-lg)" in body, (
         ".attr-bar must use --radius-lg (14px) after the W1 radius pass"
+    )
+
+
+def test_danger_fill_keeps_white_text_readable():
+    """M2: the confirm dialog's danger button was white on ``--danger``.
+
+    ``--danger`` is the *ink* colour (delete icons, error text). Behind white
+    text it measured 3.54:1 in light and 3.30:1 in dark, so the fill has its own
+    token that must stay at or above 4.5:1 in both themes.
+    """
+
+    def luminance(hexcolor: str) -> float:
+        channels = [int(hexcolor[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+
+        def linear(c: float) -> float:
+            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+        r, g, b = (linear(c) for c in channels)
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+    def contrast(a: str, b: str) -> float:
+        la, lb = luminance(a), luminance(b)
+        hi, lo = max(la, lb), min(la, lb)
+        return (hi + 0.05) / (lo + 0.05)
+
+    css = _css()
+    for selector in (":root", 'html[data-theme="dark"]'):
+        block = _block(css, selector)
+        match = re.search(r"--danger-fill:\s*(#[0-9a-fA-F]{6})", block)
+        assert match, f"{selector} must define --danger-fill"
+        ratio = contrast(match.group(1), "#ffffff")
+        assert ratio >= 4.5, (
+            f"{selector} --danger-fill {match.group(1)} gives {ratio:.2f}:1 with white"
+        )
+    assert "var(--danger-fill)" in _block(css, ".btn-danger {"), (
+        ".btn-danger must paint --danger-fill, not the ink token"
     )
 
 

@@ -172,6 +172,51 @@ def test_w2a_modules_stay_one_purpose():
     )
 
 
+def test_command_palette_list_stays_bounded_inside_the_dialog():
+    """W2b gave the palette list `.c-popover--inline`, which resets the popover
+    `max-height`/`overflow`. The command list is longer than the viewport, so the
+    screen block must restore the scroll container or the palette clips."""
+    block = re.search(
+        r"\.command-palette \.command-list\s*\{(.*?)\}", _read(ROOT / "style.css"), re.S
+    )
+    assert block, ".command-palette .command-list is missing from style.css"
+    body = block.group(1)
+    assert "max-height" in body and "60vh" in body, (
+        "the command list must keep a viewport-relative max-height"
+    )
+    assert re.search(r"overflow-y:\s*auto", body), (
+        "the command list must scroll its own content"
+    )
+
+
+def test_password_forms_declare_a_username_field():
+    """Chrome's password-manager audit (baseline defect #5).
+
+    A form with a password input must also carry a username field, optionally
+    hidden, or the browser cannot pair the credential with a login and reports
+    an issue on every page load. ``changePasswordForm`` shipped without one
+    after W2b; this test keeps the group at zero.
+    """
+    html = _read(INDEX)
+    forms = re.findall(
+        r'<form[^>]*\bid="([^"]+)"[^>]*>(.*?)</form>', html, flags=re.S
+    )
+    assert forms, "no forms found in index.html"
+    offenders = []
+    for form_id, body in forms:
+        has_username = 'name="username"' in body or 'autocomplete="username"' in body
+        if 'type="password"' in body and not has_username:
+            offenders.append(form_id)
+    assert not offenders, (
+        "password forms need a username field for autofill: " + ", ".join(offenders)
+    )
+    # The login fields are generated at runtime, so the static scan cannot see them.
+    auth = _read(ROOT / "js" / "features" / "w2b" / "auth-forms.js")
+    assert "autocomplete: 'username'" in auth, (
+        "the generated login form must declare a username field for autofill"
+    )
+
+
 def test_dynamic_i18n_keys_exist_with_their_plural_forms():
     """Plural keys are composed at runtime, so the contract test cannot see them."""
     i18n = _read(ROOT / "i18n.js")

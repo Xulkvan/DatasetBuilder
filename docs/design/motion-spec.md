@@ -12,12 +12,12 @@ them is scenery (fade/opacity only) or they are choreographed as one gesture.
 
 | Token | Value | Use |
 |---|---|---|
-| `--dur-instant` | 80ms | press, checkbox tick |
-| `--dur-fast` | 120ms | hover tint, focus ring |
-| `--dur-normal` | 180ms | popover, tooltip, small enter |
-| `--dur-lift` | 240ms | sheet, modal, drag settle |
-| `--dur-slow` | 320ms | view change, large surface |
-| `--dur-story` | 480ms | rare, first-run only |
+| `--dur-instant` | 80ms | primary press, checkbox tick |
+| `--dur-fast` | 120ms | hover tint, icon press, tooltip open, focus colours |
+| `--dur-normal` | 180ms | popover, menu, modal, small enter |
+| `--dur-lift` | 240ms | sheet, save indicator, drag settle (W6) |
+| `--dur-slow` | 320ms | theme cross-fade, progress fill, large surface |
+| `--dur-story` | 480ms | rare, first-run only (reserved) |
 
 | Token | Curve | Use |
 |---|---|---|
@@ -41,7 +41,7 @@ for interaction feedback. Use `transform`, `opacity`, `filter`.
 |---|---|---|
 | Hover (dense control) | background tint only | 120ms standard (`--dur-fast`) |
 | Press | `scale(.98)` | 80ms out (`--dur-instant`), release 120ms (`--dur-fast`) |
-| Focus | ring opacity/offset | 120ms standard (`--dur-fast`) |
+| Focus | 2px ring, 2px offset | instant; `outline-offset` is not reliably interpolable |
 | Tooltip open | fade + 2px rise | 120ms out (`--dur-fast`), 0ms close |
 | Popover / menu | fade + `scale(.98→1)` from origin | 180ms out (`--dur-normal`) |
 | Modal | scrim fade + `scale(.98→1)` | 180ms emphasized (`--dur-normal`) |
@@ -49,12 +49,17 @@ for interaction feedback. Use `transform`, `opacity`, `filter`.
 | Toast | `translateY(8px→0)` + fade | 200ms out; exit 150ms in |
 | List reflow | FLIP, `translate` only | 220ms standard |
 | View change (list ↔ trash) | crossfade 120ms + content 180ms | 240ms total |
-| Segmented thumb | matched-geometry slide | 180ms spring-lite |
-| Switch | thumb slide + track tint | 220ms spring |
+| Segmented thumb | matched-geometry slide (W2 `segmented.js`; the legacy control swaps in place) | 180ms spring-lite |
+| Switch | thumb slide + track tint (W2 `switch.js`; the legacy control only tints the track) | 220ms spring |
 | Progress | width is data, not motion; value tween ≤ 200ms | 200ms linear |
 | Row delete (non-drag) | collapse via FLIP, 1 idea | 220ms standard |
 
 Loading skeletons pulse opacity only (no shimmer gradients in dark mode).
+
+Rows that still carry literal millisecond values (Toast, List reflow, Row
+delete) describe components that do not exist yet. When they are built, map
+them to tokens: Toast `--dur-normal` in / `--dur-fast` out, reflow and row
+delete `--dur-lift`. No new hand-written duration enters a component.
 
 ---
 

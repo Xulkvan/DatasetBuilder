@@ -6,6 +6,10 @@ at the density of a professional tool (Xcode, Final Cut, Logic).
 This document is the contract for every visual decision in 16.x. If a value is
 not here or in `style.css` tokens, it does not exist yet — propose it first.
 
+Where a value describes a target the current build has not reached, the
+component says so explicitly (for example the 32px row). Everything else in
+this document was measured against the build on 2026-11-22 (M1).
+
 ---
 
 ## 1. Principles
@@ -144,7 +148,7 @@ Glass only on chrome that floats over content. Never on a content card.
 
 ```
 ┌──────────────────────────────────────────────────────┐
-│ sidebar 320 │ toolbar 44                             │
+│ sidebar 340 │ toolbar 44 (one row; 62/104 wrapped)   │
 │             ├────────────────────────────────────────┤
 │             │ canvas / content, padding 16–24        │
 │             │                                        │
@@ -153,7 +157,10 @@ Glass only on chrome that floats over content. Never on a content card.
 └──────────────────────────────────────────────────────┘
 ```
 
-- Sidebar: 320px (300 at ≤1440, 260 at ≤1200, overlay at ≤900).
+- Sidebar: 340px (300 at ≤1100, 260 at ≤880, single column at ≤720).
+- The toolbar wraps: 62px at 1920 (one row), 104px at 1280 (two rows). The
+  `--toolbar` token (44px) is the single-row control height, not the measured
+  bar; both rows use the 36px control tier.
 - Content max width is not capped — the canvas uses available space.
 - Sticky section headers inside long lists; 1px separator, no shadow.
 - Modals: max 720px wide; sheets slide from the right for detail/edit,
@@ -182,7 +189,10 @@ disabled, loading, error. No component ships without dark values.
 - **Modal** — centre, scale 0.98→1 + fade 180ms, focus trap, Esc closes.
 - **Toast** — bottom-left above status bar, elev-2, 4s + undo action.
 - **EmptyState** — icon 40px at 60% opacity, one sentence, one action.
-- **Row** — 32px (compact 28), 6px radius, hover fill-1, selected accent tint.
+- **Row** — 32px target (compact 28), 6px radius, hover fill-1, selected accent
+  tint. The legacy `.img-row` is still 36px; W2 changes it together with
+  `ROW_H` in `js/main.js` — a CSS-only height change breaks virtual-scroll
+  hit-testing.
 - **Progress** — 4px track, accent fill, no stripes, no shine.
 
 ---

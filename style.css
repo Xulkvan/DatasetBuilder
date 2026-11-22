@@ -216,7 +216,7 @@ a:focus-visible,
 [role="menuitem"]:focus-visible,
 [role="listitem"]:focus-visible,
 [tabindex]:not([tabindex="-1"]):focus-visible {
-  outline: 3px solid rgba(10,132,255,0.5);
+  outline: 2px solid rgba(10,132,255,0.5);
   outline-offset: 2px;
 }
 [data-theme="dark"] button:focus-visible,
@@ -1388,7 +1388,7 @@ fieldset.radio-group > legend {
   transition: border-color var(--dur-fast) var(--ease-standard),
               border-width var(--dur-fast) var(--ease-emphasized); }
 .radio-option input[type="radio"]:focus-visible {
-  outline: 3px solid rgba(10,132,255,0.5); outline-offset: 2px; }
+  outline: 2px solid rgba(10,132,255,0.5); outline-offset: 2px; }
 .radio-option input:checked { border-color: var(--accent); border-width: 5px; }
 .radio-title { font-size: 0.875rem; font-weight: 600; margin-bottom: 2px; color: var(--text-primary); }
 .radio-option input:checked ~ div .radio-title { color: var(--accent); }

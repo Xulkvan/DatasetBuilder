@@ -242,8 +242,8 @@ Known debt, measured by `scripts/check_ui_rules.py`:
 | Debt | Current | Target |
 |---|---|---|
 | Emoji in UI sources | 510 | 0 |
-| Inline styles in `index.html` | 328 | 0 |
-| `!important` in CSS | 110 | 0 |
+| Inline styles in `index.html` | 327 | 0 |
+| `!important` in CSS | 78 | 0 |
 | Patch/STAGE anchors | 267 | 0 in new code |
 | Raw hex outside tokens | 81 | 0 |
 | Cyrillic HTML lines without i18n | 310 | 0 |

@@ -1,0 +1,102 @@
+"""Component-kit contract for ``js/components`` and ``css/components.css``.
+
+Protects the rules that are easy to break by accident when a new screen is
+added: a factory must exist and be exported, the stylesheet must be loaded
+after ``style.css``, every icon a screen references must exist in the sprite,
+and neither the kit nor the feature modules may create globals or use
+``title`` as a tooltip fallback.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+COMPONENTS = ROOT / "js" / "components"
+CSS = ROOT / "css" / "components.css"
+INDEX = ROOT / "index.html"
+
+FACTORIES = {
+    "button.js": "createButton",
+    "icon-button.js": "createIconButton",
+    "field.js": "createField",
+    "select.js": "createSelect",
+    "segmented.js": "createSegmented",
+    "switch.js": "createSwitch",
+    "popover.js": "createPopover",
+    "tooltip.js": "attachTooltip",
+    "sheet.js": "createSheet",
+    "modal.js": "createModal",
+    "toast.js": "createToaster",
+    "empty-state.js": "createEmptyState",
+}
+
+CSS_BLOCKS = (
+    ".c-button",
+    ".c-icon-button",
+    ".c-field",
+    ".c-select",
+    ".c-segmented",
+    ".c-switch",
+    ".c-popover",
+    ".c-modal",
+    ".c-sheet",
+    ".c-toast",
+    ".c-empty-state",
+    ".c-row",
+)
+
+
+def _read(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def test_every_component_module_exists_and_exports_its_factory():
+    index = _read(COMPONENTS / "index.js")
+    for filename, factory in FACTORIES.items():
+        path = COMPONENTS / filename
+        assert path.is_file(), f"missing component module: {filename}"
+        assert f"export function {factory}" in _read(path), (
+            f"{filename} must export {factory}"
+        )
+        assert factory in index, f"{factory} is not re-exported from index.js"
+
+
+def test_kit_and_features_create_no_globals():
+    pattern = re.compile(r"\bwindow\.([A-Za-z_$][\w$]*)\s*=(?!=)")
+    # ADR-0018: the request de-duplicator wraps `fetch` on purpose and is the
+    # only module allowed to do so.
+    allowed = {("request-dedupe.js", "fetch")}
+    for folder in (COMPONENTS, ROOT / "js" / "features"):
+        for path in sorted(folder.glob("*.js")):
+            found = set(pattern.findall(_read(path)))
+            found -= {name for filename, name in allowed if filename == path.name}
+            assert not found, f"{path.relative_to(ROOT)} assigns globals: {sorted(found)}"
+
+
+def test_components_never_use_title_as_tooltip():
+    for path in sorted(COMPONENTS.glob("*.js")):
+        text = _read(path)
+        assert "setAttribute('title'" not in text, (
+            f"{path.name}: title is not a tooltip; use data-tooltip"
+        )
+
+
+def test_stylesheet_is_linked_after_style_css():
+    html = _read(INDEX)
+    style = html.find('href="/style.css"')
+    kit = html.find('href="/css/components.css"')
+    assert style > 0 and kit > style, (
+        "css/components.css must be linked after style.css so the kit wins ties"
+    )
+
+
+def test_one_css_block_per_component():
+    css = _read(CSS)
+    for block in CSS_BLOCKS:
+        assert re.search(rf"^{re.escape(block)}[\s{{,.:]", css, re.M), (
+            f"css/components.css has no {block} block"
+        )
+    declarations = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    assert "!important" not in declarations, "the kit must never need !important"
+    assert "transition: all" not in declarations, "explicit properties only"

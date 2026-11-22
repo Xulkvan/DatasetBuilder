@@ -985,6 +985,16 @@ class CachedStaticFiles(StarletteStaticFiles):
 
 app.mount("/js", NoCacheStaticFiles(directory=_js_dir), name="js")
 
+# V16.0.0: component kit (css/components.css) — same no-cache policy as JS.
+_css_dir = os.path.join(BASE_DIR, "css")
+if os.path.isdir(_css_dir):
+    app.mount("/css", NoCacheStaticFiles(directory=_css_dir), name="css")
+else:
+    log.warning(
+        "component kit missing: %s not found — /css/components.css will 404",
+        _css_dir,
+    )
+
 # V16.0.0: self-hosted type (Inter Variable, OFL — see fonts/Inter-LICENSE.txt).
 # Assets ship with the build; no runtime CDN. Fonts are cached for a day:
 # the file name is stable, so a face update needs a rename or a query version.

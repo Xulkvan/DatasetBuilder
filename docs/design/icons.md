@@ -91,3 +91,21 @@ a single category icon per group (Feature / Fix / Security / Performance).
 - [ ] meaning checked in RU and EN tooltips
 - [ ] dark-mode contrast ≥ 3:1
 - [ ] animated parts grouped and named
+
+## Added in V16.0 / W2a
+
+The sprite in `index.html` now carries the Lucide set fetched through the
+Iconify MCP (ISC, no CDN, committed inline). Symbols introduced for the
+sidebar, toolbar and attribute bar:
+
+`i-play i-zap i-bone i-crosshair i-lock i-flag i-eraser i-tag i-signal
+i-tracks i-video i-route i-bell i-maximize i-x-circle i-chevron-down i-sliders
+i-link i-target i-clipboard-list i-check-circle i-sparkles i-eye-off i-eye
+i-arrow-right i-copy i-list-checks i-fast-forward i-hash i-apply-all i-refresh
+i-help i-keyboard i-book i-inbox i-image i-info i-warning i-check i-folder-open
+i-chart i-shield i-users i-globe i-save i-history i-undo i-camera i-gauge
+i-layers i-sort i-settings i-command i-user i-log-in`
+
+`i-trash` stays the shared bin (the animated lid is W6: split it into
+`#i-trash-body` / `#i-trash-lid` at that point).
+

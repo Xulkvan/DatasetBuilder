@@ -161,6 +161,13 @@ Glass only on chrome that floats over content. Never on a content card.
 - The toolbar wraps: 62px at 1920 (one row), 104px at 1280 (two rows). The
   `--toolbar` token (44px) is the single-row control height, not the measured
   bar; both rows use the 36px control tier.
+- **Vertical stack (16.0 W2a).** `.main` is a flex column with
+  `overflow: hidden`: toolbar and attribute bar are `flex: none` and always in
+  the viewport; `#canvasHost` is the only scroller (`flex: 1`, `overflow: auto`)
+  and holds the canvas plus the hint. `scrollbar-gutter: stable` on `.main` and
+  `#canvasHost` keeps chrome width constant. At 900px height the canvas scrolls
+  inside its area instead of pushing the attribute bar below the fold; at
+  1024/1080 the 640px canvas fits whole.
 - Content max width is not capped — the canvas uses available space.
 - Sticky section headers inside long lists; 1px separator, no shadow.
 - Modals: max 720px wide; sheets slide from the right for detail/edit,
@@ -174,25 +181,49 @@ Glass only on chrome that floats over content. Never on a content card.
 Each component has: default, hover, active/pressed, focus-visible, selected,
 disabled, loading, error. No component ships without dark values.
 
-- **Button** — primary (accent fill), secondary (fill-1), ghost (transparent),
-  danger. Height 28/32/36. Press = 98% scale for 80ms (`--dur-instant`), no hover
-  lift.
+**The kit (16.0 W2a)** lives in `js/components/*` (factories, strict types) and
+`css/components.css` (one `.c-*` block per component, tokens only). Factories
+take an explicit `deps` object (`t`, `document`, `focusTrap`) and never create
+globals. The class contract is usable from static markup as well; the migrated
+screens use the classes, W2b screens will call the factories.
+
+| Component | Class root | Sizes | Notes |
+|---|---|---|---|
+| Button | `.c-button` + `--primary/--secondary/--ghost/--danger` | `--sm 28`, `--md 32`, `--lg 36` | kbd hint in `.c-button__kbd`; primary is the only press-scale |
+| IconButton | `.c-button.c-icon-button` | 28/32/36 square | `aria-label` mandatory, tooltip recommended, count badge `.c-icon-button__badge` |
+| Field | `.c-field` | 32 control | real `<label for>`, hint/error via `aria-describedby`, error is `role="alert"` |
+| Select | `.c-select` | 32 control | native `<select>`; the platform owns the menu |
+| Segmented | `.c-segmented` | 28 (22 in `--sm`) | radiogroup, one tab stop, arrows, matched-geometry thumb |
+| Switch | `.c-switch` | 32×18 | checkbox with `role="switch"` |
+| Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap |
+| Tooltip | declaration only | 12px | renders through `#global-tooltip` in `js/ui.js`; `title` is banned |
+| Sheet | `.c-sheet` | 400 (`--lg` 560) | right slide, focus trap injected from `js/ui.js` |
+| Modal | `.c-modal` | 400/520/720 | centre, scale .98→1, focus trap injected |
+| Toast | `.c-toast` + `.c-toaster` | — | one `role="status"` host, undo action |
+| EmptyState | `.c-empty-state` | — | icon 40 (20 compact), one sentence, one action |
+| Row | `.c-row` | 36 measured | `__title`, `__meta`, `__actions`; marker `::before` |
+- **Button** — primary (accent fill), secondary (accent outline), ghost (neutral
+  outline), danger. Height 28/32/36. Press = 98% scale for 80ms
+  (`--dur-instant`), no hover lift.
 - **IconButton** — 28/32 square, radius 6, hover fill-1, tooltip required.
 - **Segmented** — track surface-3, selected thumb surface-1 + elev-1,
   matched-geometry slide 180ms.
 - **Field** — 32px, surface-1, 1px separator, focus ring accent; error text 12px.
 - **Select / Menu** — popover, radius 10, elev-2, 28px rows, checkmark on right.
 - **Checkbox / Radio / Switch** — 16/18/32px; switch thumb spring 220ms.
+  Pointer targets are ≥24×24 (WCAG 2.2); the row checkbox draws a 16px box with
+  a 24px hit area.
 - **Tooltip** — 12px, surface-1 inverse in dark, 400ms open delay, 0ms close,
   never for essential information.
 - **Sheet** — right side 400px, slides with `--ease-emphasized`, scrim 24%.
 - **Modal** — centre, scale 0.98→1 + fade 180ms, focus trap, Esc closes.
 - **Toast** — bottom-left above status bar, elev-2, 4s + undo action.
 - **EmptyState** — icon 40px at 60% opacity, one sentence, one action.
-- **Row** — 32px target (compact 28), 6px radius, hover fill-1, selected accent
-  tint. The legacy `.img-row` is still 36px; W2 changes it together with
-  `ROW_H` in `js/main.js` — a CSS-only height change breaks virtual-scroll
-  hit-testing.
+- **Row** — 36px measured (32 is the target): the virtual scroller computes
+  `top` from `ROW_H` in `js/main.js`, so height moves only together with
+  `ROW_H`. Hover fill-1, selected accent tint (8–16%) + 2px accent marker.
+  Row actions take no space at rest and become 24px targets on hover or while
+  the row or one of its actions has focus; the selected row keeps its filename.
 - **Progress** — 4px track, accent fill, no stripes, no shine.
 
 ---
@@ -204,11 +235,16 @@ disabled, loading, error. No component ships without dark values.
 | Hover | fill-1 tint, 120ms; no movement on dense controls |
 | Pressed | 98% scale 80ms (`--dur-instant`, primary only), or fill-2 tint |
 | Focus | 2px accent ring, 2px offset; never `outline: none` |
-| Selected | accent 10–14% tint + 2px accent inset marker |
+| Selected | accent tint (`--accent-soft`, 8% light / 16% dark) + 2px accent marker |
 | Disabled | 40% opacity, no hover/active response |
 | Loading | inline 14px spinner, preserve layout width |
 | Error | danger border + 12px message, never colour alone |
 | Dragging | source 40% opacity, ghost elev-2 + 2° tilt max |
+
+**State classes:** `.is-active` is canonical; `.active` is kept as an alias for
+the legacy screens while they migrate. `.is-busy` swaps the label for a 14px
+spinner and keeps the width. `.is-invalid` marks a field error (border + text,
+never colour alone). `.is-selected` is the row/segment selection state.
 
 **Tiers** (one vocabulary, no global `button:hover` transform):
 
@@ -229,11 +265,22 @@ disabled, loading, error. No component ships without dark values.
 1. Base text 17px → 13px; type scale becomes a real scale.
 2. Global `button:hover` lift removed. Interaction feedback becomes per-tier.
 3. Surfaces get three levels; shadows get calmer and fewer.
-4. Rows tighten to 32px; icon buttons to 28/32.
+4. Rows tighten to 32px; icon buttons to 28/32. **Density freeze:** the shipped
+   row is 36px while `ROW_H` in `js/main.js` drives virtual-scroll hit-testing;
+   the 32px target moves only together with `ROW_H` in W4, one PR with a
+   500-row scroll trace and a baseline refresh. Until then 36 is the contract.
 5. Emoji → sprite icons (see `icons.md`).
 6. Glass stays, but only in chrome.
 7. Motion gets tokens and a budget (see `motion-spec.md`).
 8. Light/dark checked together; no dark-only tokens.
+9. The attribute bar is pinned inside the viewport; the canvas scrolls in its
+   own area (ADR-0019).
+10. The `c-*` kit is the only source for new controls; screens migrate by
+    swapping classes, never by copying CSS.
+11. Selection feedback keeps accent ink on a **solid surface** (`--surface-1` +
+    `--separator`), not on the accent wash: 12px accent-on-`accent-soft` was
+    3.86:1 (tag bulk chip) and 4.18:1 (bulk bar). This is the contrast fix for
+    baseline defect #1, not a new aesthetic — the accent stays the ink.
 
 Migration is incremental: tokens → primitives → screens. No big-bang rewrite of
 `style.css`, no framework, no build step.

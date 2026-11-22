@@ -21,6 +21,8 @@
 | [0015](0015-motion-system.md) | Motion system and tokens | Accepted (V16.0) |
 | [0016](0016-i18n-contract.md) | i18n contract and strict enforcement | Accepted (V16.0) |
 | [0017](0017-icon-system.md) | Icon system and emoji removal | Accepted (V16.0) |
+| [0018](0018-request-dedupe.md) | Дедупликация холодных GET-запросов на границе fetch | Accepted (V16.0, W2a) |
+| [0019](0019-fixed-chrome-scrolling-canvas.md) | Неподвижный chrome, прокручиваемый канвас | Accepted (V16.0, W2a) |
 
 ## Шаблон нового ADR
 

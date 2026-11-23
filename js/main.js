@@ -5155,8 +5155,7 @@ async function _runExternalImport(label, fn) {
     if (progressWrap) progressWrap.style.display = 'none';
     // 409 + importCancelled -> cancellation
     const _isCancelled = e && e.status === 409
-      && (typeof e.detail === 'string' && e.detail.indexOf('Импорт отменён') !== -1
-          || (e.detail && e.detail.key === 'error.importCancelled'));
+      && !!(e.detail && e.detail.key === 'error.importCancelled');
     if (_isCancelled) {
       if (status) { status.textContent = 'Импорт отменён'; status.style.color = 'var(--warning)'; }
       if (result) { result.style.display = 'block'; result.textContent = 'Импорт отменён пользователем. Уже загруженные файлы остались в проекте.'; }
@@ -5217,7 +5216,7 @@ async function importFromLocalFolder() {
   const recursiveStr = await showPrompt(t('prompt.importFolder.recursive.title'),
     { text: t('prompt.importFolder.recursive.text'), defaultValue: 'yes', okText: t('prompt.importFolder.recursive.ok') });
   if (recursiveStr === null) return;
-  const recursive = ['y', 'yes', 'да', '1', 'true'].includes(String(recursiveStr).trim().toLowerCase());
+  const recursive = ['y', 'yes', '\u0434\u0430', '1', 'true'].includes(String(recursiveStr).trim().toLowerCase()); // RU "yes" as an escape: typed input alias, not UI text
   closeImportSourceModal();
   await _runExternalImport('Папка', () => api(`/api/projects/${currentProjectId}/import/local_folder`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },

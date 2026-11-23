@@ -11,6 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CSS = ROOT / "style.css"
+KIT = ROOT / "css" / "components.css"
 
 # Set at runtime (JS/inline style), never declared in the stylesheet.
 RUNTIME_VARS = {"--box-color", "--thumb-size-project"}
@@ -63,6 +64,22 @@ def _block(css: str, selector: str) -> str:
             if depth == 0:
                 return css[open_brace:idx]
     raise AssertionError(f"unterminated block for {selector!r}")
+
+
+def _luminance(hexcolor: str) -> float:
+    channels = [int(hexcolor[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+
+    def linear(c: float) -> float:
+        return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+    r, g, b = (linear(c) for c in channels)
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+def _contrast(a: str, b: str) -> float:
+    la, lb = _luminance(a), _luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
 
 
 def test_every_used_var_is_defined():
@@ -129,32 +146,64 @@ def test_danger_fill_keeps_white_text_readable():
     text it measured 3.54:1 in light and 3.30:1 in dark, so the fill has its own
     token that must stay at or above 4.5:1 in both themes.
     """
-
-    def luminance(hexcolor: str) -> float:
-        channels = [int(hexcolor[i : i + 2], 16) / 255 for i in (1, 3, 5)]
-
-        def linear(c: float) -> float:
-            return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
-
-        r, g, b = (linear(c) for c in channels)
-        return 0.2126 * r + 0.7152 * g + 0.0722 * b
-
-    def contrast(a: str, b: str) -> float:
-        la, lb = luminance(a), luminance(b)
-        hi, lo = max(la, lb), min(la, lb)
-        return (hi + 0.05) / (lo + 0.05)
-
     css = _css()
     for selector in (":root", 'html[data-theme="dark"]'):
         block = _block(css, selector)
         match = re.search(r"--danger-fill:\s*(#[0-9a-fA-F]{6})", block)
         assert match, f"{selector} must define --danger-fill"
-        ratio = contrast(match.group(1), "#ffffff")
+        ratio = _contrast(match.group(1), "#ffffff")
         assert ratio >= 4.5, (
             f"{selector} --danger-fill {match.group(1)} gives {ratio:.2f}:1 with white"
         )
     assert "var(--danger-fill)" in _block(css, ".btn-danger {"), (
         ".btn-danger must paint --danger-fill, not the ink token"
+    )
+
+
+def test_primary_action_paints_the_primary_fill_not_a_gradient():
+    """M5: ``#pipelineBtn`` painted accent→success behind white 13px text.
+
+    White on ``--success`` measures 2.02:1 in dark and the accent end 3.65:1,
+    so the label failed AA on part of its own background and the gradient broke
+    DESIGN §3 (status colours are semantic only). The primary tier is the
+    single fill every primary action uses, and this test pins its contrast.
+    """
+    css = _css()
+    overrides = re.findall(r"#pipelineBtn[^{]*\{[^}]*\}", css)
+    assert not [b for b in overrides if "background" in b], (
+        "#pipelineBtn must not declare its own background; use .c-button--primary"
+    )
+    kit = KIT.read_text(encoding="utf-8")
+    assert "background: var(--accent-fill)" in _block(kit, ".c-button--primary {")
+    for selector in (":root", 'html[data-theme="dark"]'):
+        match = re.search(r"--accent-fill:\s*(#[0-9a-fA-F]{6})", _block(css, selector))
+        assert match, f"{selector} must define --accent-fill"
+        ratio = _contrast(match.group(1), "#ffffff")
+        assert ratio >= 4.5, (
+            f"{selector} --accent-fill {match.group(1)} gives {ratio:.2f}:1 with white"
+        )
+
+
+def test_kit_text_respects_the_11px_floor():
+    """DESIGN §2: no UI text below 11px, badges use 11 rather than 9-10.
+
+    M5 measured a 10px badge and 10px kbd hints in the browser. The kit is new
+    code, so the floor is enforced here instead of being documentation only;
+    W2a's legacy-sheet badge follows the same token.
+    """
+    kit = KIT.read_text(encoding="utf-8")
+    declarations = re.findall(r"font-size:\s*([^;]+);", kit)
+    assert declarations, "components.css must declare font sizes"
+    literals = [
+        float(match.group(1))
+        for value in declarations
+        if (match := re.fullmatch(r"\s*(\d+(?:\.\d+)?)px\s*", value))
+    ]
+    below = sorted({value for value in literals if value < 11})
+    assert not below, f"kit text below the 11px floor: {below}"
+    badge = _block(_css(), ".c-icon-button .badge {")
+    assert "font-size: var(--font-11)" in badge, (
+        "the sidebar badge must use the 11px token, not a 9-10px literal"
     )
 
 

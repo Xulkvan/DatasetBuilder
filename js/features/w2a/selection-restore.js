@@ -8,8 +8,18 @@
  * observer timing) and restored when `updateSectionUI()` reports
  * `aria-pressed="false"` again, which happens after `viewMode` is back to
  * `main`.
+ *
+ * Restore waits for the row. Leaving the trash flips `aria-pressed` *before*
+ * `loadProjects()` re-fetches the main list, so selecting on the next frame
+ * would run `selectImage()` while `allImages` still holds the trash entries:
+ * its `meta` lookup fails, the W5 viewport falls back to the full 640×640
+ * frame, and the crop is never re-applied because the list loads afterwards.
+ * The row only exists once the new list is rendered, so it is the signal that
+ * the metadata is available.
  */
 import { pdb } from './legacy.js';
+
+const RESTORE_TIMEOUT_FRAMES = 180; // ~3s at 60Hz; the list load failed
 
 export function installSelectionRestore() {
   const btn = document.getElementById('trashToggleBtn');
@@ -45,10 +55,22 @@ export function installSelectionRestore() {
     if (id == null) return;
     const current = pdb.State?.currentImageId;
     if (current != null && String(current) === String(id)) return;
-    // One frame: the click handler flips `viewMode` and re-renders the list.
-    requestAnimationFrame(() => {
+    const row = `.img-row[data-image-id="${String(id).replace(/["\\]/g, '\\$&')}"]:not(.row-leaving)`;
+    let frames = 0;
+    const select = () => {
       if (typeof pdb.selectImage === 'function') void pdb.selectImage(id);
-    });
+    };
+    const attempt = () => {
+      if (!btn.isConnected) return;
+      // The primary path: the main list is rendered, so `allImages` has the
+      // metadata `selectImage()` needs for the crop.
+      if (document.querySelector(row)) { select(); return; }
+      // Fallback: a filter can hide the restored row. The list still has to be
+      // fetched before selecting, so give the load its time and then act.
+      if (++frames > RESTORE_TIMEOUT_FRAMES) { select(); return; }
+      requestAnimationFrame(attempt);
+    };
+    requestAnimationFrame(attempt);
   };
   restore();
   new MutationObserver(restore).observe(btn, {

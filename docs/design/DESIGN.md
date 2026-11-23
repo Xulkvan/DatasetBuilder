@@ -61,7 +61,9 @@ Rules:
 - Base UI text is **13px**, not 17px. 17px is for document-like surfaces only.
 - Document surfaces (guide, version history) read at `--font-15`; modal
   titles stay `--font-17`. Everything else in the app is 11–15px.
-- No UI text below **11px**; badges use 11 rather than 9–10.
+- No UI text below **11px**; badges use 11 rather than 9–10. M5 measured 10px
+  badges and kbd hints and moved both to `--font-11`;
+  `tests/test_design_tokens.py` enforces the kit's floor.
 - Numbers in stats, counts, timers and metrics use
   `font-variant-numeric: tabular-nums`.
 - Letter-spacing: `-0.01em` at 20px+, `0` at 13px, `0.01em` for all-caps labels.
@@ -118,7 +120,8 @@ Rules:
 
 - Text contrast ≥ 4.5:1; UI boundaries and icons ≥ 3:1.
 - Selection = accent tint at 10–14%, not a saturated fill.
-- Status colours are semantic only (success/warning/danger), never decorative.
+- Status colours are semantic only (success/warning/danger), never decorative,
+  and never a primary fill: the full-pipeline action is `--accent-fill` (M5).
 - No raw hex in components. If a component needs a one-off, add a token.
 - Dark mode is not an inversion: re-check elevation, shadows and glass.
 
@@ -170,13 +173,15 @@ Glass only on chrome that floats over content. Never on a content card.
 
 - Sidebar: 340px (300 at ≤1100, 260 at ≤880, single column at ≤720).
 - The toolbar is `inline-flex` + `width: fit-content`, so it is content-sized, not
-  full-width: **94px tall / 882px wide at 1280** (two rows) and **54px tall /
-  1158px wide at 1920** (one row), measured on HEAD 2026-11-23. Text buttons are
-  the 32px `--sm` tier, icon buttons the 36px `--lg` tier; `--toolbar` (44px) is
-  the single-row control height, not the measured bar.
+  full-width: **882×94 at 1280** and **1042×94 at 1440** (two rows), **1159×54 at
+  1920** in RU and **1048×54** in EN (one row) — measured on HEAD 2026-11-23
+  (M5). Text buttons are the 32px `--sm` tier, icon buttons the 36px `--lg`
+  tier; `--toolbar` (44px) is the single-row control height, not the measured
+  bar. The 1px difference from the M4 figure at 1920 is the 11px kbd hint.
 - The attribute bar is pinned and capped at **1100px** (`#attrBar max-width`);
-  it measures **126px** at 1920 and **157px at 1280**, where the tag-chips row
-  wraps. Both numbers are data-dependent by one 31px row.
+  with an untagged image it measures **126px at 1280, 1440 and 1920** (M5
+  matrix). A tagged image whose chips row wraps measures **157px at 1280**
+  (M2). Both numbers are data-dependent by one 31px row.
 - **Vertical stack (16.0 W2a).** `.main` is a flex column with
   `overflow: hidden`: toolbar and attribute bar are `flex: none` and always in
   the viewport; `#canvasHost` is the only scroller (`flex: 1`, `overflow: auto`)
@@ -207,7 +212,10 @@ Glass only on chrome that floats over content. Never on a content card.
   command palette 600 (radius 14, glass `blur(20px) saturate(180%)`, no entrance
   animation — motion-spec §2).
   The centre dialogs cap at `calc(100vh - 48px)`: settings measures 520×976 at
-  1024 height and 520×1032 at 1080 (2026-11-23).
+  1024 height and 520×1032 at 1080; export is 520×576 at every width; the
+  palette is 600×666 at 1024 and 600×700 at 1080; preview is 760×503 with a
+  726×391 image box (694×391 content for a 16:9 asset). All measured 2026-11-23
+  (M5).
 - Focus mode hides both rails and keeps the canvas + attribute bar.
 
 ---
@@ -275,8 +283,13 @@ screens use the classes, W2b screens will call the factories.
 - **Row** — 36px measured (32 is the target): the virtual scroller computes
   `top` from `ROW_H` in `js/main.js`, so height moves only together with
   `ROW_H`. Hover fill-1, selected accent tint (8–16%) + 2px accent marker.
-  Row actions take no space at rest and become 24px targets on hover or while
-  the row or one of its actions has focus; the selected row keeps its filename.
+  Image-row actions take no space at rest (width 0) and become 24px targets on
+  hover or while the row or one of its actions has focus. Kit
+  `.c-row__actions` (trash) keep their 50px slot and only fade in
+  (opacity/visibility), so hovering never reflows the title; the trash title
+  therefore measures 108px at 340px next to the 45px days meta (M5), with the
+  full name in its tooltip and `aria-label`. The selected row keeps its
+  filename.
 - **Progress** — 4px track, accent fill, no stripes, no shine.
 - **Drag ghost (W6)** — `.c-drag-ghost`: a floating row proxy, 28px thumb +
   13px name (truncated) + count badge when more than one row is dragged. Glass,
@@ -370,6 +383,12 @@ so white text stays at 5.38:1 in both themes; the badges use the same fill.
     red measured 3.54:1 (light `#ff3b30`) and 3.30:1 (dark `#ff453a`). Light
     `--danger` ink moved to `#d70015` (DESIGN's documented value, 5.38:1 on
     `--surface-1`); dark ink stays `#ff453a` (4.98:1 on `#1c1c1e`).
+14. Primary actions never paint a gradient. The full-pipeline button was an
+    accent→success gradient; white on the dark success green measured 2.02:1
+    and the accent end 3.65:1, so the label failed AA on part of its own
+    background. It is now a plain `.c-button--primary` (`--accent-fill`, 4.91:1
+    in dark), and `tests/test_design_tokens.py` keeps gradients off the primary
+    tier.
 
 Migration is incremental: tokens → primitives → screens. No big-bang rewrite of
 `style.css`, no framework, no build step.

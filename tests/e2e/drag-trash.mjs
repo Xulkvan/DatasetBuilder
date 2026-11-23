@@ -381,6 +381,32 @@ const scenarios = [
       return { ok: deleted, detail: `touch delete=${deleted}` };
     },
   },
+  {
+    name: 'P1-9 the trash round-trip keeps the W5 crop',
+    async run(page) {
+      // Selecting before the round-trip is what arms the restore. Image 1 is a
+      // 1920x1080 source, so W5 crops the 640px stage to a 640x360 viewport.
+      await page.evaluate("document.querySelector('.img-row[data-image-id]').click()");
+      await waitFor(page, "(() => { const i = document.getElementById('image'); return i && i.complete && i.naturalWidth > 0; })()", 8000, 'image before trash');
+      await sleep(350);
+      const viewport = "(() => { const r = document.getElementById('canvasViewport').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()";
+      const before = await page.evaluate(viewport);
+
+      await page.evaluate("document.getElementById('trashToggleBtn').click()");
+      await waitFor(page, "document.getElementById('trashToggleBtn').getAttribute('aria-pressed') === 'true'", 5000, 'trash open');
+      await page.evaluate("document.getElementById('trashToggleBtn').click()");
+      await waitFor(page, "document.getElementById('trashToggleBtn').getAttribute('aria-pressed') === 'false'", 5000, 'trash closed');
+      await waitFor(page, "!!document.querySelector('.img-row[data-image-id]')", 8000, 'main list back');
+      await waitFor(page, "(() => { const i = document.getElementById('image'); return i && i.complete && i.naturalWidth > 0; })()", 8000, 'restored image');
+      await sleep(500);
+
+      const after = await page.evaluate(viewport);
+      const selected = await page.evaluate("document.querySelector('.img-row.selected, .img-row.is-selected, .img-row.active')?.getAttribute('data-image-id') || null");
+      const ok = before[0] === after[0] && before[1] === after[1]
+        && after[0] === 640 && after[1] < 640 && selected !== null;
+      return { ok, detail: `before=${before.join('x')} after=${after.join('x')} selected=${selected}` };
+    },
+  },
 ];
 
 const results = [];

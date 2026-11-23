@@ -79,6 +79,15 @@ or curve entered a component; reduced motion is unaffected. Sidebar thumbnails
 switched source (`thumb?v=2`) without a transition, so the list does not move
 on a thumb upgrade.
 
+**M5 close (2026-11-23) added no motion.** The trash round-trip now re-selects
+the image after the main list has rendered (the W5 crop needs its metadata), so
+the photo no longer comes back as a full-frame square; it is a state change
+with no travel. The palette stays instant, and the reduced-motion palette
+measures `animation: none`, `transform: none`, `opacity: 1`. The primary fill
+change and the 11px badge/kbd are colour and type, not motion. The drag
+scenarios, including the new round-trip regression, pass 9/9 under the same
+reduced-motion emulation.
+
 ---
 
 ## 3. Drag & drop physics
@@ -206,7 +215,8 @@ Applied:
   the cutout is a full-viewport shadow and must not animate layout or paint.
 - Touch: a 220ms hold starts the drag, then a non-passive `touchmove` guard keeps
   the scroll and the context menu out of the gesture. Verified with real
-  `Input.dispatchTouchEvent`; a physical device is still an M5 check.
+  `Input.dispatchTouchEvent`; a physical device remains the post-16.0 manual
+  check.
 
 ### Performance
 
@@ -229,6 +239,18 @@ condition the first pass left open:
 | 500-row scroll ×3 | 16.7 | 16.8 | 17.2 | 0 |
 | idle rAF (4× CPU) | 16.7 | 17.0 | 17.3 | 0 |
 | drag, 4× CPU | 16.7 | 17.0 | 17.2 | 0 |
+
+M5 close run, 2026-11-23, same script and instance (`node tests/e2e/perf-m4.mjs`):
+
+| Run | p50 | p95 | max | frames > 33.4ms |
+|---|---|---|---|---|
+| idle rAF | 16.7 | 17.1 | 33.5 | — |
+| 500-row scroll ×3 | 16.7 | 16.8 | 17.2 | 0 |
+| idle rAF (4× CPU) | 16.7 | 17.0 | 17.1 | — |
+| drag, 4× CPU | 16.7 | 17.0 | 17.3 | 0 |
+
+The 33.5ms max sits on the idle pass, not the scroll or drag path; the gate
+applies to those two and both report zero frames over 33.4ms.
 
 Scroll and drag p95 sit at or below the idle line, so the path adds no
 measurable cost; zero frames crossed 33.4ms in every pass. The absolute gate

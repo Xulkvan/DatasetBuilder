@@ -22,6 +22,9 @@ export const VERSION_HISTORY = [
     'Исправлено: перетаскиваемая строка не раскрывает кнопки действий, имя файла не обрезается, а счётчик корзины не перекрывается призраком.',
     'Исправлено: у всех модальных окон есть доступное имя — экранный диктор называет окно, а не «диалог».',
     'Исправлено: окончательное удаление изображения убирает и его производные миниатюры.',
+    'Исправлено: после выхода из корзины фото снова показывается в своих пропорциях, без серых полей.',
+    'Кнопка «Полная разметка» использует основной цвет действия: белый текст читается в обеих темах.',
+    'Счётчик корзины и подсказки клавиш больше не меньше 11 px.',
   ], changesEn: [
     'A new look for the sidebar, toolbar and attribute panel — the start of the 16.0 interface update.',
     'Panels no longer slide off the screen: only the image area scrolls.',
@@ -44,6 +47,9 @@ export const VERSION_HISTORY = [
     'Fixed: a dragged row no longer reveals its action buttons, the file name is not truncated, and the ghost does not cover the trash counter.',
     'Fixed: every modal has an accessible name — the screen reader announces the dialog, not just "dialog".',
     'Fixed: permanent image deletion also removes its derived thumbnails.',
+    'Fixed: after leaving the trash view, the photo is shown in its original proportions again, without grey bars.',
+    'The "Full pipeline" button uses the primary action colour, so its white label is readable in both themes.',
+    'The trash counter and keyboard hints are no longer smaller than 11 px.',
   ]},
   { version: 'V15.8.0', current: true, changes: [
     'В настройках появился переключатель «Простой / Экспертный» режим интерфейса.',

@@ -429,14 +429,11 @@ button.model-del:active:not(:disabled),
 }
 .btn-primary kbd { background: rgba(255,255,255,0.24); color: #fff; }
 
-/* Full pipeline: the one accent→success identity (was an inline style). */
-#pipelineBtn {
-  background: linear-gradient(135deg, var(--accent), var(--success));
-  border: none;
-}
-#pipelineBtn:hover:not(:disabled) {
-  background: linear-gradient(135deg, var(--accent-hover), var(--success));
-}
+/* Full pipeline is a .c-button--primary like every other primary action.
+   M5 removed the accent→success gradient that used to live here: white on the
+   dark success green measured 2.02:1 and the accent end 3.65:1, so the label
+   failed AA on one half of its own background. --accent-fill is 4.91:1 in dark
+   and keeps DESIGN §3 "status colours are semantic only". */
 
 /* Secondary / ghost — tint, no travel. */
 .btn-secondary { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
@@ -4160,7 +4157,7 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
   line-height: 16px;
   padding: 0 var(--space-1);
   border-radius: var(--radius-pill);
-  font-size: 10px;
+  font-size: var(--font-11);
   font-weight: 700;
   color: var(--text-on-accent);
   background: var(--danger-fill);

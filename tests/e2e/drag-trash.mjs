@@ -26,8 +26,18 @@ if (!/^http:\/\/127\.0\.0\.1:8010\//.test(APP) && process.env.E2E_ALLOW_WRITES !
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+// A stalled CDP call used to hang the whole run: the touch scenario waited
+// indefinitely on a throttled tab and the harness printed nothing. Every call
+// now has a deadline, so a stall fails the scenario with the method name.
+const CALL_TIMEOUT_MS = Number(process.env.E2E_CALL_TIMEOUT_MS || 20000);
+
+async function fetchJson(url, init = {}) {
+  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(10000) });
+  return response.json();
+}
+
 async function connectPage() {
-  const created = await (await fetch(`${CDP}/json/new?${encodeURIComponent(APP)}`, { method: 'PUT' })).json();
+  const created = await fetchJson(`${CDP}/json/new?${encodeURIComponent(APP)}`, { method: 'PUT' });
   const ws = new WebSocket(created.webSocketDebuggerUrl);
   let id = 0;
   const pending = new Map();
@@ -47,9 +57,16 @@ async function connectPage() {
     ws.onopen = resolve;
     ws.onerror = reject;
   });
-  const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const send = (method, params = {}, ms = CALL_TIMEOUT_MS) => new Promise((resolve, reject) => {
     const mid = ++id;
-    pending.set(mid, { resolve, reject });
+    const timer = setTimeout(() => {
+      pending.delete(mid);
+      reject(new Error(`CDP ${method} did not answer in ${ms}ms`));
+    }, ms);
+    pending.set(mid, {
+      resolve: (value) => { clearTimeout(timer); resolve(value); },
+      reject: (error) => { clearTimeout(timer); reject(error); },
+    });
     ws.send(JSON.stringify({ id: mid, method, params }));
   });
   const evaluate = async (expression) => {
@@ -61,7 +78,9 @@ async function connectPage() {
   };
   const close = async () => {
     ws.close();
-    try { await fetch(`${CDP}/json/close/${created.id}`); } catch (error) { /* target already gone */ }
+    try {
+      await fetch(`${CDP}/json/close/${created.id}`, { signal: AbortSignal.timeout(5000) });
+    } catch (error) { /* target already gone */ }
   };
   return { send, evaluate, close, events, targetId: created.id };
 }

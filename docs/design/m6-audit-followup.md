@@ -6,7 +6,8 @@ changelog categories and EN, 28 legacy modals / inline `<svg>`, the mypy
 baseline, `meta description`, the 36px row freeze and physical touch.
 
 **Status:** the three code findings are fixed and gated; the four plan-level
-findings are recorded in **ADR-0020 (Proposed)** and deliberately not changed.
+findings are recorded in **ADR-0020 (Accepted 2026-11-24)** and deliberately not
+changed.
 
 ---
 
@@ -87,7 +88,7 @@ tokens and technical identifiers preserved.
 
 ### 2.4 Findings that contradict the plan (not changed)
 
-`docs/adr/0020-audit-followup-scope.md` (Proposed) records why these are
+`docs/adr/0020-audit-followup-scope.md` (Accepted 2026-11-24) records why these are
 decisions, not defects:
 
 | Finding | Plan authority | Ruling |

@@ -1,9 +1,8 @@
 // Changelog i18n contract (node --test).
 //
-// `js/changelog.js` predates the EN pass: every legacy entry is RU-only. New
-// entries must ship both languages (AGENTS §8, docs/i18n-contract.md §8), so the
-// newest entry is required to carry `changesEn`, and `changesFor()` must fall
-// back to RU for the legacy entries instead of rendering an empty list.
+// 16.0 closed the EN pass: every entry carries `changesEn`, not only the newest
+// one (AGENTS §8, docs/i18n-contract.md §8). `changesFor()` keeps the RU
+// fallback for any future import that omits the translation.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -26,6 +25,20 @@ test('the newest entry ships RU and EN in the same edit', () => {
   );
 });
 
+test('every entry ships RU and EN: the version history is bilingual end to end', () => {
+  const missing = VERSION_HISTORY.filter((entry) => !Array.isArray(entry.changesEn));
+  assert.deepEqual(
+    missing.map((entry) => entry.version), [],
+    `entries without changesEn: ${missing.map((entry) => entry.version).join(', ')}`,
+  );
+  for (const entry of VERSION_HISTORY) {
+    assert.equal(
+      entry.changesEn.length, entry.changes.length,
+      `${entry.version}: ${entry.changesEn.length} EN lines for ${entry.changes.length} RU lines`,
+    );
+  }
+});
+
 test('translated changelog lines are real EN, sentence by sentence', () => {
   for (const entry of VERSION_HISTORY) {
     if (!entry.changesEn) continue;
@@ -39,12 +52,11 @@ test('translated changelog lines are real EN, sentence by sentence', () => {
   }
 });
 
-test('changesFor picks the locale and falls back to RU for legacy entries', () => {
+test('changesFor picks the locale and falls back to RU when an entry has no EN', () => {
   const newest = VERSION_HISTORY[0];
   assert.equal(changesFor(newest, 'en')[0], newest.changesEn[0]);
   assert.equal(changesFor(newest, 'ru')[0], newest.changes[0]);
 
-  const legacy = VERSION_HISTORY.find((entry) => !entry.changesEn);
-  assert.ok(legacy, 'expected at least one legacy RU-only entry');
+  const legacy = { changes: ['RU only'] };
   assert.equal(changesFor(legacy, 'en'), legacy.changes);
 });

@@ -83,6 +83,12 @@ async function openApp() {
   await page.send('Emulation.setDeviceMetricsOverride', {
     width: 1280, height: 1024, deviceScaleFactor: 1, mobile: false,
   });
+  // Deterministic: the first-run tour dims the page and its tooltip can sit
+  // over the bin. Suppress it before the app boots, then reload into that state.
+  await page.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: "try{localStorage.setItem('pdb_tour_done','1')}catch(e){}",
+  });
+  await page.send('Page.reload');
   await waitFor(page, "document.readyState === 'complete'", 15000, 'page load');
   await waitFor(page, "document.querySelectorAll('.img-row[data-image-id]').length > 0", 20000, 'image rows');
   await sleep(300);

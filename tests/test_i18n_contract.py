@@ -17,6 +17,7 @@ I18N = ROOT / "i18n.js"
 KEY_VALUE_RE = re.compile(r"""['"]([A-Za-z][\w.]*)['"]\s*:""")
 DATA_I18N_RE = re.compile(r"""data-i18n(?:-[a-z-]+)?=["']([^"']+)["']""")
 T_CALL_RE = re.compile(r"""\bt\(\s*['"]([A-Za-z][\w.]*)['"]""")
+MESSAGE_KEY_RE = re.compile(r"""\bmessageKey\s*:\s*['"]([A-Za-z][\w.]*)['"]""")
 
 
 def _locale_block(text: str, name: str) -> str:
@@ -64,6 +65,24 @@ def _js_keys() -> set[str]:
     return keys
 
 
+def _js_message_keys() -> set[str]:
+    """Keys passed as data (`messageKey`) are translated by the component layer.
+
+    They never appear as a literal ``t('key')``, so the t-call scan above cannot
+    see them. Comment lines are skipped: examples in JSDoc are not rendered.
+    """
+    keys: set[str] = set()
+    for path in sorted((ROOT / "js").rglob("*.js")):
+        if path.name == "i18n-fallback.js" or "vendor" in path.parts:
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("*") or stripped.startswith("//"):
+                continue
+            keys.update(MESSAGE_KEY_RE.findall(line))
+    return keys
+
+
 def test_data_i18n_keys_exist_in_both_locales():
     ru, en = _locale_keys()
     used = _html_keys()
@@ -76,6 +95,15 @@ def test_literal_t_keys_exist_in_both_locales():
     ru, en = _locale_keys()
     used = {key for key in _js_keys() if not key.endswith(".")}
     assert used, "no literal t('key') calls found in js/"
+    assert not (used - ru), f"missing in RU: {sorted(used - ru)[:20]}"
+    assert not (used - en), f"missing in EN: {sorted(used - en)[:20]}"
+
+
+def test_message_keys_exist_in_both_locales():
+    """`messageKey` data must resolve: the toast falls back to the raw key."""
+    ru, en = _locale_keys()
+    used = _js_message_keys()
+    assert used, "no messageKey literals found in js/"
     assert not (used - ru), f"missing in RU: {sorted(used - ru)[:20]}"
     assert not (used - en), f"missing in EN: {sorted(used - en)[:20]}"
 

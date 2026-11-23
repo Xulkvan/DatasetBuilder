@@ -83,6 +83,29 @@ Never scale an icon non-uniformly. Never use an icon below 14px.
 Changelog: do not replace one emoji with one icon per line. Use plain text, or
 a single category icon per group (Feature / Fix / Security / Performance).
 
+## Changelog categories (V16.0+)
+
+A category is a data object in `js/changelog.js`, not a heading string:
+`{ category: 'Интерфейс', icon: 'layers' }`. One icon per group, 14px, in
+`--text-tertiary`; the label carries the meaning, the icon is decorative
+(`aria-hidden="true"`). `tests/js/changelog.test.mjs` fails when a category has
+no sprite id, when an icon is missing from the sprite, or when a legacy `"# "`
+heading returns.
+
+| Category | Icon |
+|---|---|
+| Интерфейс / Interface | `i-layers` |
+| Доступность и языки / Accessibility and languages | `i-keyboard` |
+| Фотографии / Photos | `i-image` |
+| Движение и перетаскивание / Motion and dragging | `i-move` (added in V16.0) |
+| Исправления / Fixes | `i-bug` (added in V16.0) |
+| Безопасность / Security | `i-shield` |
+| Производительность / Performance | `i-gauge` |
+
+A new category reuses the symbol with the same meaning, or adds one through the
+Iconify MCP. Never invent a one-off pictogram per version and never put an icon
+on an individual changelog line.
+
 ## Checklist for adding an icon
 
 - [ ] 24×24, 2px optical padding, `currentColor`

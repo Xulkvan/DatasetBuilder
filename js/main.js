@@ -7095,49 +7095,13 @@ function closeGuide() {
   closeModal('guideModal');
 }
 
-function openVersions() { renderVersions().then(() => openModal('versionsModal')); }
-function closeVersions() { closeModal('versionsModal'); }
-async function renderVersions() {
-  const { VERSION_HISTORY, changesFor } = await import('./changelog.js');
-  const list = document.getElementById('versionsList');
-  if (!list) return;
-  const frag = document.createDocumentFragment();
-  VERSION_HISTORY.forEach(v => {
-    const div = document.createElement('div');
-    div.className = 'version-entry';
-    const header = document.createElement('div');
-    header.className = 'version-header';
-    const num = document.createElement('span');
-    num.className = 'version-num'; num.textContent = v.version;
-    header.appendChild(num);
-    if (v.current) {
-      const cur = document.createElement('span');
-      cur.className = 'version-current'; cur.textContent = t('versions.current');
-      header.appendChild(cur);
-    }
-    div.appendChild(header);
-    const ul = document.createElement('ul');
-    ul.className = 'version-changes';
-    let currentLi = null;
-    changesFor(v, window.getLang ? window.getLang() : 'ru').forEach(c => {
-      const isContinuation = /^\s/.test(c);
-      if (isContinuation && currentLi) {
-        currentLi.appendChild(document.createElement('br'));
-        currentLi.appendChild(document.createTextNode(c.replace(/^\s+/, '')));
-      } else {
-        const li = document.createElement('li');
-        if (c.startsWith('# ')) li.className = 'version-category';
-        li.textContent = c.replace(/^# /, '');
-        ul.appendChild(li);
-        currentLi = li;
-      }
-    });
-    div.appendChild(ul);
-    frag.appendChild(div);
+function openVersions() {
+  import('./features/changelog.js').then(m => {
+    m.renderVersions();
+    openModal('versionsModal');
   });
-  list.innerHTML = '';
-  list.appendChild(frag);
 }
+function closeVersions() { closeModal('versionsModal'); }
 
 // V8.1.0: TTA — сохраняется в localStorage, отправляется в autolabel.
 function getTta() { try { return localStorage.getItem('pdb_tta') === '1'; } catch (e) { return false; } }
@@ -9264,7 +9228,6 @@ window.renderTagChips = renderTagChips;
 window.renderTagFilter = renderTagFilter;
 window.renderTagsManager = renderTagsManager;
 window.renderTrainState = renderTrainState;
-window.renderVersions = renderVersions;
 window.resetHistory = resetHistory;
 window.restoreImage = restoreImage;
 window.restoreProject = restoreProject;

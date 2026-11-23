@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "typecheck:features": "tsc --noEmit -p tsconfig.features.json",
     "test:js": "node --test \"tests/js/*.test.mjs\"",
+    "test:e2e": "node tests/e2e/drag-trash.mjs",
     "lint": "eslint js/",
     "check:ui": "python scripts/check_ui_rules.py",
     "check:i18n": "python scripts/check_i18n.py",

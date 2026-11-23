@@ -276,6 +276,20 @@ screens use the classes, W2b screens will call the factories.
   Row actions take no space at rest and become 24px targets on hover or while
   the row or one of its actions has focus; the selected row keeps its filename.
 - **Progress** — 4px track, accent fill, no stripes, no shine.
+- **Drag ghost (W6)** — `.c-drag-ghost`: a floating row proxy, 28px thumb +
+  13px name (truncated) + count badge when more than one row is dragged. Glass,
+  `elev-2`, `scale(1.02)`, tilt ≤ 1.5° from horizontal velocity, no transition on
+  position (the transform is written once per frame). While the magnet is in
+  range it parks **just under** the bin, so the bin, its lid and the accent ring
+  stay visible. `will-change: transform` lives on this element only, which exists
+  only for the duration of a drag. Source row: `.is-dragging-source` 40% opacity;
+  project drop target: `.is-drop-target` accent tint + 1px ring.
+- **Trash target (W6)** — `.c-trash-target`: the bin in the sidebar header. Its
+  outline (`#i-trash-lid`) is a separate SVG group (`transform-box: fill-box`,
+  hinge at 11% / 100%) that rotates −45° with a 180ms spring when the magnet is
+  armed and settles back with `--dur-lift`. Armed state = accent tint + 1px
+  inset ring. The static `#i-trash` symbol (body + lid) stays the icon for every
+  other surface.
 
 ---
 
@@ -290,7 +304,7 @@ screens use the classes, W2b screens will call the factories.
 | Disabled | 40% opacity, no hover/active response |
 | Loading | inline 14px spinner, preserve layout width |
 | Error | danger border + 12px message, never colour alone |
-| Dragging | source 40% opacity, ghost elev-2 + 2° tilt max |
+| Dragging | source 40% opacity, ghost elev-2 + 1.5° tilt max (motion-spec §3) |
 
 **State classes:** `.is-active` is canonical; `.active` is kept as an alias for
 the legacy screens while they migrate. `.is-busy` swaps the label for a 14px

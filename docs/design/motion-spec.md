@@ -146,3 +146,51 @@ No motion may be required to understand state. Test with the DevTools
 | Animating shadows/filters on scroll | main-thread paint |
 | Long easings (>400ms) for frequent actions | feels laggy at 100 ops/hour |
 | Motion that cannot be interrupted | drags and sheets must be interruptible |
+
+---
+
+## 7. What 16.0 M4 shipped (W3 + W6)
+
+`js/motion.js` is the only place that knows a duration or a curve now:
+`duration(name)`, `ease(name)`, `animate(el, frames, opts)`, `captureRects()`,
+`flip(fromRects)` and `prefersReducedMotion()`. It reads the tokens from the
+cascade (fallbacks mirror §1) and, under reduced motion, collapses travel to
+opacity (`animate(..., {reduced: 'none'})` for anything that must not animate).
+
+Applied:
+
+- The list reflow in `renderImageList()` is `flip()`: capture rects, render,
+  slide the survivors with `--dur-lift` / `--ease-standard`. Rows that enter or
+  leave keep their 200–240ms CSS story and are excluded from the map.
+- Popover enters in `--dur-normal` (was `--dur-fast`, §2).
+- The command palette's 260ms exception now uses `--dur-lift`; its scale/rise is
+  unchanged.
+- `transition: all` is gone from `style.css` and from the onboarding tour's
+  inline `style.transition`; every remaining transition names its properties.
+- View change list ↔ trash: `document.startViewTransition` with a `--dur-lift`
+  root crossfade. Browsers without the API fade the section in (opacity only)
+  through `.is-view-switching`. Reduced motion takes the legacy instant path.
+- Drag to trash (W6): pointer events, 6px threshold, ghost anchored to the grab
+  point (relative position, not the corner), 1:1 in `requestAnimationFrame`,
+  magnetic park 24px from the bin centre **under** the bin, lid −45° around its
+  hinge, ghost shrink into the bin (180ms), FLIP removal, toast with Undo,
+  `aria-live` hints. Touch starts the drag after a 220ms hold so a swipe still
+  scrolls; mouse and pen start at the threshold.
+- Reduced motion for the drag: no tilt or scale on the ghost, the lid lifts 2px
+  instead of rotating, the row disappears at once, the ghost fades in place.
+
+Measured 2026-11-23 on the isolated 500-row instance (1280×1024). The browser
+window delivered a **17.9ms idle frame cadence** in this session (not 16.7ms),
+so the gate is reported next to the same-session idle baseline:
+
+| Run | p50 | p95 | max | frames > 33.4ms |
+|---|---|---|---|---|
+| idle rAF (scroll session) | 17.9 | 18.7 | 19.6 | 0 |
+| 500-row scroll, untraced | 17.8 | 18.4 | 20.2 | 0 |
+| idle rAF (4× CPU) | 17.6 | 18.3 | 18.6 | 0 |
+| drag, 4× CPU | 17.6 | 19.1 | 20.8 | 0 |
+
+Baseline 2026-11-22: p95 20.0ms, max 67.4ms, 48% of frames over 16.7ms. The
+per-frame drag cost fell from p95 50.2ms to 19.1ms (4× CPU) after the bin rect
+was cached and hit-testing plus class writes became change-driven. The raw
+4× drag trace is `docs/design/baseline/2026-11-23-m4/trace-drag-4x.json`.

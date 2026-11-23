@@ -16,15 +16,25 @@ const NBSP = '\u00a0';
  * @returns {Lang}
  */
 export function currentLang() {
-  try {
-    if (typeof window !== 'undefined' && typeof window.getLang === 'function') {
-      const lang = window.getLang();
-      return lang === 'en' ? 'en' : 'ru';
+  const host = hostWindow();
+  if (host && typeof host.getLang === 'function') {
+    try {
+      return host.getLang() === 'en' ? 'en' : 'ru';
+    } catch (err) {
+      /* fall through to ru */
     }
-  } catch (err) {
-    /* fall through to ru */
   }
   return 'ru';
+}
+
+/**
+ * The browser window plus the globals `main.js` publishes, typed for the
+ * strict feature project. Returns null outside a browser (node tests).
+ * @returns {{ getLang?: () => string, t?: (key: string, params?: Record<string, unknown>) => string } | null}
+ */
+function hostWindow() {
+  if (typeof window === 'undefined') return null;
+  return /** @type {any} */ (window);
 }
 
 /**
@@ -54,8 +64,8 @@ export function pluralForm(lang, n) {
  */
 export function plural(prefix, n, opts = {}) {
   const lang = opts.lang || currentLang();
-  const translate = opts.t
-    || (typeof window !== 'undefined' ? window.t : undefined);
+  const host = hostWindow();
+  const translate = opts.t || host?.t;
   if (typeof translate !== 'function') return '';
   const suffix = pluralForm(lang, n);
   const key = `${prefix}_${suffix}`;

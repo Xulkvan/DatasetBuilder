@@ -31,7 +31,8 @@ import {
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
-import './features/w2b.js';
+import './features/w2b.js'; import './features/m4.js';
+import { flip as flipRows } from './motion.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -3093,11 +3094,14 @@ function renderImageList(opts = {}) {
   }
   _lastRenderStart = startIdx; _lastRenderEnd = endIdx;
 
-  const beforePositions = new Map();
-  if (flip && !prefersReducedMotion()) {
+  // W3: the reflow is the shared FLIP (`js/motion.js`), reduced-motion aware and
+  // token-driven. Rows that are leaving are excluded by the map itself.
+  const beforeRects = new Map();
+  if (flip) {
     inner.querySelectorAll('.img-row').forEach(r => {
-      const id = r.dataset.imageId;
-      if (id && !r.classList.contains('row-leaving')) beforePositions.set(id, r.getBoundingClientRect().top);
+      if (r.dataset.imageId && !r.classList.contains('row-leaving')) {
+        beforeRects.set(r, r.getBoundingClientRect());
+      }
     });
   }
 
@@ -3162,23 +3166,9 @@ function renderImageList(opts = {}) {
     }
   }
 
-  if (beforePositions.size && !prefersReducedMotion()) {
-    inner.querySelectorAll('.img-row').forEach(r => {
-      const id = r.dataset.imageId;
-      if (!id || r.classList.contains('row-entering') || r.classList.contains('row-leaving')) return;
-      const oldTop = beforePositions.get(id);
-      if (oldTop == null) return;
-      const newTop = r.getBoundingClientRect().top;
-      const delta = oldTop - newTop;
-      if (Math.abs(delta) < 0.5) return;
-      try {
-        r.animate(
-          [{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }],
-          { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'none' }
-        );
-      } catch (err) {}
-    });
-  }
+  // W3: rows that survived the rebuild slide from their old position. Only
+  // `transform` animates; the list itself has already been laid out.
+  flipRows(beforeRects, { duration: 'lift', ease: 'standard' });
   _lastDomIds = newIds;
 }
 
@@ -3243,7 +3233,7 @@ function makeMainRow(img, index) {
   row.appendChild(check);
   const thumb = document.createElement('img');
   thumb.className = 'img-thumb';
-  thumb.loading = 'lazy';
+  thumb.loading = 'lazy'; thumb.decoding = 'async';
   thumb.alt = '';
   thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
   // V8.3.1: placeholder для битых миниатюр.
@@ -3341,7 +3331,7 @@ function makeTrashRow(img, index) {
   row.appendChild(check);
   const thumb = document.createElement('img');
   thumb.className = 'img-thumb';
-  thumb.loading = 'lazy';
+  thumb.loading = 'lazy'; thumb.decoding = 'async';
   thumb.alt = '';
   thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
   row.appendChild(thumb);
@@ -9655,8 +9645,8 @@ function _tourRender(animate = true) {
     el.dataset.tourForced = '1';
   }
   const rect = el.getBoundingClientRect();
-  _tourSpotlight.style.transition = animate ? 'all 400ms cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none';
-  _tourTooltip.style.transition = animate ? 'all 400ms cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none';
+  _tourSpotlight.style.transition = animate ? 'left var(--dur-slow) var(--ease-emphasized), top var(--dur-slow) var(--ease-emphasized), width var(--dur-slow) var(--ease-emphasized), height var(--dur-slow) var(--ease-emphasized), box-shadow var(--dur-slow) var(--ease-out)' : 'none';
+  _tourTooltip.style.transition = animate ? 'opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-emphasized)' : 'none';
   _tourSpotlight.style.left = (rect.left - 6) + 'px';
   _tourSpotlight.style.top = (rect.top - 6) + 'px';
   _tourSpotlight.style.width = (rect.width + 12) + 'px';

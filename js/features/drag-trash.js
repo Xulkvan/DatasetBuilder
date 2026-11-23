@@ -1,0 +1,840 @@
+// @ts-check
+/**
+ * Drag to trash (W6).
+ *
+ * Internal moves use pointer events, not HTML5 drag-and-drop
+ * (`docs/design/motion-spec.md` §3): a 6px threshold, a ghost that follows the
+ * pointer 1:1 in `requestAnimationFrame`, a bin that opens its lid inside the
+ * 24px magnetic zone, and a FLIP reflow of the rows that survive.
+ *
+ * What may leave the list by itself:
+ * - images → soft delete + toast with Undo (`POST /api/images/batch_restore`);
+ * - an image dropped on a project row → the existing cross-project move;
+ * - projects → the existing confirm dialog, because the blast radius is larger.
+ *
+ * Permanent deletion never starts from a drag. The keyboard path adds
+ * `Delete` (to trash), `Shift+Delete` (legacy permanent flow, with its confirm)
+ * and `Ctrl/Cmd+Z` while the sidebar has focus.
+ *
+ * The legacy monolith is read through `window` (it publishes `loadImages`,
+ * `selectImage`, `confirmDeleteProject`, `permanentDelete`, `_pushListUndo`).
+ * This module assigns no globals and imports no `main.js`.
+ */
+import { animate, prefersReducedMotion } from '../motion.js';
+import { plural } from '../i18n-format.js';
+import {
+  EDGE_ZONE, clamp, edgeScrollSpeed, exceedsThreshold, isSnapTarget, rectCentre,
+  tiltForVelocity,
+} from './drag-geometry.js';
+
+const ROW_SELECTOR = '.img-row[data-image-id], #projects > div[data-project-id]';
+const IMAGE_SELECTOR = '.img-row[data-image-id]';
+const HOLD_MS = 220;
+
+/**
+ * @typedef {Object} ToastAction
+ * @property {string} [labelKey]
+ * @property {() => void} onClick
+ * @typedef {Object} ToastOptions
+ * @property {string} [message]
+ * @property {string} [messageKey]
+ * @property {'info' | 'success' | 'error'} [tone]
+ * @property {number} [duration]
+ * @property {ToastAction} [action]
+ * @typedef {Object} DragDeps
+ * @property {(toast: ToastOptions) => unknown} [toast]
+ * @property {Document} [document]
+ * @property {HTMLElement | null} [bin]
+ * @property {HTMLElement | null} [scroller]
+ * @property {HTMLElement | null} [live]
+ * @property {(move: DragMove) => void} [onMoved]
+ * @typedef {Object} DragMove
+ * @property {number[]} ids
+ * @property {() => void} undo
+ * @typedef {{ x: number, y: number }} Point
+ * @typedef {Object} DragState
+ * @property {HTMLElement} row
+ * @property {'image' | 'project'} kind
+ * @property {number} pointerId
+ * @property {'mouse' | 'pen' | 'touch'} pointerType
+ * @property {number} startX
+ * @property {number} startY
+ * @property {number} grabX
+ * @property {number} grabY
+ * @property {number} anchorX
+ * @property {number} anchorY
+ * @property {number} rawX
+ * @property {number} rawY
+ * @property {number} x
+ * @property {number} y
+ * @property {number} lastT
+ * @property {number} vx
+ * @property {boolean} started
+ * @property {boolean} reduced
+ * @property {number} tilt
+ * @property {number} scroll
+ * @property {number} raf
+ * @property {number} holdTimer
+ * @property {HTMLElement | null} ghost
+ * @property {HTMLElement | null} hotRow
+ * @property {boolean} lidOpen
+ * @property {boolean} wasDraggable
+ * @property {number[]} ids
+ * @property {number} count
+ */
+
+/** Read-only bridge to the legacy application. */
+const app = /** @type {any} */ (window);
+
+/**
+ * @param {string} key
+ * @param {Record<string, unknown>} [vars]
+ * @returns {string}
+ */
+function tr(key, vars) {
+  try {
+    const value = app.t?.(key, vars);
+    if (typeof value === 'string' && value) return value;
+  } catch (err) {
+    // fall through to the key
+  }
+  return key;
+}
+
+/**
+ * The legacy `api()` helper, typed for the strict feature project. It owns the
+ * CSRF header and the server error shape; this module does not duplicate them.
+ * @param {string} url
+ * @param {RequestInit} [opts]
+ * @returns {Promise<any>}
+ */
+function request(url, opts) {
+  if (typeof app.api !== 'function') {
+    return Promise.reject(new Error('api() is not ready'));
+  }
+  return app.api(url, opts);
+}
+
+/**
+ * @param {HTMLElement} el
+ * @param {number} x
+ * @param {number} y
+ * @param {DragState} drag
+ */
+function writeGhost(el, x, y, drag) {
+  const parts = [`translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`];
+  if (!drag.reduced) {
+    parts.push('scale(1.02)', `rotate(${drag.tilt.toFixed(2)}deg)`);
+  }
+  el.style.transform = parts.join(' ');
+}
+
+/**
+ * @param {HTMLElement} row
+ * @returns {'image' | 'project'}
+ */
+function rowKind(row) {
+  return row.dataset.imageId ? 'image' : 'project';
+}
+
+/**
+ * @param {HTMLElement} row
+ * @returns {string}
+ */
+function rowLabel(row) {
+  const name = row.querySelector('.img-name, .proj-name');
+  return (name?.textContent || '').trim();
+}
+
+/**
+ * The same rule as the legacy project-to-project drag: a checked row drags the
+ * whole selection, an unchecked one drags only itself.
+ * @param {HTMLElement} row
+ * @returns {number[]}
+ */
+function draggedIds(row) {
+  const id = Number(row.dataset.imageId);
+  if (!Number.isFinite(id)) return [];
+  const list = row.closest('#imageListInner');
+  if (!list) return [id];
+  const checked = Array.from(list.querySelectorAll('.img-check:checked'))
+    .map((box) => Number(box.closest('.img-row')?.getAttribute('data-image-id')))
+    .filter((value) => Number.isFinite(value) && value > 0);
+  return checked.includes(id) ? checked : [id];
+}
+
+/**
+ * @param {DragDeps} deps
+ * @param {string} message
+ */
+function announce(deps, message) {
+  const live = deps.live;
+  if (!live) return;
+  live.textContent = '';
+  requestAnimationFrame(() => { live.textContent = message; });
+}
+
+/**
+ * @param {Document} doc
+ * @param {HTMLElement} shell
+ * @param {HTMLElement} row
+ * @param {number} count
+ * @returns {HTMLElement}
+ */
+function fillGhost(doc, shell, row, count) {
+  const thumb = row.querySelector('.img-thumb');
+  if (thumb instanceof HTMLImageElement && thumb.getAttribute('src')) {
+    const img = doc.createElement('img');
+    img.className = 'c-drag-ghost__thumb';
+    img.src = thumb.currentSrc || thumb.src;
+    img.alt = '';
+    shell.appendChild(img);
+  } else {
+    const svg = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'c-icon c-icon--20 c-drag-ghost__thumb');
+    svg.setAttribute('aria-hidden', 'true');
+    const use = doc.createElementNS('http://www.w3.org/2000/svg', 'use');
+    use.setAttribute('href', '#i-folder');
+    svg.appendChild(use);
+    shell.appendChild(svg);
+  }
+  const name = doc.createElement('span');
+  name.className = 'c-drag-ghost__name';
+  name.textContent = rowLabel(row);
+  shell.appendChild(name);
+  if (count > 1) {
+    const badge = doc.createElement('span');
+    badge.className = 'c-drag-ghost__count';
+    badge.textContent = String(count);
+    shell.appendChild(badge);
+  }
+  doc.body.appendChild(shell);
+  return shell;
+}
+
+/**
+ * @param {number[]} ids
+ * @param {DragDeps} deps
+ * @returns {Promise<void>}
+ */
+async function restoreImages(ids, deps) {
+  try {
+    await request('/api/images/batch_restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ids),
+    });
+    await app.loadImages?.();
+    app.renderTagChips?.();
+    app.updateTrashBadge?.();
+    announce(deps, tr('toast.imageRestored'));
+  } catch (err) {
+    deps.toast?.({ messageKey: 'drag.trash.error', tone: 'error' });
+  }
+}
+
+/**
+ * Soft-delete a set of images and reflow the list.
+ * @param {Document} doc
+ * @param {HTMLElement} sourceRow
+ * @param {number[]} ids
+ * @param {DragDeps} deps
+ * @returns {Promise<boolean>}
+ */
+async function moveImagesToTrash(doc, sourceRow, ids, deps) {
+  const list = doc.getElementById('imageListInner');
+  const deletedCurrent = ids.includes(Number(app.currentImageId));
+  try {
+    await request('/api/images/batch_delete', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(ids),
+    });
+  } catch (err) {
+    deps.toast?.({ messageKey: 'drag.trash.error', tone: 'error' });
+    return false;
+  }
+
+  const selected = /** @type {Set<number> | undefined} */ (app.selectedForDelete);
+  if (selected instanceof Set) for (const id of ids) selected.delete(id);
+  app._pushListUndo?.({ type: 'delete', ids });
+  await app.loadImages?.();
+  app.updateTrashBadge?.();
+  app.updateBulkBar?.();
+  app.updateSelectAllCheck?.();
+
+  if (deletedCurrent) {
+    const next = /** @type {HTMLElement | null} */ (
+      list?.querySelector('.img-row[data-image-id]:not(.row-leaving)')
+    );
+    if (next) await app.selectImage?.(Number(next.dataset.imageId));
+    else app.showCanvas?.(false);
+  }
+  if (sourceRow.isConnected) sourceRow.classList.remove('is-dragging-source');
+
+  const message = plural('drag.trash.count', ids.length);
+  const undo = () => { void restoreImages(ids, deps); };
+  deps.toast?.({
+    message,
+    tone: 'success',
+    action: { labelKey: 'common.undo', onClick: undo },
+  });
+  announce(deps, message);
+  deps.onMoved?.({ ids, undo });
+  return true;
+}
+
+/**
+ * @param {HTMLElement} row
+ * @param {DragDeps} deps
+ */
+function deleteProjectWithConfirm(row, deps) {
+  const id = Number(row.dataset.projectId);
+  // The rendered counter is the number the user sees; the row has no data attr.
+  const count = Number((row.querySelector('.proj-count')?.textContent || '').trim() || 0);
+  if (!Number.isFinite(id)) return;
+  app.confirmDeleteProject?.(id, rowLabel(row), Number.isFinite(count) ? count : 0);
+}
+
+/**
+ * @param {Document} doc
+ * @param {HTMLElement} source
+ * @param {HTMLElement} target
+ * @param {number[]} ids
+ * @param {DragDeps} deps
+ * @returns {Promise<void>}
+ */
+async function moveToProject(doc, source, target, ids, deps) {
+  const projectId = Number(target.dataset.projectId);
+  if (!Number.isFinite(projectId) || projectId === Number(app.currentProjectId)) return;
+  try {
+    const result = await request('/api/images/bulk_move_to_project', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image_ids: ids, target_project_id: projectId }),
+    });
+    await app.loadProjects?.();
+    await app.loadImages?.();
+    app.updateTrashBadge?.();
+    announce(deps, tr('msg.movedCount', { n: result?.moved ?? ids.length }));
+  } catch (err) {
+    deps.toast?.({ messageKey: 'drag.trash.error', tone: 'error' });
+  } finally {
+    if (source.isConnected) source.classList.remove('is-dragging-source');
+  }
+}
+
+/**
+ * @param {DragDeps} deps
+ * @param {DragState} drag
+ * @param {{ kind: 'bin' | 'project' | 'none', el?: HTMLElement }} target
+ * @param {boolean} armed the magnet is in range (or the pointer is on the bin)
+ */
+function paintTarget(deps, drag, target, armed) {
+  const bin = deps.bin || null;
+  if (bin) {
+    bin.classList.toggle('is-trash-hot', armed);
+    bin.classList.toggle('is-lid-open', armed);
+    if (armed && !drag.lidOpen) announce(deps, tr('drag.trash.hint'));
+    drag.lidOpen = armed;
+  }
+  const nextRow = target.kind === 'project' ? target.el || null : null;
+  if (drag.hotRow && drag.hotRow !== nextRow) {
+    drag.hotRow.classList.remove('is-drop-target');
+  }
+  if (nextRow && drag.hotRow !== nextRow) {
+    nextRow.classList.add('is-drop-target');
+    announce(deps, tr('drag.move.hint', { name: rowLabel(nextRow) }));
+  }
+  drag.hotRow = nextRow;
+}
+
+/**
+ * @param {Document} doc
+ * @param {number} x
+ * @param {number} y
+ * @param {DragState} drag
+ * @returns {{ kind: 'bin' | 'project' | 'none', el?: HTMLElement }}
+ */
+function targetAt(doc, x, y, drag) {
+  const under = doc.elementFromPoint(x, y);
+  if (!(under instanceof Element)) return { kind: 'none' };
+  const bin = /** @type {HTMLElement | null} */ (under.closest('#trashToggleBtn'));
+  if (bin) return { kind: 'bin', el: bin };
+  if (drag.kind !== 'image') return { kind: 'none' };
+  const project = /** @type {HTMLElement | null} */ (
+    under.closest('#projects > div[data-project-id]')
+  );
+  if (!project) return { kind: 'none' };
+  if (Number(project.dataset.projectId) === Number(app.currentProjectId)) {
+    return { kind: 'none' };
+  }
+  return { kind: 'project', el: project };
+}
+
+/**
+ * @param {DragState} drag
+ * @param {DragDeps & { document: Document; scroller: HTMLElement | null; bin: HTMLElement }} deps
+ */
+function startDrag(drag, deps) {
+  const doc = deps.document;
+  const rowBox = drag.row.getBoundingClientRect();
+  drag.started = true;
+  drag.row.classList.add('is-dragging-source');
+  doc.body.classList.add('is-dragging');
+  if (drag.row.draggable) {
+    // W6 owns internal moves now: the native HTML5 path would steal the
+    // pointer stream and draw its own ghost. Restored on release.
+    drag.row.draggable = false;
+    drag.wasDraggable = true;
+  }
+  const shell = doc.createElement('div');
+  shell.className = 'c-drag-ghost';
+  shell.setAttribute('aria-hidden', 'true');
+  drag.ghost = fillGhost(doc, shell, drag.row, drag.count);
+
+  // Respect where the user grabbed: the pointer keeps the same relative point
+  // of the (smaller) ghost, never snaps to its corner.
+  const ghostBox = drag.ghost.getBoundingClientRect();
+  const ratioX = rowBox.width ? drag.grabX / rowBox.width : 0.5;
+  const ratioY = rowBox.height ? drag.grabY / rowBox.height : 0.5;
+  drag.anchorX = clamp(ratioX * ghostBox.width, 0, ghostBox.width);
+  drag.anchorY = clamp(ratioY * ghostBox.height, 0, ghostBox.height);
+  drag.x = drag.rawX - drag.anchorX;
+  drag.y = drag.rawY - drag.anchorY;
+  writeGhost(drag.ghost, drag.x, drag.y, drag);
+
+  drag.lastT = performance.now();
+  // The bin sits in the sidebar header, outside the list scroller: its screen
+  // rectangle cannot change during a drag, so it is measured once instead of
+  // once per frame (a per-frame layout read was the drag's main cost).
+  const binRect = deps.bin.getBoundingClientRect();
+  let lastHitX = Number.NaN;
+  let lastHitY = Number.NaN;
+  let target = /** @type {{ kind: 'bin' | 'project' | 'none', el?: HTMLElement }} */ ({ kind: 'none' });
+  let lastX = Number.NaN;
+  let lastY = Number.NaN;
+  let lastTilt = Number.NaN;
+  let armed = false;
+  const frame = () => {
+    if (!drag.started || !drag.ghost) return;
+    if (drag.scroll && deps.scroller) deps.scroller.scrollTop += drag.scroll;
+    let dirty = false;
+    // Hit-test only when the pointer actually moved.
+    if (drag.rawX !== lastHitX || drag.rawY !== lastHitY) {
+      lastHitX = drag.rawX;
+      lastHitY = drag.rawY;
+      const next = targetAt(doc, drag.rawX, drag.rawY, drag);
+      if (next.kind !== target.kind || next.el !== target.el) {
+        target = next;
+        dirty = true;
+      }
+    }
+    const nextArmed = target.kind === 'bin' || isSnapTarget(drag.rawX, drag.rawY, binRect);
+    if (nextArmed !== armed) {
+      armed = nextArmed;
+      dirty = true;
+    }
+    if (dirty) paintTarget(deps, drag, target, armed);
+    if (armed) {
+      // Park the ghost just under the bin instead of on top of it: the lid and
+      // the accent ring have to stay visible while the ghost is armed. The
+      // ease runs per frame, so it keeps moving while the pointer rests.
+      const park = { x: binRect.left, y: binRect.top + binRect.height + 6 };
+      const dx = park.x - drag.x;
+      const dy = park.y - drag.y;
+      drag.x = Math.abs(dx) < 0.5 ? park.x : drag.x + dx * 0.28;
+      drag.y = Math.abs(dy) < 0.5 ? park.y : drag.y + dy * 0.28;
+    } else {
+      drag.x = drag.rawX - drag.anchorX;
+      drag.y = drag.rawY - drag.anchorY;
+    }
+    drag.tilt *= 0.85;
+    if (Math.abs(drag.tilt) < 0.05) drag.tilt = 0;
+    if (drag.x !== lastX || drag.y !== lastY || drag.tilt !== lastTilt) {
+      lastX = drag.x;
+      lastY = drag.y;
+      lastTilt = drag.tilt;
+      writeGhost(drag.ghost, drag.x, drag.y, drag);
+    }
+    drag.raf = requestAnimationFrame(frame);
+  };
+  drag.raf = requestAnimationFrame(frame);
+}
+
+/**
+ * @param {DragState} drag
+ * @param {DragDeps & { document: Document }} deps
+ * @param {boolean} [removeGhost]
+ */
+function finishDrag(drag, deps, removeGhost = true) {
+  if (drag.holdTimer) window.clearTimeout(drag.holdTimer);
+  if (drag.raf) cancelAnimationFrame(drag.raf);
+  drag.raf = 0;
+  drag.started = false;
+  drag.row.classList.remove('is-dragging-source');
+  deps.document.body.classList.remove('is-dragging');
+  deps.bin?.classList.remove('is-trash-hot', 'is-lid-open');
+  drag.hotRow?.classList.remove('is-drop-target');
+  drag.hotRow = null;
+  if (drag.wasDraggable) {
+    drag.row.draggable = true;
+    drag.wasDraggable = false;
+  }
+  if (removeGhost) {
+    drag.ghost?.remove();
+    drag.ghost = null;
+  }
+}
+
+/**
+ * Ghost flies into the bin and fades.
+ * @param {DragState} drag
+ * @param {DragDeps & { document: Document; bin: HTMLElement | null }} deps
+ * @returns {Promise<void>}
+ */
+async function settleIntoBin(drag, deps) {
+  const ghost = drag.ghost;
+  const bin = deps.bin;
+  if (!ghost || !bin) return;
+  const from = ghost.getBoundingClientRect();
+  const box = bin.getBoundingClientRect();
+  const centre = rectCentre({
+    left: box.left, top: box.top, width: box.width, height: box.height,
+  });
+  const endX = centre.x - from.width / 2;
+  const endY = centre.y - from.height / 2;
+  const animation = animate(ghost, [
+    { opacity: 1, transform: `translate(${from.left}px, ${from.top}px) scale(1)` },
+    { opacity: 0, transform: `translate(${endX}px, ${endY}px) scale(0.2)` },
+  ], { doc: deps.document, duration: 'normal', ease: 'out' });
+  if (animation) await animation.finished.catch(() => {});
+}
+
+/**
+ * The ghost fades where it was released (dropped on a project row).
+ * @param {DragState} drag
+ * @param {DragDeps & { document: Document }} deps
+ */
+function fadeGhost(drag, deps) {
+  const ghost = drag.ghost;
+  if (!ghost) return;
+  animate(ghost, [{ opacity: 1 }, { opacity: 0 }], {
+    doc: deps.document, duration: 'fast', ease: 'out',
+  });
+}
+
+/**
+ * @param {DragState} drag
+ * @param {DragDeps & { document: Document }} deps
+ */
+function returnGhost(drag, deps) {
+  const ghost = drag.ghost;
+  if (!ghost) return;
+  const from = ghost.getBoundingClientRect();
+  const rowBox = drag.row.getBoundingClientRect();
+  const animation = animate(ghost, [
+    { opacity: 1, transform: `translate(${from.left}px, ${from.top}px) scale(1)` },
+    { opacity: 0, transform: `translate(${rowBox.left}px, ${rowBox.top}px) scale(0.98)` },
+  ], { doc: deps.document, duration: 'normal', ease: 'out' });
+  finishDrag(drag, deps, false);
+  if (!animation) {
+    ghost.remove();
+    return;
+  }
+  void animation.finished.catch(() => {}).finally(() => ghost.remove());
+}
+
+/**
+ * @param {DragState} drag
+ * @param {DragDeps & { document: Document; bin: HTMLElement | null }} deps
+ * @returns {Promise<void>}
+ */
+async function drop(drag, deps) {
+  const target = targetAt(deps.document, drag.rawX, drag.rawY, drag);
+  const source = drag.row;
+  const ids = drag.ids;
+  if (target.kind === 'bin' && drag.kind === 'image') {
+    await settleIntoBin(drag, deps);
+    finishDrag(drag, deps);
+    if (ids.length) await moveImagesToTrash(deps.document, source, ids, deps);
+    return;
+  }
+  if (target.kind === 'bin' && drag.kind === 'project') {
+    await settleIntoBin(drag, deps);
+    finishDrag(drag, deps);
+    deleteProjectWithConfirm(source, deps);
+    return;
+  }
+  if (target.kind === 'project' && target.el) {
+    fadeGhost(drag, deps);
+    finishDrag(drag, deps);
+    await moveToProject(deps.document, source, target.el, ids, deps);
+    return;
+  }
+  returnGhost(drag, deps);
+}
+
+/**
+ * @param {HTMLElement | null} container
+ * @param {(row: HTMLElement, event: KeyboardEvent) => void} handler
+ * @param {string} [selector]
+ */
+function bindKeyboard(container, handler, selector = ROW_SELECTOR) {
+  if (!container) return;
+  container.addEventListener('keydown', (event) => {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const row = /** @type {HTMLElement | null} */ (target.closest(selector));
+    if (!row || !container.contains(row)) return;
+    if (event.key !== 'Delete' || event.altKey || event.ctrlKey || event.metaKey) return;
+    event.preventDefault();
+    event.stopPropagation();
+    handler(row, event);
+  });
+}
+
+/**
+ * @param {Document} doc
+ * @returns {HTMLElement}
+ */
+function buildLiveRegion(doc) {
+  const live = doc.createElement('div');
+  live.className = 'c-live-region';
+  live.setAttribute('role', 'status');
+  live.setAttribute('aria-live', 'polite');
+  live.setAttribute('aria-atomic', 'true');
+  doc.body.appendChild(live);
+  return live;
+}
+
+/**
+ * Install the gesture. Idempotent: a second call does nothing.
+ * @param {DragDeps} [rawDeps]
+ */
+export function installDragTrash(rawDeps = {}) {
+  const doc = rawDeps.document || document;
+  const bin = rawDeps.bin || doc.getElementById('trashToggleBtn');
+  if (!bin || doc.body.dataset.dragTrash === '1') return;
+
+  /** @type {DragDeps & { document: Document, bin: HTMLElement, scroller: HTMLElement | null, live: HTMLElement }} */
+  const deps = {
+    ...rawDeps,
+    document: doc,
+    bin,
+    scroller: rawDeps.scroller || /** @type {HTMLElement | null} */ (doc.querySelector('.sidebar-body')),
+    live: rawDeps.live || buildLiveRegion(doc),
+  };
+  doc.body.dataset.dragTrash = '1';
+
+  /** @type {DragState | null} */
+  let drag = null;
+  /** @type {DragMove | null} */
+  let lastMove = null;
+  let suppressClick = false;
+  deps.onMoved = (move) => { lastMove = move; };
+
+  /** @param {DragState} state */
+  function cleanup(state) {
+    if (state.holdTimer) window.clearTimeout(state.holdTimer);
+    try {
+      state.row.releasePointerCapture(state.pointerId);
+    } catch (err) {
+      // already released
+    }
+  }
+
+  /** @param {PointerEvent} event */
+  function onPointerDown(event) {
+    if (drag || event.button !== 0 || !event.isPrimary) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest('button, a, input, label, select, textarea')) return;
+    const row = /** @type {HTMLElement | null} */ (target.closest(ROW_SELECTOR));
+    if (!row || row.classList.contains('trash-row')) return;
+    const kind = rowKind(row);
+    const box = row.getBoundingClientRect();
+    const ids = kind === 'image' ? draggedIds(row) : [];
+    if (kind === 'image' && !ids.length) return;
+
+    drag = {
+      row,
+      kind,
+      pointerId: event.pointerId,
+      pointerType: event.pointerType === 'touch' ? 'touch' : 'mouse',
+      startX: event.clientX,
+      startY: event.clientY,
+      grabX: event.clientX - box.left,
+      grabY: event.clientY - box.top,
+      anchorX: 0,
+      anchorY: 0,
+      rawX: event.clientX,
+      rawY: event.clientY,
+      x: event.clientX,
+      y: event.clientY,
+      lastT: performance.now(),
+      vx: 0,
+      started: false,
+      reduced: prefersReducedMotion(),
+      tilt: 0,
+      scroll: 0,
+      raf: 0,
+      holdTimer: 0,
+      ghost: null,
+      hotRow: null,
+      lidOpen: false,
+      wasDraggable: false,
+      ids,
+      count: Math.max(1, ids.length),
+    };
+
+    try {
+      row.setPointerCapture(event.pointerId);
+    } catch (err) {
+      // Capture is an optimisation; the document listeners still work.
+    }
+
+    if (drag.pointerType === 'touch') {
+      // Long-press starts the drag on touch, so a normal vertical swipe still
+      // scrolls the list instead of grabbing a row.
+      drag.holdTimer = window.setTimeout(() => {
+        if (!drag || drag.started) return;
+        startDrag(drag, deps);
+        suppressClick = true;
+      }, HOLD_MS);
+    }
+  }
+
+  /** @param {PointerEvent} event */
+  function onPointerMove(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const moved = Math.abs(event.clientX - drag.startX) + Math.abs(event.clientY - drag.startY);
+    const now = performance.now();
+    const dt = Math.max(1, now - drag.lastT);
+    drag.vx = ((event.clientX - drag.rawX) / dt) * 1000;
+    drag.lastT = now;
+    drag.rawX = event.clientX;
+    drag.rawY = event.clientY;
+
+    if (!drag.started) {
+      if (drag.holdTimer && moved > 12) {
+        // The browser owns this gesture: it is a scroll, not a drag.
+        const state = drag;
+        window.clearTimeout(state.holdTimer);
+        state.holdTimer = 0;
+        cleanup(state);
+        drag = null;
+        return;
+      }
+      if (drag.pointerType === 'touch') return;
+      if (!exceedsThreshold(event.clientX - drag.startX, event.clientY - drag.startY)) return;
+      startDrag(drag, deps);
+      suppressClick = true;
+    }
+    event.preventDefault();
+    if (!drag.reduced) drag.tilt = tiltForVelocity(drag.vx);
+
+    if (deps.scroller) {
+      const area = deps.scroller.getBoundingClientRect();
+      drag.scroll = edgeScrollSpeed(event.clientY, area.top, area.bottom, EDGE_ZONE);
+    }
+  }
+
+  /** @param {PointerEvent} event */
+  function onPointerUp(event) {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    const current = drag;
+    if (!current.started) {
+      cleanup(current);
+      drag = null;
+      return;
+    }
+    event.preventDefault();
+    cleanup(current);
+    drag = null;
+    void drop(current, deps);
+    window.setTimeout(() => { suppressClick = false; }, 400);
+  }
+
+  function onPointerCancel() {
+    if (!drag) return;
+    const current = drag;
+    cleanup(current);
+    drag = null;
+    if (current.started) returnGhost(current, deps);
+  }
+
+  /** @param {KeyboardEvent} event */
+  function onKeyDown(event) {
+    if (!drag || !drag.started) return;
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const current = drag;
+    cleanup(current);
+    drag = null;
+    returnGhost(current, deps);
+  }
+
+  /** @param {HTMLElement | null} list */
+  function installList(list) {
+    if (!list) return;
+    list.addEventListener('pointerdown', onPointerDown);
+    list.addEventListener('click', (event) => {
+      if (!suppressClick) return;
+      suppressClick = false;
+      event.preventDefault();
+      event.stopPropagation();
+    }, true);
+  }
+
+  installList(doc.getElementById('imageListInner'));
+  installList(doc.getElementById('projects'));
+  // Gesture listeners live on the document: a background list refresh may
+  // replace the source row mid-drag, and a row-bound listener would leak the
+  // drag state forever. Pointer capture keeps the stream flowing.
+  doc.addEventListener('pointermove', onPointerMove);
+  doc.addEventListener('pointerup', onPointerUp);
+  doc.addEventListener('pointercancel', onPointerCancel);
+  doc.addEventListener('keydown', onKeyDown);
+
+  bindKeyboard(doc.getElementById('imageListInner'), (row, event) => {
+    if (event.shiftKey) return; // the permanent flow below owns Shift+Delete
+    void moveImagesToTrash(doc, row, draggedIds(row), deps).then((ok) => {
+      if (!ok) return;
+      requestAnimationFrame(() => {
+        const next = /** @type {HTMLElement | null} */ (
+          doc.querySelector('#imageListInner .img-row[data-image-id]:not(.row-leaving)')
+        );
+        next?.focus();
+      });
+    });
+  }, IMAGE_SELECTOR);
+
+  bindKeyboard(doc.getElementById('projects'), (row) => {
+    if (row.dataset.projectId) deleteProjectWithConfirm(row, deps);
+  });
+
+  doc.getElementById('imageListInner')?.addEventListener('keydown', (event) => {
+    if (event.key !== 'Delete' || !event.shiftKey) return;
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const row = /** @type {HTMLElement | null} */ (target.closest(IMAGE_SELECTOR));
+    if (!row) return;
+    event.preventDefault();
+    event.stopPropagation();
+    const id = Number(row.dataset.imageId);
+    if (Number.isFinite(id)) app.permanentDelete?.(id, rowLabel(row));
+  });
+
+  doc.querySelector('.sidebar')?.addEventListener('keydown', (event) => {
+    const key = /** @type {KeyboardEvent} */ (event);
+    if (!(key.ctrlKey || key.metaKey) || key.shiftKey || key.altKey) return;
+    if (key.code !== 'KeyZ' || !lastMove) return;
+    key.preventDefault();
+    key.stopPropagation();
+    const move = lastMove;
+    lastMove = null;
+    move.undo();
+  });
+}

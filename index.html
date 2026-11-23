@@ -22,11 +22,17 @@
 <!-- ===== SVG-спрайт (V7.8.3) ===== -->
 <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true" focusable="false">
   <defs>
-    <symbol id="i-trash" viewBox="0 0 24 24">
-      <polyline points="3 6 5 6 21 6"/>
+    <symbol id="i-trash-body" viewBox="0 0 24 24">
       <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
       <path d="M10 11v6M14 11v6"/>
+    </symbol>
+    <symbol id="i-trash-lid" viewBox="0 0 24 24">
+      <polyline points="3 6 5 6 21 6"/>
       <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+    </symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24">
+      <use href="#i-trash-body"/>
+      <use href="#i-trash-lid"/>
     </symbol>
     <symbol id="i-download" viewBox="0 0 24 24">
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -180,13 +186,13 @@
       <h2 class="section-label" id="sectionProjects">
         <span id="projectsSectionTitle">Проекты</span>
         <span class="sidebar-trash">
-          <button class="c-button c-button--ghost c-button--sm c-icon-button" id="trashToggleBtn"
+          <button class="c-button c-button--ghost c-button--sm c-icon-button c-trash-target" id="trashToggleBtn"
                   data-action="toggleTrash"
                   data-i18n-tooltip="sidebar.trash.title"
                   data-i18n-aria-label="sidebar.trash.aria"
                   data-tooltip="Корзина (проекты и изображения)" data-i18n-tooltip="trash.tooltip" aria-label="Корзина" data-i18n-aria-label="trash.title"
                   aria-pressed="false">
-            <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-trash"/></svg>
+            <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-trash-body"/><use class="c-trash-target__lid" href="#i-trash-lid"/></svg>
           </button>
           <span class="c-icon-button__badge" id="trashBadge" style="display:none;" aria-hidden="true">0</span>
         </span>

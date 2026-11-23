@@ -1982,6 +1982,35 @@ select:not(.custom-select > select):not(.c-select__control) {
 }
 
 /* ============================================================
+   View change — list ↔ trash (W3, task 5).
+   One crossfade: the old view fades out while the new one fades in.
+   The fallback class paints the same opacity story without the API.
+   ============================================================ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: var(--dur-lift);
+  animation-timing-function: var(--ease-standard);
+}
+::view-transition-old(root) { animation-name: viewCrossfadeOut; }
+::view-transition-new(root) { animation-name: viewCrossfadeIn; }
+@keyframes viewCrossfadeOut {
+  from { opacity: 1; }
+  to   { opacity: 0; }
+}
+@keyframes viewCrossfadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+.is-view-switching { animation: viewCrossfade var(--dur-normal) var(--ease-standard); }
+@keyframes viewCrossfade {
+  from { opacity: 0.45; }
+  to   { opacity: 1; }
+}
+
+/* A pointer drag owns the page: no text selection, no hover surprises. */
+body.is-dragging { cursor: grabbing; user-select: none; }
+
+/* ============================================================
    Reduce Motion — a complete mode, not a partial opt-out.
    ============================================================ */
 @media (prefers-reduced-motion: reduce) {
@@ -2215,7 +2244,7 @@ select:not(.custom-select > select):not(.c-select__control) {
   box-shadow: var(--shadow-modal), inset 0 1px 0 var(--glass-modal-inner);
   overflow: hidden;
   display: flex; flex-direction: column;
-  animation: commandPaletteIn 260ms var(--ease-emphasized);
+  animation: commandPaletteIn var(--dur-lift) var(--ease-emphasized);
 }
 @keyframes commandPaletteIn {
   from { opacity: 0; transform: scale(0.96) translateY(-8px); }
@@ -3401,7 +3430,11 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   position: absolute;
   border-radius: 12px;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6), 0 0 0 3px var(--accent);
-  transition: all 400ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: left var(--dur-slow) var(--ease-emphasized),
+              top var(--dur-slow) var(--ease-emphasized),
+              width var(--dur-slow) var(--ease-emphasized),
+              height var(--dur-slow) var(--ease-emphasized),
+              box-shadow var(--dur-slow) var(--ease-out);
   pointer-events: none; /* Блокируем клики сквозь вырез */
 }
 .tour-tooltip {
@@ -3416,7 +3449,8 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   box-shadow: var(--shadow-modal);
   color: var(--text-primary);
   pointer-events: auto;
-  transition: all 400ms cubic-bezier(0.25, 0.1, 0.25, 1);
+  transition: opacity var(--dur-slow) var(--ease-out),
+              transform var(--dur-slow) var(--ease-emphasized);
   opacity: 0; transform: translateY(10px);
 }
 .tour-tooltip.active { opacity: 1; transform: translateY(0); }

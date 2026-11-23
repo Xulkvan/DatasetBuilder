@@ -10,12 +10,13 @@ both or it does not exist.
 | Static text in `index.html` | `data-i18n="key"` |
 | Tooltip | `data-i18n-tooltip="key"` |
 | Accessible name | `data-i18n-aria-label="key"` |
+| Accessible role description | `data-i18n-aria-roledescription="key"` |
 | Placeholder | `data-i18n-placeholder="key"` |
 | Native `title` | `data-i18n-title="key"` |
 | Generated DOM / JS strings | `t('key', params)` |
 | Server messages | `{"key": "...", "fallback": "..."}` — client renders `t(key)` |
 
-`applyI18nToDOM()` supports exactly the five attributes above. Do not invent
+`applyI18nToDOM()` supports exactly the six attributes above. Do not invent
 new ones without updating `i18n.js` and the contract test.
 
 ## 2. Keys

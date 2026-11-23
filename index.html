@@ -118,7 +118,7 @@
   </defs>
 </svg>
 
-<a href="#mainContent" class="skip-link">Перейти к основному содержимому</a>
+<a href="#mainContent" class="skip-link" data-i18n="a11y.skipToContent">Перейти к основному содержимому</a>
 
 <div class="app">
   <aside class="sidebar" aria-label="Панель управления проектом" data-i18n-aria-label="sidebar.aria">
@@ -187,7 +187,7 @@
 
     <section class="section" aria-labelledby="sectionProjects">
       <h2 class="section-label" id="sectionProjects">
-        <span id="projectsSectionTitle">Проекты</span>
+        <span id="projectsSectionTitle" data-i18n="sidebar.projects">Проекты</span>
         <span class="sidebar-trash">
           <button class="c-button c-button--ghost c-button--sm c-icon-button c-trash-target" id="trashToggleBtn"
                   data-action="toggleTrash"
@@ -277,7 +277,7 @@
           <input type="checkbox" id="selectAllCheck" class="img-check"
                  data-i18n-aria-label="sidebar.images.selectAll.aria"
                  aria-label="Выбрать все изображения" data-i18n-aria-label="images.selectAll.aria">
-          <span id="sectionTitle">Изображения</span>
+          <span id="sectionTitle" data-i18n="sidebar.images">Изображения</span>
         </label>
         <div class="section-actions">
           <button class="c-button c-button--ghost c-button--sm c-icon-button" id="statsBtn" data-action="openStats"
@@ -301,18 +301,18 @@
               <span class="badge" id="filterBadge" style="display:none;" aria-hidden="true">1</span>
             </button>
             <div class="sort-menu filter-menu" id="filterMenu" role="menu" aria-label="Фильтры изображений" data-i18n-aria-label="images.filter.menuAria">
-              <div class="menu-title">Статус</div>
+              <div class="menu-title" data-i18n="sidebar.images.filter.status">Статус</div>
               <label><input type="checkbox" id="filterUnannotated"> <span data-i18n="sidebar.images.filter.unannotated">Только не размеченные</span></label>
               <label><input type="checkbox" id="filterLowConf"> <span data-i18n="sidebar.images.filter.lowconf">Только с низкой уверенностью</span></label>
               <label><input type="checkbox" id="filterHard"> <span data-i18n="sidebar.images.filter.hard">Только сложные</span></label>
               <label><input type="checkbox" id="filterDuplicates"> <span data-i18n="sidebar.images.filter.duplicates">Только дубликаты</span></label>
               <label><input type="checkbox" id="filterUncertain"> <span data-i18n="sidebar.images.filter.uncertain">Неуверенные (Active Learning)</span></label>
-              <label id="filterMyTasksWrap" style="display:none;"><input type="checkbox" id="filterMyTasks"> <span>Мои задачи</span></label>
+              <label id="filterMyTasksWrap" style="display:none;"><input type="checkbox" id="filterMyTasks"> <span data-i18n="sidebar.images.filter.myTasks">Мои задачи</span></label>
 
               <div class="menu-title" data-i18n="sidebar.images.filter.tags">Теги</div>
               <div id="tagFilterList"></div>
               <div class="menu-sep"></div>
-              <label><input type="checkbox" id="filterGroupSections" checked> Группировать по разделам</label>
+              <label><input type="checkbox" id="filterGroupSections" checked> <span data-i18n="sidebar.images.filter.group">Группировать по разделам</span></label>
             </div>
           </div>
 
@@ -359,7 +359,7 @@
 
       <div class="progress-block" id="progressBlock">
         <div class="progress-header">
-          <span id="progressLabel">Размечено</span>
+          <span id="progressLabel" data-i18n="sidebar.images.progress">Размечено</span>
           <span><strong id="progressText">0 / 0</strong></span>
         </div>
         <div class="progress-track" id="progressBar"
@@ -370,13 +370,13 @@
       </div>
 
       <div class="trash-actions-bar" id="trashActionsBar" style="display:none;">
-        <span id="trashTotal">0 в корзине</span>
-        <button class="link-btn danger" id="emptyTrashBtn" data-action="emptyTrashAll">Очистить всё</button>
+        <span id="trashTotal" data-i18n="sidebar.images.trashTotal">0 в корзине</span>
+        <button class="link-btn danger" id="emptyTrashBtn" data-action="emptyTrashAll" data-i18n="sidebar.images.trashEmpty">Очистить всё</button>
       </div>
 
       <div class="bulk-bar" id="bulkBar">
-        <span id="bulkCount">0 выбрано</span>
-        <button class="link-btn" data-action="clearListSelection">Сбросить</button>
+        <span id="bulkCount" data-i18n="sidebar.images.bulk.count">0 выбрано</span>
+        <button class="link-btn" data-action="clearListSelection" data-i18n="sidebar.images.bulk.reset">Сбросить</button>
         <button class="bulk-icon-btn" data-action="openAssignModal" data-requires="project.manage"
                 data-tooltip="Назначить" data-i18n-tooltip="bulk.assign" aria-label="Назначить на пользователя" data-i18n-aria-label="bulk.assign.aria">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -391,8 +391,8 @@
       </div>
 
       <div class="bulk-bar" id="trashBar">
-        <span id="trashCount">0 выбрано</span>
-        <button class="link-btn" data-action="clearListSelection">Сбросить</button>
+        <span id="trashCount" data-i18n="sidebar.images.bulk.count">0 выбрано</span>
+        <button class="link-btn" data-action="clearListSelection" data-i18n="sidebar.images.bulk.reset">Сбросить</button>
         <button class="bulk-icon-btn restore" data-action="batchRestore"
                 data-tooltip="Восстановить" data-i18n-tooltip="bulk.restore" aria-label="Восстановить выбранное" data-i18n-aria-label="bulk.restore.aria">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -415,7 +415,7 @@
   </aside>
 
   <main class="main" id="mainContent" tabindex="-1" aria-labelledby="mainTitle">
-    <h2 id="mainTitle" class="sr-only">Область разметки</h2>
+    <h2 id="mainTitle" class="sr-only" data-i18n="canvas.mainTitle">Область разметки</h2>
 
     <div class="toolbar" role="toolbar" aria-label="Панель инструментов разметки" data-i18n-aria-label="toolbar.aria">
       <!-- 1. AI & Pipeline -->
@@ -493,12 +493,9 @@
         <div data-i18n="canvas.empty">Выбери изображение слева или перетащи файлы в это окно</div>
       </div>
       <div class="canvas-card" id="canvasCard" style="display:none;">
-        <div class="canvas-viewport" id="canvasViewport"
-             role="region"
-             aria-roledescription="Холст для разметки"
-             aria-label="Область разметки изображения. Используй мышь или клавиатуру для работы с рамками." data-i18n-aria-label="canvas.aria.help">
+        <div class="canvas-viewport" id="canvasViewport" role="region" aria-roledescription="Холст для разметки" aria-label="Область разметки изображения. Используй мышь или клавиатуру для работы с рамками." data-i18n-aria-label="canvas.aria.help" data-i18n-aria-roledescription="canvas.roledescription">
           <div class="canvas-stage" id="canvasStage">
-            <img id="image" src="data:," alt="Размеченное изображение">
+            <img id="image" src="data:," alt="Размеченное изображение" data-i18n-aria-label="canvas.image.alt">
             <div id="debugBoxes" class="debug-boxes-layer" aria-hidden="true"></div>
             <div id="boxes" role="list" aria-label="Нарисованные рамки" data-i18n-aria-label="canvas.boxes.aria"></div>
             <svg id="motionLayer" aria-hidden="true"
@@ -561,12 +558,12 @@
       </div>
 
       <div class="hint" id="hintBlock">
-        <div data-i18n="hint.line">
-          <kbd>A</kbd> — авторазметка, <kbd>S</kbd> / <kbd>⌘S</kbd> — сохранить, <kbd>Enter</kbd> — принять и далее,
-          <kbd>D</kbd> — удалить, <kbd>C</kbd> — очистить, <kbd>F</kbd> — сложный, <kbd>L</kbd> — заморозить,
-          <kbd>M</kbd> — SAM-режим, <kbd>Z</kbd> — зум к рамке, <kbd>⇧G</kbd> — debug-режим,
-          <kbd>N</kbd>/<kbd>P</kbd> — следующее/предыдущее неразмеченное, <kbd>R</kbd> — перезапустить авторазметку,
-          <kbd>⌘K</kbd> — команды, <kbd>H</kbd> или <kbd>?</kbd> — все горячие клавиши.
+        <div>
+          <kbd>A</kbd> — <span data-i18n="hint.keys.autolabel">авторазметка</span>, <kbd>S</kbd> / <kbd>⌘S</kbd> — <span data-i18n="hint.keys.save">сохранить</span>, <kbd>Enter</kbd> — <span data-i18n="hint.keys.acceptNext">принять и далее</span>,
+          <kbd>D</kbd> — <span data-i18n="hint.keys.delete">удалить</span>, <kbd>C</kbd> — <span data-i18n="hint.keys.clear">очистить</span>, <kbd>F</kbd> — <span data-i18n="hint.keys.hard">сложный</span>, <kbd>L</kbd> — <span data-i18n="hint.keys.freeze">заморозить</span>,
+          <kbd>M</kbd> — <span data-i18n="hint.keys.sam">SAM-режим</span>, <kbd>Z</kbd> — <span data-i18n="hint.keys.zoomBox">зум к рамке</span>, <kbd>⇧G</kbd> — <span data-i18n="hint.keys.debug">debug-режим</span>,
+          <kbd>N</kbd>/<kbd>P</kbd> — <span data-i18n="hint.keys.unlabeledNav">следующее/предыдущее неразмеченное</span>, <kbd>R</kbd> — <span data-i18n="hint.keys.restart">перезапустить авторазметку</span>,
+          <kbd>⌘K</kbd> — <span data-i18n="hint.keys.commands">команды</span>, <kbd>H</kbd> <span data-i18n="hint.keys.or">или</span> <kbd>?</kbd> — <span data-i18n="hint.keys.allShortcuts">все горячие клавиши.</span>
         </div>
         <div class="hint-legend" aria-label="Легенда цветов рамок" data-i18n-aria-label="canvas.legend.aria">
           <span class="hint-legend-title" data-i18n="hint.colorTitle">Цвет рамки:</span>
@@ -643,7 +640,7 @@
         <!-- Счетчик и тайминг прижаты вправо -->
         <div class="attr-meta">
           <div class="attr-group">
-            <span class="attr-counter" id="attrCounter">выдели рамку</span>
+            <span class="attr-counter" id="attrCounter" data-i18n="attr.counter.hint">выдели рамку</span>
           </div>
           <div class="attr-group attr-timing" id="attrTiming" style="display:none;">
             <span class="attr-label" data-i18n="attr.timing">Тайминг</span>
@@ -662,7 +659,7 @@
 
     <div class="tag-chips-bar" id="tagChipsBar" style="display:none;">
       <div id="tagChipsList" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
-      <button class="tag-chip tag-chip-add" data-action="openTagCreate">+ Тег</button>
+      <button class="tag-chip tag-chip-add" data-action="openTagCreate" data-i18n="tags.add.chip">+ Тег</button>
       <span class="tag-chips-bulk" id="tagChipsBulk" style="display:none;"></span>
     </div>
   </main>
@@ -678,16 +675,16 @@
     <span data-i18n="export.coco">Скачать COCO</span>
   </button>
   <button data-action="exportCvatXml">
-    <span>Скачать CVAT XML</span>
+    <span data-i18n="export.cvatXml">Скачать CVAT XML</span>
   </button>
   <button data-action="downloadDatasetCard">
-    <span>Скачать Dataset Card</span>
+    <span data-i18n="export.datasetCard">Скачать Dataset Card</span>
   </button>
   <button data-action="exportParquet">
-    <span>Скачать Parquet + CSV</span>
+    <span data-i18n="export.parquet">Скачать Parquet + CSV</span>
   </button>
   <button data-action="exportSql">
-    <span>Скачать SQL dump</span>
+    <span data-i18n="export.sql">Скачать SQL dump</span>
   </button>
 
   <button data-action="exportAgtechCsv" data-i18n="export.agtech" style="margin-right:6px;">AgTech Events CSV</button>
@@ -695,7 +692,7 @@
 </div>
 
 <div class="sort-menu" id="bulkTagMenu" role="menu" aria-label="Назначить тег выбранным" data-i18n-aria-label="bulk.tag.aria">
-  <div class="menu-title">Назначить тег выбранным</div>
+  <div class="menu-title" data-i18n="toolbar.bulkTag.title">Назначить тег выбранным</div>
   <div id="bulkTagList"></div>
 </div>
 
@@ -749,7 +746,7 @@
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
          stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
          style="margin-right:8px;" aria-hidden="true"><use href="#i-download"/></svg>
-    <span>Экспорт CSV всех рамок</span>
+    <span data-i18n="fileOps.csvBoxes">Экспорт CSV всех рамок</span>
   </button>
 </div>
 
@@ -779,7 +776,7 @@
        aria-labelledby="projectModalTitle" style="max-width: 520px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <h2 id="projectModalTitle" style="margin:0;" data-i18n="projectModal.titleCreate">Новый проект</h2>
-      <button class="icon-btn" data-action="closeProjectModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeProjectModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -795,10 +792,7 @@
       <div class="form-row" style="margin-bottom:8px; align-items:stretch; flex-direction:column; gap:6px;">
         <span id="projectClassLabel" class="form-row-label" data-i18n="projectModal.classLabel" style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); letter-spacing:0.04em; text-transform:uppercase;">Класс объекта</span>
         <div id="projectClassSearchHost" class="class-search-host"></div>
-        <p class="form-hint" style="margin-top:0;" data-i18n="projectModal.classHint">
-          Начни печатать название класса — список фильтруется по классам активной YOLO-модели.
-          Если класса нет в списке, нажми «Использовать как есть».
-        </p>
+        <p class="form-hint" style="margin-top:0;" data-i18n="projectModal.classHint">Начни печатать название класса — список фильтруется по классам активной YOLO-модели. Если класса нет в списке, нажми «Использовать как есть».</p>
       </div>
       <div id="projectClassWarn" class="project-warn" role="alert" style="display:none;"></div>
 
@@ -815,13 +809,13 @@
         <p class="form-hint" id="projectTtlHint" style="margin:4px 0 12px;" data-i18n="projectModal.ttlHint">Пусто — использовать глобальное значение.</p>
 
 <div class="project-adv-row">
-  <label for="projectRetentionInput">Автоудаление данных</label>
+  <label for="projectRetentionInput" data-i18n="projectModal.retentionLabel">Автоудаление данных</label>
   <input type="number" id="projectRetentionInput" min="0" max="3650" step="1"
          placeholder="0 (выкл.)" data-i18n-placeholder="project.retention.off" style="width:100px;"
          aria-label="Автоудаление данных в днях" data-i18n-aria-label="project.retention.aria">
-  <span class="project-adv-suffix">дней</span>
+  <span class="project-adv-suffix" data-i18n="projectModal.ttlDays">дней</span>
 </div>
-<p class="form-hint" style="margin:4px 0 12px;">0 — отключено. Данные старше N дней будут удаляться автоматически (проверка раз в сутки + при старте сервера).</p>
+<p class="form-hint" style="margin:4px 0 12px;" data-i18n="projectModal.retentionHint">0 — отключено. Данные старше N дней будут удаляться автоматически (проверка раз в сутки + при старте сервера).</p>
         <div class="project-adv-row">
           <label for="projectThumbSelect" data-i18n="projectModal.thumbLabel">Размер миниатюр</label>
           <select id="projectThumbSelect" aria-label="Размер миниатюр" data-i18n-aria-label="project.thumbSize" style="flex:1; min-width:0;">
@@ -846,9 +840,7 @@
               <input type="checkbox" id="autoBlurToggle" aria-label="Auto-blur">
             </div>
           </div>
-          <p class="form-hint" style="margin:4px 0 8px;" data-i18n="autoBlur.hint">
-            Автоматически размывать выбранные классы на новых кадрах (в фоне).
-          </p>
+          <p class="form-hint" style="margin:4px 0 8px;" data-i18n="autoBlur.hint">Автоматически размывать выбранные классы на новых кадрах (в фоне).</p>
           <div id="autoBlurClassesBlock" style="display:none; flex-wrap:wrap; gap:6px 14px; font-size:0.75rem;">
             <label class="checkbox-inline"><input type="checkbox" data-blur-class="person" checked> person</label>
             <label class="checkbox-inline"><input type="checkbox" data-blur-class="car"> car</label>
@@ -920,14 +912,12 @@
         <button class="btn btn-ghost btn-sm" data-action="exportTracks" data-args='"csv"' data-tooltip="Скачать CSV" data-i18n-tooltip="stats.downloadCsv">
           <span data-i18n="tracks.exportCsv">CSV</span>
         </button>
-        <button class="icon-btn" data-action="closeTracksModal" data-tooltip="Закрыть" aria-label="Закрыть">
+        <button class="icon-btn" data-action="closeTracksModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
         </button>
       </div>
     </div>
-    <p style="font-size:0.75rem;color:var(--text-secondary);margin:0 0 12px;" data-i18n="tracks.desc">
-      Все треки проекта. Клик — открыть плеер трека.
-    </p>
+    <p style="font-size:0.75rem;color:var(--text-secondary);margin:0 0 12px;" data-i18n="tracks.desc.player">Все треки проекта. Клик — открыть плеер трека.</p>
     <div class="modal-body" id="tracksBody"></div>
   </div>
 </div>
@@ -936,7 +926,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="videoPlayerTitle" style="max-width:90vw;padding:16px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="videoPlayerTitle" style="margin:0;" data-i18n="video.title">Плеер видео</h2>
-      <button class="icon-btn" data-action="closeVideoPlayer" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeVideoPlayer" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -977,8 +967,8 @@
 <div class="modal-backdrop" id="trackPlayerModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="trackPlayerTitle" style="max-width: 720px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
-      <h2 id="trackPlayerTitle" style="margin:0;">Трек</h2>
-      <button class="icon-btn" data-action="closeTrackPlayer" data-tooltip="Закрыть" aria-label="Закрыть">
+      <h2 id="trackPlayerTitle" style="margin:0;" data-i18n="tracks.title.short">Трек</h2>
+      <button class="icon-btn" data-action="closeTrackPlayer" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1009,8 +999,8 @@
 <div class="modal-backdrop" id="trackMgmtModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="trackMgmtTitle" style="max-width: 720px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="trackMgmtTitle" style="margin:0;">Управление треками</h2>
-      <button class="icon-btn" data-action="closeTrackMgmtModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <h2 id="trackMgmtTitle" style="margin:0;" data-i18n="tracks.mgmt.title">Управление треками</h2>
+      <button class="icon-btn" data-action="closeTrackMgmtModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1025,7 +1015,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pipelineTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="pipelineTitle" style="margin:0;" data-i18n="pipeline.title">Полная разметка</h2>
-      <button class="icon-btn" data-action="closePipelineModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closePipelineModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1062,7 +1052,7 @@
 
     <div id="pipelineProgressWrap" style="display:none;">
       <div style="display:flex;justify-content:space-between;font-size:0.8125rem;margin-bottom:6px;">
-        <span id="pipelineStatusText" style="font-weight:600;">Работает</span>
+        <span id="pipelineStatusText" style="font-weight:600;" data-i18n="pipeline.status.running">Работает</span>
         <span id="pipelinePercent">0%</span>
       </div>
       <div class="train-progress-track">
@@ -1071,14 +1061,14 @@
       <div id="pipelineMessage" style="font-size:0.75rem;color:var(--text-secondary);margin:8px 0 12px;"></div>
 
       <div class="pipeline-stages">
-        <div class="pipeline-stage pending" id="pipelineStage_autolabel_chip">Рамки</div>
-        <div class="pipeline-stage pending" id="pipelineStage_pose_chip">Скелеты</div>
-        <div class="pipeline-stage pending" id="pipelineStage_track_chip">Трекинг</div>
-        <div class="pipeline-stage pending" id="pipelineStage_behavior_chip">Поведение</div>
+        <div class="pipeline-stage pending" id="pipelineStage_autolabel_chip" data-i18n="pipeline.chip.autolabel">Рамки</div>
+        <div class="pipeline-stage pending" id="pipelineStage_pose_chip" data-i18n="pipeline.chip.pose">Скелеты</div>
+        <div class="pipeline-stage pending" id="pipelineStage_track_chip" data-i18n="pipeline.chip.track">Трекинг</div>
+        <div class="pipeline-stage pending" id="pipelineStage_behavior_chip" data-i18n="pipeline.chip.behavior">Поведение</div>
       </div>
 
       <details style="margin-top:12px;">
-        <summary style="cursor:pointer;font-size:0.75rem;color:var(--text-secondary);">Лог</summary>
+        <summary style="cursor:pointer;font-size:0.75rem;color:var(--text-secondary);" data-i18n="pipeline.log">Лог</summary>
         <pre id="pipelineLog" style="max-height:200px;overflow-y:auto;background:#0a0a0a;color:#f5f5f7;font-size:0.6875rem;padding:10px;border-radius:8px;margin-top:6px;white-space:pre-wrap;"></pre>
       </details>
     </div>
@@ -1094,10 +1084,8 @@
 <!-- ===== Setup Wizard (first run) ===== -->
 <div class="modal-backdrop" id="setupWizardModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="setupWizardTitle" style="max-width: 440px;">
-    <h2 id="setupWizardTitle" style="margin-top:0;">Первый запуск</h2>
-    <p style="color:var(--text-secondary);font-size:0.875rem;margin:0 0 14px;">
-      Создайте первого администратора. Эти логин и пароль вы будете использовать для входа в систему.
-    </p>
+    <h2 id="setupWizardTitle" style="margin-top:0;" data-i18n="setup.title">Первый запуск</h2>
+    <p style="color:var(--text-secondary);font-size:0.875rem;margin:0 0 14px;" data-i18n="setup.desc">Создайте первого администратора. Эти логин и пароль вы будете использовать для входа в систему.</p>
     <div class="modal-body">
       <form class="c-form" id="setupForm" novalidate>
         <div class="c-field">
@@ -1129,7 +1117,7 @@
 <div class="modal-backdrop" id="dialogModal">
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="dialogTitle" aria-describedby="dialogText">
-    <h2 id="dialogTitle">Заголовок</h2>
+    <h2 id="dialogTitle" data-i18n="dialog.title">Заголовок</h2>
     <p id="dialogText"></p>
     <div id="dialogInputWrap" style="display:none;">
       <input type="text" id="dialogInput" class="modal-input"
@@ -1138,7 +1126,7 @@
     </div>
     <div id="dialogCustomActions"></div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" id="dialogCancel">Отмена</button>
+      <button class="btn btn-ghost" id="dialogCancel" data-i18n="common.cancel">Отмена</button>
       <button class="btn btn-primary" id="dialogOk">OK</button>
     </div>
   </div>
@@ -1149,13 +1137,13 @@
   <div class="modal logs-modal" role="dialog" aria-modal="true" aria-labelledby="logsTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="logsTitle" style="margin:0;" data-i18n="logs.title">История статусов</h2>
-      <button class="icon-btn" data-action="closeLogs" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeLogs" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
     <div class="logs-toolbar">
       <select id="logsUserFilter" aria-label="Фильтр по пользователю" data-i18n-aria-label="logs.filter.user">
-        <option value="">Все пользователи</option>
+        <option value="" data-i18n="logs.filter.allUsers">Все пользователи</option>
       </select>
       <select id="logsLevelFilter" aria-label="Фильтр по уровню" data-i18n-aria-label="logs.filter.level" data-autofocus>
         <option value="" data-i18n="logs.level.all">Все уровни</option>
@@ -1166,19 +1154,19 @@
       </select>
       <select id="logsCategoryFilter" aria-label="Фильтр по категории" data-i18n-aria-label="logs.filter.category">
         <option value="" data-i18n="logs.cat.all">Все категории</option>
-        <option value="system">Система</option>
-        <option value="project">Проекты</option>
-        <option value="upload">Загрузка</option>
-        <option value="import">Импорт</option>
-        <option value="export">Экспорт</option>
-        <option value="train">Обучение</option>
-        <option value="autolabel">Авторазметка</option>
-        <option value="model">Модели</option>
-        <option value="tag">Теги</option>
-        <option value="trash">Корзина</option>
-        <option value="backup">Бэкап</option>
-        <option value="settings">Настройки</option>
-        <option value="video">Видео</option>
+        <option value="system" data-i18n="logs.cat.system">Система</option>
+        <option value="project" data-i18n="logs.cat.project">Проекты</option>
+        <option value="upload" data-i18n="logs.cat.upload">Загрузка</option>
+        <option value="import" data-i18n="logs.cat.import">Импорт</option>
+        <option value="export" data-i18n="logs.cat.export">Экспорт</option>
+        <option value="train" data-i18n="logs.cat.train">Обучение</option>
+        <option value="autolabel" data-i18n="logs.cat.autolabel">Авторазметка</option>
+        <option value="model" data-i18n="logs.cat.model">Модели</option>
+        <option value="tag" data-i18n="logs.cat.tag">Теги</option>
+        <option value="trash" data-i18n="logs.cat.trash">Корзина</option>
+        <option value="backup" data-i18n="logs.cat.backup">Бэкап</option>
+        <option value="settings" data-i18n="logs.cat.settings">Настройки</option>
+        <option value="video" data-i18n="logs.cat.video">Видео</option>
       </select>
       <label class="checkbox-inline" style="display:inline-flex;align-items:center;gap:6px;font-size:0.8125rem;cursor:pointer;">
         <input type="checkbox" id="logsAutoRefresh" checked> <span data-i18n="logs.autoRefresh">Автообновление</span>
@@ -1216,7 +1204,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="shortcutsTitle" style="max-width: 560px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <h2 id="shortcutsTitle" style="margin:0;" data-i18n="shortcuts.title">Горячие клавиши</h2>
-      <button class="icon-btn" data-action="closeShortcuts" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeShortcuts" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1237,18 +1225,18 @@
         <dd class="shortcut-row"><span class="shortcut-keys"><kbd>⌘Z</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.undo">Отменить</span></dd>
         <dd class="shortcut-row"><span class="shortcut-keys"><kbd>⌘Y</kbd> / <kbd>⇧⌘Z</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.redo">Повторить</span></dd>
 
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>1</kbd> ... <kbd>6</kbd></span><span class="shortcut-desc">Поведение: eat, walk, lie, drink, stand, active</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>0</kbd></span><span class="shortcut-desc">Присвоить следующий animal_id</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>0</kbd></span><span class="shortcut-desc">Сбросить animal_id</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>K</kbd></span><span class="shortcut-desc">Режим скелета</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>N</kbd></span><span class="shortcut-desc">Создать рамку в центре</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>G</kbd></span><span class="shortcut-desc">Debug-режим (все классы YOLO)</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>R</kbd></span><span class="shortcut-desc">Перезапустить авторазметку</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>A</kbd></span><span class="shortcut-desc">Выделить все рамки</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>0</kbd></span><span class="shortcut-desc">Сбросить zoom холста</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<span>клик</span></span><span class="shortcut-desc">Добавить рамку в мультивыбор</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd></span><span class="shortcut-desc">Переход по кадрам трека</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></span><span class="shortcut-desc">Redo удаления списка</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>1</kbd> ... <kbd>6</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.behaviorKeys">Поведение: eat, walk, lie, drink, stand, active</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>0</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.nextId">Присвоить следующий animal_id</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>0</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.clearId">Сбросить animal_id</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>K</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.skeletonMode">Режим скелета</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>N</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.createBoxCenter">Создать рамку в центре</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Shift</kbd>+<kbd>G</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.debugMode">Debug-режим (все классы YOLO)</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>R</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.autolabelRestart">Перезапустить авторазметку</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>A</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.selectAll">Выделить все рамки</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>0</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.zoomResetCanvas">Сбросить zoom холста</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<span data-i18n="shortcuts.text.click">клик</span></span><span class="shortcut-desc" data-i18n="shortcuts.multiSelectAdd">Добавить рамку в мультивыбор</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Alt</kbd>+<kbd>←</kbd> / <kbd>→</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.trackNav">Переход по кадрам трека</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.redoDelete">Redo удаления списка</span></dd>
 
       </dl>
       <dl class="shortcuts-list">
@@ -1290,7 +1278,7 @@
         <dt class="shortcuts-section" data-i18n="shortcuts.cat.misc">Прочее</dt>
         <dd class="shortcut-row"><span class="shortcut-keys"><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.palette">Командная палитра</span></dd>
         <dd class="shortcut-row"><span class="shortcut-keys"><kbd>⌘\</kbd> / <kbd>Ctrl+\</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.focusMode">Focus-режим (скрыть сайдбар)</span></dd>
-        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>H</kbd> или <kbd>?</kbd> <span style="opacity:.5;">(Shift+/)</span></span><span class="shortcut-desc" data-i18n="shortcuts.helpToggle">Открыть / закрыть это окно</span></dd>
+        <dd class="shortcut-row"><span class="shortcut-keys"><kbd>H</kbd> <span data-i18n="shortcuts.text.or">или</span> <kbd>?</kbd> <span style="opacity:.5;">(Shift+/)</span></span><span class="shortcut-desc" data-i18n="shortcuts.helpToggle">Открыть / закрыть это окно</span></dd>
         <dd class="shortcut-row"><span class="shortcut-keys"><kbd>Esc</kbd></span><span class="shortcut-desc" data-i18n="shortcuts.esc">Снять выделение / закрыть модалку / закрыть меню</span></dd>
       </dl>
     </div>
@@ -1305,7 +1293,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="guideTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <h2 id="guideTitle" style="margin:0;" data-i18n="guide.title">Руководство пользователя</h2>
-      <button class="icon-btn" data-action="closeGuide" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeGuide" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1320,14 +1308,14 @@
       <div class="guide-step"><h3 data-i18n="guide.step7.title">7. Валидация</h3><p data-i18n="guide.step7.text">...</p></div>
       <div class="guide-step"><h3 data-i18n="guide.step8.title">8. Обучение</h3><p data-i18n="guide.step8.text">...</p></div>
       <div class="guide-step"><h3 data-i18n="guide.step9.title">9. Экспорт</h3><p data-i18n="guide.step9.text">...</p></div>
-      <div class="guide-step"><h3>10. Трекинг видео</h3><p>Кнопка «трекинг» на панели атрибутов присваивает animal_id всем кадрам видео. Листай кадры трека через Alt+← / Alt+→, смотри плеер через меню «Треки».</p></div>
-      <div class="guide-step"><h3>11. RTSP-стримы</h3><p>Кнопка «RTSP» в тулбаре открывает менеджер стримов. Укажи rtsp:// URL, fps — и кадры будут автоматически сохраняться и размечаться YOLO.</p></div>
-      <div class="guide-step"><h3>12. Полная разметка (Pipeline)</h3><p>Зеленая кнопка «Полная разметка» запускает 4 этапа: рамки, скелеты, трекинг и поведение. Можно закрыть вкладку — процесс идет на сервере.</p></div>
-      <div class="guide-step"><h3>13. Версии датасета</h3><p>Кнопка snapshot фиксирует состояние проекта. версии показывает историю; две версии можно сравнить таблицей +N / −N.</p></div>
-      <div class="guide-step"><h3>14. Webhooks</h3><p>Кнопка в тулбаре — CRUD для webhook'ов с HMAC-SHA256 подписью (события: annotation.saved, training.completed, dataset.exported).</p></div>
-      <div class="guide-step"><h3>15. Качество датасета</h3><p>Кнопка в сайдбаре анализирует проект: находит размытые кадры (motion blur) и окклюдированные точки скелета. Клик по кадру открывает его в редакторе.</p></div>
-      <div class="guide-step"><h3>16. Палитра команд</h3><p>Ctrl+K / ⌘K — поиск по ВСЕМ возможностям приложения: проекты, фильтры, экспорт, импорт, обучение, экспорт-в-ONNX, Webhooks, версии и т.д.</p></div>
-      <div class="guide-step"><h3>17. ONNX и модели</h3><p>В настройках моделей можно экспортировать модель в ONNX (кнопка в меню "..." у модели). ONNX-модели работают так же, как .pt, но не требуют PyTorch.</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step10.title">10. Трекинг видео</h3><p data-i18n="guide.step10.text">Кнопка «трекинг» на панели атрибутов присваивает animal_id всем кадрам видео. Листай кадры трека через Alt+← / Alt+→, смотри плеер через меню «Треки».</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step11.title">11. RTSP-стримы</h3><p data-i18n="guide.step11.text">Кнопка «RTSP» в тулбаре открывает менеджер стримов. Укажи rtsp:// URL, fps — и кадры будут автоматически сохраняться и размечаться YOLO.</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step12.title">12. Полная разметка (Pipeline)</h3><p data-i18n="guide.step12.text">Зеленая кнопка «Полная разметка» запускает 4 этапа: рамки, скелеты, трекинг и поведение. Можно закрыть вкладку — процесс идет на сервере.</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step13.title">13. Версии датасета</h3><p data-i18n="guide.step13.text">Кнопка snapshot фиксирует состояние проекта. версии показывает историю; две версии можно сравнить таблицей +N / −N.</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step14.title">14. Webhooks</h3><p data-i18n="guide.step14.text">Кнопка в тулбаре — CRUD для webhook'ов с HMAC-SHA256 подписью (события: annotation.saved, training.completed, dataset.exported).</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step15.title">15. Качество датасета</h3><p data-i18n="guide.step15.text">Кнопка в сайдбаре анализирует проект: находит размытые кадры (motion blur) и окклюдированные точки скелета. Клик по кадру открывает его в редакторе.</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step16.title">16. Палитра команд</h3><p data-i18n="guide.step16.text">Ctrl+K / ⌘K — поиск по ВСЕМ возможностям приложения: проекты, фильтры, экспорт, импорт, обучение, экспорт-в-ONNX, Webhooks, версии и т.д.</p></div>
+      <div class="guide-step"><h3 data-i18n="guide.step17.title">17. ONNX и модели</h3><p data-i18n="guide.step17.text">В настройках моделей можно экспортировать модель в ONNX (кнопка в меню "..." у модели). ONNX-модели работают так же, как .pt, но не требуют PyTorch.</p></div>
       </div>
     <div class="modal-actions">
       <button class="btn btn-primary" data-action="closeGuide" data-i18n="common.ok">OK</button>
@@ -1340,7 +1328,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="versionsTitle" style="max-width: 560px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <h2 id="versionsTitle" style="margin:0;" data-i18n="versions.title">История версий</h2>
-      <button class="icon-btn" data-action="closeVersions" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeVersions" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1365,14 +1353,14 @@
           <input type="radio" name="export_naming" value="original">
           <div>
             <div class="radio-title" data-i18n="exportModal.naming.original.title">Оригинальные имена</div>
-            <div class="radio-sub" data-i18n="exportModal.naming.original.sub">Файлы под своими именами: <em>свинья.jpg</em></div>
+            <div class="radio-sub" data-i18n="exportModal.naming.original.sub">Файлы под своими именами: свинья.jpg</div>
           </div>
         </label>
         <label class="radio-option">
           <input type="radio" name="export_naming" value="numbered" checked data-autofocus>
           <div>
             <div class="radio-title" data-i18n="exportModal.naming.numbered.title">Нумерованные</div>
-            <div class="radio-sub" data-i18n="exportModal.naming.numbered.sub">По ID в БД: <em>1.jpg</em></div>
+            <div class="radio-sub" data-i18n="exportModal.naming.numbered.sub">По ID в БД: 1.jpg</div>
           </div>
         </label>
       </fieldset>
@@ -1409,7 +1397,7 @@
       </fieldset>
       <label class="checkbox-inline" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer;">
         <input type="checkbox" id="exportIncludeMeta" checked>
-        <span>Включить метаданные трансформаций (dataset_meta.json)</span>
+        <span data-i18n="exportModal.includeMeta">Включить метаданные трансформаций (dataset_meta.json)</span>
       </label>
     </div>
     <div class="modal-actions" style="justify-content: space-between;">
@@ -1460,13 +1448,11 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="importSourceTitle" style="max-width: 480px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="importSourceTitle" style="margin:0;" data-i18n="importSource.title">Импорт из источника</h2>
-      <button class="icon-btn" data-action="closeImportSourceModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeImportSourceModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
-    <p style="font-size:0.75rem;color:var(--text-secondary);margin:0 0 14px;" data-i18n="importSource.desc">
-      Импорт данных из внешних сервисов или по прямой ссылке. Формат определяется автоматически (COCO / YOLO / CVAT / Label Studio).
-    </p>
+    <p style="font-size:0.75rem;color:var(--text-secondary);margin:0 0 14px;" data-i18n="importSource.desc">Импорт данных из внешних сервисов или по прямой ссылке. Формат определяется автоматически (COCO / YOLO / CVAT / Label Studio).</p>
     <div class="modal-body"><div class="import-source-list">
       <button class="import-source-item" data-action="importFromRoboflow">
         <span class="import-source-icon" aria-hidden="true">RF</span>
@@ -1485,15 +1471,15 @@
       <button class="import-source-item" data-action="importFromUrl">
         <span class="import-source-icon" aria-hidden="true"></span>
         <div>
-          <div class="import-source-title">По ссылке (URL)</div>
-          <div class="import-source-sub">S3 presigned, GCS signed, любой прямой линк на zip</div>
+          <div class="import-source-title" data-i18n="importSource.url.title">По ссылке (URL)</div>
+          <div class="import-source-sub" data-i18n="importSource.url.sub">S3 presigned, GCS signed, любой прямой линк на zip</div>
         </div>
       </button>
       <button class="import-source-item" data-action="importFromLocalFolder">
         <span class="import-source-icon" aria-hidden="true"></span>
         <div>
-          <div class="import-source-title">Локальная папка</div>
-          <div class="import-source-sub">Абсолютный путь к папке с изображениями на этой машине</div>
+          <div class="import-source-title" data-i18n="importSource.local.title">Локальная папка</div>
+          <div class="import-source-sub" data-i18n="importSource.local.sub">Абсолютный путь к папке с изображениями на этой машине</div>
         </div>
       </button>
             <button class="import-source-item" data-action="pickFullBackupFile">
@@ -1549,7 +1535,7 @@
   <div class="modal stats-modal" role="dialog" aria-modal="true" aria-labelledby="statsTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <h2 id="statsTitle" style="margin:0;" data-i18n="stats.title">Статистика проекта</h2>
-      <button class="icon-btn" data-action="closeStats" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeStats" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1580,7 +1566,7 @@
         <div class="histo-row"><div class="histo-label"><span class="dot" style="background:var(--box-low)" aria-hidden="true"></span> &lt; 0.5</div>
           <div class="histo-track"><div class="histo-bar" id="barLow" style="background:var(--box-low)"></div></div>
           <div class="histo-value" id="valLow">0</div></div>
-        <div class="histo-row"><div class="histo-label"><span class="dot" style="background:var(--box-manual)" aria-hidden="true"></span> Ручная</div>
+        <div class="histo-row"><div class="histo-label"><span class="dot" style="background:var(--box-manual)" aria-hidden="true"></span> <span data-i18n="stats.manual">Ручная</span></div>
           <div class="histo-track"><div class="histo-bar" id="barManual" style="background:var(--box-manual)"></div></div>
           <div class="histo-value" id="valManual">0</div></div>
       </div>
@@ -1606,7 +1592,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="validateTitle" style="max-width: 620px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <h2 id="validateTitle" style="margin:0;" data-i18n="validate.title">Валидатор разметки</h2>
-      <button class="icon-btn" data-action="closeValidateModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeValidateModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1619,7 +1605,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="tagsManagerTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <h2 id="tagsManagerTitle" style="margin:0;" data-i18n="tagsManager.title">Менеджер тегов</h2>
-      <button class="icon-btn" data-action="closeTagsManager" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeTagsManager" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1642,7 +1628,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" style="max-width: 520px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <h2 id="settingsTitle" style="margin:0;" data-i18n="settings.title">Настройки</h2>
-      <button class="icon-btn" data-action="closeSettings" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeSettings" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -1660,7 +1646,7 @@
         <div class="form-row" style="margin-top:10px;">
           <span class="form-row-label" id="langLabel" data-i18n="settings.language">Язык интерфейса</span>
           <div class="segmented" id="langSegment" role="radiogroup" aria-labelledby="langLabel">
-            <button data-lang="ru" type="button" role="radio" aria-checked="false" tabindex="-1">Рус</button>
+            <button data-lang="ru" type="button" role="radio" aria-checked="false" tabindex="-1" data-i18n="settings.language.ru">Рус</button>
             <button data-lang="en" type="button" role="radio" aria-checked="false" tabindex="-1">Eng</button>
           </div>
         </div>
@@ -1717,7 +1703,7 @@
           <span data-i18n="settings.backup.full">Полный бэкап проекта</span>
         </button>
 
-        <p class="form-hint" data-i18n="settings.backup.hint">Бэкап складывается в папку <code>backups/</code> рядом с приложением. Повторный бэкап перезаписывает предыдущий для этого же проекта.</p>
+        <p class="form-hint"><span data-i18n="settings.backup.hint.before">Бэкап складывается в папку </span><code>backups/</code><span data-i18n="settings.backup.hint.after"> рядом с приложением. Повторный бэкап перезаписывает предыдущий для этого же проекта.</span></p>
       </div>
 
       <div class="settings-group">
@@ -1730,7 +1716,7 @@
         </div>
         <div id="modelsList" role="radiogroup" aria-label="Активная модель" data-i18n-aria-label="models.active.aria"
              style="display:flex;flex-direction:column;gap:12px;margin-bottom:8px;">
-          <div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">Загрузка…</div>
+          <div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;" data-i18n="common.loading">Загрузка…</div>
         </div>
         <div id="modelDownloadStatus" role="status" aria-live="polite"
              style="display:none; padding:8px 10px; border-radius:8px; background:var(--accent-soft); color:var(--accent); font-size:0.75rem; margin-bottom:8px;"></div>
@@ -1780,19 +1766,14 @@
                     data-i18n="settings.autolabel.mode.replace">Заменять</button>
           </div>
         </div>
-        <p class="form-hint" data-i18n="settings.autolabel.mode.hint">
-          «Добавлять» — старые рамки сохраняются, дорисовываются только новые.
-          «Заменять» — старая разметка (кроме замороженных) стирается.
-        </p>
+        <p class="form-hint" data-i18n="settings.autolabel.mode.hint">«Добавлять» — старые рамки сохраняются, дорисовываются только новые. «Заменять» — старая разметка (кроме замороженных) стирается.</p>
         <div class="form-row" style="margin-top:10px;">
           <label for="ttaToggle" data-i18n="settings.tta">Test-time augmentation (TTA)</label>
           <div class="switch">
             <input type="checkbox" id="ttaToggle" aria-label="TTA">
           </div>
         </div>
-        <p class="form-hint" data-i18n="settings.tta.hint">
-          Точнее, но ~2× медленнее. Полезно на сложных кадрах.
-        </p>
+        <p class="form-hint" data-i18n="settings.tta.hint">Точнее, но ~2× медленнее. Полезно на сложных кадрах.</p>
       </div>
 
       <div class="settings-group">
@@ -1803,10 +1784,10 @@
             <input type="checkbox" id="debugModeToggle" aria-label="Debug-режим YOLO" data-i18n-aria-label="settings.debug.aria">
           </div>
         </div>
-        <p class="form-hint" data-i18n="settings.debug.hint">
-          Когда включено — авторазметка покажет <b>все</b> объекты, которые видит модель,
-          серыми пунктирными рамками с подписью класса.
-          Сохранятся только объекты <b>целевого класса</b> проекта.
+        <p class="form-hint">
+          <span data-i18n="settings.debug.hint.enabled">Когда включено — авторазметка покажет</span> <b data-i18n="settings.debug.hint.all">все</b> <span data-i18n="settings.debug.hint.objects">объекты, которые видит модель,</span>
+          <span data-i18n="settings.debug.hint.style">серыми пунктирными рамками с подписью класса.</span>
+          <span data-i18n="settings.debug.hint.saved">Сохранятся только объекты</span> <b data-i18n="settings.debug.hint.target">целевого класса</b> <span data-i18n="settings.debug.hint.project">проекта.</span>
         </p>
         <div class="form-row" style="margin-top:15px;">
           <label for="developerModeToggle" data-i18n="settings.developerMode">Developer Mode</label>
@@ -1829,9 +1810,9 @@
       <div class="settings-group">
         <div class="settings-group-title" data-i18n="settings.ffmpeg">Видео (ffmpeg)</div>
         <div id="ffmpegStatus" class="storage-info">
-          <div class="storage-loading">Проверяю…</div>
+          <div class="storage-loading" data-i18n="settings.storage.checking">Проверяю…</div>
         </div>
-        <p class="form-hint">FFmpeg нужен для извлечения кадров из видео. Устанавливается один раз.</p>
+        <p class="form-hint" data-i18n="settings.ffmpeg.hint">FFmpeg нужен для извлечения кадров из видео. Устанавливается один раз.</p>
       </div>
 
       <div class="settings-group">
@@ -1847,7 +1828,7 @@
       <div class="settings-group">
         <div class="settings-group-title" data-i18n="settings.storage">Хранилище</div>
         <div id="storageInfo" class="storage-info">
-          <div class="storage-loading">Загрузка…</div>
+          <div class="storage-loading" data-i18n="common.loading">Загрузка…</div>
         </div>
       </div>
     </div>
@@ -1865,12 +1846,10 @@
        style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <h2 id="trainTitle" style="margin:0;" data-i18n="train.title">Обучение модели</h2>
-      <span class="train-status-badge idle" id="trainStatusBadge" role="status">Ожидание</span>
+      <span class="train-status-badge idle" id="trainStatusBadge" role="status" data-i18n="train.status.idle">Ожидание</span>
     </div>
     <div class="modal-body">
-      <p id="trainModalDesc" class="sr-only">
-        Форма обучения YOLO-модели на текущем проекте. Заполни параметры и нажми «Запустить обучение».
-      </p>
+      <p id="trainModalDesc" class="sr-only" data-i18n="train.modalDesc">Форма обучения YOLO-модели на текущем проекте. Заполни параметры и нажми «Запустить обучение».</p>
       <div id="trainForm">
         <div style="margin-bottom:12px;">
           <span class="form-row-label" style="display:block;font-size:0.75rem;font-weight:600;color:var(--text-secondary);letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px;">
@@ -1889,7 +1868,7 @@
             <option value="v8" selected>YOLOv8</option>
             <option value="v11">YOLO11</option>
             <option value="v26">YOLO26</option>
-            <option value="__active__">Текущая активная (дообучение)</option>
+            <option value="__active__" data-i18n="train.family.active">Текущая активная (дообучение)</option>
           </select>
         </div>
         <div class="form-row" style="margin-bottom:8px;">
@@ -1902,7 +1881,7 @@
         <div class="form-row" style="margin-bottom:8px;">
           <label for="trainBaseModel" data-i18n="train.modelSize">Размер модели</label>
           <select id="trainBaseModel" style="flex:1;">
-            <option value="n" selected>YOLOv8n (nano — быстрая)</option>
+            <option value="n" selected data-i18n="train.size.nano">YOLOv8n (nano — быстрая)</option>
             <option value="s">YOLOv8s (small)</option>
             <option value="m">YOLOv8m (medium)</option>
             <option value="l">YOLOv8l (large)</option>
@@ -1939,14 +1918,14 @@
                  step="0.0001" style="width:100px;">
         </div>
         <p class="form-hint" style="margin-bottom:12px;">
-          Обучаемся на размеченных изображениях текущего проекта (неразмеченные в датасет не идут).
-          Для 20–100 фото оставь <b>freeze=8</b> и <b>lr=0.001</b>.
-          Имя модели можно не задавать — тогда будет <em>train_&lt;дата_время&gt;.pt</em>.
+          <span data-i18n="train.hint.dataset">Обучаемся на размеченных изображениях текущего проекта (неразмеченные в датасет не идут).</span>
+          <span data-i18n="train.hint.freezeBefore">Для 20–100 фото оставь</span> <b>freeze=8</b> <span data-i18n="train.hint.and">и</span> <b>lr=0.001</b>.
+          <span data-i18n="train.hint.name">Имя модели можно не задавать — тогда будет</span> <em data-i18n="train.hint.nameTemplate">train_&lt;дата_время&gt;.pt</em>.
         </p>
       </div>
       <div id="trainProgressWrap" style="display:none;">
         <div class="form-row" style="justify-content:space-between;font-size:0.8125rem;margin-bottom:4px;">
-          <span id="trainEpochText">Эпоха 0 / 0</span>
+          <span id="trainEpochText" data-i18n="train.epoch.initial">Эпоха 0 / 0</span>
           <span id="trainPercentText">0%</span>
         </div>
         <div class="train-progress-track" id="trainProgressBar"
@@ -1986,7 +1965,7 @@
   <div class="modal metrics-modal" role="dialog" aria-modal="true" aria-labelledby="metricsTitle">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <h2 id="metricsTitle" style="margin:0;" data-i18n="metrics.title">Метрики обучения</h2>
-      <button class="icon-btn" data-action="closeMetricsModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeMetricsModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -2002,7 +1981,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="duplicatesTitle" style="max-width: 720px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="duplicatesTitle" style="margin:0;" data-i18n="duplicates.title">Дубликаты</h2>
-      <button class="icon-btn" data-action="closeDuplicatesModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeDuplicatesModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -2020,7 +1999,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="ffmpegHelpTitle" style="max-width: 520px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <h2 id="ffmpegHelpTitle" style="margin:0;" data-i18n="ffmpegHelp.title">Установка FFmpeg</h2>
-      <button class="icon-btn" data-action="closeFfmpegHelp" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeFfmpegHelp" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -2036,13 +2015,11 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="similarTitle" style="max-width: 520px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
       <h2 id="similarTitle" style="margin:0;" data-i18n="similar.title">Похожие кадры</h2>
-      <button class="icon-btn" data-action="closeSimilarModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeSimilarModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
-    <p style="font-size:0.75rem;color:var(--text-secondary);margin:0 0 12px;" data-i18n="similar.desc">
-      Похожие по перцептивному хешу (pHash). Можно скопировать разметку с другого кадра на текущий.
-    </p>
+    <p style="font-size:0.75rem;color:var(--text-secondary);margin:0 0 12px;" data-i18n="similar.desc">Похожие по перцептивному хешу (pHash). Можно скопировать разметку с другого кадра на текущий.</p>
     <div class="modal-body" id="similarBody"></div>
   </div>
 </div>
@@ -2064,14 +2041,14 @@
 <div class="modal-backdrop" id="datasetVersionsModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dsVerTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="dsVerTitle" style="margin:0;">Версии датасета</h2>
-      <button class="icon-btn" data-action="closeDatasetVersionsModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <h2 id="dsVerTitle" style="margin:0;" data-i18n="versions.datasetTitle">Версии датасета</h2>
+      <button class="icon-btn" data-action="closeDatasetVersionsModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
     <div class="modal-body" id="dsVersionsBody" style="max-height:65vh;"></div>
     <div class="modal-actions">
-      <button class="btn btn-primary" data-action="closeDatasetVersionsModal" data-autofocus>Закрыть</button>
+      <button class="btn btn-primary" data-action="closeDatasetVersionsModal" data-autofocus data-i18n="common.close">Закрыть</button>
     </div>
   </div>
 </div>
@@ -2080,7 +2057,7 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="whTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="whTitle" style="margin:0;">Webhooks</h2>
-      <button class="icon-btn" data-action="closeWebhooksModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeWebhooksModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -2098,13 +2075,13 @@
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <label class="sr-only" for="whSecretInput" data-i18n="webhooks.secret">Секрет вебхука</label>
           <input type="text" id="whSecretInput" placeholder="secret_key (опционально)" data-i18n-aria-label="webhooks.secret" aria-label="Секрет вебхука" style="flex:1;min-width:200px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;">
-          <button class="btn btn-primary btn-sm" data-action="createWebhook">Добавить</button>
+          <button class="btn btn-primary btn-sm" data-action="createWebhook" data-i18n="common.add">Добавить</button>
         </div>
       </div>
       <div id="webhooksList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary" data-action="closeWebhooksModal">Закрыть</button>
+      <button class="btn btn-primary" data-action="closeWebhooksModal" data-i18n="common.close">Закрыть</button>
     </div>
   </div>
 </div>
@@ -2113,14 +2090,12 @@
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="streamsTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="streamsTitle" style="margin:0;" data-i18n="streams.title">RTSP-стримы</h2>
-      <button class="icon-btn" data-action="closeStreamMgmtModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <button class="icon-btn" data-action="closeStreamMgmtModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
     <div class="modal-body">
-      <p class="form-hint" data-i18n="streams.desc">
-        Потоки для симуляции реального времени. Кадры захватываются @1 FPS и размечаются активной YOLO-моделью.
-      </p>
+      <p class="form-hint" data-i18n="streams.desc">Потоки для симуляции реального времени. Кадры захватываются @1 FPS и размечаются активной YOLO-моделью.</p>
       <div style="display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--bg-hover);border-radius:10px;margin-bottom:12px;">
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <label class="sr-only" for="streamUrlInput" data-i18n="streams.url">URL (rtsp://...)</label>
@@ -2139,7 +2114,7 @@
       <div class="streams-list" id="streamsList"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary" data-action="closeStreamMgmtModal">Закрыть</button>
+      <button class="btn btn-primary" data-action="closeStreamMgmtModal" data-i18n="common.close">Закрыть</button>
     </div>
   </div>
 </div>
@@ -2149,21 +2124,19 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="dqTitle" style="max-width: 580px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="dqTitle" style="margin:0;">Качество датасета</h2>
+      <h2 id="dqTitle" style="margin:0;" data-i18n="dq.title">Качество датасета</h2>
       <button class="icon-btn" data-action="closeDataQualityModal"
-              data-tooltip="Закрыть" aria-label="Закрыть">
+              data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <use href="#i-close"/>
         </svg>
       </button>
     </div>
     <div class="modal-body" id="dataQualityBody" style="min-height:200px;">
-      <p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;">
-        Идёт анализ…
-      </p>
+      <p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;" data-i18n="dq.analyzing.short">Идёт анализ…</p>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary" data-action="closeDataQualityModal">Закрыть</button>
+      <button class="btn btn-primary" data-action="closeDataQualityModal" data-i18n="common.close">Закрыть</button>
     </div>
   </div>
 </div>
@@ -2174,16 +2147,12 @@
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="fullBackupTitle" style="margin:0;" data-i18n="backup.full.title">Полный бэкап проекта</h2>
       <button class="icon-btn" data-action="closeFullBackupModal"
-              data-tooltip="Закрыть" aria-label="Закрыть">
+              data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
     <div id="fullBackupForm">
-      <p class="form-hint" data-i18n="backup.full.desc">
-        Создаёт zip-архив со всеми данными проекта: изображения, видео,
-        рамки, скелеты, поведение, треки, теги, версии. Архив можно
-        импортировать на другом устройстве.
-      </p>
+      <p class="form-hint" data-i18n="backup.full.desc">Создаёт zip-архив со всеми данными проекта: изображения, видео, рамки, скелеты, поведение, треки, теги, версии. Архив можно импортировать на другом устройстве.</p>
       <label class="checkbox-inline">
         <input type="checkbox" id="fb_include_videos" checked>
         <span data-i18n="backup.full.opt_videos">Включить видео</span>
@@ -2232,15 +2201,12 @@
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="fullImportTitle" style="margin:0;" data-i18n="backup.import.title">Импорт полного бэкапа</h2>
       <button class="icon-btn" data-action="closeFullImportModal"
-              data-tooltip="Закрыть" aria-label="Закрыть">
+              data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
     <div id="fullImportForm">
-      <p class="form-hint" data-i18n="backup.import.desc">
-        Выберите zip-архив, созданный через «Полный бэкап проекта».
-        Будет создан новый проект.
-      </p>
+      <p class="form-hint" data-i18n="backup.import.desc">Выберите zip-архив, созданный через «Полный бэкап проекта». Будет создан новый проект.</p>
       <label class="sr-only" for="fi_file" data-i18n="backup.import.file">Архив бэкапа (.zip)</label>
       <input type="file" id="fi_file" accept=".zip" style="margin-bottom:12px;">
     </div>
@@ -2279,8 +2245,8 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="usersModalTitle" style="max-width: 560px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="usersModalTitle" style="margin:0;">Пользователи</h2>
-      <button class="icon-btn" data-action="closeUsersModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <h2 id="usersModalTitle" style="margin:0;" data-i18n="users.title">Пользователи</h2>
+      <button class="icon-btn" data-action="closeUsersModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
@@ -2301,10 +2267,10 @@
         <div class="c-field">
           <label class="sr-only" for="newUserRole" data-i18n="users.role">Роль</label>
           <select id="newUserRole" name="role" class="c-select__control">
-            <option value="annotator">Annotator (Разметчик)</option>
-            <option value="reviewer">Reviewer (Проверяющий)</option>
-            <option value="manager">Manager (Менеджер)</option>
-            <option value="admin">Admin (Администратор)</option>
+            <option value="annotator" data-i18n="users.role.annotator">Annotator (Разметчик)</option>
+            <option value="reviewer" data-i18n="users.role.reviewer">Reviewer (Проверяющий)</option>
+            <option value="manager" data-i18n="users.role.manager">Manager (Менеджер)</option>
+            <option value="admin" data-i18n="users.role.admin">Admin (Администратор)</option>
           </select>
         </div>
         <button class="btn btn-primary btn-sm" type="button" data-action="createUserBtn" data-i18n="users.add">Добавить</button>
@@ -2312,7 +2278,7 @@
       <div id="usersList" style="display:flex;flex-direction:column;gap:6px;"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-primary" data-action="closeUsersModal">Закрыть</button>
+      <button class="btn btn-primary" data-action="closeUsersModal" data-i18n="common.close">Закрыть</button>
     </div>
   </div>
 </div>
@@ -2410,14 +2376,14 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="assignTitle" style="max-width: 520px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="assignTitle" style="margin:0;">Назначить кадры</h2>
-      <button class="icon-btn" data-action="closeAssignModal" data-tooltip="Закрыть" aria-label="Закрыть">
+      <h2 id="assignTitle" style="margin:0;" data-i18n="assign.title">Назначить кадры</h2>
+      <button class="icon-btn" data-action="closeAssignModal" data-tooltip="Закрыть" data-i18n-tooltip="common.close" aria-label="Закрыть" data-i18n-aria-label="common.close">
         <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-close"/></svg>
       </button>
     </div>
     <div class="modal-body">
       <p style="font-size:0.8125rem;color:var(--text-secondary);margin:0 0 12px;">
-        Выбрано кадров: <b id="assignCount">0</b>. Выберите пользователя и режим.
+        <span data-i18n="assign.selectedPrefix">Выбрано кадров:</span> <b id="assignCount">0</b>. <span data-i18n="assign.selectedHint">Выберите пользователя и режим.</span>
       </p>
       <div class="form-row" style="margin-bottom:10px;">
         <label for="assignUserSelect" style="min-width:80px;" data-i18n="assign.user">Пользователь</label>
@@ -2435,16 +2401,13 @@
         <select id="assignUserMulti" multiple size="5"
                 style="flex:1;padding:4px;"></select>
       </div>
-      <p class="form-hint" style="margin:8px 0 0;">
-        В режиме «поровну» выбирайте несколько пользователей в списке выше
-        (Ctrl/Cmd+клик).
-      </p>
+      <p class="form-hint" style="margin:8px 0 0;" data-i18n="assign.roundRobinHint">В режиме «поровну» выбирайте несколько пользователей в списке выше (Ctrl/Cmd+клик).</p>
       <div id="assignError"
            style="color:var(--danger);font-size:0.8125rem;display:none;margin-top:8px;"></div>
     </div>
     <div class="modal-actions">
-      <button class="btn btn-ghost" data-action="closeAssignModal">Отмена</button>
-      <button class="btn btn-primary" data-action="submitAssign">Назначить</button>
+      <button class="btn btn-ghost" data-action="closeAssignModal" data-i18n="common.cancel">Отмена</button>
+      <button class="btn btn-primary" data-action="submitAssign" data-i18n="assign.submit">Назначить</button>
     </div>
   </div>
 </div>

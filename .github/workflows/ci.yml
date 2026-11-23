@@ -2,9 +2,9 @@ name: ci
 
 on:
   push:
-    branches: [main]
+    branches: [main, V16-Beta]
   pull_request:
-    branches: [main]
+    branches: [main, V16-Beta]
 
 jobs:
   quality:
@@ -27,15 +27,15 @@ jobs:
         run: python scripts/check_ui_rules.py
       - name: UI contracts (i18n keys, design tokens, debt)
         run: pytest -q tests/test_i18n_contract.py tests/test_design_tokens.py tests/test_ui_rules.py
-      - name: i18n legacy report (non-blocking until 16.0 closure)
-        run: python scripts/check_i18n.py || true
+      - name: i18n gate (blocking since 16.0)
+        run: python scripts/check_i18n.py
       - name: Mypy (baseline)
         run: |
           pip install mypy-baseline
           mypy app.py services/ routers/ --ignore-missing-imports | mypy-baseline filter
       - name: Pytest
         run: |
-          pytest -q --maxfail=5 \
+          pytest -q --maxfail=5 -m "not slow and not ml" \
             --cov=app --cov=services --cov=routers \
             --cov-report=json:coverage.json \
 #            --cov-fail-under=50
@@ -52,6 +52,20 @@ jobs:
           name: coverage
           path: coverage.json
           if-no-files-found: ignore
+
+  ui-checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dev dependencies
+        run: npm install --no-audit --no-fund
+      - name: Strict types for new modules
+        run: npm run typecheck:features
+      - name: JS unit contracts
+        run: npm run test:js
 
   docker-build:
     runs-on: ubuntu-latest

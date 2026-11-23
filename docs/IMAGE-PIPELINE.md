@@ -77,13 +77,18 @@ uploads/<uuid>.jpg                 model asset (unchanged)
 uploads/orig/<uuid>.<ext>          optional, 16.1+: true original
 thumbs/<id>.jpg                    legacy 64×64 letterbox thumb (kept)
 thumbs/<id>_v2.jpg                 square crop thumb (list)
+thumbs/<id>_v2b_<sig8>.jpg         the same, with the blur regions of <sig8>
 thumbs/<id>_v2_display.jpg         aspect-preserving preview (≈480px)
+thumbs/<id>_v2b_<sig8>_display.jpg the same, with the blur regions of <sig8>
 ```
 
 Rules:
 
 - New names are versioned. Never overwrite a legacy thumb: clients cache it for
   24h with `Cache-Control: public, max-age=86400`.
+- Derived names also carry the blur signature (`sig8`, the first 8 hex of the
+  sorted region list). Adding a blur region must never serve the clear asset
+  that was rendered before it; the clear file stays for the no-region case.
 - Generation is lazy (`ensure_display_thumb`) and runs in the existing thumb
   pool. No request blocks on a project-wide re-encode.
 - A missing display asset falls back to the model asset. The UI must never show
@@ -101,8 +106,12 @@ Rules:
 
 - `w` is clamped (e.g. 64–2000) and rounded to a small set of widths to keep
   cache cardinality low.
-- Response includes `ETag` and `Cache-Control: public, max-age=86400` for
-  versioned paths, `no-cache` for the raw model asset.
+- Response includes `ETag` and `Cache-Control: no-cache` for `/display` and
+  `/thumb?v=2`. Their URLs do not change when the blur state changes, so a 24h
+  `max-age` would keep an unblurred asset in the browser after a region is
+  added (measured in M3: a stale `/display` survived a reload). Revalidation is
+  a cheap 304 with the ETag; the raw model asset is `no-cache` too. Only paths
+  whose name embeds the version may take a 24h `max-age`.
 - Blur regions are applied **before** cropping, in 640-space, so the display
   asset never leaks a face/number that the model asset hides.
 

@@ -13,7 +13,7 @@ import {
   onActivate, getExt, getStem, fmtSize, _fmtBytes, animateNumber,
   fmtDate, fmtNumber
 } from './utils.js';
-import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomToSelection, installCanvasListeners } from './canvas.js';
+import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomToSelection, installCanvasListeners, cropFromOriginal } from './canvas.js';
 import { installKeyboardListeners } from './keyboard.js';
 import {
   getThemeMode, applyTheme, setThemeMode, updateThemeSegment,
@@ -3208,7 +3208,7 @@ function _updateSectionRow(row, item) {
   row.appendChild(arrow);
   const title = document.createElement('span');
   title.className = 'section-title';
-  title.textContent = item.allDone ? '✓ ' + t('section.un.allDone') : item.title;
+  title.textContent = item.allDone ? t('section.un.allDone') : item.title;
   row.appendChild(title);
   const count = document.createElement('span');
   count.className = 'section-count';
@@ -3245,7 +3245,7 @@ function makeMainRow(img, index) {
   thumb.className = 'img-thumb';
   thumb.loading = 'lazy';
   thumb.alt = '';
-  thumb.src = `/api/images/${img.id}/thumb`;
+  thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
   // V8.3.1: placeholder для битых миниатюр.
   thumb.onerror = () => {
     thumb.onerror = null;
@@ -3343,7 +3343,7 @@ function makeTrashRow(img, index) {
   thumb.className = 'img-thumb';
   thumb.loading = 'lazy';
   thumb.alt = '';
-  thumb.src = `/api/images/${img.id}/thumb`;
+  thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
   row.appendChild(thumb);
   const name = document.createElement('span');
   name.className = 'img-name';
@@ -3584,7 +3584,7 @@ function _refreshAttrBar() {
   if (!currentImageId) { bar.style.display = 'none'; return; }
   bar.style.display = '';
   const sel = getSelectedIndices();
-  // V8.6.8: панель всегда активна — 🧠 авто работает без выделения.
+  // V8.6.8: панель всегда активна — авто работает без выделения.
   const counter = document.getElementById('attrCounter');
   if (counter) {
     counter.textContent = sel.length
@@ -3827,7 +3827,7 @@ async function _autoSkeletonPose() {
       skipped: r.skipped_existing,
     }), 5000);
     haptic('success');
-    // Автоматически определяем поведение (как в 🦴 из похожего).
+    // Автоматически определяем поведение (как в «из похожего»).
     try {
       await _autoDetectBehavior();
       _updateImageMeta(currentImageId);
@@ -4002,8 +4002,8 @@ async function openTracksModal() {
       const img = document.createElement('img');
       img.loading = 'lazy';
       img.alt = '';
-      img.src = `/api/images/${it.first_image_id}/thumb`;
-      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--bg-canvas);border:1px solid var(--hairline);flex:none;';
+      img.src = `/api/images/${it.first_image_id}/thumb?v=2&size=96`;
+      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--surface-3);border:1px solid var(--hairline);flex:none;';
       row.appendChild(img);
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;min-width:0;';
@@ -4053,7 +4053,7 @@ async function openTrackMgmtModal() {
     _metricsRow.style.cssText = 'padding:8px 0 12px;';
     const _metricsBtn = document.createElement('button');
     _metricsBtn.className = 'btn btn-primary btn-sm';
-    _metricsBtn.textContent = '📊 Рассчитать метрики (MOTA/IDF1)';
+    _metricsBtn.textContent = 'Рассчитать метрики (MOTA/IDF1)';
     _metricsBtn.onclick = () => window._computeTrackMetrics();
     _metricsRow.appendChild(_metricsBtn);
     body.appendChild(_metricsRow);
@@ -4262,7 +4262,7 @@ async function openVideoPlayer(videoId) {
   });
 
   el.onclick = () => { el.paused ? el.play() : el.pause(); };
-  el.addEventListener('play', () => playBtn.textContent = '⏸');
+  el.addEventListener('play', () => playBtn.textContent = 'II');
   el.addEventListener('pause', () => playBtn.textContent = '▶');
 
   seekBar.oninput = () => { if(el.duration) el.currentTime = (seekBar.value/100) * el.duration; };
@@ -4497,8 +4497,8 @@ function _renderTrackPlayer() {
     const img = document.createElement('img');
     img.loading = 'lazy';
     img.alt = '';
-    img.src = `/api/images/${it.image_id}/thumb`;
-    img.style.cssText = 'width:110px;height:80px;object-fit:cover;display:block;background:var(--bg-canvas);';
+    img.src = `/api/images/${it.image_id}/thumb?v=2&size=96`;
+    img.style.cssText = 'width:110px;height:80px;object-fit:cover;display:block;background:var(--surface-3);';
     wrap.appendChild(img);
     const cap = document.createElement('div');
     cap.style.cssText = 'padding:4px 6px;font-size:0.6875rem;color:var(--text-secondary);background:var(--bg-hover);text-align:center;';
@@ -4767,9 +4767,9 @@ function _pickSmartCopySource(items) {
       row.onmouseenter = () => { row.style.background = 'var(--bg-hover)'; };
       row.onmouseleave = () => { row.style.background = 'transparent'; };
       const img = document.createElement('img');
-      img.src = `/api/images/${it.id}/thumb`;
+      img.src = `/api/images/${it.id}/thumb?v=2&size=96`;
       img.alt = '';
-      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--bg-canvas);border:1px solid var(--hairline);flex:none;';
+      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--surface-3);border:1px solid var(--hairline);flex:none;';
       row.appendChild(img);
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;min-width:0;';
@@ -4851,7 +4851,7 @@ function _installAttrBar() {
     vb.className = 'attr-btn attr-btn-wide';
     vb.id = 'attrValidateBehBtn';
     vb.title = 'Валидировать поведение (Ground Truth)';
-    vb.textContent = '✅ валидация';
+    vb.textContent = 'валидация';
     vb.addEventListener('click', function () {
       if (typeof window._validateBehavior === 'function') window._validateBehavior();
     });
@@ -5065,7 +5065,7 @@ async function handleImport() {
         result.textContent = data.detail || 'Не удалось импортировать.';
       }
     } else {
-      status.textContent = 'Импорт завершён ✓';
+      status.textContent = 'Импорт завершён ';
       status.style.color = 'var(--success)';
       result.style.display = 'block';
       const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT XML', ls: 'Label Studio', images_only: 'Только изображения' })[data.format] || data.format;
@@ -5147,7 +5147,7 @@ async function _runExternalImport(label, fn) {
   try {
     const data = await fn();
     if (progressWrap) progressWrap.style.display = 'none';
-    if (status) { status.textContent = 'Импорт завершён ✓'; status.style.color = 'var(--success)'; }
+    if (status) { status.textContent = 'Импорт завершён '; status.style.color = 'var(--success)'; }
     if (result) {
       result.style.display = 'block';
       const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT', ls: 'Label Studio', images_only: 'Только изображения' })[data.format] || data.format;
@@ -5331,7 +5331,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
       img.style.display = 'none';
       const ph = document.createElement('div');
       ph.className = 'missing-image-placeholder';
-      ph.textContent = '❌ Файл отсутствует';
+      ph.textContent = 'Файл отсутствует';
       ph.style.width = '640px';
       ph.style.height = '640px';
       ph.style.display = 'flex';
@@ -5347,6 +5347,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
     controller.signal.addEventListener('abort', onDone, { once: true });
   });
   const meta = allImages.find(i => i.id === id);
+  State.crop = cropFromOriginal(meta && meta.original_width, meta && meta.original_height);
   img.alt = meta ? `Размеченное изображение: ${meta.filename}` : 'Размеченное изображение';
   img.src = `/api/images/${id}/file?t=${Date.now()}`;
 
@@ -5378,9 +5379,9 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   markClean();
   const dz = currentProjectMeta && currentProjectMeta.default_zoom;
   if (dz && Number.isFinite(dz) && dz !== 1.0) {
-    zoom = Math.min(Math.max(dz, ZOOM_MIN), ZOOM_MAX);
-    panX = 320 - 320 * zoom;
-    panY = 320 - 320 * zoom;
+    State.zoom = Math.min(Math.max(dz, ZOOM_MIN), ZOOM_MAX);
+    State.panX = State.crop.width * (1 - State.zoom) / 2;
+    State.panY = State.crop.height * (1 - State.zoom) / 2;
     clampPan();
     applyTransform();
   } else {
@@ -5582,7 +5583,7 @@ function openPreview(id, filename, daysLeft) {
   document.getElementById('previewDays').textContent = daysLeft != null
     ? (daysLeft <= 0 ? 'истекает' : `осталось ${daysLeft} дн.`) : '';
   const previewImg = document.getElementById('previewImg');
-  previewImg.src = `/api/images/${id}/file?t=${Date.now()}`;
+  previewImg.src = `/api/images/${id}/display?w=1200`;
   previewImg.alt = `Превью: ${filename}`;
   openModal('previewModal');
 }
@@ -7065,7 +7066,7 @@ async function extractVideoFrames() {
       result.style.display = 'block';
       result.textContent = data.detail || 'Не удалось обработать видео.';
     } else {
-      status.textContent = 'Готово ✓';
+      status.textContent = 'Готово ';
       status.style.color = 'var(--success)';
       result.style.display = 'block';
       result.innerHTML = `
@@ -8182,13 +8183,8 @@ function _createBoxElement(b, i) {
       hd.dataset.handle = h;
       div.appendChild(hd);
     });
-  } else {
-    const fr = document.createElement('span');
-    fr.className = 'box-freeze-badge';
-    fr.setAttribute('aria-hidden', 'true');
-    fr.textContent = '🔒';
-    div.appendChild(fr);
   }
+  // Frozen state is carried by `.box.frozen` (dashed border, grey label).
 
   // V11.6.0: При фокусе с клавиатуры — автоматически выделяем рамку
   div.addEventListener('focus', () => {
@@ -8968,9 +8964,9 @@ function _startDevPanel() {
   header.style.cssText =
     'display:flex;align-items:center;justify-content:space-between;'
     + 'padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.1);';
-  header.innerHTML = '<b>🛠 Dev Mode</b>';
+  header.innerHTML = '<b>Dev Mode</b>';
   const btnClose = document.createElement('button');
-  btnClose.textContent = '✕';
+  btnClose.textContent = '×';
   btnClose.setAttribute('aria-label', 'Close');
   btnClose.style.cssText = 'background:none;border:none;color:#f5f5f7;cursor:pointer;font-size:14px;';
   btnClose.onclick = () => {
@@ -9000,7 +8996,7 @@ function _startDevPanel() {
     'display:flex;gap:6px;padding:8px 12px;border-top:1px solid rgba(255,255,255,0.1);';
 
   const btnCurl = document.createElement('button');
-  btnCurl.textContent = '📋 Скопировать cURL';
+  btnCurl.textContent = 'Скопировать cURL';
   btnCurl.setAttribute('aria-label', (typeof window.t === 'function' ? window.t('dev.copyCurl') : 'Copy cURL'));
   btnCurl.style.cssText =
     'flex:1;padding:6px 10px;border-radius:6px;'
@@ -9008,8 +9004,8 @@ function _startDevPanel() {
   btnCurl.onclick = async () => {
     try {
       await navigator.clipboard.writeText(_buildCurlString());
-      btnCurl.textContent = '✓ Скопировано';
-      setTimeout(() => { btnCurl.textContent = '📋 Скопировать cURL'; }, 1500);
+      btnCurl.textContent = 'Скопировано';
+      setTimeout(() => { btnCurl.textContent = 'Скопировать cURL'; }, 1500);
     } catch (e) {
       setError(t('msg_7357ef') + (e.message || e));
     }
@@ -9774,10 +9770,9 @@ function _setStageChip(stage, status, msg) {
   const el = document.getElementById('pipelineStage_' + stage + '_chip');
   if (!el) return;
   el.className = 'pipeline-stage ' + status;
-  const icon = {pending: '⏳', running: '⏵', done: '✓', skipped: '⏸', error: '✗', disabled: '—'}[status] || '⏳';
   const label = {autolabel: 'Рамки', pose: 'Скелеты', track: 'Трекинг', behavior: 'Поведение'}[stage] || stage;
-  el.innerHTML = `<span class="pipeline-stage-icon">${icon}</span> <span>${label}</span>` +
-    (msg ? `<span class="pipeline-stage-msg">${escapeHtml(String(msg).slice(0, 80))}</span>` : '');
+  // Status is carried by the tinted class; W7 adds the sprite icon.
+  el.innerHTML = `<span>${label}</span>` + (msg ? `<span class="pipeline-stage-msg">${escapeHtml(String(msg).slice(0, 80))}</span>` : '');
 }
 
 async function _pipelineStart() {
@@ -9838,9 +9833,7 @@ function _renderPipelineState(s) {
   if (fillEl) fillEl.style.width = (s.progress || 0) + '%';
   if (msgEl) msgEl.textContent = s.message || '';
   if (statusEl) {
-    const map = {idle: 'Ожидание', running: 'Работает', stopping: 'Остановка…',
-                 done: '✓ Готово', error: '✗ Ошибка', stopped: '⏸ Остановлено'};
-    statusEl.textContent = map[s.status] || s.status;
+    statusEl.textContent = ['idle','running','stopping','done','error','stopped'].includes(s.status) ? t('pipeline.status.' + s.status) : s.status;
   }
   const stageNames = ['autolabel','pose','track','behavior'];
   const sr = s.stage_results || {};
@@ -10835,7 +10828,7 @@ window.toggleBlurMode = function () {
   const btn = document.getElementById('attrBlurBtn');
   if (btn) {
     btn.classList.toggle('active', window._blurDrawMode);
-    btn.textContent = window._blurDrawMode ? '🔒 blur ON' : '🔒 blur mode';
+    btn.textContent = window._blurDrawMode ? 'blur ON' : 'blur mode';
   }
   const vp = document.getElementById('canvasViewport');
   if (vp) {
@@ -11052,11 +11045,9 @@ window.toggleBlurMode = function () {
       if (moved) return;
 
       // Чистый клик — ставим точку
-      const rect = vp.getBoundingClientRect();
-      const vx = ev.clientX - rect.left;
-      const vy = ev.clientY - rect.top;
-      const nx = ((vx - window.AppState.panX) / window.AppState.zoom) / 640;
-      const ny = ((vy - window.AppState.panY) / window.AppState.zoom) / 640;
+      const p = window.getRel(ev);
+      const nx = p.x;
+      const ny = p.y;
       if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
       if (typeof window._placeNextKeypoint === 'function') {
         window._placeNextKeypoint(nx, ny, 1.0);
@@ -11271,7 +11262,7 @@ window.openDatasetVersionsModal = async function () {
     body.innerHTML = '';
 
     if (!items.length) {
-      body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;">Версий пока нет. Нажми «💾 snapshot» в панели атрибутов.</p>';
+      body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;">Версий пока нет. Нажми «snapshot» в панели атрибутов.</p>';
       return;
     }
 
@@ -11396,7 +11387,7 @@ async function _compareVersions(pid, body) {
     if (d.is_identical) {
       const msg = document.createElement('div');
       msg.style.cssText = 'font-weight:600; padding:6px 0;';
-      msg.textContent = '✓ ' + window.t('versions.diff.identical');
+      msg.textContent = window.t('versions.diff.identical');
       wrap.appendChild(msg);
     } else {
       const rows = [
@@ -11511,7 +11502,7 @@ window.refreshWebhooksList = async function () {
       whRow.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,0.04);font-size:0.8125rem;';
       whRow.innerHTML = '<div style="flex:1;min-width:0;overflow:hidden;">' +
         '<div style="font-family:ui-monospace,monospace;font-size:0.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary,#000);">' + window.escapeHtml(wh.url) + '</div>' +
-        '<div style="font-size:0.6875rem;color:var(--text-secondary,#666);margin-top:2px;">' + window.escapeHtml(String(wh.event_type || '')) + ' · ' + (wh.active ? '✓ active' : '✗ off') + (wh.has_secret ? ' · 🔐 secret' : '') + '</div></div>';
+        '<div style="font-size:0.6875rem;color:var(--text-secondary,#666);margin-top:2px;">' + window.escapeHtml(String(wh.event_type || '')) + ' · ' + (wh.active ? 'active' : 'off') + (wh.has_secret ? ' · secret' : '') + '</div></div>';
 
       const testBtn = document.createElement('button');
       testBtn.className = 'btn btn-ghost btn-sm';
@@ -11523,7 +11514,8 @@ window.refreshWebhooksList = async function () {
 
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-ghost btn-sm';
-      delBtn.textContent = '✕';
+      delBtn.textContent = '×';
+      delBtn.setAttribute('aria-label', t('common.delete')); delBtn.dataset.tooltip = t('common.delete');
       delBtn.style.color = 'var(--danger,#f00)';
       delBtn.onclick = async () => {
         if (!confirm(t('msg_d214d0'))) return;
@@ -11565,15 +11557,15 @@ window._computeTrackMetrics = async function () {
     const m = await api(`/api/videos/${vid}/track/metrics`);
     let msg;
     if (m.mota != null) {
-      msg = `📊 Метрики видео #${vid}\n\n`
+      msg = `Метрики видео #${vid}\n\n`
           + `MOTA:  ${(m.mota * 100).toFixed(2)}%\n`
           + `IDF1:  ${(m.idf1 * 100).toFixed(2)}%\n`
           + `GT:    ${m.gt_count} рамок\n`
           + `Pred:  ${m.pred_count} рамок`;
     } else {
-      msg = `⚠ Метрики недоступны\n\n${m.hint || m.reason || 'unknown'}`;
+      msg = `Метрики недоступны\n\n${m.hint || m.reason || 'unknown'}`;
     }
-    if (window.showAlert) await window.showAlert('📊 Оценка трекинга', msg);
+    if (window.showAlert) await window.showAlert('Оценка трекинга', msg);
     else alert(msg);
     if (window.haptic) window.haptic('selection');
   } catch (e) {
@@ -11644,10 +11636,10 @@ window._validateBehavior = async function () {
     }
     if (r.is_match) {
       if (window.setSuccess) window.setSuccess(
-        `✓ Валидация: "${norm}" совпадает с авто (${r.auto_behavior})`);
+        `Валидация: "${norm}" совпадает с авто (${r.auto_behavior})`);
     } else {
       if (window.setError) window.setError(
-        `✗ Валидация: авто="${r.auto_behavior}", эксперта="${r.true_behavior}"`);
+        `Валидация: авто="${r.auto_behavior}", эксперта="${r.true_behavior}"`);
     }
     if (window.haptic) window.haptic(r.is_match ? 'success' : 'warning');
   } catch (e) {
@@ -12145,7 +12137,7 @@ window._refreshUsersList = async function () {
 
       const nameRow = document.createElement('div');
       const fullName = u.full_name ? `<b>${window.escapeHtml(u.full_name)}</b> ` : '';
-      nameRow.innerHTML = (u.is_active ? '🟢' : '🔴') + ' ' + fullName + `<span style="color:var(--text-secondary);font-size:0.75rem;">(@${window.escapeHtml(u.username)} · ${window.escapeHtml(u.role)})</span>`;
+      nameRow.innerHTML = fullName + `<span style="color:var(--text-secondary);font-size:0.75rem;">(@${window.escapeHtml(u.username)} · ${window.escapeHtml(u.role)})</span>`;
       info.appendChild(nameRow);
 
       const passRow = document.createElement('div');
@@ -12169,7 +12161,8 @@ window._refreshUsersList = async function () {
       row.appendChild(info);
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-ghost btn-sm';
-      delBtn.textContent = '✕';
+      delBtn.textContent = '×';
+      delBtn.setAttribute('aria-label', t('common.delete')); delBtn.dataset.tooltip = t('common.delete');
       delBtn.style.color = 'var(--danger)';
       delBtn.onclick = async () => {
         const _okDel = await window.showConfirm(t('confirm.deleteUser.title'), 'Пользователь ' + u.username + ' будет удалён.'); if (!_okDel) return;

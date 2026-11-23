@@ -118,7 +118,7 @@ export async function openDuplicatesModal() {
     body.innerHTML = '';
     if (!r.groups.length) {
       body.innerHTML = '<p style="color:var(--success);font-size:0.875rem;' +
-        'text-align:center;padding:24px 0;">✓ Дубликатов не найдено</p>';
+        'text-align:center;padding:24px 0;">Дубликатов не найдено</p>';
       return;
     }
     const head = document.createElement('p');

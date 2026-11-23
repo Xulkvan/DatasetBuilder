@@ -19,12 +19,33 @@ DATA_I18N_RE = re.compile(r"""data-i18n(?:-[a-z-]+)?=["']([^"']+)["']""")
 T_CALL_RE = re.compile(r"""\bt\(\s*['"]([A-Za-z][\w.]*)['"]""")
 
 
+def _locale_block(text: str, name: str) -> str:
+    """Return the body of ``name: { ... }`` using brace matching.
+
+    Slicing at ``en: {`` is not enough: a key inserted after the RU closing
+    brace but before the EN block would be counted as RU and pass a contract
+    test while being invisible to ``t()`` at runtime.
+    """
+    match = re.search(rf"\n  {name}: \{{", text)
+    assert match, f"{name}: block missing in i18n.js"
+    start = match.end()
+    depth = 1
+    i = start
+    while i < len(text):
+        if text[i] == "{":
+            depth += 1
+        elif text[i] == "}":
+            depth -= 1
+            if depth == 0:
+                return text[start:i]
+        i += 1
+    raise AssertionError(f"{name}: block has no closing brace")
+
+
 def _locale_keys() -> tuple[set[str], set[str]]:
     text = I18N.read_text(encoding="utf-8")
-    en_idx = text.find("\n  en: {")
-    assert en_idx > 0, "en: block missing in i18n.js"
-    ru = set(KEY_VALUE_RE.findall(text[:en_idx]))
-    en = set(KEY_VALUE_RE.findall(text[en_idx:]))
+    ru = set(KEY_VALUE_RE.findall(_locale_block(text, "ru")))
+    en = set(KEY_VALUE_RE.findall(_locale_block(text, "en")))
     return ru, en
 
 

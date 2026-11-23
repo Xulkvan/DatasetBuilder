@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Depends, Body, Form, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case, or_, text
 
@@ -23,7 +23,7 @@ from models import UserProjectAccess
 from models import Project, ImageModel, Annotation, Keypoint, ImageTag
 from schemas import AnnotationIn
 from logger import utcnow, log_status
-from config import UPLOAD_DIR, KEYPOINT_VALID, get_keypoint_schema_for_project
+from config import UPLOAD_DIR, KEYPOINT_VALID, get_keypoint_schema_for_project, UI_DISPLAY_CROP
 from services.settings_service import get_trash_ttl_days
 from services.image_service import (
 
@@ -137,7 +137,7 @@ def list_images(project_id: int, request: Request, offset: int = 0, limit: int =
     tag_map = defaultdict(list)
     for it in db.query(ImageTag.image_id, ImageTag.tag_id).filter(ImageTag.image_id.in_(ids)).all(): tag_map[it.image_id].append(it.tag_id)
 
-    items = [{"id": r.id, "filename": r.filename, "width": r.width, "height": r.height, "annotation_count": stats.get(r.id, {}).get("cnt", 0), "is_deleted": False, "is_hard": bool(r.is_hard), "min_confidence": stats.get(r.id, {}).get("min_conf"), "avg_confidence": stats.get(r.id, {}).get("avg_conf"), "low_conf_count": stats.get(r.id, {}).get("low_cnt", 0), "tag_ids": tag_map.get(r.id, []), "video_id": r.video_id, "frame_index": r.frame_index, "created_at": r.created_at.isoformat() if r.created_at else None, "file_size": r.file_size, "timestamp_sec": r.timestamp_sec, "revision": int(getattr(r, "revision", 1) or 1), "behaviors": sorted(list(behaviors_map.get(r.id, [])))} for r in rows]
+    items = [{"id": r.id, "filename": r.filename, "width": r.width, "height": r.height, "original_width": r.original_width if UI_DISPLAY_CROP else None, "original_height": r.original_height if UI_DISPLAY_CROP else None, "annotation_count": stats.get(r.id, {}).get("cnt", 0), "is_deleted": False, "is_hard": bool(r.is_hard), "min_confidence": stats.get(r.id, {}).get("min_conf"), "avg_confidence": stats.get(r.id, {}).get("avg_conf"), "low_conf_count": stats.get(r.id, {}).get("low_cnt", 0), "tag_ids": tag_map.get(r.id, []), "video_id": r.video_id, "frame_index": r.frame_index, "created_at": r.created_at.isoformat() if r.created_at else None, "file_size": r.file_size, "timestamp_sec": r.timestamp_sec, "revision": int(getattr(r, "revision", 1) or 1), "behaviors": sorted(list(behaviors_map.get(r.id, [])))} for r in rows]
 
     if limit == 0: return items
     return {"items": items, "total": filtered_total, "offset": offset, "limit": limit, "project_total": project_total, "annotated_total": annotated_total}
@@ -171,6 +171,7 @@ def upload_image(project_id: int, file: UploadFile = File(...), user: dict = Dep
     if not fmt: raise HTTPException(400, {"key": "error.unsupportedFormat", "fallback": "Unsupported image format"})
 
     img = _open_image_safe(data).convert("RGB")
+    org_w, org_h = img.size
     img = letterbox(img, FIXED_SIZE, LETTERBOX_FILL)
     fname = f"{uuid.uuid4().hex}.jpg"
     path = os.path.join(UPLOAD_DIR, fname)
@@ -189,7 +190,7 @@ def upload_image(project_id: int, file: UploadFile = File(...), user: dict = Dep
     try: fsize = os.path.getsize(path)
     except OSError: fsize = len(data)
 
-    im = ImageModel(project_id=project_id, filename=unique_name, path=path, width=FIXED_SIZE[0], height=FIXED_SIZE[1], is_deleted=False, phash=ph or None, is_hard=False, created_at=utcnow(), file_size=fsize)
+    im = ImageModel(project_id=project_id, filename=unique_name, path=path, width=FIXED_SIZE[0], height=FIXED_SIZE[1], original_width=org_w, original_height=org_h, is_deleted=False, phash=ph or None, is_hard=False, created_at=utcnow(), file_size=fsize)
     db.add(im); db.commit(); db.refresh(im)
     try:
         _images_uploaded_router.inc()
@@ -202,7 +203,7 @@ def upload_image(project_id: int, file: UploadFile = File(...), user: dict = Dep
     except Exception:
         pass
 
-    return {"id": im.id, "filename": im.filename, "width": im.width, "height": im.height, "annotation_count": 0, "is_deleted": False, "is_hard": False, "renamed_from": original_name if unique_name != original_name else None}
+    return {"id": im.id, "filename": im.filename, "width": im.width, "height": im.height, "original_width": org_w, "original_height": org_h, "annotation_count": 0, "is_deleted": False, "is_hard": False, "renamed_from": original_name if unique_name != original_name else None}
 
 @router.post("/api/images/{image_id}/rename")
 def rename_image(image_id: int, filename: str = Form(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -243,10 +244,13 @@ def reveal_image(image_id: int, user: dict = Depends(get_current_user), db: Sess
 
 @router.get("/api/images/{image_id}/thumb",
             dependencies=[Depends(require_permission("annotation.write"))])
-def get_image_thumb(image_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_image_thumb(image_id: int, request: Request, v: int = 1, size: int = 64,
+                    user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     check_image_access(db, image_id, user)
     row = db.query(ImageModel).filter(ImageModel.id == image_id).first()
     if not row: raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
+    if v == 2 and UI_DISPLAY_CROP:
+        return _serve_square_thumb(image_id, row, size, request, db)
     # serve blurred thumb if blur regions exist
     try:
         # cast SQLAlchemy Column → runtime int/str
@@ -265,6 +269,78 @@ def get_image_thumb(image_id: int, user: dict = Depends(get_current_user), db: S
     p = ensure_thumb(row.id, row.path)
     if not p or not os.path.exists(p): raise HTTPException(500, "Cannot generate thumbnail")
     return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+def _serve_square_thumb(image_id: int, row, size: int, request: Request, db: Session):
+    """v2 square thumb: content crop, no letterbox fill (W5)."""
+    import io as _io
+    from config import DISPLAY_THUMB_SIZES
+    from services.display_image_service import ensure_square_thumb
+    from PIL import Image as _PILImage
+
+    requested = min(DISPLAY_THUMB_SIZES,
+                    key=lambda s: (abs(s - max(1, int(size))), -s))
+    if not row.path or not os.path.exists(row.path):
+        raise HTTPException(404, {"key": "error.fileMissing", "fallback": "Файл отсутствует"})
+    path = ensure_square_thumb(
+        int(row.id), str(row.path), db,
+        original=(row.original_width, row.original_height),
+    )
+    if not path or not os.path.exists(path):
+        # Missing derived asset falls back to the model asset, never a broken image.
+        return FileResponse(row.path, media_type="image/jpeg",
+                            headers={"Cache-Control": "no-cache"})
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    etag = f'"v2s-{row.id}-{requested}-{int(mtime)}"'
+    # The URL does not change when blur regions do; revalidate so the client
+    # never keeps an unblurred thumb for 24h. A repeat view is a cheap 304.
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if requested == 128:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    else:
+        with _PILImage.open(path) as im:
+            im = im.convert("RGB").resize(
+                (requested, requested), _PILImage.Resampling.LANCZOS)
+            buf = _io.BytesIO()
+            im.save(buf, "JPEG", quality=82)
+            data = buf.getvalue()
+    return Response(content=data, media_type="image/jpeg", headers=headers)
+
+
+@router.get("/api/images/{image_id}/display",
+            dependencies=[Depends(require_permission("annotation.write"))])
+def get_image_display(image_id: int, request: Request,
+                      w: int = 1200,
+                      user: dict = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    """Cropped, aspect-preserving display asset (W5).
+
+    Clamped and rounded to the cache steps; the model asset and annotation
+    coordinates are untouched.
+    """
+    from services.display_image_service import render_display
+    check_image_access(db, image_id, user)
+    row = db.query(ImageModel).filter(ImageModel.id == image_id).first()
+    if not row: raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
+    if not row.path or not os.path.exists(row.path):
+        raise HTTPException(404, {"key": "error.fileMissing", "fallback": "Файл отсутствует"})
+    data, etag = render_display(
+        int(row.id), str(row.path), db,
+        original=((row.original_width, row.original_height)
+                  if UI_DISPLAY_CROP else (None, None)),
+        width=w,
+    )
+    # Not a versioned URL: the crop and blur state can change behind it.
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=data, media_type="image/jpeg", headers=headers)
 
 _BLUR_CACHE: dict = {}
 _BLUR_CACHE_LOCK = __import__('threading').Lock()

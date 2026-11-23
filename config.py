@@ -139,6 +139,13 @@ THUMB_SIZE = (64, 64)
 
 # добавлен 96 — routers/projects.py его разрешает
 VALID_THUMB_SIZES = (32, 48, 64, 96)
+# W5 square display thumbs (v2). Rounded to keep cache cardinality low.
+DISPLAY_THUMB_SIZES = (32, 48, 64, 96, 128, 160)
+
+# W5 rollout flag: display assets and the canvas crop. Server-side switch so a
+# single env var reverts to the legacy letterbox without a client change.
+UI_DISPLAY_CROP = os.getenv("UI_DISPLAY_CROP", "1").strip().lower() not in (
+    "0", "false", "no", "off")
 VALID_DEFAULT_ZOOMS = (None, 1.0, 1.5, 2.0, 3.0, 4.0)
 
 # === Video ===

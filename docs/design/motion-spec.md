@@ -66,6 +66,13 @@ Known legacy exception (M2): the command palette still enters with
 token layer; W3 maps it to `--dur-lift` and reviews the scale/rise. Under
 reduced motion it is already zeroed by the global rule.
 
+W5 (M3) changed only the canvas transform maths: the viewport is the crop
+rectangle and the stage is translated by `-pad × zoom`, with the same single
+`translate(...) scale(...)` write per frame. No new animated property, duration
+or curve entered a component; reduced motion is unaffected. Sidebar thumbnails
+switched source (`thumb?v=2`) without a transition, so the list does not move
+on a thumb upgrade.
+
 ---
 
 ## 3. Drag & drop physics

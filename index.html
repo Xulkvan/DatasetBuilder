@@ -112,14 +112,14 @@
 <a href="#mainContent" class="skip-link">Перейти к основному содержимому</a>
 
 <div class="app">
-  <aside class="sidebar" aria-label="Панель управления проектом">
+  <aside class="sidebar" aria-label="Панель управления проектом" data-i18n-aria-label="sidebar.aria">
     <div class="brand">
       <div class="brand__meta">
         <h1>Dataset</h1>
         <p>
           Builder · <button class="version-badge auth-allowed" data-action="openVersions"
                   data-i18n-tooltip="versions.title"
-                  data-tooltip="История версий">__VERSION__</button>
+                  data-tooltip="История версий" data-i18n-tooltip="versions.title">__VERSION__</button>
         </p>
         <p class="author">
           <a href="https://github.com/Xulkvan" target="_blank" rel="noopener noreferrer">create by __AUTHOR__</a>
@@ -129,46 +129,46 @@
         <button class="c-button c-button--ghost c-button--sm c-icon-button" data-action="openCommandPalette"
                 data-i18n-tooltip="header.commands.title"
                 data-i18n-aria-label="header.commands.aria"
-                data-tooltip="Команды (⌘K)" aria-label="Командная палитра">
+                data-tooltip="Команды (⌘K)" data-i18n-tooltip="header.commands.tooltip" aria-label="Командная палитра" data-i18n-aria-label="header.palette.aria">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-command"/></svg>
         </button>
         <button class="c-button c-button--ghost c-button--sm c-icon-button" data-action="openShortcuts"
                 data-i18n-tooltip="header.shortcuts.title"
                 data-i18n-aria-label="header.shortcuts.aria"
-                data-tooltip="Горячие клавиши (H)" aria-label="Горячие клавиши">
+                data-tooltip="Горячие клавиши (H)" data-i18n-tooltip="header.shortcuts.tooltip" aria-label="Горячие клавиши" data-i18n-aria-label="header.shortcuts.aria">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-keyboard"/></svg>
         </button>
         <button class="c-button c-button--ghost c-button--sm c-icon-button auth-allowed" id="guideBtn"
                 data-action="openGuide"
                 data-i18n-tooltip="header.guide.title" data-i18n-aria-label="header.guide.title"
-                data-tooltip="Руководство пользователя" aria-label="Руководство пользователя">
+                data-tooltip="Руководство пользователя" data-i18n-tooltip="header.guide.aria" aria-label="Руководство пользователя" data-i18n-aria-label="header.guide.aria">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-book"/></svg>
         </button>
       </div>
       <div class="brand-actions brand-actions--secondary">
         <button class="c-button c-button--ghost c-button--sm c-icon-button" id="tourBtn"
-                data-tooltip="Пройти обучение" data-i18n-tooltip="tour.tooltip" aria-label="Обучение">
+                data-tooltip="Пройти обучение" data-i18n-tooltip="tour.tooltip" aria-label="Обучение" data-i18n-aria-label="header.training.aria">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-help"/></svg>
         </button>
         <button class="c-button c-button--ghost c-button--sm c-icon-button" id="usersBtn"
                 data-action="openUsersModal" data-requires="user.manage"
-                data-tooltip="Пользователи" aria-label="Пользователи" data-hide-in-local="1" style="display:none;">
+                data-tooltip="Пользователи" data-i18n-tooltip="users.title" aria-label="Пользователи" data-i18n-aria-label="users.title" data-hide-in-local="1" style="display:none;">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-users"/></svg>
         </button>
         <button class="c-button c-button--ghost c-button--sm c-icon-button" id="profileBtn"
-                data-action="openProfile" data-tooltip="Профиль" aria-label="Профиль"
+                data-action="openProfile" data-tooltip="Профиль" data-i18n-tooltip="profile.title" aria-label="Профиль" data-i18n-aria-label="profile.title"
                 data-hide-in-local="1" style="display:none;">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-user"/></svg>
         </button>
         <button class="c-button c-button--ghost c-button--sm c-icon-button auth-allowed" id="loginBtn"
-                data-action="openLogin" data-tooltip="Войти" aria-label="Войти" data-hide-in-local="1">
+                data-action="openLogin" data-tooltip="Войти" data-i18n-tooltip="login.submit" aria-label="Войти" data-i18n-aria-label="login.submit" data-hide-in-local="1">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-log-in"/></svg>
         </button>
         <button class="c-button c-button--ghost c-button--sm c-icon-button" id="settingsBtn"
                 data-action="openSettings"
                 data-i18n-tooltip="header.settings.title"
                 data-i18n-aria-label="header.settings.aria"
-                data-tooltip="Настройки" aria-label="Настройки">
+                data-tooltip="Настройки" data-i18n-tooltip="settings.title" aria-label="Настройки" data-i18n-aria-label="settings.title">
           <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-settings"/></svg>
         </button>
       </div>
@@ -184,14 +184,14 @@
                   data-action="toggleTrash"
                   data-i18n-tooltip="sidebar.trash.title"
                   data-i18n-aria-label="sidebar.trash.aria"
-                  data-tooltip="Корзина (проекты и изображения)" aria-label="Корзина"
+                  data-tooltip="Корзина (проекты и изображения)" data-i18n-tooltip="trash.tooltip" aria-label="Корзина" data-i18n-aria-label="trash.title"
                   aria-pressed="false">
             <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-trash"/></svg>
           </button>
           <span class="c-icon-button__badge" id="trashBadge" style="display:none;" aria-hidden="true">0</span>
         </span>
       </h2>
-      <div id="projects" role="listbox" aria-label="Список проектов"></div>
+      <div id="projects" role="listbox" aria-label="Список проектов" data-i18n-aria-label="sidebar.projects.aria"></div>
       <div class="sidebar-actions">
         <button class="c-button c-button--ghost c-button--block" id="createProjectBtn" data-action="createProject">
           <svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-plus"/></svg>
@@ -208,8 +208,8 @@
                   data-action="triggerVideoExtract"
                   data-i18n-tooltip="sidebar.upload.video.title"
                   data-i18n-aria-label="sidebar.upload.video.aria"
-                  data-tooltip="Извлечь кадры из видео (mp4/mov/avi/mkv/webm)"
-                  aria-label="Извлечь кадры из видео">
+                  data-tooltip="Извлечь кадры из видео (mp4/mov/avi/mkv/webm)" data-i18n-tooltip="upload.video.tooltip"
+                  aria-label="Извлечь кадры из видео" data-i18n-aria-label="upload.video.aria">
             <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
                  stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="23 7 16 12 23 17 23 7"/>
@@ -221,7 +221,7 @@
       <div class="upload-row">
         <label for="fileInput" class="upload-zone"
                data-i18n-tooltip="sidebar.upload.photo.title"
-               data-tooltip="Загрузить одно или несколько изображений">
+               data-tooltip="Загрузить одно или несколько изображений" data-i18n-tooltip="upload.photo.tooltip">
           <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round"
                stroke-linejoin="round" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
@@ -235,7 +235,7 @@
         </label>
         <label for="importInput" class="upload-import-btn"
                data-i18n-tooltip="sidebar.upload.import.title"
-               data-tooltip="Импорт датасета (zip: COCO / YOLO / CVAT / Label Studio). Если внутри есть картинки — они тоже загрузятся.">
+               data-tooltip="Импорт датасета (zip: COCO / YOLO / CVAT / Label Studio). Если внутри есть картинки — они тоже загрузятся." data-i18n-tooltip="upload.import.tooltip">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
             <polyline points="7 10 12 15 17 10"/>
@@ -247,7 +247,7 @@
         <button type="button" class="upload-import-btn upload-import-source"
                 data-action="openImportSourceModal"
                 data-i18n-tooltip="sidebar.upload.source.title"
-                data-tooltip="Импорт из Roboflow, Supervisely, Labelbox, Scale AI, V7 Darwin, URL или локальной папки">
+                data-tooltip="Импорт из Roboflow, Supervisely, Labelbox, Scale AI, V7 Darwin, URL или локальной папки" data-i18n-tooltip="upload.source.tooltip">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <circle cx="12" cy="12" r="10"/>
             <path d="M2 12h20"/>
@@ -267,35 +267,35 @@
         <label class="sel-all-wrap" data-i18n-tooltip="sidebar.images.selectAll" data-tooltip="Выбрать всё">
           <input type="checkbox" id="selectAllCheck" class="img-check"
                  data-i18n-aria-label="sidebar.images.selectAll.aria"
-                 aria-label="Выбрать все изображения">
+                 aria-label="Выбрать все изображения" data-i18n-aria-label="images.selectAll.aria">
           <span id="sectionTitle">Изображения</span>
         </label>
         <div class="section-actions">
           <button class="c-button c-button--ghost c-button--sm c-icon-button" id="statsBtn" data-action="openStats"
                   data-i18n-tooltip="sidebar.images.stats.title"
                   data-i18n-aria-label="sidebar.images.stats.aria"
-                  data-tooltip="Статистика" aria-label="Статистика">
+                  data-tooltip="Статистика" data-i18n-tooltip="images.stats.aria" aria-label="Статистика" data-i18n-aria-label="images.stats.aria">
             <svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-chart"/></svg>
           </button>
           <button class="c-button c-button--ghost c-button--sm c-icon-button" id="dataQualityBtn"
                   data-action="openDataQualityModal"
-                  data-tooltip="Качество датасета" aria-label="Качество датасета">
+                  data-tooltip="Качество датасета" data-i18n-tooltip="images.quality.aria" aria-label="Качество датасета" data-i18n-aria-label="images.quality.aria">
             <svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-check-circle"/></svg>
           </button>
 
           <div class="sort-wrap">
-            <button class="c-button c-button--ghost c-button--sm c-icon-button" id="filterBtn" data-tooltip="Фильтры" aria-label="Фильтры"
+            <button class="c-button c-button--ghost c-button--sm c-icon-button" id="filterBtn" data-tooltip="Фильтры" data-i18n-tooltip="images.filter.aria" aria-label="Фильтры" data-i18n-aria-label="images.filter.aria"
                     data-i18n-tooltip="sidebar.images.filters.title"
                     data-i18n-aria-label="sidebar.images.filters.aria"
                     aria-haspopup="menu" aria-expanded="false">
               <svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-sliders"/></svg>
               <span class="badge" id="filterBadge" style="display:none;" aria-hidden="true">1</span>
             </button>
-            <div class="sort-menu filter-menu" id="filterMenu" role="menu" aria-label="Фильтры изображений">
+            <div class="sort-menu filter-menu" id="filterMenu" role="menu" aria-label="Фильтры изображений" data-i18n-aria-label="images.filter.menuAria">
               <div class="menu-title">Статус</div>
               <label><input type="checkbox" id="filterUnannotated"> <span data-i18n="sidebar.images.filter.unannotated">Только не размеченные</span></label>
               <label><input type="checkbox" id="filterLowConf"> <span data-i18n="sidebar.images.filter.lowconf">Только с низкой уверенностью</span></label>
-              <label><input type="checkbox" id="filterHard"> <span data-i18n="sidebar.images.filter.hard">Только сложные (⚑)</span></label>
+              <label><input type="checkbox" id="filterHard"> <span data-i18n="sidebar.images.filter.hard">Только сложные</span></label>
               <label><input type="checkbox" id="filterDuplicates"> <span data-i18n="sidebar.images.filter.duplicates">Только дубликаты</span></label>
               <label><input type="checkbox" id="filterUncertain"> <span data-i18n="sidebar.images.filter.uncertain">Неуверенные (Active Learning)</span></label>
               <label id="filterMyTasksWrap" style="display:none;"><input type="checkbox" id="filterMyTasks"> <span>Мои задачи</span></label>
@@ -308,13 +308,13 @@
           </div>
 
           <div class="sort-wrap">
-            <button class="c-button c-button--ghost c-button--sm c-icon-button" id="sortBtn" data-tooltip="Сортировка" aria-label="Сортировка"
+            <button class="c-button c-button--ghost c-button--sm c-icon-button" id="sortBtn" data-tooltip="Сортировка" data-i18n-tooltip="images.sort.aria" aria-label="Сортировка" data-i18n-aria-label="images.sort.aria"
                     data-i18n-tooltip="sidebar.images.sort.title"
                     data-i18n-aria-label="sidebar.images.sort.aria"
                     aria-haspopup="menu" aria-expanded="false">
               <svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-sort"/></svg>
             </button>
-            <div class="sort-menu" id="sortMenu" role="menu" aria-label="Сортировка изображений">
+            <div class="sort-menu" id="sortMenu" role="menu" aria-label="Сортировка изображений" data-i18n-aria-label="images.sort.menuAria">
               <button data-sort="name_asc"><span data-i18n="sidebar.images.sort.name_asc">По имени A–Z</span> <svg class="check" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
               <button data-sort="name_desc"><span data-i18n="sidebar.images.sort.name_desc">По имени Z–A</span> <svg class="check" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
               <button data-sort="type_asc"><span data-i18n="sidebar.images.sort.type_asc">По типу ↑</span> <svg class="check" viewBox="0 0 24 24" stroke-width="2.5" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg></button>
@@ -339,12 +339,12 @@
         <input type="text" class="search-input" id="searchInput"
                data-i18n-placeholder="sidebar.images.search.placeholder"
                data-i18n-aria-label="sidebar.images.search.aria"
-               placeholder="Поиск по имени…" autocomplete="off"
-               aria-label="Поиск по имени">
+               placeholder="Поиск по имени…" data-i18n-placeholder="images.search.placeholder" autocomplete="off"
+               aria-label="Поиск по имени" data-i18n-aria-label="images.search.aria">
         <button class="search-clear" id="searchClear" data-action="clearSearch"
                 data-i18n-tooltip="sidebar.images.search.clear"
                 data-i18n-aria-label="sidebar.images.search.clear"
-                data-tooltip="Очистить" aria-label="Очистить поиск">×</button>
+                data-tooltip="Очистить" data-i18n-tooltip="common.clear" aria-label="Очистить поиск" data-i18n-aria-label="images.search.clear">×</button>
       </div>
 
       <div class="progress-block" id="progressBlock">
@@ -354,7 +354,7 @@
         </div>
         <div class="progress-track" id="progressBar"
              role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
-             aria-label="Прогресс разметки">
+             aria-label="Прогресс разметки" data-i18n-aria-label="images.progress.aria">
           <div class="progress-fill" id="progressFill"></div>
         </div>
       </div>
@@ -368,14 +368,14 @@
         <span id="bulkCount">0 выбрано</span>
         <button class="link-btn" data-action="clearListSelection">Сбросить</button>
         <button class="bulk-icon-btn" data-action="openAssignModal" data-requires="project.manage"
-                data-tooltip="Назначить" aria-label="Назначить на пользователя">
+                data-tooltip="Назначить" data-i18n-tooltip="bulk.assign" aria-label="Назначить на пользователя" data-i18n-aria-label="bulk.assign.aria">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
               </svg>
             </button>
 
             <button class="bulk-icon-btn perm-del" data-action="confirmBatchDelete"
-                data-tooltip="В корзину" aria-label="Переместить выбранное в корзину">
+                data-tooltip="В корзину" data-i18n-tooltip="bulk.trash" aria-label="Переместить выбранное в корзину" data-i18n-aria-label="bulk.trash.aria">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg>
         </button>
       </div>
@@ -384,19 +384,19 @@
         <span id="trashCount">0 выбрано</span>
         <button class="link-btn" data-action="clearListSelection">Сбросить</button>
         <button class="bulk-icon-btn restore" data-action="batchRestore"
-                data-tooltip="Восстановить" aria-label="Восстановить выбранное">
+                data-tooltip="Восстановить" data-i18n-tooltip="bulk.restore" aria-label="Восстановить выбранное" data-i18n-aria-label="bulk.restore.aria">
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <polyline points="1 4 1 10 7 10"/>
             <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/>
           </svg>
         </button>
         <button class="bulk-icon-btn perm-del" data-action="confirmBatchPermanentDelete"
-                data-tooltip="Удалить навсегда" aria-label="Удалить выбранное навсегда">
+                data-tooltip="Удалить навсегда" data-i18n-tooltip="bulk.permanent" aria-label="Удалить выбранное навсегда" data-i18n-aria-label="bulk.permanent.aria">
           <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-trash"/></svg>
         </button>
       </div>
 
-      <div id="imageList" role="listbox" aria-multiselectable="true" aria-label="Список изображений">
+      <div id="imageList" role="listbox" aria-multiselectable="true" aria-label="Список изображений" data-i18n-aria-label="images.list.aria">
         <div id="imageListInner"></div>
       </div>
     </section>
@@ -407,7 +407,7 @@
   <main class="main" id="mainContent" tabindex="-1" aria-labelledby="mainTitle">
     <h2 id="mainTitle" class="sr-only">Область разметки</h2>
 
-    <div class="toolbar" role="toolbar" aria-label="Панель инструментов разметки">
+    <div class="toolbar" role="toolbar" aria-label="Панель инструментов разметки" data-i18n-aria-label="toolbar.aria">
       <!-- 1. AI & Pipeline -->
       <button class="c-button c-button--secondary" data-action="autolabel" id="autolabelBtn"><span data-i18n="toolbar.autolabel">Авторазметка</span><kbd class="c-button__kbd">A</kbd></button>
       <button class="c-button c-button--primary" data-action="runFullPipeline" id="pipelineBtn" data-requires="pipeline.run" data-tooltip="Прогнать весь проект по всем этапам разметки"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="pipeline.btn">Полная разметка</span></button>
@@ -440,7 +440,7 @@
 
       <button class="c-button c-button--ghost c-button--lg c-icon-button" id="bulkTagBtn" style="display:none;" data-action="toggleBulkTagMenu" data-tooltip="Назначить тег" aria-label="Назначить тег"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-tag"/></svg></button>
 
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="fileOpsBtn" style="display:none;" data-action="toggleFileOpsMenu" data-tooltip="Файловые операции" aria-label="Файловые операции"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-folder-open"/></svg></button>
+      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="fileOpsBtn" style="display:none;" data-action="toggleFileOpsMenu" data-tooltip="Файловые операции" data-i18n-tooltip="fileOps.aria" aria-label="Файловые операции" data-i18n-aria-label="fileOps.aria"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-folder-open"/></svg></button>
 
       <div class="toolbar-divider" aria-hidden="true"></div>
 
@@ -472,7 +472,7 @@
 
     <div class="active-learning-banner" id="activeLearningBanner" role="status" style="display:none;"></div>
 
-    <div id="canvasHost" role="region" aria-label="Холст для разметки">
+    <div id="canvasHost" role="region" aria-label="Холст для разметки" data-i18n-aria-label="canvas.aria">
       <div class="empty" id="emptyState" role="status">
         <svg viewBox="0 0 24 24" stroke-width="1.5" stroke-linecap="round"
              stroke-linejoin="round" aria-hidden="true">
@@ -486,11 +486,11 @@
         <div class="canvas-viewport" id="canvasViewport"
              role="region"
              aria-roledescription="Холст для разметки"
-             aria-label="Область разметки изображения. Используй мышь или клавиатуру для работы с рамками.">
+             aria-label="Область разметки изображения. Используй мышь или клавиатуру для работы с рамками." data-i18n-aria-label="canvas.aria.help">
           <div class="canvas-stage" id="canvasStage">
             <img id="image" src="" alt="Размеченное изображение">
             <div id="debugBoxes" class="debug-boxes-layer" aria-hidden="true"></div>
-            <div id="boxes" role="list" aria-label="Нарисованные рамки"></div>
+            <div id="boxes" role="list" aria-label="Нарисованные рамки" data-i18n-aria-label="canvas.boxes.aria"></div>
             <svg id="motionLayer" aria-hidden="true"
                  style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:7;overflow:visible;">
               <defs>
@@ -503,12 +503,12 @@
             <div id="skeletonLayer" class="skeleton-layer" aria-hidden="true"></div>
           </div>
           <div class="zoom-badge" id="zoomBadge" aria-live="polite"
-               aria-label="Масштаб 100%">100%</div>
-          <div class="zoom-controls" role="group" aria-label="Масштаб">
+               aria-label="Масштаб 100%" data-i18n-aria-label="canvas.zoom.badge">100%</div>
+          <div class="zoom-controls" role="group" aria-label="Масштаб" data-i18n-aria-label="canvas.zoom.aria">
             <button data-action="zoomToSelection"
                     data-i18n-tooltip="canvas.zoom.selection.title"
                     data-i18n-aria-label="canvas.zoom.selection.aria"
-                    data-tooltip="Приблизить к рамке (Z)" aria-label="Приблизить к выделенной рамке">
+                    data-tooltip="Приблизить к рамке (Z)" data-i18n-tooltip="canvas.zoom.selection.tooltip" aria-label="Приблизить к выделенной рамке" data-i18n-aria-label="canvas.zoom.selection.aria">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="18" height="18" rx="2"/>
@@ -518,7 +518,7 @@
             <button data-action="zoomToCenter" data-args="1.25"
                     data-i18n-tooltip="canvas.zoom.in.title"
                     data-i18n-aria-label="canvas.zoom.in.aria"
-                    data-tooltip="Приблизить (+)" aria-label="Приблизить">
+                    data-tooltip="Приблизить (+)" data-i18n-tooltip="canvas.zoom.in.tooltip" aria-label="Приблизить" data-i18n-aria-label="canvas.zoom.in.aria">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
                    stroke-width="2" stroke-linecap="round">
                 <line x1="12" y1="5" x2="12" y2="19"/>
@@ -528,7 +528,7 @@
             <button data-action="zoomToCenter" data-args="0.8"
                     data-i18n-tooltip="canvas.zoom.out.title"
                     data-i18n-aria-label="canvas.zoom.out.aria"
-                    data-tooltip="Отдалить (−)" aria-label="Отдалить">
+                    data-tooltip="Отдалить (−)" data-i18n-tooltip="canvas.zoom.out.tooltip" aria-label="Отдалить" data-i18n-aria-label="canvas.zoom.out.aria">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
                    stroke-width="2" stroke-linecap="round">
                 <line x1="5" y1="12" x2="19" y2="12"/>
@@ -537,7 +537,7 @@
             <button data-action="zoomFit"
                     data-i18n-tooltip="canvas.zoom.fit.title"
                     data-i18n-aria-label="canvas.zoom.fit.aria"
-                    data-tooltip="По размеру" aria-label="По размеру">
+                    data-tooltip="По размеру" data-i18n-tooltip="canvas.zoom.fit" aria-label="По размеру" data-i18n-aria-label="canvas.zoom.fit">
               <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor"
                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M8 3H5a2 2 0 0 0-2 2v3"/>
@@ -558,7 +558,7 @@
           <kbd>N</kbd>/<kbd>P</kbd> — следующее/предыдущее неразмеченное, <kbd>R</kbd> — перезапустить авторазметку,
           <kbd>⌘K</kbd> — команды, <kbd>H</kbd> или <kbd>?</kbd> — все горячие клавиши.
         </div>
-        <div class="hint-legend" aria-label="Легенда цветов рамок">
+        <div class="hint-legend" aria-label="Легенда цветов рамок" data-i18n-aria-label="canvas.legend.aria">
           <span class="hint-legend-title" data-i18n="hint.colorTitle">Цвет рамки:</span>
           <span class="hint-legend-item">
             <span class="hint-legend-swatch" style="border-color:var(--box-manual)" aria-hidden="true"></span>
@@ -589,7 +589,7 @@
       <div class="attr-row">
         <div class="attr-group">
           <span class="attr-label" data-i18n="attr.behavior">Поведение</span>
-          <select id="behaviorSelect" class="attr-input attr-select" aria-label="Поведение">
+          <select id="behaviorSelect" class="attr-input attr-select" aria-label="Поведение" data-i18n-aria-label="attr.behavior.aria">
             <option value="" data-i18n="behavior.none">Не задано</option>
             <option value="eat" data-i18n="behavior.eat">Ест</option>
             <option value="walk" data-i18n="behavior.walk">Ходит</option>
@@ -610,7 +610,7 @@
       <div class="attr-row">
         <div class="attr-group">
           <span class="attr-label" data-i18n="attr.animalId">Номер</span>
-          <input type="number" id="animalIdInput" min="1" max="999999" step="1" class="attr-input attr-number" placeholder="—" aria-label="Номер животного">
+          <input type="number" id="animalIdInput" min="1" max="999999" step="1" class="attr-input attr-number" placeholder="—" aria-label="Номер животного" data-i18n-aria-label="attr.animalId.aria">
           <button type="button" class="c-button c-button--ghost c-button--sm c-icon-button" id="animalIdNewBtn" data-tooltip="Присвоить новый ID" aria-label="Присвоить новый ID"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-plus"/></svg></button>
           <button type="button" class="c-button c-button--ghost c-button--sm c-icon-button" id="animalIdClearBtn" data-tooltip="Сбросить ID" aria-label="Сбросить ID"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-close"/></svg></button>
         </div>
@@ -658,7 +658,7 @@
   </main>
 </div>
 
-<div class="sort-menu" id="exportMenu" role="menu" aria-label="Формат экспорта">
+<div class="sort-menu" id="exportMenu" role="menu" aria-label="Формат экспорта" data-i18n-aria-label="export.format.aria">
   <button data-action="exportYolo">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;" aria-hidden="true"><use href="#i-download"/></svg>
     <span data-i18n="export.yolo">Скачать YOLO</span>
@@ -684,12 +684,12 @@
 
 </div>
 
-<div class="sort-menu" id="bulkTagMenu" role="menu" aria-label="Назначить тег выбранным">
+<div class="sort-menu" id="bulkTagMenu" role="menu" aria-label="Назначить тег выбранным" data-i18n-aria-label="bulk.tag.aria">
   <div class="menu-title">Назначить тег выбранным</div>
   <div id="bulkTagList"></div>
 </div>
 
-<div class="sort-menu" id="fileOpsMenu" role="menu" aria-label="Файловые операции">
+<div class="sort-menu" id="fileOpsMenu" role="menu" aria-label="Файловые операции" data-i18n-aria-label="fileOps.aria">
   <div class="menu-title" data-i18n="fileOps.files">Файлы</div>
   <button data-action="openBulkRenameFromMenu">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -754,8 +754,8 @@
       <input type="text" id="commandInput" class="command-input"
              data-i18n-placeholder="palette.placeholder"
              data-i18n-aria-label="palette.aria.input"
-             placeholder="Команда, действие, проект…" autocomplete="off" spellcheck="false"
-             aria-label="Команда" aria-controls="commandList">
+             placeholder="Команда, действие, проект…" data-i18n-placeholder="palette.placeholder" autocomplete="off" spellcheck="false"
+             aria-label="Команда" data-i18n-aria-label="palette.input.aria" aria-controls="commandList">
       <kbd class="command-input-hint">Esc</kbd>
     </div>
     <div class="c-popover c-popover--inline command-list" id="commandList" role="listbox"
@@ -778,9 +778,9 @@
         <label id="projectNameLabel" for="projectNameInput" data-i18n="projectModal.nameLabel" style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); letter-spacing:0.04em; text-transform:uppercase;">Имя проекта</label>
         <input type="text" id="projectNameInput" class="modal-input"
                data-autofocus data-i18n-placeholder="projectModal.namePlaceholder"
-               placeholder="Например, Коровы на пастбище"
+               placeholder="Например, Коровы на пастбище" data-i18n-placeholder="project.name.placeholder"
                autocomplete="off" spellcheck="false"
-               aria-label="Имя проекта" style="margin-bottom:0;">
+               aria-label="Имя проекта" data-i18n-aria-label="project.name" style="margin-bottom:0;">
       </div>
       <div class="form-row" style="margin-bottom:8px; align-items:stretch; flex-direction:column; gap:6px;">
         <span id="projectClassLabel" class="form-row-label" data-i18n="projectModal.classLabel" style="font-size:0.75rem; font-weight:600; color:var(--text-secondary); letter-spacing:0.04em; text-transform:uppercase;">Класс объекта</span>
@@ -799,7 +799,7 @@
           <input type="number" id="projectTtlInput" min="0" max="3650" step="1"
                  data-i18n-placeholder="projectModal.ttlPlaceholder"
                  data-i18n-aria-label="projectModal.ttlLabel"
-                 placeholder="наследует" aria-label="TTL корзины для проекта" style="width:100px;">
+                 placeholder="наследует" data-i18n-placeholder="project.ttl.inherit" aria-label="TTL корзины для проекта" data-i18n-aria-label="project.ttl.aria" style="width:100px;">
           <span class="project-adv-suffix" data-i18n="projectModal.ttlDays">дней</span>
         </div>
         <p class="form-hint" id="projectTtlHint" style="margin:4px 0 12px;" data-i18n="projectModal.ttlHint">Пусто — использовать глобальное значение.</p>
@@ -807,14 +807,14 @@
 <div class="project-adv-row">
   <label for="projectRetentionInput">Автоудаление данных</label>
   <input type="number" id="projectRetentionInput" min="0" max="3650" step="1"
-         placeholder="0 (выкл.)" style="width:100px;"
-         aria-label="Автоудаление данных в днях">
+         placeholder="0 (выкл.)" data-i18n-placeholder="project.retention.off" style="width:100px;"
+         aria-label="Автоудаление данных в днях" data-i18n-aria-label="project.retention.aria">
   <span class="project-adv-suffix">дней</span>
 </div>
 <p class="form-hint" style="margin:4px 0 12px;">0 — отключено. Данные старше N дней будут удаляться автоматически (проверка раз в сутки + при старте сервера).</p>
         <div class="project-adv-row">
           <label for="projectThumbSelect" data-i18n="projectModal.thumbLabel">Размер миниатюр</label>
-          <select id="projectThumbSelect" aria-label="Размер миниатюр" style="flex:1; min-width:0;">
+          <select id="projectThumbSelect" aria-label="Размер миниатюр" data-i18n-aria-label="project.thumbSize" style="flex:1; min-width:0;">
             <option value="" data-i18n="projectModal.thumbDefault">По умолчанию (24 px)</option>
             <option value="32">32 px</option><option value="48">48 px</option>
             <option value="64">64 px</option>
@@ -822,7 +822,7 @@
         </div>
         <div class="project-adv-row" style="margin-top:10px;">
           <label for="projectZoomSelect" data-i18n="projectModal.zoomLabel">Дефолтный zoom</label>
-          <select id="projectZoomSelect" aria-label="Дефолтный zoom" style="flex:1; min-width:0;">
+          <select id="projectZoomSelect" aria-label="Дефолтный zoom" data-i18n-aria-label="project.defaultZoom" style="flex:1; min-width:0;">
             <option value="" data-i18n="projectModal.zoomReset">100% (сброс)</option>
             <option value="1.5">150%</option><option value="2">200%</option>
             <option value="3">300%</option><option value="4">400%</option>
@@ -904,10 +904,10 @@
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
       <h2 id="tracksTitle" style="margin:0;" data-i18n="tracks.title">Треки</h2>
       <div style="display:flex;gap:6px;">
-        <button class="btn btn-ghost btn-sm" data-action="exportTracks" data-args='"json"' data-tooltip="Скачать JSON">
+        <button class="btn btn-ghost btn-sm" data-action="exportTracks" data-args='"json"' data-tooltip="Скачать JSON" data-i18n-tooltip="tracks.exportJson">
           <span data-i18n="tracks.exportJson">JSON</span>
         </button>
-        <button class="btn btn-ghost btn-sm" data-action="exportTracks" data-args='"csv"' data-tooltip="Скачать CSV">
+        <button class="btn btn-ghost btn-sm" data-action="exportTracks" data-args='"csv"' data-tooltip="Скачать CSV" data-i18n-tooltip="stats.downloadCsv">
           <span data-i18n="tracks.exportCsv">CSV</span>
         </button>
         <button class="icon-btn" data-action="closeTracksModal" data-tooltip="Закрыть" aria-label="Закрыть">
@@ -1005,7 +1005,7 @@
 <div class="modal-backdrop" id="pipelineModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="pipelineTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="pipelineTitle" style="margin:0;" data-i18n="pipeline.title">🚀 Полная разметка</h2>
+      <h2 id="pipelineTitle" style="margin:0;" data-i18n="pipeline.title">Полная разметка</h2>
       <button class="icon-btn" data-action="closePipelineModal" data-tooltip="Закрыть" aria-label="Закрыть">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
@@ -1052,10 +1052,10 @@
       <div id="pipelineMessage" style="font-size:0.75rem;color:var(--text-secondary);margin:8px 0 12px;"></div>
 
       <div class="pipeline-stages">
-        <div class="pipeline-stage pending" id="pipelineStage_autolabel_chip">⏳ Рамки</div>
-        <div class="pipeline-stage pending" id="pipelineStage_pose_chip">⏳ Скелеты</div>
-        <div class="pipeline-stage pending" id="pipelineStage_track_chip">⏳ Трекинг</div>
-        <div class="pipeline-stage pending" id="pipelineStage_behavior_chip">⏳ Поведение</div>
+        <div class="pipeline-stage pending" id="pipelineStage_autolabel_chip">Рамки</div>
+        <div class="pipeline-stage pending" id="pipelineStage_pose_chip">Скелеты</div>
+        <div class="pipeline-stage pending" id="pipelineStage_track_chip">Трекинг</div>
+        <div class="pipeline-stage pending" id="pipelineStage_behavior_chip">Поведение</div>
       </div>
 
       <details style="margin-top:12px;">
@@ -1084,17 +1084,17 @@
         <div class="c-field">
           <label class="c-field__label" for="setupUsername" data-i18n="setup.username">Логин</label>
           <input type="text" id="setupUsername" name="username" class="c-field__input"
-                 placeholder="Логин (мин. 3 символа)" autocomplete="username" spellcheck="false">
+                 placeholder="Логин (мин. 3 символа)" data-i18n-placeholder="setup.username.placeholder" autocomplete="username" spellcheck="false">
         </div>
         <div class="c-field">
           <label class="c-field__label" for="setupPassword" data-i18n="setup.password">Пароль</label>
           <input type="password" id="setupPassword" name="password" class="c-field__input"
-                 placeholder="Пароль (мин. 8 символов)" autocomplete="new-password">
+                 placeholder="Пароль (мин. 8 символов)" data-i18n-placeholder="setup.password.placeholder" autocomplete="new-password">
         </div>
         <div class="c-field">
           <label class="c-field__label" for="setupPassword2" data-i18n="setup.repeat">Повторите пароль</label>
           <input type="password" id="setupPassword2" name="password-confirm" class="c-field__input"
-                 placeholder="Повторите пароль" autocomplete="new-password">
+                 placeholder="Повторите пароль" data-i18n-placeholder="setup.repeat" autocomplete="new-password">
         </div>
       </form>
       <div id="setupError" class="c-form__error" role="alert"
@@ -1114,7 +1114,7 @@
     <p id="dialogText"></p>
     <div id="dialogInputWrap" style="display:none;">
       <input type="text" id="dialogInput" class="modal-input"
-             data-autofocus autocomplete="off" spellcheck="false" aria-label="Ввод">
+             data-autofocus autocomplete="off" spellcheck="false" aria-label="Ввод" data-i18n-aria-label="dialog.input.aria">
       <span class="modal-hint" id="dialogHint"></span>
     </div>
     <div id="dialogCustomActions"></div>
@@ -1135,17 +1135,17 @@
       </button>
     </div>
     <div class="logs-toolbar">
-      <select id="logsUserFilter" aria-label="Фильтр по пользователю">
+      <select id="logsUserFilter" aria-label="Фильтр по пользователю" data-i18n-aria-label="logs.filter.user">
         <option value="">Все пользователи</option>
       </select>
-      <select id="logsLevelFilter" aria-label="Фильтр по уровню" data-autofocus>
+      <select id="logsLevelFilter" aria-label="Фильтр по уровню" data-i18n-aria-label="logs.filter.level" data-autofocus>
         <option value="" data-i18n="logs.level.all">Все уровни</option>
         <option value="success" data-i18n="logs.level.success">Успех</option>
         <option value="info" data-i18n="logs.level.info">Инфо</option>
         <option value="warning" data-i18n="logs.level.warning">Предупреждения</option>
         <option value="error" data-i18n="logs.level.error">Ошибки</option>
       </select>
-      <select id="logsCategoryFilter" aria-label="Фильтр по категории">
+      <select id="logsCategoryFilter" aria-label="Фильтр по категории" data-i18n-aria-label="logs.filter.category">
         <option value="" data-i18n="logs.cat.all">Все категории</option>
         <option value="system">Система</option>
         <option value="project">Проекты</option>
@@ -1180,7 +1180,7 @@
     <h2 id="tagCreateTitle" data-i18n="tagCreate.title">Новый тег</h2>
     <input type="text" id="newTagNameInline" class="modal-input"
            data-autofocus data-i18n-placeholder="tagCreate.namePlaceholder" data-i18n-aria-label="tagCreate.name.aria"
-           placeholder="Имя тега" autocomplete="off" aria-label="Имя тега">
+           placeholder="Имя тега" data-i18n-placeholder="tags.name" autocomplete="off" aria-label="Имя тега" data-i18n-aria-label="tags.name">
     <div class="form-row" style="margin-bottom:16px;">
       <label for="newTagColorInline" data-i18n="tagCreate.color">Цвет</label>
       <input type="color" id="newTagColorInline" value="#0071e3" data-i18n-aria-label="tagCreate.color.aria" aria-label="Цвет тега">
@@ -1301,12 +1301,12 @@
       <div class="guide-step"><h3 data-i18n="guide.step7.title">7. Валидация</h3><p data-i18n="guide.step7.text">...</p></div>
       <div class="guide-step"><h3 data-i18n="guide.step8.title">8. Обучение</h3><p data-i18n="guide.step8.text">...</p></div>
       <div class="guide-step"><h3 data-i18n="guide.step9.title">9. Экспорт</h3><p data-i18n="guide.step9.text">...</p></div>
-      <div class="guide-step"><h3>10. Трекинг видео</h3><p>Кнопка «🎯 трекинг» на панели атрибутов присваивает animal_id всем кадрам видео. Листай кадры трека через Alt+← / Alt+→, смотри плеер через меню «Треки».</p></div>
+      <div class="guide-step"><h3>10. Трекинг видео</h3><p>Кнопка «трекинг» на панели атрибутов присваивает animal_id всем кадрам видео. Листай кадры трека через Alt+← / Alt+→, смотри плеер через меню «Треки».</p></div>
       <div class="guide-step"><h3>11. RTSP-стримы</h3><p>Кнопка «RTSP» в тулбаре открывает менеджер стримов. Укажи rtsp:// URL, fps — и кадры будут автоматически сохраняться и размечаться YOLO.</p></div>
       <div class="guide-step"><h3>12. Полная разметка (Pipeline)</h3><p>Зеленая кнопка «Полная разметка» запускает 4 этапа: рамки, скелеты, трекинг и поведение. Можно закрыть вкладку — процесс идет на сервере.</p></div>
-      <div class="guide-step"><h3>13. Версии датасета</h3><p>Кнопка «💾 snapshot» фиксирует состояние проекта. «📋 версии» показывает историю; две версии можно сравнить таблицей +N / −N.</p></div>
-      <div class="guide-step"><h3>14. Webhooks</h3><p>Кнопка «🔔» в тулбаре — CRUD для webhook'ов с HMAC-SHA256 подписью (события: annotation.saved, training.completed, dataset.exported).</p></div>
-      <div class="guide-step"><h3>15. Качество датасета</h3><p>Кнопка «📊» в сайдбаре анализирует проект: находит размытые кадры (motion blur) и окклюдированные точки скелета. Клик по кадру открывает его в редакторе.</p></div>
+      <div class="guide-step"><h3>13. Версии датасета</h3><p>Кнопка snapshot фиксирует состояние проекта. версии показывает историю; две версии можно сравнить таблицей +N / −N.</p></div>
+      <div class="guide-step"><h3>14. Webhooks</h3><p>Кнопка в тулбаре — CRUD для webhook'ов с HMAC-SHA256 подписью (события: annotation.saved, training.completed, dataset.exported).</p></div>
+      <div class="guide-step"><h3>15. Качество датасета</h3><p>Кнопка в сайдбаре анализирует проект: находит размытые кадры (motion blur) и окклюдированные точки скелета. Клик по кадру открывает его в редакторе.</p></div>
       <div class="guide-step"><h3>16. Палитра команд</h3><p>Ctrl+K / ⌘K — поиск по ВСЕМ возможностям приложения: проекты, фильтры, экспорт, импорт, обучение, экспорт-в-ONNX, Webhooks, версии и т.д.</p></div>
       <div class="guide-step"><h3>17. ONNX и модели</h3><p>В настройках моделей можно экспортировать модель в ONNX (кнопка в меню "..." у модели). ONNX-модели работают так же, как .pt, но не требуют PyTorch.</p></div>
       </div>
@@ -1394,7 +1394,7 @@
       </label>
     </div>
     <div class="modal-actions" style="justify-content: space-between;">
-      <button class="btn btn-ghost" data-action="openValidateFromExport" data-tooltip="Проверить разметку">
+      <button class="btn btn-ghost" data-action="openValidateFromExport" data-tooltip="Проверить разметку" data-i18n-tooltip="export.validate">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"
              style="margin-right:4px;" aria-hidden="true">
@@ -1424,7 +1424,7 @@
       </div>
       <div style="height:6px; background:var(--bg-hover); border-radius:3px; overflow:hidden;"
            role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
-           aria-label="Прогресс импорта" id="importProgressBar">
+           aria-label="Прогресс импорта" data-i18n-aria-label="import.progress.aria" id="importProgressBar">
         <div id="importProgressFill"
              style="height:100%; width:0%; background:var(--accent); border-radius:3px; transition: width 300ms ease;"></div>
       </div>
@@ -1464,21 +1464,21 @@
         </div>
       </button>
       <button class="import-source-item" data-action="importFromUrl">
-        <span class="import-source-icon" aria-hidden="true">🔗</span>
+        <span class="import-source-icon" aria-hidden="true"></span>
         <div>
           <div class="import-source-title">По ссылке (URL)</div>
           <div class="import-source-sub">S3 presigned, GCS signed, любой прямой линк на zip</div>
         </div>
       </button>
       <button class="import-source-item" data-action="importFromLocalFolder">
-        <span class="import-source-icon" aria-hidden="true">📁</span>
+        <span class="import-source-icon" aria-hidden="true"></span>
         <div>
           <div class="import-source-title">Локальная папка</div>
           <div class="import-source-sub">Абсолютный путь к папке с изображениями на этой машине</div>
         </div>
       </button>
             <button class="import-source-item" data-action="pickFullBackupFile">
-        <span class="import-source-icon" aria-hidden="true" style="background:#30d158;">📦</span>
+        <span class="import-source-icon" aria-hidden="true" style="background:#30d158;"></span>
         <div>
           <div class="import-source-title" data-i18n="importSource.fullBackup">Полный бэкап</div>
           <div class="import-source-sub" data-i18n="importSource.fullBackup.desc">Восстановление проекта из архива DatasetBuilder</div>
@@ -1571,7 +1571,7 @@
       </div>
     </div>
     <div class="modal-actions" style="justify-content: space-between;">
-      <button class="btn btn-ghost" data-action="downloadStatsCsv" data-tooltip="Скачать CSV">
+      <button class="btn btn-ghost" data-action="downloadStatsCsv" data-tooltip="Скачать CSV" data-i18n-tooltip="stats.downloadCsv">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
              stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
              style="margin-right:4px;" aria-hidden="true"><use href="#i-download"/></svg>
@@ -1655,7 +1655,7 @@
         <div class="form-row" style="margin-top:10px;">
           <label for="hideHintsToggle" data-i18n="settings.hideHints">Скрыть подсказки</label>
           <div class="switch">
-            <input type="checkbox" id="hideHintsToggle" aria-label="Скрыть подсказки">
+            <input type="checkbox" id="hideHintsToggle" aria-label="Скрыть подсказки" data-i18n-aria-label="settings.hideHints">
           </div>
         </div>
       </div>
@@ -1695,7 +1695,7 @@
             <polyline points="7 10 12 15 17 10"/>
             <line x1="12" y1="15" x2="12" y2="3"/>
           </svg>
-          <span data-i18n="settings.backup.full">📦 Полный бэкап проекта</span>
+          <span data-i18n="settings.backup.full">Полный бэкап проекта</span>
         </button>
 
         <p class="form-hint" data-i18n="settings.backup.hint">Бэкап складывается в папку <code>backups/</code> рядом с приложением. Повторный бэкап перезаписывает предыдущий для этого же проекта.</p>
@@ -1706,30 +1706,30 @@
         <div class="form-row" style="margin-bottom:12px; align-items:flex-start;">
           <label for="useSingleModelToggle" data-i18n="settings.models.single" style="flex:1; font-size:0.8125rem; line-height:1.3;">Использовать одну модель для детекции и скелетов</label>
           <div class="switch">
-            <input type="checkbox" id="useSingleModelToggle" checked aria-label="Использовать одну модель">
+            <input type="checkbox" id="useSingleModelToggle" checked aria-label="Использовать одну модель" data-i18n-aria-label="settings.singleModel.aria">
           </div>
         </div>
-        <div id="modelsList" role="radiogroup" aria-label="Активная модель"
+        <div id="modelsList" role="radiogroup" aria-label="Активная модель" data-i18n-aria-label="models.active.aria"
              style="display:flex;flex-direction:column;gap:12px;margin-bottom:8px;">
           <div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">Загрузка…</div>
         </div>
         <div id="modelDownloadStatus" role="status" aria-live="polite"
              style="display:none; padding:8px 10px; border-radius:8px; background:var(--accent-soft); color:var(--accent); font-size:0.75rem; margin-bottom:8px;"></div>
         <div class="form-row settings-modal__selects" style="gap:6px; flex-wrap:wrap;">
-          <select id="downloadFamily" style="flex:1; min-width:90px;" aria-label="Семейство">
+          <select id="downloadFamily" style="flex:1; min-width:90px;" aria-label="Семейство" data-i18n-aria-label="models.family">
             <option value="v8" selected>YOLOv8</option>
             <option value="v11">YOLO11</option>
             <option value="v26">YOLO26</option>
           </select>
-          <select id="downloadTask" style="flex:1; min-width:90px;" aria-label="Задача">
+          <select id="downloadTask" style="flex:1; min-width:90px;" aria-label="Задача" data-i18n-aria-label="train.task">
             <option value="detect" selected data-i18n="settings.models.detect">Детекция</option>
             <option value="pose" data-i18n="settings.models.pose">Скелет</option>
           </select>
-          <select id="downloadPretrain" style="flex:1; min-width:110px;" aria-label="Предобучение">
+          <select id="downloadPretrain" style="flex:1; min-width:110px;" aria-label="Предобучение" data-i18n-aria-label="train.pretrain">
             <option value="oiv7" selected>OpenImages V7</option>
             <option value="coco">COCO</option>
           </select>
-          <select id="downloadSize" style="flex:1; min-width:90px;" aria-label="Размер модели">
+          <select id="downloadSize" style="flex:1; min-width:90px;" aria-label="Размер модели" data-i18n-aria-label="train.modelSize">
             <option value="n">n (nano)</option>
             <option value="s">s (small)</option>
             <option value="m">m (medium)</option>
@@ -1781,7 +1781,7 @@
         <div class="form-row">
           <label for="debugModeToggle" data-i18n="settings.debug.showAll">Показывать все объекты YOLO</label>
           <div class="switch">
-            <input type="checkbox" id="debugModeToggle" aria-label="Debug-режим YOLO">
+            <input type="checkbox" id="debugModeToggle" aria-label="Debug-режим YOLO" data-i18n-aria-label="settings.debug.aria">
           </div>
         </div>
         <p class="form-hint" data-i18n="settings.debug.hint">
@@ -1819,7 +1819,7 @@
         <div class="settings-group-title" data-i18n="settings.trash">Корзина</div>
         <div class="form-row">
           <label for="trashTtlInput" data-i18n="settings.trash.ttl">Автоочистка через</label>
-          <input type="number" id="trashTtlInput" min="0" max="3650" step="1" aria-label="Автоочистка корзины в днях">
+          <input type="number" id="trashTtlInput" min="0" max="3650" step="1" aria-label="Автоочистка корзины в днях" data-i18n-aria-label="settings.trashTtl.aria">
           <span data-i18n="settings.trash.days">дней</span>
         </div>
         <p class="form-hint" data-i18n="settings.trash.hint">0 — отключить. Устаревшие записи (изображения и проекты) удаляются при запуске и раз в 6 часов.</p>
@@ -1857,7 +1857,7 @@
           <span class="form-row-label" style="display:block;font-size:0.75rem;font-weight:600;color:var(--text-secondary);letter-spacing:0.04em;text-transform:uppercase;margin-bottom:6px;">
             <span data-i18n="train.task">Задача</span>
           </span>
-          <div class="segmented" id="trainTaskSegment" role="radiogroup" aria-label="Задача">
+          <div class="segmented" id="trainTaskSegment" role="radiogroup" aria-label="Задача" data-i18n-aria-label="train.task">
             <button data-task="detect" type="button" role="radio" aria-checked="true" data-i18n="train.task.detect">Детекция (рамки)</button>
             <button data-task="pose" type="button" role="radio" aria-checked="false" data-i18n="train.task.pose">Скелет (pose)</button>
           </div>
@@ -1870,7 +1870,7 @@
             <option value="v8" selected>YOLOv8</option>
             <option value="v11">YOLO11</option>
             <option value="v26">YOLO26</option>
-            <option value="__active__">★ Текущая активная (дообучение)</option>
+            <option value="__active__">Текущая активная (дообучение)</option>
           </select>
         </div>
         <div class="form-row" style="margin-bottom:8px;">
@@ -1894,7 +1894,7 @@
           <label for="trainModelName" data-i18n="train.modelName">Имя модели</label>
           <input type="text" id="trainModelName" data-i18n-placeholder="train.modelNamePlaceholder" placeholder="например, pig_v1"
                  style="flex:1;width:auto;" autocomplete="off" spellcheck="false"
-                 aria-label="Имя модели" data-autofocus>
+                 aria-label="Имя модели" data-i18n-aria-label="train.name" data-autofocus>
         </div>
         <div class="form-row" style="margin-bottom:8px;">
           <label for="trainEpochs" data-i18n="train.epochs">Эпох</label>
@@ -1906,14 +1906,14 @@
         </div>
         <div class="form-row" style="margin-bottom:8px;">
           <label for="trainFreeze"
-                 data-tooltip="Сколько первых слоёв заморозить. Для YOLOv8n максимум 9 модулей backbone. 8 — безопасно для 20–100 фото.">
+                 data-tooltip="Сколько первых слоёв заморозить. Для YOLOv8n максимум 9 модулей backbone. 8 — безопасно для 20–100 фото." data-i18n-tooltip="train.freeze.hint">
             <span data-i18n="train.freeze">Заморозка слоёв</span>
           </label>
           <input type="number" id="trainFreeze" value="8" min="0" max="9">
         </div>
         <div class="form-row" style="margin-bottom:12px;">
           <label for="trainLr0"
-                 data-tooltip="Скорость обучения. 0.001 — для small-data. 0.01 — дефолт, слишком много для 100 картинок">
+                 data-tooltip="Скорость обучения. 0.001 — для small-data. 0.01 — дефолт, слишком много для 100 картинок" data-i18n-tooltip="train.lr.hint">
             <span data-i18n="train.lr0">Learning rate</span>
           </label>
           <input type="number" id="trainLr0" value="0.001" min="0.00001" max="0.1"
@@ -1932,7 +1932,7 @@
         </div>
         <div class="train-progress-track" id="trainProgressBar"
              role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"
-             aria-label="Прогресс обучения">
+             aria-label="Прогресс обучения" data-i18n-aria-label="train.progress.aria">
           <div class="train-progress-fill" id="trainProgressFill"></div>
         </div>
         <div class="form-row" style="justify-content:space-between;font-size:0.75rem;color:var(--text-secondary);margin-bottom:12px;">
@@ -1941,7 +1941,7 @@
         </div>
         <div class="train-live-charts" id="trainLiveCharts" style="display:none; margin:12px 0 0;"></div>
         <div class="train-log" id="trainLog" role="log" aria-live="polite"
-             aria-label="Журнал обучения"></div>
+             aria-label="Журнал обучения" data-i18n-aria-label="train.log.aria"></div>
       </div>
     </div>
     <div class="modal-actions" style="justify-content:space-between;">
@@ -2045,7 +2045,7 @@
 <div class="modal-backdrop" id="datasetVersionsModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="dsVerTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="dsVerTitle" style="margin:0;">📋 Версии датасета</h2>
+      <h2 id="dsVerTitle" style="margin:0;">Версии датасета</h2>
       <button class="icon-btn" data-action="closeDatasetVersionsModal" data-tooltip="Закрыть" aria-label="Закрыть">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
@@ -2060,7 +2060,7 @@
 <div class="modal-backdrop" id="webhooksModal">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="whTitle" style="max-width: 640px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="whTitle" style="margin:0;">🔔 Webhooks</h2>
+      <h2 id="whTitle" style="margin:0;">Webhooks</h2>
       <button class="icon-btn" data-action="closeWebhooksModal" data-tooltip="Закрыть" aria-label="Закрыть">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
@@ -2111,7 +2111,7 @@
                  data-i18n-placeholder="streams.url" data-i18n-aria-label="streams.url" aria-label="URL (rtsp://...)">
           <label class="sr-only" for="streamNameInput" data-i18n="streams.name">Название</label>
           <input type="text" id="streamNameInput"
-                 placeholder="Название"
+                 placeholder="Название" data-i18n-placeholder="streams.name"
                  style="width:160px;padding:8px 12px;border-radius:8px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);font-family:inherit;font-size:0.875rem;"
                  data-i18n-placeholder="streams.name" data-i18n-aria-label="streams.name" aria-label="Название">
           <button class="btn btn-primary btn-sm" data-action="createStream" data-i18n="streams.add">Добавить</button>
@@ -2130,7 +2130,7 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="dqTitle" style="max-width: 580px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="dqTitle" style="margin:0;">📊 Качество датасета</h2>
+      <h2 id="dqTitle" style="margin:0;">Качество датасета</h2>
       <button class="icon-btn" data-action="closeDataQualityModal"
               data-tooltip="Закрыть" aria-label="Закрыть">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2219,7 +2219,7 @@
     </div>
     <div id="fullImportForm">
       <p class="form-hint" data-i18n="backup.import.desc">
-        Выберите zip-архив, созданный через «📦 Полный бэкап проекта».
+        Выберите zip-архив, созданный через «Полный бэкап проекта».
         Будет создан новый проект.
       </p>
       <label class="sr-only" for="fi_file" data-i18n="backup.import.file">Архив бэкапа (.zip)</label>
@@ -2260,7 +2260,7 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="usersModalTitle" style="max-width: 560px;">
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-      <h2 id="usersModalTitle" style="margin:0;">👥 Пользователи</h2>
+      <h2 id="usersModalTitle" style="margin:0;">Пользователи</h2>
       <button class="icon-btn" data-action="closeUsersModal" data-tooltip="Закрыть" aria-label="Закрыть">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>
       </button>
@@ -2269,15 +2269,15 @@
       <form id="newUserForm" class="c-form" novalidate>
         <div class="c-field">
           <label class="sr-only" for="newUserFullName" data-i18n="users.fullName">ФИО</label>
-          <input type="text" id="newUserFullName" name="full-name" class="c-field__input" placeholder="ФИО (Иванов Иван)">
+          <input type="text" id="newUserFullName" name="full-name" class="c-field__input" placeholder="ФИО (Иванов Иван)" data-i18n-placeholder="users.fullName.placeholder">
         </div>
         <div class="c-field">
           <label class="sr-only" for="newUserUsername" data-i18n="users.username">Логин</label>
-          <input type="text" id="newUserUsername" name="username" class="c-field__input" placeholder="username (логин)" autocomplete="off">
+          <input type="text" id="newUserUsername" name="username" class="c-field__input" placeholder="username (логин)" data-i18n-placeholder="users.username.placeholder" autocomplete="off">
         </div>
         <div class="c-field">
           <label class="sr-only" for="newUserPassword" data-i18n="users.password">Пароль</label>
-          <input type="password" id="newUserPassword" name="password" class="c-field__input" placeholder="пароль (пусто = авто)" autocomplete="new-password">
+          <input type="password" id="newUserPassword" name="password" class="c-field__input" placeholder="пароль (пусто = авто)" data-i18n-placeholder="users.password.placeholder" autocomplete="new-password">
         </div>
         <div class="c-field">
           <label class="sr-only" for="newUserRole" data-i18n="users.role">Роль</label>
@@ -2328,19 +2328,19 @@
       <form class="c-form" id="profileForm" novalidate>
         <div class="c-field">
           <label class="c-field__label" for="profileUsername" data-i18n="login.username">Логин</label>
-          <input type="text" id="profileUsername" name="username" class="c-field__input" placeholder="Логин" autocomplete="username">
+          <input type="text" id="profileUsername" name="username" class="c-field__input" placeholder="Логин" data-i18n-placeholder="users.username" autocomplete="username">
         </div>
         <div class="c-field">
           <label class="c-field__label" for="profileOldPw" data-i18n="profile.currentPassword">Текущий пароль</label>
-          <input type="password" id="profileOldPw" name="current-password" class="c-field__input" placeholder="Текущий пароль (для смены)" autocomplete="current-password">
+          <input type="password" id="profileOldPw" name="current-password" class="c-field__input" placeholder="Текущий пароль (для смены)" data-i18n-placeholder="profile.currentPassword.placeholder" autocomplete="current-password">
         </div>
         <div class="c-field">
           <label class="c-field__label" for="profileNewPw" data-i18n="profile.newPassword">Новый пароль</label>
-          <input type="password" id="profileNewPw" name="new-password" class="c-field__input" placeholder="Новый пароль (опционально)" autocomplete="new-password">
+          <input type="password" id="profileNewPw" name="new-password" class="c-field__input" placeholder="Новый пароль (опционально)" data-i18n-placeholder="profile.newPassword.optional" autocomplete="new-password">
         </div>
         <div class="c-field">
           <label class="c-field__label" for="profileNewPw2" data-i18n="profile.repeatPassword">Повторите новый пароль</label>
-          <input type="password" id="profileNewPw2" name="new-password-confirm" class="c-field__input" placeholder="Повторите новый пароль" autocomplete="new-password">
+          <input type="password" id="profileNewPw2" name="new-password-confirm" class="c-field__input" placeholder="Повторите новый пароль" data-i18n-placeholder="password.repeat" autocomplete="new-password">
         </div>
         <button type="submit" class="sr-only" tabindex="-1" data-i18n="common.save">Сохранить</button>
       </form>
@@ -2363,17 +2363,17 @@
         <div class="c-field">
           <label class="c-field__label" for="cpOldPw" data-i18n="password.current">Текущий пароль</label>
           <input type="password" id="cpOldPw" name="current-password" class="c-field__input"
-                 placeholder="Текущий пароль" autocomplete="current-password">
+                 placeholder="Текущий пароль" data-i18n-placeholder="password.current" autocomplete="current-password">
         </div>
         <div class="c-field">
           <label class="c-field__label" for="cpNewPw" data-i18n="password.new">Новый пароль</label>
           <input type="password" id="cpNewPw" name="new-password" class="c-field__input"
-                 placeholder="Новый пароль (мин. 8 символов)" autocomplete="new-password">
+                 placeholder="Новый пароль (мин. 8 символов)" data-i18n-placeholder="password.new.placeholder" autocomplete="new-password">
         </div>
         <div class="c-field">
           <label class="c-field__label" for="cpNewPw2" data-i18n="password.repeat">Повторите новый пароль</label>
           <input type="password" id="cpNewPw2" name="new-password-confirm" class="c-field__input"
-                 placeholder="Повторите новый пароль" autocomplete="new-password">
+                 placeholder="Повторите новый пароль" data-i18n-placeholder="password.repeat" autocomplete="new-password">
         </div>
         <button type="submit" class="sr-only" tabindex="-1" data-i18n="common.save">Сохранить</button>
       </form>

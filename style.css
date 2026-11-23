@@ -656,7 +656,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
 #projects > div.active-project:hover .proj-count { opacity: 0; }
 #projects .proj-del:hover { color: var(--danger); background: rgba(255,69,58,0.14); }
 
-/* V7.0.0: кнопка настроек проекта (⚙) */
+/* V7.0.0: кнопка настроек проекта */
 #projects .proj-settings {
   position: absolute;
   right: 34px;
@@ -853,7 +853,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   --ts: min(32px, var(--thumb-size-project, 24px));
   flex: 0 0 var(--ts);
   width: var(--ts); height: var(--ts);
-  border-radius: 6px; object-fit: cover; background: var(--bg-canvas);
+  border-radius: 6px; object-fit: cover; background: var(--surface-3);
   border: 1px solid var(--hairline); align-self: center;
 }
 .img-status { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; align-self: center;
@@ -1416,7 +1416,7 @@ fieldset.radio-group > legend {
 .modal.preview-modal { --modal-pad: 16px; max-width: min(90vw, 760px); padding: var(--modal-pad); }
 .modal.preview-modal > * { padding-right: 0; padding-left: 0; }
 .preview-modal img { max-width: 100%; max-height: 72vh;
-  border-radius: 12px; display: block; margin: 0 auto; background: var(--bg-canvas); }
+  border-radius: 12px; display: block; margin: 0 auto; background: var(--surface-3); }
 .preview-meta { display: flex; justify-content: space-between;
   align-items: center; gap: 12px; font-size: 0.8125rem; color: var(--text-secondary); }
 .preview-meta strong { color: var(--text-primary); font-weight: 600; }

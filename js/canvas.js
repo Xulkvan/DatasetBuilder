@@ -8,9 +8,21 @@
 // V11.8.0: Extracted Canvas & Pointer logic
 import { haptic } from './utils.js';
 import { hideTooltip } from './ui.js';
+import { clampPanFor, cropFromOriginal, stageTranslate, toNormalized } from './features/display-crop.js';
+
+export { cropFromOriginal };
 
 const ZOOM_MIN = 0.5, ZOOM_MAX = 8;
 const viewport = document.getElementById('canvasViewport');
+const FULL_CROP = { padX: 0, padY: 0, width: 640, height: 640 };
+
+/**
+ * @returns {import('./types.js').Crop}
+ */
+function _crop() {
+  return (window.AppState && window.AppState.crop) || FULL_CROP;
+}
+
 let preDragSnapshot = null;
 const _activePointers = new Map();
 let _pinchStart = null;
@@ -19,11 +31,10 @@ let _drawDotTimer = null;
 
 export function getRel(e) {
   const vp = viewport.getBoundingClientRect();
-  const vx = e.clientX - vp.left, vy = e.clientY - vp.top;
-  return {
-    x: Math.min(Math.max(((vx - window.AppState.panX) / window.AppState.zoom) / 640, 0), 1),
-    y: Math.min(Math.max(((vy - window.AppState.panY) / window.AppState.zoom) / 640, 0), 1)
-  };
+  return toNormalized(
+    e.clientX - vp.left, e.clientY - vp.top,
+    _crop(), window.AppState.panX, window.AppState.panY, window.AppState.zoom,
+  );
 }
 
 export function clampBox(b) {
@@ -44,7 +55,12 @@ export function clampBox(b) {
 
 export function applyTransform() {
   const stage = document.getElementById('canvasStage');
-  stage.style.transform = `translate(${window.AppState.panX}px, ${window.AppState.panY}px) scale(${window.AppState.zoom})`;
+  const crop = _crop();
+  const offset = stageTranslate(
+    window.AppState.panX, window.AppState.panY, crop, window.AppState.zoom);
+  viewport.style.width = crop.width + 'px';
+  viewport.style.height = crop.height + 'px';
+  stage.style.transform = `translate(${offset.x}px, ${offset.y}px) scale(${window.AppState.zoom})`;
   stage.style.setProperty('--inv-zoom', (1 / window.AppState.zoom).toFixed(4));
   const badge = document.getElementById('zoomBadge');
   badge.textContent = Math.round(window.AppState.zoom * 100) + '%';
@@ -60,14 +76,10 @@ function _updateCanvasCursor() {
 }
 
 export function clampPan() {
-  const vpSize = 640, stageSize = 640 * window.AppState.zoom;
-  if (stageSize <= vpSize) {
-    window.AppState.panX = (vpSize - stageSize) / 2;
-    window.AppState.panY = (vpSize - stageSize) / 2;
-  } else {
-    window.AppState.panX = Math.min(0, Math.max(vpSize - stageSize, window.AppState.panX));
-    window.AppState.panY = Math.min(0, Math.max(vpSize - stageSize, window.AppState.panY));
-  }
+  const next = clampPanFor(
+    window.AppState.panX, window.AppState.panY, _crop(), window.AppState.zoom);
+  window.AppState.panX = next.x;
+  window.AppState.panY = next.y;
 }
 
 export function zoomAt(vx, vy, factor) {
@@ -79,7 +91,10 @@ export function zoomAt(vx, vy, factor) {
   window.AppState.zoom = nz; clampPan(); applyTransform();
 }
 
-export function zoomToCenter(f) { zoomAt(320, 320, f); }
+export function zoomToCenter(f) {
+  const crop = _crop();
+  zoomAt(crop.width / 2, crop.height / 2, f);
+}
 export function zoomReset() { window.AppState.zoom = 1; window.AppState.panX = 0; window.AppState.panY = 0; clampPan(); applyTransform(); }
 export function zoomFit() { zoomReset(); }
 
@@ -99,14 +114,15 @@ export function zoomToSelection() {
   const bboxH = y2 - y1;
   if (bboxW <= 0 || bboxH <= 0) return;
   const PAD = 0.15;
-  const targetW = bboxW * (1 + 2 * PAD);
-  const targetH = bboxH * (1 + 2 * PAD);
-  const newZoom = Math.max(Math.min(Math.min(1 / targetW, 1 / targetH), ZOOM_MAX), ZOOM_MIN);
+  const crop = _crop();
+  const targetW = bboxW * 640 * (1 + 2 * PAD);
+  const targetH = bboxH * 640 * (1 + 2 * PAD);
+  const newZoom = Math.max(Math.min(Math.min(crop.width / targetW, crop.height / targetH), ZOOM_MAX), ZOOM_MIN);
   const cx = ((x1 + x2) / 2) * 640;
   const cy = ((y1 + y2) / 2) * 640;
   window.AppState.zoom = newZoom;
-  window.AppState.panX = 320 - cx * window.AppState.zoom;
-  window.AppState.panY = 320 - cy * window.AppState.zoom;
+  window.AppState.panX = crop.width / 2 - (cx - crop.padX) * window.AppState.zoom;
+  window.AppState.panY = crop.height / 2 - (cy - crop.padY) * window.AppState.zoom;
   clampPan();
   applyTransform();
   haptic('selection');

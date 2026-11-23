@@ -185,11 +185,27 @@ Glass only on chrome that floats over content. Never on a content card.
   inside its area instead of pushing the attribute bar below the fold; at
   1024/1080 the 640px canvas fits whole.
 - Content max width is not capped — the canvas uses available space.
+- **Photo proportions (16.0 W5).** The canvas viewport is the visible rectangle
+  of the letterboxed model asset (`new_w × new_h` from
+  `original_width/height`); the stage is shifted by `-pad` and pointer input
+  maps back into the 640 space. List rows use `thumb?v=2`, the preview uses
+  `/display`, and a neutral `--surface-3` sits behind the image — never the grey
+  letterbox. `UI_DISPLAY_CROP=0` reverts the server response only; annotation
+  coordinates do not change.
+  Measured on the isolated 500-image instance (2026-11-23): a 1920×1080 row
+  gives a 640×360 viewport with `pad_y = 140`; a 1080×1920 upload gives a
+  360×640 viewport with `pad_x = 140`. The preview is capped at `72vh`; a 16:9
+  asset shows at 694×391 content inside a 726×391 box (the 16px side padding is
+  inside the box), a 9:16 asset at 460×762. `/display` and `/thumb?v=2` send
+  `no-cache` + ETag: their URL does not encode the blur state, so a 24h
+  max-age would serve an unblurred asset after a region is added.
 - Sticky section headers inside long lists; 1px separator, no shadow.
 - Modals: max 720px wide; sheets slide from the right for detail/edit,
   centre for decisions. 38 legacy modals — migrate the top 10 only.
   Measured widths on the migrated set: settings and export 520, import 400,
-  login 360, confirm dialog 460, training 640, metrics 760.
+  login 360, confirm dialog 460, training 640, metrics 760, preview 760.
+  The centre dialogs cap at `calc(100vh - 48px)`: settings measures 520×976 at
+  1024 height and 520×1032 at 1080 (2026-11-23).
 - Focus mode hides both rails and keeps the canvas + attribute bar.
 
 ---

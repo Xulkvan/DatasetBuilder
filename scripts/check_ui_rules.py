@@ -40,7 +40,10 @@ MAIN_JS = ROOT / "js" / "main.js"
 
 EMOJI_RE = re.compile(
     "[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F"
-    "\u2705\u274C\u2714\u2716\u2713\u2717]"
+    "\u2705\u274C\u2714\u2716\u2713\u2717"
+    # Emoji-presentation glyphs in the media-control block (U+231A, U+23E9-EC,
+    # U+23F0-F3, U+23F8-FA). U+2318 command and U+21E7 shift are text, excluded.
+    "\u231A-\u231B\u23E9-\u23EC\u23F0-\u23F3\u23F8-\u23FA]"
 )
 PATCH_RE = re.compile(r"\[/?\s*(PATCH|STAGE|FIX|RECOMMENDATIONS)[^\]]*\]")
 HEX_RE = re.compile(r"#[0-9a-fA-F]{3,8}\b")

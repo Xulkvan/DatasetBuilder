@@ -456,12 +456,12 @@ def run_training_thread(args, run_dir, run_id, custom_name):
                 last_len = cur_len
                 last_time = time.time()
             elif time.time() - last_time > 15:
-                _handle_train_line("[train] ⏳ Ожидание вывода от YOLO (сканирование/кэширование датасета)...")
+                _handle_train_line("[train] Ожидание вывода от YOLO (сканирование/кэширование датасета)...")
                 last_time = time.time()
 
     try:
-        _handle_train_line("[train] 🚀 Запуск процесса обучения...")
-        _handle_train_line("[train] ⏳ Если вы используете CPU, сканирование датасета может занять 5-10 минут.")
+        _handle_train_line("[train] Запуск процесса обучения...")
+        _handle_train_line("[train] Если вы используете CPU, сканирование датасета может занять 5-10 минут.")
         log.info("Starting training subprocess: %s", args)
         proc = subprocess.Popen(
             args,

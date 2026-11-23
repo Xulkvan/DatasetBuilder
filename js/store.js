@@ -54,6 +54,7 @@ export const State = new Proxy({
   zoom: 1,
   panX: 0,
   panY: 0,
+  crop: { padX: 0, padY: 0, width: 640, height: 640 },
 }, {
   set(target, prop, value) {
     if (target[prop] === value) return true;

@@ -110,14 +110,29 @@ for these items.
 | i18n legacy | `python scripts/check_i18n.py` | **OK, baseline 0** |
 | HTML Cyrillic | `python scripts/check_ui_rules.py` | **cyrillic_html 0/0**, every other delta 0 |
 | i18n contract | `pytest -q tests/test_i18n_contract.py` | 4 passed |
+| i18n placeholders | `pytest -q tests/test_i18n_placeholders.py` | 1 passed (RED before the fix) |
 | JS contracts | `npm run test:js` | **54 passed** |
-| Fast suite | `py -3.13 -m pytest -q -m "not slow and not ml"` | **484 passed, 3 skipped** |
+| Fast suite | `py -3.13 -m pytest -q -m "not slow and not ml"` | **485 passed, 3 skipped** |
 | Drag/trash e2e | `node tests/e2e/drag-trash.mjs` on 8010 | **9/9** |
 | Syntax | `node --check` on main.js (as .mjs) and i18n.js | OK |
 | Browser | chrome-devtools, RU + EN, 1280×1024 | 0 console errors, all probes localised |
 | mypy / ruff | unchanged from M6 | 116 errors / clean |
 
-## 4. What is still open
+## 4. Additional defect found by verification (fixed)
+
+The static audit of the migration found two toasts that call a key with an
+`{error}` placeholder without passing it (`Pipeline: {error}`, `Async
+autolabel: {error}`), so the literal placeholder reached the screen. Both now
+pass `s.message` / `st.message` with `common.error` as the fallback.
+`tests/test_i18n_placeholders.py` fails on any bare call of a parameterised key;
+it was watched failing on the old line and passing after the fix.
+
+Duplicate dictionary keys (`versions.diff.*`, `skeleton.hint.next`) are
+pre-existing legacy entries where the later definition wins; the migration added
+none and the text difference is not user-visible, so they are recorded here
+rather than rewritten.
+
+## 5. What is still open
 
 - **`ROW_H` 32px** — needs its own PR with the 500-row trace and a baseline
   refresh (DESIGN §8); doing it in this batch would make the trace
@@ -128,7 +143,7 @@ for these items.
   title text; the probe returned `null` for `aria-label`, which is the intended
   pattern (visible text is the name), not a regression.
 
-## 5. Rulings made
+## 6. Rulings made
 
 1. **Server-message comparison is replaced by structured data**, not translated.
    Cost if wrong: an older backend that sends only `fallback` would show the

@@ -60,7 +60,7 @@ nullable-колонки и таблицы, разметка и файлы не �
 
 | Гейт | Команда | Результат |
 |---|---|---|
-| Быстрый набор тестов | `py -3.13 -m pytest -q -m "not slow and not ml"` | 484 passed, 3 skipped |
+| Быстрый набор тестов | `py -3.13 -m pytest -q -m "not slow and not ml"` | 485 passed, 3 skipped |
 | JS-контракты | `npm run test:js` | 54 pass, 0 fail |
 | Строгие типы новых модулей | `npm run typecheck:features` | чисто |
 | Линт | `py -3.13 -m ruff check .` | All checks passed |
@@ -135,7 +135,7 @@ tables. Back up `DATA_ROOT` (or take a full project backup) before upgrading.
 
 ## Verification (this session)
 
-484 backend tests passed (3 environment skips), 54 JS contracts, 9/9 drag/trash
+485 backend tests passed (3 environment skips), 54 JS contracts, 9/9 drag/trash
 e2e scenarios, strict typecheck clean, `ruff` clean, mypy unchanged at 116
 legacy errors, every ratchet counter at or below its baseline (i18n 0,
 `cyrillic_html` 0), the running app reports `V16.0.0`, and the browser run

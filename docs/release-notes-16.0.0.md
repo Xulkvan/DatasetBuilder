@@ -1,11 +1,11 @@
 # DatasetBuilder 16.0.0 — заметки к выпуску
 
-**Дата:** 2026-11-23 · **Ветка:** `V16-Beta` · **Версия:** `V16.0.0`
+**Дата:** 2026-11-24 · **Ветка:** `V16-Beta` · **Версия:** `V16.0.0`
 
 **Статус:** релизная механика выполнена (версия, changelog, README, заметки),
-но глобальный DoD `docs/16.0.0-plan.md` §0 **не закрыт**: остаётся W4 batch 2
-(легаси-строки i18n — 309 в `js/main.js`, 162 в `index.html`). Тег `V16.0.0`
-поэтому не создан.
+W4 batch 2 закрыт 2026-11-24: `check_i18n` = 0, `cyrillic_html` = 0, changelog
+двуязычен целиком. Тег `V16.0.0` не создан по решению владельца; пять
+пунктов, оставшихся вне 16.0.0, записаны в ADR-0020.
 
 ---
 
@@ -23,8 +23,8 @@
   отмена в уведомлении, `Delete` / `Shift+Delete` / `Ctrl+Z`, удержание 220ms
   на touch.
 - **Иконки и i18n.** Эмодзи в UI — 0, набор иконок из спрайта; слой
-  форматирования (`Intl`), английский для переведённых экранов, `data-i18n*`
-  на HTML-атрибутах.
+  форматирования (`Intl`), английский для всех экранов и истории версий,
+  `data-i18n*` на HTML-атрибутах.
 - **Доступность и производительность.** Focus-ring не удаляется, у
   иконочных кнопок есть имена; Lighthouse a11y 100 на основных поверхностях;
   500-строчный скролл и drag укладываются в бюджет кадра (см. §5).
@@ -61,26 +61,24 @@ nullable-колонки и таблицы, разметка и файлы не �
 | Гейт | Команда | Результат |
 |---|---|---|
 | Быстрый набор тестов | `py -3.13 -m pytest -q -m "not slow and not ml"` | 484 passed, 3 skipped |
-| JS-контракты | `npm run test:js` | 52 pass, 0 fail |
+| JS-контракты | `npm run test:js` | 54 pass, 0 fail |
 | Строгие типы новых модулей | `npm run typecheck:features` | чисто |
 | Линт | `py -3.13 -m ruff check .` | All checks passed |
 | Типы, легаси-база | `py -3.13 -m mypy app.py services/ routers/ --ignore-missing-imports` | 116 ошибок, без изменений |
 | Долговой ratchet | `python scripts/check_ui_rules.py` | все дельты 0 |
-| i18n-легаси | `python scripts/check_i18n.py` | 309 (без прироста) |
+| i18n-легаси | `python scripts/check_i18n.py` | 0 (проверка блокирующая) |
 | Drag/trash e2e | `node tests/e2e/drag-trash.mjs` на `127.0.0.1:8010` | 9/9 сценариев |
 | Версия в рантайме | `curl http://127.0.0.1:8010/api/version` | `{"version":"V16.0.0"}` |
 | Браузер | Chrome, демо-инстанс 501 изображение | 0 ошибок консоли, 112 запросов, все 200 |
 
 ## 4. Что осознанно не вошло
 
-- **W4 batch 2 (i18n):** 309 строк `js/main.js` и 162 строки `index.html` без
-  `data-i18n*`; исторические записи changelog только на русском. Это блокер
-  §0, а не дефект 16.0-интерфейса.
 - **28 легаси-модальных окон** и длинный хвост уникальных inline-`<svg>` —
-  план прямо ограничивает миграцию топ-10 экранами.
+  план прямо ограничивает миграцию топ-10 экранами (ADR-0020).
 - **32px строки:** заморожены на 36px, потому что `ROW_H` в `js/main.js`
   управляет виртуальным скроллом; переезд — отдельный PR с трейсом.
-- **mypy-база 116 ошибок** и `meta-description` — вне 16.0 по плану.
+- **mypy-база 116 ошибок** и `meta-description` — вне 16.0 по плану
+  (ADR-0020).
 - **Физическое touch-устройство** — протокольный `Input.dispatchTouchEvent`
   проходит, проверка ладонью остаётся ручной.
 
@@ -89,10 +87,10 @@ nullable-колонки и таблицы, разметка и файлы не �
 # DatasetBuilder 16.0.0 — release notes (EN)
 
 **Status:** release mechanics are complete (version, changelog, README,
-release notes), but the global definition of done in
-`docs/16.0.0-plan.md` §0 is **not** met: W4 batch 2 (309 legacy i18n lines in
-`js/main.js`, 162 in `index.html`) is still open, so the `V16.0.0` tag was
-not created.
+release notes). W4 batch 2 closed on 2026-11-24: `check_i18n` = 0,
+`cyrillic_html` = 0 and the changelog is bilingual end to end. The `V16.0.0`
+tag was withheld by owner decision; the five findings that stay out of 16.0.0
+are recorded in ADR-0020.
 
 ## Highlights
 
@@ -107,8 +105,8 @@ not created.
 - **Drag to trash:** 6px pointer threshold, opening lid, undo toast,
   `Delete` / `Shift+Delete` / `Ctrl+Z`, 220ms touch hold.
 - **Icons and i18n:** no emoji in the UI, sprite-only icons, an `Intl`
-  formatting layer, English for migrated screens, `data-i18n*` on HTML
-  attributes.
+  formatting layer, English for every screen and the version history,
+  `data-i18n*` on HTML attributes.
 - **Accessibility and performance:** focus rings kept, icon buttons named,
   Lighthouse accessibility 100 on the main surfaces, the 500-row scroll and
   drag inside the frame budget.
@@ -137,14 +135,14 @@ tables. Back up `DATA_ROOT` (or take a full project backup) before upgrading.
 
 ## Verification (this session)
 
-484 backend tests passed (3 environment skips), 52 JS contracts, 9/9 drag/trash
+484 backend tests passed (3 environment skips), 54 JS contracts, 9/9 drag/trash
 e2e scenarios, strict typecheck clean, `ruff` clean, mypy unchanged at 116
-legacy errors, every ratchet counter delta 0, `check_i18n.py` unchanged at 309,
-the running app reports `V16.0.0`, and the browser run produced no console
-errors and 112 successful requests.
+legacy errors, every ratchet counter at or below its baseline (i18n 0,
+`cyrillic_html` 0), the running app reports `V16.0.0`, and the browser run
+produced no console errors and 112 successful requests.
 
 ## Deliberately out of scope
 
-W4 batch 2 i18n, the 28 legacy modals and the inline-SVG long tail, the 32px
-row freeze (tied to `ROW_H`), the mypy baseline, `meta-description`, and a
-physical touch-device check.
+The 28 legacy modals and the inline-SVG long tail, the 32px row move (tied to
+`ROW_H` and a trace), the mypy baseline, `meta-description`, and a physical
+touch-device check — see ADR-0020.

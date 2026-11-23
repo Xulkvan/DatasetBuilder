@@ -155,8 +155,8 @@ Read `docs/i18n-contract.md`.
 - Plurals use `Intl.PluralRules` with `_one`/`_few`/`_many` keys.
 - Numbers, dates, file sizes and durations go through shared `Intl` formatters.
 - `pytest tests/test_i18n_contract.py` must stay green. `scripts/check_i18n.py`
-  must not add new lines during 16.0 (legacy baseline 275; target 0, then the
-  check becomes blocking).
+  is blocking at baseline 0 since 2026-11-24: any new Russian literal outside
+  `t()` fails. UI text lives only in `i18n.js`, never in `js/**` or `index.html`.
 
 ---
 
@@ -203,7 +203,7 @@ pytest -q tests/test_ui_rules.py tests/test_design_tokens.py tests/test_i18n_con
 ruff check .
 mypy app.py services/ routers/ --ignore-missing-imports | mypy-baseline filter
 python scripts/check_ui_rules.py                # ratchet: must not regress
-python scripts/check_i18n.py                    # legacy report
+python scripts/check_i18n.py                    # must be 0 (blocking)
 npm run typecheck:features                      # strict: new modules only
 ```
 
@@ -241,14 +241,14 @@ Known debt, measured by `scripts/check_ui_rules.py`:
 
 | Debt | Current | Target |
 |---|---|---|
-| Emoji in UI sources | 510 | 0 |
-| Inline styles in `index.html` | 327 | 0 |
+| Emoji in UI sources | 0 | 0 |
+| Inline styles in `index.html` | 300 | 0 |
 | `!important` in CSS | 78 | 0 |
 | Patch/STAGE anchors | 267 | 0 in new code |
-| Raw hex outside tokens | 81 | 0 |
-| Cyrillic HTML lines without i18n | 310 | 0 |
+| Raw hex outside tokens | 79 | 0 |
+| Cyrillic HTML lines without i18n | 0 | 0 |
 | `window.*` assigns in `main.js` | 517 | no growth |
-| `main.js` lines | 12 473 | no growth |
+| `main.js` lines | 12 420 | no growth |
 
 Rules:
 

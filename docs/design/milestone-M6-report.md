@@ -7,10 +7,10 @@ release mechanics only.
 **Status: mechanics done; release not tagged.** `version.py`, `package.json`,
 the README badge/badge test, the changelog `current` entry, the README upgrade
 notes, the screenshot pair and `docs/release-notes-16.0.0.md` all name
-`V16.0.0`. The `V16.0.0` tag was deliberately **not** created: §0 still
-requires `check_i18n.py` at 0, and W4 batch 2 (309 `js/main.js` lines, 162
-`index.html` lines) is a separate workstream. A tag on this commit would
-publish a release whose own definition of done is open.
+`V16.0.0`. W4 batch 2 closed on 2026-11-24 (`check_i18n` 0, `cyrillic_html` 0,
+changelog bilingual), so the §0 blocker is gone; the tag was **not** created
+because it is an owner action, and the five plan-level findings are ADR-0020.
+Audit follow-up evidence: `docs/design/m6-audit-followup.md`.
 
 ---
 

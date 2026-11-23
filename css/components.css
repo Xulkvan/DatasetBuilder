@@ -853,6 +853,9 @@
   border-radius: inherit;
   pointer-events: none;
 }
+/* The lid's moving end is the top edge; a badge parked at the top-right hid the
+   one motion this target exists to show. The count sits under the bin instead. */
+.sidebar-trash .c-icon-button__badge { top: auto; bottom: -4px; }
 .c-row.is-dragging-source { opacity: 0.4; }
 .c-row.is-drop-target {
   background: var(--accent-soft);

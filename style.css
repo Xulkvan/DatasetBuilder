@@ -520,6 +520,29 @@ button.icon-btn:hover:not(:disabled):not(:active) {
 .icon-btn.active { color: var(--accent); background: var(--accent-soft); }
 .icon-btn svg { width: 15px; height: 15px; stroke: currentColor; fill: none;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* W7: text glyphs replaced by sprite references. 14px is the floor (icons.md). */
+.icon-14 {
+  width: 14px; height: 14px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.vp-btn { display: inline-flex; align-items: center; justify-content: center; }
+.vp-icon {
+  width: 16px; height: 16px; display: block;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.class-search-clear svg { width: 14px; height: 14px; margin: 4px auto 0; display: block; }
+.box-delete svg { width: 14px; height: 14px; margin: 3px auto 0; display: block; }
+.kpschema-del svg { width: 14px; height: 14px; display: block; }
+/* The search box positions its leading icon absolutely; the clear button's
+   icon is a child of the button, not of the box, and must stay in flow. */
+.search-box .search-clear svg {
+  position: static; left: auto; top: auto; transform: none;
+  width: 14px; height: 14px; margin: 2px auto 0; display: block;
+  stroke: currentColor;
+}
 .icon-btn .badge { position: absolute; top: 0; right: 0;
   min-width: 14px; height: 14px; line-height: 14px;
   padding: 0 3px; border-radius: 7px;
@@ -2237,18 +2260,13 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   width: 92%;
   max-width: 600px;
   background: var(--glass-modal-bg);
-  -webkit-backdrop-filter: blur(40px) saturate(200%);
-  backdrop-filter: blur(40px) saturate(200%);
-  border-radius: 16px;
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  border-radius: var(--radius-lg);
   border: 1px solid var(--glass-modal-border);
   box-shadow: var(--shadow-modal), inset 0 1px 0 var(--glass-modal-inner);
   overflow: hidden;
   display: flex; flex-direction: column;
-  animation: commandPaletteIn var(--dur-lift) var(--ease-emphasized);
-}
-@keyframes commandPaletteIn {
-  from { opacity: 0; transform: scale(0.96) translateY(-8px); }
-  to   { opacity: 1; transform: scale(1) translateY(0); }
 }
 .command-input-wrap {
   display: flex; align-items: center; gap: 10px;
@@ -4088,6 +4106,20 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
   margin-left: 2px;
   opacity: 1;
   visibility: visible;
+}
+/* M4 D2: the source row is being dragged, not hovered. Keep its actions out of
+   layout so a long filename keeps the normal truncation instead of collapsing
+   to `baseline_00…` while its siblings show the full name. */
+.img-row.is-dragging-source .img-action {
+  width: 0;
+  max-width: 0;
+  margin-left: 0;
+  opacity: 0;
+  visibility: hidden;
+}
+.c-row.is-dragging-source .c-row__actions {
+  opacity: 0;
+  visibility: hidden;
 }
 /* Touch and pen never hover: the actions are always available there. */
 @media (hover: none) {

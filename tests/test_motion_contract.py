@@ -142,12 +142,18 @@ def test_motion_tokens_are_used_instead_of_literals():
         "motion-spec: a popover enters in --dur-normal (180ms)"
     )
     style = _without_comments(_read(STYLE))
-    palette = re.search(r"\.[\w-]*command-palette[^{]*\{[^}]*commandPaletteIn[^}]*\}", style)
-    assert palette, "command palette entry rule missing"
-    assert "var(--dur-lift)" in palette.group(0), (
-        "motion-spec: the palette exception maps to --dur-lift, not 260ms"
+    palette = re.search(r"\.command-palette-backdrop \.command-palette\s*\{(.*?)\}", style, re.S)
+    assert palette, "command palette block missing"
+    body = palette.group(1)
+    assert "animation" not in body, (
+        "motion-spec: the palette opens on a 100+/day keyboard action; M5 removed "
+        "its entrance animation instead of shortening it"
     )
-    assert "260ms" not in palette.group(0)
+    assert "commandPaletteIn" not in style, "the palette keyframes must be deleted"
+    assert "blur(20px) saturate(180%)" in body, (
+        "DESIGN §4: glass is blur(20px) saturate(180%), not a heavier one-off"
+    )
+    assert "var(--radius-lg)" in body, "DESIGN §4: sheets and modals are radius 14"
 
 
 def test_tour_spotlight_does_not_animate_layout():

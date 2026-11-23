@@ -33,6 +33,7 @@ import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
 import './features/w2b.js'; import './features/m4.js';
 import { flip as flipRows } from './motion.js';
+import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -526,9 +527,9 @@ function createClassSearch(hostEl, opts = {}) {
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
   clearBtn.className = 'class-search-clear';
-  clearBtn.setAttribute('aria-label', 'Очистить');
+  clearBtn.setAttribute('aria-label', t('common.clear'));
   clearBtn.tabIndex = -1;
-  clearBtn.innerHTML = '×';
+  setIcon(clearBtn, 'close');
   wrap.appendChild(clearBtn);
   hostEl.appendChild(wrap);
 
@@ -4252,8 +4253,8 @@ async function openVideoPlayer(videoId) {
   });
 
   el.onclick = () => { el.paused ? el.play() : el.pause(); };
-  el.addEventListener('play', () => playBtn.textContent = 'II');
-  el.addEventListener('pause', () => playBtn.textContent = '▶');
+  el.addEventListener('play', () => setMediaIcon(playBtn, 'pause', t));
+  el.addEventListener('pause', () => setMediaIcon(playBtn, 'play', t));
 
   seekBar.oninput = () => { if(el.duration) el.currentTime = (seekBar.value/100) * el.duration; };
 
@@ -8156,7 +8157,7 @@ function _createBoxElement(b, i) {
     });
     const del = document.createElement('div');
     del.className = 'box-delete';
-    del.textContent = '×';
+    setIcon(del, 'close');
     del.setAttribute('role', 'button');
     del.setAttribute('tabindex', '0');
     del.setAttribute('aria-label', 'Удалить рамку');
@@ -9003,8 +9004,7 @@ function _startDevPanel() {
   actions.appendChild(btnCurl);
 
   const btnRefresh = document.createElement('button');
-  btnRefresh.textContent = '↻';
-  btnRefresh.title = 'Обновить';
+  setIconWithLabel(btnRefresh, 'refresh', t('common.refresh'));
   btnRefresh.style.cssText =
     'padding:6px 10px;border-radius:6px;'
     + 'background:rgba(255,255,255,0.1);color:#f5f5f7;border:none;cursor:pointer;font-size:11px;';
@@ -10055,7 +10055,7 @@ function _appendKeypointRow(tbody, pt, idx) {
   const del = document.createElement('button');
   del.type = 'button';
   del.className = 'kpschema-del';
-  del.textContent = '×';
+  setIcon(del, 'close');
   del.setAttribute('aria-label', 'Удалить точку');
   del.onclick = () => {
     _kpschemaCurrentSchema.splice(idx, 1);
@@ -11503,7 +11503,7 @@ window.refreshWebhooksList = async function () {
 
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-ghost btn-sm';
-      delBtn.textContent = '×';
+      setIcon(delBtn, 'trash');
       delBtn.setAttribute('aria-label', t('common.delete')); delBtn.dataset.tooltip = t('common.delete');
       delBtn.style.color = 'var(--danger,#f00)';
       delBtn.onclick = async () => {
@@ -12150,7 +12150,7 @@ window._refreshUsersList = async function () {
       row.appendChild(info);
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-ghost btn-sm';
-      delBtn.textContent = '×';
+      setIcon(delBtn, 'trash');
       delBtn.setAttribute('aria-label', t('common.delete')); delBtn.dataset.tooltip = t('common.delete');
       delBtn.style.color = 'var(--danger)';
       delBtn.onclick = async () => {

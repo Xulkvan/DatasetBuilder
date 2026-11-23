@@ -260,6 +260,61 @@ const scenarios = [
     },
   },
   {
+    name: 'P2 the parked ghost clears the bin badge',
+    async run(page) {
+      const g = await geometry(page);
+      await mousePress(page, g.from);
+      await mouseMove(page, g.from, { x: g.bin.cx, y: g.bin.cy });
+      await sleep(450);
+      const rects = await page.evaluate(`(() => {
+        const ghost = document.querySelector('.c-drag-ghost').getBoundingClientRect();
+        const badge = document.getElementById('trashBadge').getBoundingClientRect();
+        const overlap = !(ghost.right <= badge.left || ghost.left >= badge.right
+          || ghost.bottom <= badge.top || ghost.top >= badge.bottom);
+        return { ghost: {l:ghost.left,t:ghost.top,r:ghost.right,b:ghost.bottom},
+                 badge: {l:badge.left,t:badge.top,r:badge.right,b:badge.bottom}, overlap };
+      })()`);
+      await escape(page);
+      await sleep(350);
+      return {
+        ok: !rects.overlap,
+        detail: `overlap=${rects.overlap} ghost=${JSON.stringify(rects.ghost)} badge=${JSON.stringify(rects.badge)}`,
+      };
+    },
+  },
+  {
+    name: 'P2 the dragged row keeps its actions hidden (slow drag)',
+    async run(page) {
+      // 4px steps: the browser's own HTML5 drag starts at ~5px, so this is the
+      // path that used to lose the pointer stream before startDrag() ran.
+      const g = await geometry(page);
+      await mousePress(page, g.from);
+      for (let i = 1; i <= 10; i++) {
+        await page.send('Input.dispatchMouseEvent', {
+          type: 'mouseMoved', x: g.from.x + (40 * i) / 10, y: g.from.y,
+          button: 'left', buttons: 1,
+        });
+        await sleep(16);
+      }
+      const r = await page.evaluate(`(() => {
+        const ghost = !!document.querySelector('.c-drag-ghost');
+        const row = document.querySelector('.img-row.is-dragging-source');
+        if (!row) return { row: false, ghost };
+        const a = row.querySelector('.img-action');
+        const cs = a ? getComputedStyle(a) : null;
+        return { row: true, ghost, width: cs && cs.width, opacity: cs && cs.opacity,
+                 visibility: cs && cs.visibility };
+      })()`);
+      await escape(page);
+      await sleep(300);
+      return {
+        ok: !!(r.row && r.ghost && r.width === '0px' && r.opacity === '0'
+               && r.visibility === 'hidden'),
+        detail: JSON.stringify(r),
+      };
+    },
+  },
+  {
     name: 'P1-7 the trash counter pulses once',
     async run(page) {
       await page.evaluate(`(() => {

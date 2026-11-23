@@ -203,7 +203,9 @@ Glass only on chrome that floats over content. Never on a content card.
 - Modals: max 720px wide; sheets slide from the right for detail/edit,
   centre for decisions. 38 legacy modals — migrate the top 10 only.
   Measured widths on the migrated set: settings and export 520, import 400,
-  login 360, confirm dialog 460, training 640, metrics 760, preview 760.
+  login 360, confirm dialog 460, training 640, metrics 760, preview 760,
+  command palette 600 (radius 14, glass `blur(20px) saturate(180%)`, no entrance
+  animation — motion-spec §2).
   The centre dialogs cap at `calc(100vh - 48px)`: settings measures 520×976 at
   1024 height and 520×1032 at 1080 (2026-11-23).
 - Focus mode hides both rails and keeps the canvas + attribute bar.
@@ -282,14 +284,15 @@ screens use the classes, W2b screens will call the factories.
   position (the transform is written once per frame). Max width 260px; the
   name truncates, the row label is never rebuilt from parts. While the magnet is
   in range it parks **just under** the bin — measured `left = bin.left`,
-  `top = bin.bottom + 6` — so the bin, its lid and the accent ring stay visible.
-  The bin badge then sits on the parked ghost's top-left corner (open P2: the
-  ghost could park 8px further right). `will-change: transform` lives on this
+  `top = bin.bottom + 16` — so the bin, its lid, the accent ring and the 16px
+  count badge stay visible. (M4 parked at `+6` and the badge overlapped the
+  ghost's corner; M5 measured the badge at `bin.bottom + 12` and moved the park
+  down 10px, covered by the CDP e2e.) `will-change: transform` lives on this
   element only, which exists only for the duration of a drag. Source row:
-  `.is-dragging-source` 40% opacity; while it is the source, its row actions
-  stay revealed, so a long name truncates (`baseline_00…`) even though siblings
-  show it whole (open P2). Project drop target: `.is-drop-target` accent tint +
-  1px ring.
+  `.is-dragging-source` 40% opacity **and its actions hidden** (width 0, opacity
+  0, visibility hidden), so a long name keeps the normal truncation while it is
+  the source (M4 D2, closed in M5). Project drop target: `.is-drop-target` accent
+  tint + 1px ring.
 - **Trash target (W6)** — `.c-trash-target`: the bin in the sidebar header. Its
   outline (`#i-trash-lid`) is a separate SVG group (`transform-box: fill-box`,
   hinge at 11% / 100%) that rotates −45° when the magnet is armed —

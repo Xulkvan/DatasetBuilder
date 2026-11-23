@@ -58,6 +58,10 @@ SKIP_DIRS = {
     "uploads", "thumbs", "runs", "models", "dist", "build", "htmlcov",
     ".mypy_cache", ".pytest_cache", ".ruff_cache", "graphify-out",
     "backups", ".backups", ".apply_backups", "exports", "imports", "videos",
+    # Agent tooling and vendored skill assets are not shipped UI sources; they
+    # are installed and replaced outside this repo, so they cannot be governed
+    # by the UI ratchet (W7).
+    ".opencode",
 }
 UI_TARGETS = ["index.html", "i18n.js", "style.css", "js"]
 

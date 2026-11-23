@@ -1,8 +1,8 @@
 {
   "version": 1,
   "rules": {
-    "cyrillic_html": 164,
-    "emoji": 23,
+    "cyrillic_html": 162,
+    "emoji": 0,
     "important_css": 78,
     "inline_css": 300,
     "main_js_lines": 12422,

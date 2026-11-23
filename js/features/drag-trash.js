@@ -423,12 +423,6 @@ function startDrag(drag, deps) {
     doc.addEventListener('touchmove', move, { passive: false });
     doc.addEventListener('contextmenu', menu);
   }
-  if (drag.row.draggable) {
-    // W6 owns internal moves now: the native HTML5 path would steal the
-    // pointer stream and draw its own ghost. Restored on release.
-    drag.row.draggable = false;
-    drag.wasDraggable = true;
-  }
   const shell = doc.createElement('div');
   shell.className = 'c-drag-ghost';
   shell.setAttribute('aria-hidden', 'true');
@@ -480,9 +474,11 @@ function startDrag(drag, deps) {
     if (armed && !drag.reduced) {
       // Park the ghost just under the bin instead of on top of it: the lid and
       // the accent ring have to stay visible while the ghost is armed. The
-      // ease runs per frame, so it keeps moving while the pointer rests.
+      // 16px gap (not 6) clears the 16px count badge that sits at the bin's
+      // bottom-right, so the ghost's top-left corner cannot cover it (M4 D3).
+      // The ease runs per frame, so it keeps moving while the pointer rests.
       // Reduced motion is not allowed to travel: the ghost stays on the pointer.
-      const park = { x: binRect.left, y: binRect.top + binRect.height + 6 };
+      const park = { x: binRect.left, y: binRect.top + binRect.height + 16 };
       const dx = park.x - drag.x;
       const dy = park.y - drag.y;
       drag.x = Math.abs(dx) < 0.5 ? park.x : drag.x + dx * 0.28;
@@ -691,6 +687,12 @@ export function installDragTrash(rawDeps = {}) {
   /** @param {DragState} state */
   function cleanup(state) {
     if (state.holdTimer) window.clearTimeout(state.holdTimer);
+    if (state.wasDraggable) {
+      // A press that ended as a click never reached startDrag(); put the native
+      // drag attribute back so the legacy cross-project HTML5 move still works.
+      state.row.draggable = true;
+      state.wasDraggable = false;
+    }
     try {
       state.row.releasePointerCapture(state.pointerId);
     } catch (err) {
@@ -737,11 +739,18 @@ export function installDragTrash(rawDeps = {}) {
       ghost: null,
       hotRow: null,
       lidOpen: false,
-      wasDraggable: false,
+      wasDraggable: row.draggable,
       touchGuards: null,
       ids,
       count: Math.max(1, ids.length),
     };
+
+    // Take the row out of the native HTML5 path immediately, not when the
+    // pointer crosses the 6px threshold: the browser starts its own drag at
+    // ~5px and then stops sending pointermove, so a slow drag (4px steps) never
+    // reached startDrag() and the W6 ghost never appeared. Restored in
+    // finishDrag() or cleanup().
+    if (row.draggable) row.draggable = false;
 
     try {
       row.setPointerCapture(event.pointerId);

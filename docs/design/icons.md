@@ -109,3 +109,27 @@ i-layers i-sort i-settings i-command i-user i-log-in`
 `i-trash` stays the shared bin (the animated lid is W6: split it into
 `#i-trash-body` / `#i-trash-lid` at that point).
 
+## Added in V16.0 / W7 (M5)
+
+Text glyphs used as icons are gone from the product surfaces:
+
+| Was | Now |
+|---|---|
+| `▶` / `◀` / `II` in the video controls | `i-play` / `i-pause` / `i-skip-back` / `i-fast-forward`, 16px, stroke 2 |
+| `▶ Видео` in the track player | `i-play` + the translated label |
+| `← Предыдущий` / `Следующий →` | `i-arrow-left` / `i-arrow-right` + the translated label (the arrows left the i18n strings) |
+| `×` close (26 static modals + JS-created row actions) | `#i-close` (26 inline paths collapsed into one symbol) |
+| `↻` in the dev panel | `i-refresh` with an aria-label, no `title` |
+
+New symbols: `i-pause`, `i-arrow-left`, `i-skip-back`. Rules held: 24×24
+viewBox, `currentColor`, stroke 1.75 in the sprite / 2 at 14–16px,
+`stroke-linecap`/`join` round, `aria-hidden` on the SVG and a real
+`aria-label` on the control. `js/features/icons.js` owns the markup
+(`setIcon`, `setIconWithLabel`, `setMediaIcon`), so a control cannot paste a
+path again. Canvas overlays (`box-delete`, keypoint-schema rows) use the same
+14px sprite icon — 14 is the floor, so do not shrink these further.
+
+`tests/test_icon_contract.py` guards the contract: every `<use>` resolves, the
+close path exists once, and the video controls keep their i18n accessible
+names.
+

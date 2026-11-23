@@ -61,13 +61,16 @@ Toast, list reflow and non-drag row delete now exist and read their tokens
 them. The Sheet is the only component whose duration has no consumer: no 16.0
 screen uses it (DESIGN §6).
 
-Known exception, kept in M4: the command palette enters with
-`commandPaletteIn` in `style.css` (`--dur-lift`, `--ease-emphasized`,
-`scale(.96→1)` + 8px rise). M4 mapped its 260ms literal to the token but did not
-remove the motion. The `review-animations` pass flags an entrance animation on
-a 100+/day keyboard action as a P2 (missed simplification), not a regression;
-M5 decides whether the palette becomes instant. Reduced motion already zeroes
-it through the global rule.
+Known exception, kept in M4: the command palette entered with
+`commandPaletteIn` (`--dur-lift`, `--ease-emphasized`, `scale(.96→1)` + 8px
+rise). M4 mapped its 260ms literal to the token but did not remove the motion;
+`review-animations` flagged an entrance on a 100+/day keyboard action as a P2
+(missed simplification). **M5 removed the entrance entirely**: the palette is
+present the frame it opens, the scrim still fades, and
+`tests/test_motion_contract.py` now asserts there is no animation and no
+keyframes. Radius moved to `--radius-lg` (14) and the glass to the DESIGN §4
+`blur(20px) saturate(180%)`, so the palette is the same material as the rest of
+the chrome instead of a heavier one-off.
 
 W5 (M3) changed only the canvas transform maths: the viewport is the crop
 rectangle and the stage is translated by `-pad × zoom`, with the same single
@@ -92,7 +95,9 @@ on a thumb upgrade.
    Invalid zones do not react at all.
 6. **Magnetic snap:** inside 24px of the trash centre the ghost eases (per
    frame, 28% of the remaining distance) to a park **just under** the bin —
-   `left = bin.left`, `top = bin.bottom + 6` — and the lid opens. The same 24px
+   `left = bin.left`, `top = bin.bottom + 16` — and the lid opens. The extra
+   10px over M4's `+6` clears the 16px count badge at the bin's bottom-right,
+   so the ghost's corner cannot cover it (M4 D3, e2e-covered). The same 24px
    ring is the drop zone, so the lid never promises a drop the release rejects.
    Under reduced motion the ghost stays on the pointer; no travel.
 7. **Drop:** ghost shrinks to 0.2 and fades into the bin (`--dur-normal`); the
@@ -176,8 +181,7 @@ Applied:
   slide the survivors with `--dur-lift` / `--ease-standard`. Rows that enter or
   leave keep their 200–240ms CSS story and are excluded from the map.
 - Popover enters in `--dur-normal` (was `--dur-fast`, §2).
-- The command palette's 260ms exception now uses `--dur-lift`; its scale/rise is
-  unchanged.
+- The command palette has no entrance animation (M5): it is present on open.
 - `transition: all` is gone from `style.css` and from the onboarding tour's
   inline `style.transition`; every remaining transition names its properties.
 - View change list ↔ trash: `document.startViewTransition` with a `--dur-lift`
@@ -185,7 +189,7 @@ Applied:
   through `.is-view-switching`. Reduced motion takes the legacy instant path.
 - Drag to trash (W6): pointer events, 6px threshold, ghost anchored to the grab
   point (relative position, not the corner), 1:1 in `requestAnimationFrame`,
-  magnetic park at `bin.left` / `bin.bottom + 6` once the pointer is inside 24px
+  magnetic park at `bin.left` / `bin.bottom + 16` once the pointer is inside 24px
   of the bin centre, and the same 24px ring is a **drop zone** — the lid never
   promises a drop the release rejects. The lid rotates −45° around its hinge;
   the count badge sits at the bin's bottom-right (4px below it) so the lid's

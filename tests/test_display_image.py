@@ -127,6 +127,31 @@ def test_derived_thumbs_pick_up_a_blur_region_added_later(tmp_path, monkeypatch)
     assert not (abs(b0 - 220) < 12 and r0 < 60)
 
 
+def test_permanent_delete_removes_derived_v2_assets(tmp_path, monkeypatch):
+    """Hard delete must not orphan the W5 derived thumbs (M3 P2 #6).
+
+    ``_remove_thumb`` only knew ``<id>.jpg`` and ``<id>_blur.jpg``; the square
+    crop, the display preview and both blur-signed variants stayed on disk
+    forever after a permanent delete.
+    """
+    from services import image_service as svc
+
+    monkeypatch.setattr(svc, "THUMB_DIR", str(tmp_path))
+    monkeypatch.setattr(svc, "DATA_ROOT", str(tmp_path))
+    suffixes = ("", "_blur", "_v2", "_v2_display", "_v2b_1a2b3c4d",
+                "_v2b_1a2b3c4d_display")
+    derived = [tmp_path / f"7{suffix}.jpg" for suffix in suffixes]
+    for path in derived:
+        path.write_bytes(b"x")
+    neighbour = tmp_path / "70_v2.jpg"
+    neighbour.write_bytes(b"x")
+
+    svc._remove_thumb(7)
+
+    assert not any(path.exists() for path in derived), "derived thumbs survived"
+    assert neighbour.exists(), "an id that only shares a prefix was deleted"
+
+
 # ---------------------------------------------------------------------------
 # API
 # ---------------------------------------------------------------------------

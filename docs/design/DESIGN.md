@@ -279,18 +279,27 @@ screens use the classes, W2b screens will call the factories.
 - **Drag ghost (W6)** — `.c-drag-ghost`: a floating row proxy, 28px thumb +
   13px name (truncated) + count badge when more than one row is dragged. Glass,
   `elev-2`, `scale(1.02)`, tilt ≤ 1.5° from horizontal velocity, no transition on
-  position (the transform is written once per frame). While the magnet is in
-  range it parks **just under** the bin, so the bin, its lid and the accent ring
-  stay visible. `will-change: transform` lives on this element only, which exists
-  only for the duration of a drag. Source row: `.is-dragging-source` 40% opacity;
-  project drop target: `.is-drop-target` accent tint + 1px ring.
+  position (the transform is written once per frame). Max width 260px; the
+  name truncates, the row label is never rebuilt from parts. While the magnet is
+  in range it parks **just under** the bin — measured `left = bin.left`,
+  `top = bin.bottom + 6` — so the bin, its lid and the accent ring stay visible.
+  The bin badge then sits on the parked ghost's top-left corner (open P2: the
+  ghost could park 8px further right). `will-change: transform` lives on this
+  element only, which exists only for the duration of a drag. Source row:
+  `.is-dragging-source` 40% opacity; while it is the source, its row actions
+  stay revealed, so a long name truncates (`baseline_00…`) even though siblings
+  show it whole (open P2). Project drop target: `.is-drop-target` accent tint +
+  1px ring.
 - **Trash target (W6)** — `.c-trash-target`: the bin in the sidebar header. Its
   outline (`#i-trash-lid`) is a separate SVG group (`transform-box: fill-box`,
-  hinge at 11% / 100%) that rotates −45° with a 180ms spring when the magnet is
-  armed and settles back with `--dur-lift`. Armed state = accent tint + 1px
-  inset ring. The count badge sits under the bin, clear of the lid's moving end.
-  The static `#i-trash` symbol (body + lid) stays the icon for every other
-  surface.
+  hinge at 11% / 100%) that rotates −45° when the magnet is armed —
+  `--dur-normal` on `--ease-spring` — and closes with `--dur-lift` /
+  `--ease-standard`. Under reduced motion it steps down 2px instead. Armed state
+  = accent tint + 1px inset ring. The 16px count badge sits at the bin's
+  bottom-right (`bottom: -4px`), clear of the lid's moving end (e2e: no overlap
+  with the open lid); it does overlap the bin's own bottom-right corner and the
+  parked ghost's corner, which is the accepted icon-button badge position. The
+  static `#i-trash` symbol (body + lid) stays the icon for every other surface.
 
 ---
 
@@ -305,7 +314,7 @@ screens use the classes, W2b screens will call the factories.
 | Disabled | 40% opacity, no hover/active response |
 | Loading | inline 14px spinner, preserve layout width |
 | Error | danger border + 12px message, never colour alone |
-| Dragging | source 40% opacity, ghost elev-2 + 1.5° tilt max (motion-spec §3) |
+| Dragging | source 40% opacity + actions revealed, ghost `elev-2` + 1.5° tilt max, parked under the bin (motion-spec §3) |
 
 **State classes:** `.is-active` is canonical; `.active` is kept as an alias for
 the legacy screens while they migrate. `.is-busy` swaps the label for a 14px

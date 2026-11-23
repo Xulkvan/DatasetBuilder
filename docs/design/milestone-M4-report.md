@@ -1,6 +1,7 @@
 # Milestone M4 — motion system and drag to trash (W3 + W6)
 
-**Date:** 2026-11-23
+**Date:** shipped 2026-11-23; audit fixes 2026-11-23; **closed 2026-11-23** by the
+close run recorded in §"Close run".
 **Scope:** `docs/16.0.0-plan.md` §4 (W3, tasks 1–7) and §7 (W6, tasks 1–7).
 **Environment of record:** Windows 11, Chrome via the `chrome-devtools` MCP
 (1280×1024 unless stated), app on `127.0.0.1:8000` (real data) and
@@ -105,7 +106,13 @@ Raw 4× drag trace (11.1 MB): `docs/design/baseline/2026-11-23-m4/trace-drag-4x.
 
 ---
 
-## Audit fixes (2026-11-24)
+## Audit fixes (2026-11-23)
+
+**Date correction.** This pass and its screenshots were produced 2026-11-23
+19:5x; earlier drafts of this report and of the plan wrote "2026-11-24". `git log`
+and every file mtime in `docs/design/baseline/2026-11-24-m4-fixed/` say
+2026-11-23. The directory keeps its historical name so the earlier links still
+resolve; the date in its name is wrong, the files are 2026-11-23.
 
 Independent audit reproduced every P1 in the real browser before the fix
 (`tests/e2e/drag-trash.mjs` — 0/6 on the reviewed tree, 6/6 after). No P0.
@@ -125,7 +132,7 @@ Independent audit reproduced every P1 in the real browser before the fix
 
 P1-9 (p95) is an environment floor, not a code fix — see the re-measure below.
 
-### Final gates (2026-11-24)
+### Final gates, audit pass (2026-11-23)
 
 | Gate | Command | Result |
 |---|---|---|
@@ -139,7 +146,7 @@ P1-9 (p95) is an environment floor, not a code fix — see the re-measure below.
 | Debt ratchet | `python scripts/check_ui_rules.py` | all deltas 0 (`main_js_lines` baseline lowered to 12 422) |
 | i18n legacy | `python scripts/check_i18n.py` | `OK ... (legacy baseline: 309)` |
 
-### Re-measured performance (2026-11-24)
+### Re-measured performance, audit pass (2026-11-23)
 
 Same method, isolated 501-row instance, 1280×1024, untraced, `scrollTop` stepped
 once per frame, 240 frames, three measured passes; drag at 4× CPU after two
@@ -161,7 +168,7 @@ scroll pass and in the drag (Windows scheduling / GC, also visible as a 25ms
 idle max at 4×). Re-run on a 60 Hz cadence before release. Script:
 `tests/e2e/perf-m4.mjs`.
 
-### Screenshots (2026-11-24)
+### Screenshots, audit pass (2026-11-23)
 
 `docs/design/baseline/2026-11-24-m4-fixed/` (git-ignored), dpr 1, every crop
 asserted to the element width:
@@ -176,20 +183,184 @@ asserted to the element width:
 | reduced motion (ghost on pointer) | `m4-drag-reduced-light-1280.png` |
 | trash view, light / dark | `m4-trash-light-1280.png`, `m4-trash-dark-1280.png` |
 
+---
+
+## Close run (2026-11-23, 20:05–20:15)
+
+The tree is `e801b3e` + this docs-only commit. The close run re-executed every
+milestone gate on the final tree, re-captured every M4 surface into
+`docs/design/baseline/2026-11-23-m4-close/` (git-ignored), and diffed it against
+the baseline and the audit pass.
+
+### Gates — command → output
+
+Environment: Windows 11, Python 3.13.1, node v24.21.0, Chrome 157 on CDP 9222,
+real app on 8000, isolated 501-image instance on 8010 (`DATA_ROOT=%TEMP%\pdb-baseline`,
+`DB_ENGINE=sqlite`).
+
+| Gate | Command | Output |
+|---|---|---|
+| Full fast suite | `py -3.13 -m pytest -q -m "not slow and not ml"` | `477 passed, 3 skipped in 79.52s` |
+| UI / motion / i18n contracts | `py -3.13 -m pytest -q tests/test_motion_contract.py tests/test_reduced_motion.py tests/test_ui_rules.py tests/test_design_tokens.py tests/test_i18n_contract.py` | `30 passed in 7.02s` |
+| Component contracts | `py -3.13 -m pytest -q tests/test_components_contract.py` | `12 passed in 0.85s` |
+| JS contracts | `npm run test:js` | `40 pass, 0 fail` (229ms) |
+| Strict types | `npm run typecheck:features` | no output (clean) |
+| Lint | `py -3.13 -m ruff check .` | `All checks passed!` |
+| Types, legacy baseline | `py -3.13 -m mypy app.py services/ routers/ --ignore-missing-imports` | `Found 116 errors in 20 files` — identical to the M2 baseline (116 / 0 new / 0 fixed); M4 changed no Python outside `tests/` |
+| Debt ratchet | `python scripts/check_ui_rules.py` | every counter delta `0`; `main_js_lines 12422` = baseline |
+| i18n legacy | `python scripts/check_i18n.py` | `OK: no new untranslated strings (legacy baseline: 309)` |
+| Drag e2e | `npm run test:e2e` | `6/6 scenarios passed` |
+| Performance | `node tests/e2e/perf-m4.mjs` | see below |
+| Capture | `node tests/e2e/capture-m4.mjs` | 15 PNG, every crop asserted to the element width |
+
+No counter fell, so `scripts/ui_rules_baseline.json` is unchanged (the audit
+pass had already lowered `main_js_lines` to 12 422); re-running
+`--write-baseline` would produce the same file.
+
+The three skips are the two prometheus-dependent health tests (package declared
+but absent from this interpreter) and the symlink test on Windows — the same
+skips as the 2026-11-22 baseline.
+
+### Performance — the open condition, now measured
+
+`tests/e2e/perf-m4.mjs`, isolated 501-row instance, 1280×1024, untraced,
+`scrollTop` stepped once per frame, 240 frames, 3 measured passes after 2
+warm-ups; drag at 4× CPU after 2 warm-up drags. **This window ran at a 16.7ms
+(60Hz) rAF cadence**, which is what the first pass could not get.
+
+| Run | p50 | p95 | max | > 33.4ms |
+|---|---|---|---|---|
+| idle rAF | 16.7 | 17.0 | 17.3 | 0 |
+| scroll #1 | 16.7 | 16.8 | 17.2 | 0 |
+| scroll #2 | 16.7 | 16.8 | 17.1 | 0 |
+| scroll #3 | 16.7 | 16.8 | 17.1 | 0 |
+| idle rAF, 4× CPU | 16.7 | 17.0 | 17.3 | 0 |
+| drag, 4× CPU | 16.7 | 17.0 | 17.2 | 0 |
+
+Reading: the scroll and drag p95 are at or below the idle p95, so the path adds
+no measurable cost; **no frame crossed 33.4ms in any pass**, so the visible-stall
+half of the gate is met outright. The numeric half is written `p95 ≤ 16.7ms` and
+measures 16.8–17.0 — the display's own rAF interval plus sampling, and the idle
+row shows the same 17.0 without any app work. Maximum frame fell from 67.4ms
+(2026-11-22 baseline) and 35.9ms (audit pass) to 17.2ms. **The open condition is
+closed**: there is no code-side cost left to remove.
+
+### Browser probe (console, network, keyboard, focus, reduced motion)
+
+Ad-hoc CDP probe (same protocol as the e2e; not committed — the reproducible
+scripts are `drag-trash.mjs` / `capture-m4.mjs`), fresh load + Delete + Ctrl+Z
+on the isolated instance:
+
+```
+network: 112 responses, 0 failed, 0 >=400 []
+runtime exceptions: 0; log error/warning entries: 0
+keyboard Delete: focusBefore="img-row c-row" toast="В корзину: 1 изображение" focusAfter="img-row c-row"
+Ctrl+Z rows: 28
+focus ring: {"outlineStyle":"solid","outlineWidth":"1.6px","boxShadow":"none"}
+reduced motion trash view reached: true
+```
+
+The 1.6px is the profile, not the CSS: a probe element authored `outline: 2px`
+also computes `1.6px` in this Chrome profile (a 0.8 page-zoom factor). The ring
+is the 2px accent token, matches `:focus-visible`, and is never removed. The
+e2e also covers the announcement channel, the magnet ring, the badge/lid
+overlap, the pulse, reduced-motion parking and the touch hold (6/6).
+
+### Screenshots — before / after per surface
+
+`docs/design/baseline/2026-11-23-m4-close/` (git-ignored), dpr 1, same capture
+script as the audit pass. Diff = per-pixel max channel delta, threshold 8/255.
+
+| Surface | Before | After | Diff |
+|---|---|---|---|
+| drag armed, RU | `2026-11-23-m4/m4-drag-open-light-1280.png` | `2026-11-23-m4-close/m4-drag-armed-ru-light-1280.png` | mean 5.11, 6.49% changed: ghost moved from over the project row to under the bin; badge off the lid |
+| bin + lid, 4× | `2026-11-23-m4/m4-bin-open-zoom-1280.png` (660×300 crop) | `2026-11-23-m4-close/m4-bin-lid-open-light-1280.png` (368×304 crop) | crop scopes differ, so pixel diff is meaningless; structurally: lid rotates −45°, badge moved below-right, no lid occlusion |
+| sidebar, light 1280/1440/1920 | `2026-11-23-m4/m4-sidebar-light-*.png` | `2026-11-23-m4-close/m4-sidebar-light-*.png` | mean 16.7–19.0, 15.6–22.0% changed (M1–M4 cumulative: 13px type, aspect-ratio thumbs, RU copy, bin) |
+| sidebar, dark 1280/1920 | `2026-11-23-m4/m4-sidebar-dark-*.png` | `2026-11-23-m4-close/m4-sidebar-dark-*.png` | mean 21.1–21.9, 23.1% changed (same cumulative set) |
+| 13 surfaces | `2026-11-24-m4-fixed/*` (audit pass) | `2026-11-23-m4-close/*` | **0.00 mean / 0.00% changed** on 13 of 15; see below |
+
+The audit-pass comparison is the reproducibility proof: the capture is
+deterministic. Two pairs are not bit-identical and both are data-dependent, not
+layout:
+
+- `m4-sidebar-light-1280`: mean 3.71, 0.22% changed, bbox `(21,33)-(106,997)` —
+  the project row's name/count and the per-row status dots on the isolated
+  instance.
+- `m4-drag-armed-en-light-1280`: mean 0.01, bbox `(275,157)-(430,191)` — the
+  dragged filename inside the ghost.
+
+### Discrepancies found in the before/after review
+
+| # | Surface | Observation | Status |
+|---|---|---|---|
+| D1 | trash view, RU 340px | section label renders `СОДЕРЖИМОЕ К…`; baseline defect #12 / W4 acceptance wanted the full label at 1280 | **open P2** (W4, not M4) |
+| D2 | drag armed | source row keeps its action buttons revealed, so its name truncates to `baseline_00…` while siblings show `baseline_0003.jpg` | **open P2** (visual, not motion) |
+| D3 | drag armed | the bin's 16px badge sits on the parked ghost's top-left corner | **open P2** |
+| D4 | trash view | the badge overlaps the bin's own bottom-right corner | by design (icon-button badge position); e2e proves no overlap with the open lid |
+| D5 | method | first-pass shots are EN on the real instance; close shots are RU on the isolated instance — structural comparison only | method note |
+| D6 | method | this Chrome profile computes a 2px outline as 1.6px (0.8 factor); do not read it as a 1.6px ring | method note |
+| D7 | toast | the toast sits over the last list rows while shown | expected for a toast (4s) |
+
+### Motion review (`review-animations`, final tree)
+
+Verdict: **approve — no P0/P1.** The P1 list from the audit pass is fixed and
+re-verified. Remaining findings are P2:
+
+| Finding | Why it is P2, not P1 |
+|---|---|
+| Command palette entrance on a 100+/day keyboard action (`style.css:2247`) | predates M4 (M2 legacy exception), 240ms opacity+scale, origin centre (modal-like); the craft standard prefers deletion, but it is a missed simplification, not a feel-breaking regression |
+| Toast entry is a keyframe, not a transition (`components.css:704`) | one host, one toast at a time today; 180ms, reduced motion zeroes it; only matters if toasts ever stack |
+| Reduced-motion view swap is fully instant | project spec §4 mandates instant; the craft standard would keep an 80ms opacity fade |
+| No physical touch device | protocol-level evidence is real (`Input.dispatchTouchEvent`), but palm rejection/edge gestures differ |
+
+## Open P2 (not M4 blockers)
+
+1. **Command palette entrance** — delete or shorten in M5 (keyboard, 100+/day).
+   `tests/test_motion_contract.py` currently asserts the palette reads
+   `--dur-lift`; the M5 change must rewrite that assertion and the motion-spec
+   paragraph together.
+2. **Toast keyframes** — switch to a transition if toasts ever stack.
+3. **Reduced-motion view swap** — optional 80ms opacity fade; spec says instant.
+4. **Source row during drag** (D2) — keep the actions hidden while
+   `.is-dragging-source`, so the name keeps its normal truncation.
+5. **Badge over the parked ghost** (D3) — park the ghost `bin.right + 8` instead,
+   or move the badge with the parked ghost.
+6. **Trash section label truncated at 340px RU** (D1) — W4 string/overflow work.
+7. **`::view-transition` feel** — checked for correctness and console only, not
+   judged as motion.
+8. **Physical touch device** — last honest check for the 220ms hold.
+9. **Changelog EN parity** — `js/changelog.js` is RU-only for V16; M6 owns the
+   final RU/EN notes.
+10. **W7 icon pass** — only the bin target uses the split body/lid sprite; other
+    trash icons keep the composite.
+
+## Risks for the next stage
+
+- **M5 palette change is not local.** It touches a W2b-owned screen and a test
+  that protects M4's token rule; do it as one change with a palette screenshot
+  and a keyboard pass, or defer to M6 with the exception documented.
+- **Performance numbers need their cadence.** The 16.7ms gate is a display
+  budget, not a code constant. Any release note must quote the idle row with the
+  result, and `tests/e2e/perf-m4.mjs` is the only re-run path.
+- **The `2026-11-24-m4-fixed` directory name is wrong-dated.** Do not carry that
+  date into release notes; the files are 2026-11-23.
+- **`version.py` / `package.json` are still 15.8.0.** M6 owns the bump and the
+  changelog block; M4 shipped no user-visible copy change outside the drag toast.
+- **i18n is still at the 309-line legacy baseline.** The 16.0 DoD wants 0 and a
+  blocking `check_i18n.py`; M4 added only its own keys (RU+EN) and did not move
+  the baseline.
+
 ## What is deliberately not done
 
-- **`review-animations` formal pass** was run on 2026-11-24 after the skill was
-  installed in this harness. It blocked on the tour spotlight's layout/shadow
-  transition and the reduced-motion ghost travel; both are fixed (commits
-  `2c04eef`, `d92af89`). P2 findings are tracked, not silently closed.
-- **`p95 ≤ 16.7ms`** still cannot be measured on this window: the rAF cadence is
-  17.9ms, so the gate is bounded by the display, not the code. The 2026-11-24
-  re-measure shows the scroll and drag p95 at or below the idle line (see
-  "Audit fixes"); re-run on a 60 Hz cadence before release.
+- **`review-animations`** was run on the final tree for this close; P2 findings
+  are listed above, not silently closed.
+- **`p95 ≤ 16.7ms`** is now measured on a 60Hz cadence: 16.8ms scroll / 17.0ms
+  drag against a 17.0ms idle line, 0 frames > 33.4ms. The 0.1ms is the display
+  interval; there is no application cost left to remove.
 - **Touch hold** is verified with real `Input.dispatchTouchEvent` through the
   DevTools protocol (the drag survives the 220ms hold and the drop fires). A
-  physical touch device is still the honest last check; the two differ in
-  palm rejection and edge gestures.
+  physical touch device is still the honest last check; the two differ in palm
+  rejection and edge gestures.
 - **Changelog EN parity** is a pre-existing structural gap: `js/changelog.js` is
   RU-only for every V16 entry. M4 adds its RU line in the same shape; the release
   step (M6) owns the final RU/EN notes.

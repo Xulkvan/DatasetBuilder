@@ -77,7 +77,7 @@ export async function downloadFile(url, fallbackName) {
     window.setStatus(window.t('toast.downloading'), 60000);
     const res = await fetch(url);
     if (!res.ok) {
-      let msg = 'Ошибка экспорта';
+      let msg = window.t('export.failed');
       try { msg = (await res.json()).detail || msg; } catch (e) {}
       throw new Error(msg);
     }
@@ -90,6 +90,6 @@ export async function downloadFile(url, fallbackName) {
     a.href = objUrl; a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(objUrl); a.remove(); }, 1000);
-    window.setSuccess('Скачано: ' + name, 4000);
+    window.setSuccess(window.t('export.downloaded', { name }), 4000);
   } catch (e) { window.setError(window.t('error.prefix') + String(e.message).slice(0, 160)); }
 }

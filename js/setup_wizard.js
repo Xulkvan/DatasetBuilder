@@ -9,23 +9,22 @@ export function openSetupWizard() {
     m.className = 'modal-backdrop';
     m.innerHTML = `
       <div class="modal" role="dialog" aria-modal="true" style="max-width: 480px;">
-        <h2 style="margin-top:0;">Первичная настройка</h2>
+        <h2 style="margin-top:0;">${window.t('setup.heading')}</h2>
         <p style="color:var(--text-secondary);font-size:0.875rem;margin:0 0 12px;">
-          В системе ещё нет пользователей. Создайте аккаунт Администратора,
-          чтобы начать работу.
+          ${window.t('setup.noUsers')}
         </p>
         <div style="display:flex;flex-direction:column;gap:8px;">
           <input type="text" id="setupUsername" class="modal-input"
-                 placeholder="Логин (мин. 3 символа)" autocomplete="username">
+                 placeholder="${window.t('setup.username.placeholder')}" autocomplete="username">
           <input type="password" id="setupPassword" class="modal-input"
-                 placeholder="Пароль (мин. 8 символов)" autocomplete="new-password">
+                 placeholder="${window.t('setup.password.placeholder')}" autocomplete="new-password">
           <input type="password" id="setupPassword2" class="modal-input"
-                 placeholder="Пароль ещё раз" autocomplete="new-password">
+                 placeholder="${window.t('setup.password2.placeholder')}" autocomplete="new-password">
         </div>
         <div id="setupError"
              style="color:var(--danger);font-size:0.8125rem;display:none;margin-top:8px;"></div>
         <div class="modal-actions" style="justify-content:flex-end;">
-          <button class="btn btn-primary" id="setupSubmitBtn">Создать администратора</button>
+          <button class="btn btn-primary" id="setupSubmitBtn">${window.t('setup.submit')}</button>
         </div>
       </div>
     `;
@@ -43,19 +42,19 @@ export function openSetupWizard() {
     const err = document.getElementById('setupError');
     err.style.display = 'none';
     if (u.length < 3) {
-      err.textContent = 'Логин минимум 3 символа';
+      err.textContent = window.t('setup.error.username');
       err.style.display = 'block'; return;
     }
     if (p.length < 8) {
-      err.textContent = 'Пароль минимум 8 символов';
+      err.textContent = window.t('setup.error.password');
       err.style.display = 'block'; return;
     }
     if (p !== p2) {
-      err.textContent = 'Пароли не совпадают';
+      err.textContent = window.t('setup.error.mismatch');
       err.style.display = 'block'; return;
     }
     const btn = document.getElementById('setupSubmitBtn');
-    btn.disabled = true; btn.textContent = 'Создаём…';
+    btn.disabled = true; btn.textContent = window.t('setup.submit.busy');
     try {
       await setupAdmin(u, p);
       m.style.display = 'none';
@@ -64,7 +63,7 @@ export function openSetupWizard() {
     } catch (e) {
       err.textContent = String(e.message || e);
       err.style.display = 'block';
-      btn.disabled = false; btn.textContent = 'Создать администратора';
+      btn.disabled = false; btn.textContent = window.t('setup.submit');
     }
   };
   document.getElementById('setupSubmitBtn').onclick = submit;

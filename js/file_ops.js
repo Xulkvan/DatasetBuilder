@@ -63,20 +63,24 @@ export async function openMoveCopyDialog(mode) {
   projects.forEach(p => {
     const o = document.createElement('option');
     o.value = p.id;
-    o.textContent = `${p.name} (${p.object_class || 'pig'}) — ${p.images_count} фото`;
+    o.textContent = window.t('fileOps.option.project', {
+      name: p.name, cls: p.object_class || 'pig', n: p.images_count,
+    });
     sel.appendChild(o);
   });
   const wrap = document.createElement('div');
   wrap.appendChild(sel);
   const title = mode === 'copy'
-    ? `Скопировать ${n} ${pluralImages(n)}`
-    : `Переместить ${n} ${pluralImages(n)}`;
+    ? window.t('fileOps.dialog.copy.title', { n, word: pluralImages(n) })
+    : window.t('fileOps.dialog.move.title', { n, word: pluralImages(n) });
   const body = mode === 'copy'
-    ? 'Будут созданы новые файлы, оригиналы останутся.'
-    : 'Файлы переедут в другой проект. Разметка сохранится, класс будет перезаписан.';
+    ? window.t('fileOps.dialog.copy.body')
+    : window.t('fileOps.dialog.move.body');
   const res = await _openCustomDialog({
     title, bodyText: body, selectorEl: wrap,
-    okText: mode === 'copy' ? 'Скопировать' : 'Переместить',
+    okText: mode === 'copy'
+      ? window.t('fileOps.dialog.copy.ok')
+      : window.t('fileOps.dialog.move.ok'),
   });
   if (!res) return;
   const targetId = parseInt(sel.value, 10);
@@ -111,14 +115,14 @@ export async function openDuplicatesModal() {
   const body = document.getElementById('duplicatesBody');
   if (!body) return;
   body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;' +
-    'padding:8px 0;">Ищу дубликаты…</p>';
+    'padding:8px 0;">' + window.t('duplicates.searching') + '</p>';
   openModal('duplicatesModal');
   try {
     const r = await api(`/api/projects/${window.currentProjectId}/duplicates`);
     body.innerHTML = '';
     if (!r.groups.length) {
       body.innerHTML = '<p style="color:var(--success);font-size:0.875rem;' +
-        'text-align:center;padding:24px 0;">Дубликатов не найдено</p>';
+        'text-align:center;padding:24px 0;">' + window.t('duplicates.empty') + '</p>';
       return;
     }
     const head = document.createElement('p');
@@ -187,7 +191,7 @@ export async function openDuplicatesModal() {
       body.appendChild(groupEl);
     });
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: ' +
+    body.innerHTML = '<p style="color:var(--danger);">' + window.t('error.prefix') +
       window.escapeHtml(String(e.message || e)) + '</p>';
   }
 }

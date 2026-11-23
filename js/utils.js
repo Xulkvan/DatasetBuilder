@@ -32,18 +32,18 @@ export function plural(n, one, few, many) {
 }
 
 export function pluralImages(n) {
-  if (typeof window.getLang === 'function' && window.getLang() === 'en') return n === 1 ? 'image' : 'images';
-  return plural(n, 'изображение', 'изображения', 'изображений');
+  if (typeof window.getLang === 'function' && window.getLang() === 'en') return n === 1 ? window.t('units.image.one') : window.t('units.image.many');
+  return plural(n, window.t('units.image.one'), window.t('units.image.few'), window.t('units.image.many'));
 }
 
 export function pluralProjects(n) {
-  if (typeof window.getLang === 'function' && window.getLang() === 'en') return n === 1 ? 'project' : 'projects';
-  return plural(n, 'проект', 'проекта', 'проектов');
+  if (typeof window.getLang === 'function' && window.getLang() === 'en') return n === 1 ? window.t('units.project.one') : window.t('units.project.many');
+  return plural(n, window.t('units.project.one'), window.t('units.project.few'), window.t('units.project.many'));
 }
 
 export function pluralGroups(n) {
-  if (typeof window.getLang === 'function' && window.getLang() === 'en') return n === 1 ? 'group' : 'groups';
-  return plural(n, 'группа', 'группы', 'групп');
+  if (typeof window.getLang === 'function' && window.getLang() === 'en') return n === 1 ? window.t('units.group.one') : window.t('units.group.many');
+  return plural(n, window.t('units.group.one'), window.t('units.group.few'), window.t('units.group.many'));
 }
 
 export function onActivate(el, handler, opts = {}) {
@@ -65,10 +65,10 @@ export function fmtSize(bytes) {
 }
 
 export function _fmtBytes(n) {
-  if (!n || n < 1024) return (n || 0) + ' Б';
-  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' КБ';
-  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' МБ';
-  return (n / 1024 / 1024 / 1024).toFixed(2) + ' ГБ';
+  if (!n || n < 1024) return (n || 0) + ' ' + window.t('units.bytes.b');
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' ' + window.t('units.bytes.kb');
+  if (n < 1024 * 1024 * 1024) return (n / 1024 / 1024).toFixed(1) + ' ' + window.t('units.bytes.mb');
+  return (n / 1024 / 1024 / 1024).toFixed(2) + ' ' + window.t('units.bytes.gb');
 }
 
 export function animateNumber(el, newText) {

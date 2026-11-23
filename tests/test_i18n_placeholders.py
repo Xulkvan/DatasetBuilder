@@ -14,9 +14,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 I18N = ROOT / "i18n.js"
-PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_]+)\}")
 ENTRY_RE = re.compile(r"^\s*'([^']+)':\s*(.*?),?$", re.M)
 BARE_CALL_RE = re.compile(r"\bt\(\s*'([^']+)'\s*\)")
+PLACEHOLDER_RE = re.compile(r"\{([A-Za-z0-9_]+)\}")
 
 # This value is a format description shown to the user, not a parameter:
 # "file_001.jpg. Enter {n} or {n:04d}." renders as written.
@@ -68,3 +68,27 @@ def test_parameterised_keys_are_called_with_parameters():
     assert not offenders, (
         "t() called without parameters for a key that expects them "
         "(the placeholder would render literally):\n" + "\n".join(offenders))
+
+
+def test_the_scanner_covers_every_shipped_module():
+    """The gate must not silently narrow back to `main.js`.
+
+    `js/changelog.js` (bilingual content) and `js/i18n-format.js` (the locale
+    engine's unit tables) are excluded on purpose; everything else that ships is
+    scanned.
+    """
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "check_i18n", ROOT / "scripts" / "check_i18n.py")
+    assert spec and spec.loader
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+
+    scanned = {path.relative_to(ROOT).as_posix() for path in module._files()}
+    assert "js/main.js" in scanned
+    assert any(name.startswith("js/features/") for name in scanned)
+    assert any(name.startswith("js/components/") for name in scanned)
+    assert "js/changelog.js" not in scanned
+    assert "js/i18n-format.js" not in scanned
+    assert not any(name.startswith("js/vendor/") for name in scanned)

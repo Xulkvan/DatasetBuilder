@@ -227,7 +227,7 @@ export function _openCustomDialog({ title, bodyText, selectorEl, okText }) {
     okBtn.onclick = () => _closeDialog(true);
     const cancelBtn = document.getElementById('dialogCancel');
     cancelBtn.style.display = '';
-    cancelBtn.textContent = 'Отмена';
+    cancelBtn.textContent = window.t('common.cancel');
     cancelBtn.onclick = () => _closeDialog(null);
     openModal('dialogModal');
   });

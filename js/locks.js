@@ -107,7 +107,8 @@ async function _onImageChange(newId) {
     return;
   }
   if (r.status === 'busy') {
-    const who = r.holder && r.holder.username ? r.holder.username : 'другой пользователь';
+    const who = r.holder && r.holder.username
+      ? r.holder.username : window.t('locks.someoneElse');
     _showOverlay(window.t('locks.busy', { who }));
     return;
   }

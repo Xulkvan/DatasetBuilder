@@ -175,11 +175,11 @@ function installControls() {  const themeOld = document.getElementById('themeSeg
     value: app.getLang?.() || 'ru',
     onChange: (value) => app.setLang?.(value),
   });
-  // The language segments have no dictionary keys: they show the language's
-  // own name, which is the same in both locales.
+  // Language names stay native in every locale, so the RU and EN values of
+  // these two keys are deliberately identical.
   const langButtons = document.querySelectorAll('#langSegment .c-segmented__item');
-  if (langButtons[0]) langButtons[0].textContent = 'Рус';
-  if (langButtons[1]) langButtons[1].textContent = 'Eng';
+  if (langButtons[0]) langButtons[0].textContent = tr('settings.language.native.ru');
+  if (langButtons[1]) langButtons[1].textContent = tr('settings.language.native.en');
 
   const setUIMode = upgradeSegmented({
     id: 'uiModeSegment',

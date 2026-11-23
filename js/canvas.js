@@ -64,7 +64,8 @@ export function applyTransform() {
   stage.style.setProperty('--inv-zoom', (1 / window.AppState.zoom).toFixed(4));
   const badge = document.getElementById('zoomBadge');
   badge.textContent = Math.round(window.AppState.zoom * 100) + '%';
-  badge.setAttribute('aria-label', `Масштаб ${Math.round(window.AppState.zoom * 100)}%`);
+  badge.setAttribute('aria-label',
+    `${window.t('canvas.zoom.badge')} ${Math.round(window.AppState.zoom * 100)}%`);
   _updateCanvasCursor();
 }
 

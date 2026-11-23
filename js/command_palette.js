@@ -253,8 +253,8 @@ export function _getCommands() {
       cmds.push({
         id: 'tag-filter-' + tag.id,
         category: window.t('cmd.cat.tags'),
-        title: `Фильтр: ${tag.name} (${tag.count})`,
-        keywords: 'tag тег фильтр ' + tag.name,
+        title: window.t('palette.tagFilter.title', { name: tag.name, count: tag.count }),
+        keywords: window.t('palette.tagFilter.keywords') + ' ' + tag.name,
         action: () => {
           if (window.activeTagIds.has(tag.id)) window.activeTagIds.delete(tag.id);
           else window.activeTagIds.add(tag.id);
@@ -266,8 +266,8 @@ export function _getCommands() {
     cmds.push({
       id: 'class-show',
       category: window.t('cmd.cat.classes'),
-      title: `Текущий класс: ${cls}`,
-      keywords: 'class класс object object_class ' + cls,
+      title: window.t('palette.class.current', { cls }),
+      keywords: window.t('palette.class.keywords') + ' ' + cls,
       action: () => { window.openProjectEdit(window.currentProjectId); },
     });
     (window.objectClassesCache.classes || []).slice(0, 30).forEach((name) => {
@@ -275,8 +275,8 @@ export function _getCommands() {
       cmds.push({
         id: 'class-set-' + name,
         category: window.t('cmd.cat.classes'),
-        title: `Класс проекта: ${name}`,
-        keywords: 'class класс ' + name,
+        title: window.t('palette.class.project', { name }),
+        keywords: window.t('palette.class.projectKeywords') + ' ' + name,
         action: async () => {
           if (!window.currentProjectId) return;
           try {
@@ -343,13 +343,13 @@ export function renderCommandPalette(query) {
   if (!filtered.length) {
     const e = document.createElement('div');
     e.className = 'command-empty';
-    e.textContent = 'Ничего не найдено';
+    e.textContent = window.t('palette.empty');
     list.appendChild(e);
     return;
   }
   const groups = new Map();
   filtered.forEach((c, idx) => {
-    const cat = c.category || 'Прочее';
+    const cat = c.category || window.t('palette.category.other');
     if (!groups.has(cat)) groups.set(cat, []);
     groups.get(cat).push({ c, idx });
   });

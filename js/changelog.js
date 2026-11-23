@@ -1,6 +1,6 @@
-// V16.0.0 accumulates until release: `current` and version.py flip together then.
+// V16.0.0 is the current release: `current` follows version.py.
 export const VERSION_HISTORY = [
-  { version: 'V16.0.0', current: false, changes: [
+  { version: 'V16.0.0', current: true, changes: [
     'Новый облик боковой панели, панели инструментов и панели атрибутов — начало большого обновления интерфейса 16.0.',
     'Панели больше не уезжают за край экрана: прокручивается только область с изображением.',
     'Списки проектов и изображений теперь полностью управляются с клавиатуры — Tab, стрелки, Home/End, Enter.',
@@ -51,7 +51,7 @@ export const VERSION_HISTORY = [
     'The "Full pipeline" button uses the primary action colour, so its white label is readable in both themes.',
     'The trash counter and keyboard hints are no longer smaller than 11 px.',
   ]},
-  { version: 'V15.8.0', current: true, changes: [
+  { version: 'V15.8.0', current: false, changes: [
     'В настройках появился переключатель «Простой / Экспертный» режим интерфейса.',
     'Панель атрибутов стала компактнее: три аккуратных ряда вместо сплошной ленты.',
     'Поведение теперь выбирается из выпадающего списка — шесть отдельных кнопок убраны.',

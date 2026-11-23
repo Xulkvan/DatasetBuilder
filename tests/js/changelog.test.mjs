@@ -52,6 +52,18 @@ test('translated changelog lines are real EN, sentence by sentence', () => {
   }
 });
 
+test('the 16.0 entry groups its lines under category headings', () => {
+  const entry = VERSION_HISTORY.find((item) => item.version === 'V16.0.0');
+  const positions = (lines) => lines.reduce((acc, line, index) => {
+    if (line.startsWith('# ')) acc.push(index);
+    return acc;
+  }, []);
+  const ru = positions(entry.changes);
+  const en = positions(entry.changesEn);
+  assert.ok(ru.length >= 3, `expected category headings, found ${ru.length}`);
+  assert.deepEqual(en, ru, 'RU and EN headings must sit at the same positions');
+});
+
 test('changesFor picks the locale and falls back to RU when an entry has no EN', () => {
   const newest = VERSION_HISTORY[0];
   assert.equal(changesFor(newest, 'en')[0], newest.changesEn[0]);

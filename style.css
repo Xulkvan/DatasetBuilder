@@ -1793,6 +1793,8 @@ input[type="color"]:hover { border-color: var(--text-secondary); }
 .version-changes { margin: 0; padding-left: 18px;
   font-size: var(--font-15); color: var(--text-secondary); line-height: 1.55; }
 .version-changes li { margin-bottom: 2px; }
+.version-changes li.version-category { list-style: none; margin: 10px 0 4px -18px;
+  font-size: var(--font-12); font-weight: 600; color: var(--text-secondary); }
 
 .logs-modal { --modal-pad: 20px; max-width: min(92vw, 780px); max-height: 88vh; }
 .logs-toolbar { display: flex; align-items: center; gap: 8px;

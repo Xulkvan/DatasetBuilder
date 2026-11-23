@@ -7126,7 +7126,8 @@ async function renderVersions() {
         currentLi.appendChild(document.createTextNode(c.replace(/^\s+/, '')));
       } else {
         const li = document.createElement('li');
-        li.textContent = c;
+        if (c.startsWith('# ')) li.className = 'version-category';
+        li.textContent = c.replace(/^# /, '');
         ul.appendChild(li);
         currentLi = li;
       }

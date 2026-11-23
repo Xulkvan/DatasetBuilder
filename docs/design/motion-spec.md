@@ -172,12 +172,20 @@ Applied:
   through `.is-view-switching`. Reduced motion takes the legacy instant path.
 - Drag to trash (W6): pointer events, 6px threshold, ghost anchored to the grab
   point (relative position, not the corner), 1:1 in `requestAnimationFrame`,
-  magnetic park 24px from the bin centre **under** the bin, lid −45° around its
-  hinge, ghost shrink into the bin (180ms), FLIP removal, toast with Undo,
+  magnetic park 24px from the bin centre **under** the bin, and the same 24px
+  ring is a **drop zone** — the lid never promises a drop the release rejects.
+  The lid rotates −45° around its hinge; the count badge sits under the bin so
+  the lid's moving end is visible; the counter gets one 120ms pulse; one
+  announcement channel (toast **or** live region, never both); toast with Undo,
   `aria-live` hints. Touch starts the drag after a 220ms hold so a swipe still
-  scrolls; mouse and pen start at the threshold.
-- Reduced motion for the drag: no tilt or scale on the ghost, the lid lifts 2px
-  instead of rotating, the row disappears at once, the ghost fades in place.
+  scrolls; once the hold wins, a non-passive `touchmove` guard cancels the
+  scroll and the context menu for the rest of the drag. Verified with real
+  `Input.dispatchTouchEvent`, not just pointer-type logic.
+- Reduced motion for the drag: no tilt or scale on the ghost, the ghost stays on
+  the pointer while armed (no parking travel), the lid lifts 2px instead of
+  rotating, the row disappears at once, the ghost fades in place.
+- The tour spotlight snaps to the next element and only the tooltip fades/rises;
+  the cutout is a full-viewport shadow and must not animate layout or paint.
 
 Measured 2026-11-23 on the isolated 500-row instance (1280×1024). The browser
 window delivered a **17.9ms idle frame cadence** in this session (not 16.7ms),

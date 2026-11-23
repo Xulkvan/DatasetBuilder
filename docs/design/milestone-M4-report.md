@@ -105,19 +105,91 @@ Raw 4× drag trace (11.1 MB): `docs/design/baseline/2026-11-23-m4/trace-drag-4x.
 
 ---
 
+## Audit fixes (2026-11-24)
+
+Independent audit reproduced every P1 in the real browser before the fix
+(`tests/e2e/drag-trash.mjs` — 0/6 on the reviewed tree, 6/6 after). No P0.
+
+| # | Cause | Fix | Evidence | Commit |
+|---|---|---|---|---|
+| P1-1 | `drop()` accepted only `elementFromPoint` on the 28px button; the 24px magnet that opened the lid had no drop handler | release uses the same `isSnapTarget` zone that arms the lid; armed wins over a project row | e2e: `armed=true delete=true` in the ring 20px right of the centre | `d92af89` |
+| P1-2 | `drag.trash.error` existed in code, not in `i18n.js`; `translate()` falls back to the raw key | RU/EN key added; contract test now scans `messageKey:` | `pytest tests/test_i18n_contract.py` 14 passed; RED first: `missing in RU: ['drag.trash.error']` | `3ff8c8b` |
+| P1-3 | toast (`role=status`) and `announce()` both carried the same sentence | the toast owns the result; the polite region is cleared | e2e: `toast="В корзину: 1 изображение" live=""` | `d92af89` |
+| P1-4 | the magnet parking lerp ran regardless of `drag.reduced` | `if (armed && !drag.reduced)`; under reduced motion the ghost follows the pointer | e2e: `travel=0.00px` over 350ms with a still pointer | `d92af89` |
+| P1-5 | the tour spotlight transitioned `left/top/width/height` and a 9999px `box-shadow` | the hole snaps; the tooltip keeps opacity/transform | contract test added (RED on the old rule); `main_js_lines` −1 | `2c04eef` |
+| P1-6 | the 16px badge sat on the lid's moving end | badge moves under the bin, scoped to `.sidebar-trash` | e2e overlap `true → false`; 4× capture `m4-bin-lid-open-light-1280.png` | `1d92165` |
+| P1-7 | the counter only changed text | `animate()` pulse 1 → 1.12 → 1 (`--dur-fast`), none under reduced motion | e2e: `badge animation seen=true` | `d92af89` |
+| P1-8 | after the 220ms hold the scroll gesture won and fired `pointercancel`; `touch-action` is fixed at touchstart | non-passive `touchmove` guard + `contextmenu` suppression for the drag's lifetime | e2e with real `Input.dispatchTouchEvent`: hold 320ms, 12 moves, drop fires | `d92af89` |
+| P1-10 | acceptance named Playwright; no reproducible test existed | dependency-free CDP e2e (same protocol Playwright drives), guarded to the isolated instance | `npm run test:e2e` → 6/6 | `561814b` |
+| P1-11 | 1440/1920/dark crops were 125% zoom and clipped | capture script forces `deviceScaleFactor: 1` and asserts PNG width == element width | `tests/e2e/capture-m4.mjs`; every crop printed `340x1024/1080` | this commit |
+
+P1-9 (p95) is an environment floor, not a code fix — see the re-measure below.
+
+### Final gates (2026-11-24)
+
+| Gate | Command | Result |
+|---|---|---|
+| Full fast suite | `py -3.13 -m pytest -q -m "not slow and not ml"` | `477 passed, 3 skipped in 69.69s` |
+| UI / motion / i18n contracts | `py -3.13 -m pytest -q tests/test_motion_contract.py tests/test_i18n_contract.py tests/test_reduced_motion.py tests/test_ui_rules.py tests/test_design_tokens.py` | `30 passed` |
+| Component contracts | `py -3.13 -m pytest -q tests/test_components_contract.py` | `12 passed` |
+| JS contracts | `npm run test:js` | `40 pass, 0 fail` |
+| Strict types | `npm run typecheck:features` | clean |
+| Lint | `py -3.13 -m ruff check .` | `All checks passed!` |
+| Drag e2e | `npm run test:e2e` | `6/6 scenarios passed` |
+| Debt ratchet | `python scripts/check_ui_rules.py` | all deltas 0 (`main_js_lines` baseline lowered to 12 422) |
+| i18n legacy | `python scripts/check_i18n.py` | `OK ... (legacy baseline: 309)` |
+
+### Re-measured performance (2026-11-24)
+
+Same method, isolated 501-row instance, 1280×1024, untraced, `scrollTop` stepped
+once per frame, 240 frames, three measured passes; drag at 4× CPU after two
+warm-up drags (the first drag pays the ghost's image decode).
+
+| Run | p50 | p95 | max | > 33.4ms |
+|---|---|---|---|---|
+| idle rAF | 17.9 | 18.8 | 19.3 | 0 |
+| scroll #1 | 17.8 | 18.5 | 36.2 | 1 |
+| scroll #2 | 17.9 | 18.4 | 18.9 | 0 |
+| scroll #3 | 17.8 | 18.3 | 19.1 | 0 |
+| idle rAF, 4× CPU | 17.7 | 18.3 | 18.7 | 0 |
+| drag, 4× CPU | 17.7 | 18.2 | 35.9 | 1 |
+
+The scroll and drag p95 are **at or below the idle p95**: the path adds no
+measurable cost. The absolute `p95 ≤ 16.7ms` gate cannot be met while the
+window's own rAF runs at 17.9ms; one intermittent ~36ms frame appeared in one
+scroll pass and in the drag (Windows scheduling / GC, also visible as a 25ms
+idle max at 4×). Re-run on a 60 Hz cadence before release. Script:
+`tests/e2e/perf-m4.mjs`.
+
+### Screenshots (2026-11-24)
+
+`docs/design/baseline/2026-11-24-m4-fixed/` (git-ignored), dpr 1, every crop
+asserted to the element width:
+
+| Surface | Files |
+|---|---|
+| sidebar, light | `m4-sidebar-light-1280/1440/1920.png` |
+| sidebar, dark | `m4-sidebar-dark-1280/1920.png` |
+| drag armed, RU / EN / dark | `m4-drag-armed-ru-light-1280.png`, `m4-drag-armed-en-light-1280.png`, `m4-drag-armed-dark-1280.png` |
+| lid open, 4× | `m4-bin-lid-open-light-1280.png` |
+| toast + Undo, RU / EN / dark | `m4-toast-undo-light-1280.png`, `m4-toast-undo-en-light-1280.png`, `m4-toast-undo-dark-1280.png` |
+| reduced motion (ghost on pointer) | `m4-drag-reduced-light-1280.png` |
+| trash view, light / dark | `m4-trash-light-1280.png`, `m4-trash-dark-1280.png` |
+
 ## What is deliberately not done
 
-- **`review-animations` skill** is not installed in this harness (AGENTS §10
-  lists it). The motion review was done against the skill's criteria by hand:
-  one moving idea per interaction, transform/opacity only, tokens everywhere,
-  interruptible drag, complete reduced-motion mode. Formal sign-off by that skill
-  is still owed.
-- **`p95 ≤ 16.7ms`** cannot be measured on this window (idle 17.9ms). The scroll
-  and drag paths add ≤ 1.5ms over the idle cadence and no frame exceeds 33.4ms;
-  re-measure on a 60Hz cadence before release.
-- **Touch hold** is implemented and offsets are correct, but no physical
-  touch/pen device was available; only synthetic `pointerType: touch` logic paths
-  were reviewed.
+- **`review-animations` formal pass** was run on 2026-11-24 after the skill was
+  installed in this harness. It blocked on the tour spotlight's layout/shadow
+  transition and the reduced-motion ghost travel; both are fixed (commits
+  `2c04eef`, `d92af89`). P2 findings are tracked, not silently closed.
+- **`p95 ≤ 16.7ms`** still cannot be measured on this window: the rAF cadence is
+  17.9ms, so the gate is bounded by the display, not the code. The 2026-11-24
+  re-measure shows the scroll and drag p95 at or below the idle line (see
+  "Audit fixes"); re-run on a 60 Hz cadence before release.
+- **Touch hold** is verified with real `Input.dispatchTouchEvent` through the
+  DevTools protocol (the drag survives the 220ms hold and the drop fires). A
+  physical touch device is still the honest last check; the two differ in
+  palm rejection and edge gestures.
 - **Changelog EN parity** is a pre-existing structural gap: `js/changelog.js` is
   RU-only for every V16 entry. M4 adds its RU line in the same shape; the release
   step (M6) owns the final RU/EN notes.

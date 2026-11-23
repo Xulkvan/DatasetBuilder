@@ -288,8 +288,9 @@ screens use the classes, W2b screens will call the factories.
   outline (`#i-trash-lid`) is a separate SVG group (`transform-box: fill-box`,
   hinge at 11% / 100%) that rotates −45° with a 180ms spring when the magnet is
   armed and settles back with `--dur-lift`. Armed state = accent tint + 1px
-  inset ring. The static `#i-trash` symbol (body + lid) stays the icon for every
-  other surface.
+  inset ring. The count badge sits under the bin, clear of the lid's moving end.
+  The static `#i-trash` symbol (body + lid) stays the icon for every other
+  surface.
 
 ---
 

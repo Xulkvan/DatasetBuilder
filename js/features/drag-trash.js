@@ -79,6 +79,7 @@ const HOLD_MS = 220;
  * @property {HTMLElement | null} hotRow
  * @property {boolean} lidOpen
  * @property {boolean} wasDraggable
+ * @property {{ move: (event: Event) => void, menu: (event: Event) => void } | null} touchGuards
  * @property {number[]} ids
  * @property {number} count
  */
@@ -175,6 +176,30 @@ function announce(deps, message) {
 }
 
 /**
+ * Empty the polite region when another channel (the toast) already announces
+ * the result. Two live regions with the same sentence are read out twice.
+ * @param {DragDeps} deps
+ */
+function clearLive(deps) {
+  if (deps.live) deps.live.textContent = '';
+}
+
+/**
+ * The spec's single 120ms counter pulse (1 -> 1.12 -> 1). Under reduced motion
+ * `animate()` drops the transform-only frames, so the counter just changes.
+ * @param {Document} doc
+ */
+function pulseCounter(doc) {
+  const badge = doc.getElementById('trashBadge');
+  if (!badge) return;
+  animate(badge, [
+    { transform: 'scale(1)' },
+    { transform: 'scale(1.12)' },
+    { transform: 'scale(1)' },
+  ], { doc, duration: 'fast', ease: 'out' });
+}
+
+/**
  * @param {Document} doc
  * @param {HTMLElement} shell
  * @param {HTMLElement} row
@@ -259,7 +284,8 @@ async function moveImagesToTrash(doc, sourceRow, ids, deps) {
   if (selected instanceof Set) for (const id of ids) selected.delete(id);
   app._pushListUndo?.({ type: 'delete', ids });
   await app.loadImages?.();
-  app.updateTrashBadge?.();
+  const badgeUpdate = app.updateTrashBadge?.();
+  Promise.resolve(badgeUpdate).then(() => pulseCounter(doc));
   app.updateBulkBar?.();
   app.updateSelectAllCheck?.();
 
@@ -279,7 +305,9 @@ async function moveImagesToTrash(doc, sourceRow, ids, deps) {
     tone: 'success',
     action: { labelKey: 'common.undo', onClick: undo },
   });
-  announce(deps, message);
+  // The toast is a live region of its own; repeating the sentence here would
+  // be announced twice. Clear the hint instead of overwriting it with a copy.
+  clearLive(deps);
   deps.onMoved?.({ ids, undo });
   return true;
 }
@@ -382,6 +410,19 @@ function startDrag(drag, deps) {
   drag.started = true;
   drag.row.classList.add('is-dragging-source');
   doc.body.classList.add('is-dragging');
+  if (drag.pointerType === 'touch') {
+    // `touch-action` is fixed when the finger lands, so a hold cannot turn the
+    // gesture into a drag through CSS. A non-passive touchmove listener is the
+    // one hook that can still cancel the scroll that would otherwise end the
+    // drag with pointercancel; the context menu is suppressed for the hold.
+    /** @param {Event} event */
+    function move(event) { if (event.cancelable) event.preventDefault(); }
+    /** @param {Event} event */
+    function menu(event) { event.preventDefault(); }
+    drag.touchGuards = { move, menu };
+    doc.addEventListener('touchmove', move, { passive: false });
+    doc.addEventListener('contextmenu', menu);
+  }
   if (drag.row.draggable) {
     // W6 owns internal moves now: the native HTML5 path would steal the
     // pointer stream and draw its own ghost. Restored on release.
@@ -436,10 +477,11 @@ function startDrag(drag, deps) {
       dirty = true;
     }
     if (dirty) paintTarget(deps, drag, target, armed);
-    if (armed) {
+    if (armed && !drag.reduced) {
       // Park the ghost just under the bin instead of on top of it: the lid and
       // the accent ring have to stay visible while the ghost is armed. The
       // ease runs per frame, so it keeps moving while the pointer rests.
+      // Reduced motion is not allowed to travel: the ghost stays on the pointer.
       const park = { x: binRect.left, y: binRect.top + binRect.height + 6 };
       const dx = park.x - drag.x;
       const dy = park.y - drag.y;
@@ -480,6 +522,11 @@ function finishDrag(drag, deps, removeGhost = true) {
   if (drag.wasDraggable) {
     drag.row.draggable = true;
     drag.wasDraggable = false;
+  }
+  if (drag.touchGuards) {
+    deps.document.removeEventListener('touchmove', drag.touchGuards.move);
+    deps.document.removeEventListener('contextmenu', drag.touchGuards.menu);
+    drag.touchGuards = null;
   }
   if (removeGhost) {
     drag.ghost?.remove();
@@ -554,13 +601,20 @@ async function drop(drag, deps) {
   const target = targetAt(deps.document, drag.rawX, drag.rawY, drag);
   const source = drag.row;
   const ids = drag.ids;
-  if (target.kind === 'bin' && drag.kind === 'image') {
+  // The magnet arms inside 24px of the bin centre, so the release must accept
+  // the same zone. `elementFromPoint` alone only covers the 28px button, which
+  // left a ring where the lid opened and the hint said "drop" but nothing
+  // happened. Armed wins over a project row underneath: the lid is the promise.
+  const binRect = deps.bin ? deps.bin.getBoundingClientRect() : null;
+  const armed = binRect ? isSnapTarget(drag.rawX, drag.rawY, binRect) : false;
+  const overBin = target.kind === 'bin' || armed;
+  if (overBin && drag.kind === 'image') {
     await settleIntoBin(drag, deps);
     finishDrag(drag, deps);
     if (ids.length) await moveImagesToTrash(deps.document, source, ids, deps);
     return;
   }
-  if (target.kind === 'bin' && drag.kind === 'project') {
+  if (overBin && drag.kind === 'project') {
     await settleIntoBin(drag, deps);
     finishDrag(drag, deps);
     deleteProjectWithConfirm(source, deps);
@@ -684,6 +738,7 @@ export function installDragTrash(rawDeps = {}) {
       hotRow: null,
       lidOpen: false,
       wasDraggable: false,
+      touchGuards: null,
       ids,
       count: Math.max(1, ids.length),
     };

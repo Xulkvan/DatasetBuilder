@@ -26,9 +26,9 @@ import uvicorn
 if not os.path.exists(".env") and os.path.exists(".env.example"):
     try:
         shutil.copy(".env.example", ".env")
-        print("✅ Создан файл .env на основе .env.example")
+        print("OK: Создан файл .env на основе .env.example")
     except Exception as e:
-        print(f"⚠️ Не удалось создать .env: {e}")
+        print(f"WARNING: Не удалось создать .env: {e}")
 
 
 # Загружаем .env до первого обращения к os.getenv, чтобы HOST/PORT/DEBUG

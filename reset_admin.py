@@ -56,13 +56,13 @@ def main(argv: list[str]) -> int:
             existing.role = "admin"
             existing.is_active = 1
             db.commit()
-            print(f"✓ Обновлён: {username} (role=admin)")
+            print(f"OK Обновлён: {username} (role=admin)")
         else:
             u = User(username=username, password_hash=ph,
                      role="admin", is_active=1,
                      created_at=datetime.now())
             db.add(u); db.commit(); db.refresh(u)
-            print(f"✓ Создан: {username} (id={u.id}, role=admin)")
+            print(f"OK Создан: {username} (id={u.id}, role=admin)")
 
         n = int(db.query(func.count(User.id)).scalar() or 0)
         print(f"  Пользователей в БД: {n}")

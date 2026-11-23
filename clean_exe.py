@@ -9,7 +9,7 @@ def clean():
         print(f"[-] Папка {DIST_DIR} не найдена. Сначала запусти: pyinstaller build.spec")
         return
 
-    print("🧹 Начинаю очистку мусора после сборки...")
+    print("Начинаю очистку мусора после сборки...")
     deleted_size = 0
     deleted_count = 0
 
@@ -44,8 +44,8 @@ def clean():
                     pass
 
     mb = deleted_size / (1024 * 1024)
-    print(f"✅ Очистка завершена! Удалено: {deleted_count} объектов.")
-    print(f"💾 Освобождено места: {mb:.2f} МБ")
+    print(f"Очистка завершена! Удалено: {deleted_count} объектов.")
+    print(f"Освобождено места: {mb:.2f} МБ")
 
 if __name__ == "__main__":
     clean()

@@ -108,7 +108,7 @@ def _pick_python(explicit):
     print("Поиск Python с зависимостями проекта:")
     for py in _candidate_pythons(explicit):
         ok, reason = _probe_python(py)
-        print(f"  [{'✓' if ok else '✗'}] {py}" + ("" if ok else f"  — {reason}"))
+        print(f"  [{'PASS' if ok else 'FAIL'}] {py}" + ("" if ok else f"  — {reason}"))
         if ok: return py
     print("\nНи один интерпретатор не подошёл.")
     return None
@@ -209,8 +209,8 @@ def _print_targets(cov_data, min_pct):
                 continue
             st = _func_stats(ranges, executed, missing)
             pct = st["percent"]
-            mark = "✓" if st["total"] > 0 and pct >= min_pct else (
-                "~" if st["total"] > 0 and pct > 0 else ("?" if st["total"] == 0 else "✗"))
+            mark = "PASS" if st["total"] > 0 and pct >= min_pct else (
+                "~" if st["total"] > 0 and pct > 0 else ("?" if st["total"] == 0 else "FAIL"))
             print(f"  {mark}  {name:<36} {pct:5.1f}%  ({st['executed']:3d}/{st['total']:<3d})  {desc}")
 
 
@@ -230,7 +230,7 @@ def main() -> int:
 
     cov = _load_cov()
     if cov is None:
-        print("\n✗ coverage.json не создан — coverage не собрался.")
+        print("\nFAIL coverage.json не создан — coverage не собрался.")
         return 1
 
     _print_overall(cov)

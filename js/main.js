@@ -170,7 +170,7 @@ function upgradeSelect(selectEl) {
   trigger.setAttribute('aria-haspopup', 'listbox');
   trigger.setAttribute('aria-expanded', 'false');
   trigger.setAttribute('aria-controls', menuId);
-  trigger.setAttribute('aria-label', selectEl.getAttribute('aria-label') || 'Выбор');
+  trigger.setAttribute('aria-label', selectEl.getAttribute('aria-label') || t('common.select'));
 
   const triggerText = document.createElement('span');
   triggerText.className = 'custom-select-text';
@@ -355,7 +355,7 @@ function upgradeColorPicker(inputEl) {
   trigger.className = 'color-picker-trigger';
   trigger.setAttribute('aria-haspopup', 'dialog');
   trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-label', 'Выбрать цвет');
+  trigger.setAttribute('aria-label', t('colorPicker.pick'));
 
   const swatch = document.createElement('span');
   swatch.className = 'color-picker-swatch';
@@ -366,7 +366,7 @@ function upgradeColorPicker(inputEl) {
   const menu = document.createElement('div');
   menu.className = 'color-picker-menu';
   menu.setAttribute('role', 'dialog');
-  menu.setAttribute('aria-label', 'Выбор цвета');
+  menu.setAttribute('aria-label', t('colorPicker.dialog'));
 
   const presetsGrid = document.createElement('div');
   presetsGrid.className = 'color-picker-presets';
@@ -376,7 +376,7 @@ function upgradeColorPicker(inputEl) {
     b.className = 'color-picker-preset';
     b.style.background = c;
     b.dataset.color = c;
-    b.setAttribute('aria-label', `Цвет ${c}`);
+    b.setAttribute('aria-label', t('colorPicker.presetAria', { color: c }));
     b.onclick = (e) => { e.stopPropagation(); _setColor(c); _close(); };
     presetsGrid.appendChild(b);
   });
@@ -387,7 +387,7 @@ function upgradeColorPicker(inputEl) {
   const nativeInput = document.createElement('input');
   nativeInput.type = 'color';
   nativeInput.value = inputEl.value || '#0071e3';
-  nativeInput.setAttribute('aria-label', 'Точный цвет');
+  nativeInput.setAttribute('aria-label', t('colorPicker.exact'));
   nativeInput.oninput = (e) => { e.stopPropagation(); _setColor(e.target.value); };
   nativeInput.onclick = (e) => e.stopPropagation();
   nativeRow.appendChild(nativeInput);
@@ -399,7 +399,7 @@ function upgradeColorPicker(inputEl) {
   hexInput.value = (inputEl.value || '#0071e3').toLowerCase();
   hexInput.maxLength = 7;
   hexInput.spellcheck = false;
-  hexInput.setAttribute('aria-label', 'HEX-код цвета');
+  hexInput.setAttribute('aria-label', t('colorPicker.hex'));
   hexInput.oninput = (e) => {
     let v = e.target.value.trim();
     if (!v.startsWith('#')) v = '#' + v;
@@ -596,7 +596,7 @@ function createClassSearch(hostEl, opts = {}) {
     if (!objectClassesCache.loaded) {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Загрузка классов…';
+      e.textContent = t('projectModal.classLoading');
       menuEl.appendChild(e);
       state.filtered = []; state.hasCustom = false;
       return;
@@ -604,7 +604,7 @@ function createClassSearch(hostEl, opts = {}) {
     if (objectClassesCache.source === 'empty') {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Классы недоступны — модель ещё не загружена. Введи название вручную и нажми «Использовать как есть».';
+      e.textContent = t('projectModal.classesUnavailable');
       menuEl.appendChild(e);
     }
     const filtered = _filterClasses(q);
@@ -629,12 +629,12 @@ function createClassSearch(hostEl, opts = {}) {
     } else if (q && objectClassesCache.source !== 'empty') {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Ничего не найдено';
+      e.textContent = t('projectModal.classSearchEmpty');
       menuEl.appendChild(e);
     } else if (!q && objectClassesCache.source !== 'empty' && cls.length === 0) {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Список пуст';
+      e.textContent = t('projectModal.classListEmpty');
       menuEl.appendChild(e);
     }
     if (q) {
@@ -644,7 +644,7 @@ function createClassSearch(hostEl, opts = {}) {
       custom.dataset.source = 'custom';
       custom.dataset.value = q;
       custom.innerHTML = `<span class="class-search-custom-plus" aria-hidden="true">⊕</span>` +
-        `<span>Использовать как есть: «${escapeHtml(q)}»</span>`;
+        `<span>${t('projectModal.classUseAsIs', { name: escapeHtml(q) })}</span>`;
       custom.dataset.idx = String(filtered.length);
       menuEl.appendChild(custom);
       state.hasCustom = true;
@@ -655,8 +655,8 @@ function createClassSearch(hostEl, opts = {}) {
       const counter = document.createElement('div');
       counter.className = 'class-search-counter';
       counter.textContent = q
-        ? `Показано ${filtered.length} из ${cls.length}`
-        : `Всего классов: ${cls.length}`;
+        ? t('projectModal.classShown', { shown: filtered.length, total: cls.length })
+        : t('projectModal.classTotal', { n: cls.length });
       menuEl.appendChild(counter);
     }
     _setActive(Math.max(0, Math.min(state.activeIdx, filtered.length + (state.hasCustom ? 0 : -1))));
@@ -1312,7 +1312,7 @@ function _buildSectionList(sorted) {
 
 function _updateTitleProgress() {
   if (viewMode === 'trash') {
-    document.title = `Корзина — Dataset Builder ${APP_VERSION}`;
+    document.title = t('trash.documentTitle', { version: APP_VERSION });
     return;
   }
   if (!currentProjectId || _totalCount === 0) {
@@ -1332,7 +1332,7 @@ function setDebugMode(v) {
   const cb = document.getElementById('debugModeToggle');
   if (cb) cb.checked = !!v;
   haptic('selection');
-  setStatus(v ? 'Debug-режим включён: показываются все классы YOLO' : 'Debug-режим выключен', 3000);
+  setStatus(v ? t('settings.debug.on') : t('settings.debug.off'), 3000);
 }
 function _clearDebugBoxes() {
   const layer = document.getElementById('debugBoxes');
@@ -1373,7 +1373,7 @@ function subscribeBootstrapEvents() {
           invalidateObjectClasses();
           loadModelsIntoUI();
           setSuccess(s.message || t('toast.modelLoaded'));
-        } else if (s.status === 'error') setError(s.message || 'Ошибка загрузки модели', 10000);
+        } else if (s.status === 'error') setError(s.message || t('models.loadError'), 10000);
         setTimeout(() => { try { es.close(); } catch (e) {} bootstrapEventSource = null; }, 800);
       }
     } catch (e) {}
@@ -1397,7 +1397,7 @@ function renderBootstrapStatus(s, opts = {}) {
     el.innerHTML = `<span class="status-spinner" aria-hidden="true"></span>${escapeHtml(s.message || t('bootstrap.downloading'))}`;
     if (btn) { btn.disabled = true; btn.textContent = t('bootstrap.downloading'); }
   } else if (s.status === 'done') {
-    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = 'Скачать'; } }
+    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = t('bootstrap.download'); } }
     else {
       el.style.display = 'block';
       el.style.background = 'rgba(52,199,89,0.15)';
@@ -1407,7 +1407,7 @@ function renderBootstrapStatus(s, opts = {}) {
       renderBootstrapStatus._hideT = setTimeout(() => { el.style.display = 'none'; renderBootstrapStatus._hideT = null; }, 5000);
     }
   } else if (s.status === 'error') {
-    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = 'Скачать'; } }
+    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = t('bootstrap.download'); } }
     else {
       el.style.display = 'block';
       el.style.background = 'rgba(255,69,58,0.14)';
@@ -1418,7 +1418,7 @@ function renderBootstrapStatus(s, opts = {}) {
     }
   } else {
     el.style.display = 'none';
-    if (btn) { btn.disabled = false; btn.textContent = 'Скачать'; }
+    if (btn) { btn.disabled = false; btn.textContent = t('bootstrap.download'); }
   }
 }
 
@@ -1430,7 +1430,7 @@ async function loadProjects() {
     try {
       await api('/api/projects', {
         method: 'POST',
-        body: new URLSearchParams({ name: 'Первый проект', object_class: 'Pig', object_class_source: 'list' }),
+        body: new URLSearchParams({ name: t('project.defaultName'), object_class: 'Pig', object_class_source: 'list' }),
       });
       projects = await api('/api/projects');
       _cachedProjectsList = projects;
@@ -1516,7 +1516,7 @@ function _renderProjectsList(projects) {
     d.setAttribute('role', 'option');
     d.setAttribute('aria-selected', 'false');
     const cls = p.object_class || 'pig';
-    d.dataset.tooltip = `${p.name} · класс: ${cls} · ${p.images_count} фото`;
+    d.dataset.tooltip = t('sidebar.project.tooltip', { name: p.name, cls, images: `${p.images_count} ${pluralImages(p.images_count)}` });
 
     const name = document.createElement('span');
     name.className = 'proj-name';
@@ -1531,8 +1531,8 @@ function _renderProjectsList(projects) {
     const settings = document.createElement('button');
     settings.type = 'button';
     settings.className = 'proj-settings';
-    settings.setAttribute('aria-label', `Настройки проекта «${p.name}»`);
-    settings.dataset.tooltip = 'Настройки проекта';
+    settings.setAttribute('aria-label', t('sidebar.project.settingsAria', { name: p.name }));
+    settings.dataset.tooltip = t('sidebar.project.settings');
     settings.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
     settings.addEventListener('click', async (e) => { e.stopPropagation(); await openProjectEdit(p.id, p); });
     d.appendChild(settings);
@@ -1540,8 +1540,8 @@ function _renderProjectsList(projects) {
     const del = document.createElement('button');
     del.type = 'button';
     del.className = 'proj-del';
-    del.setAttribute('aria-label', `Удалить проект «${p.name}»`);
-    del.dataset.tooltip = 'Удалить проект';
+    del.setAttribute('aria-label', t('sidebar.project.deleteAria', { name: p.name }));
+    del.dataset.tooltip = t('sidebar.project.delete');
     del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
     del.addEventListener('click', async (e) => { e.stopPropagation(); await confirmDeleteProject(p.id, p.name, p.images_count); });
     d.appendChild(del);
@@ -1605,11 +1605,11 @@ function _renderProjectsList(projects) {
 function updateCurrentProjectInfo() {
   const el = document.getElementById('currentProjectInfo');
   if (!el) return;
-  if (viewMode === 'trash') { el.textContent = 'Корзина'; return; }
-  if (!currentProjectId || !currentProjectMeta) { el.textContent = 'Проект не выбран'; return; }
+  if (viewMode === 'trash') { el.textContent = t('sidebar.trash'); return; }
+  if (!currentProjectId || !currentProjectMeta) { el.textContent = t('sidebar.project.none'); return; }
   const cls = currentProjectMeta.object_class || 'pig';
-  const src = currentProjectMeta.object_class_source === 'custom' ? ' (своё)' : '';
-  el.textContent = `«${currentProjectMeta.name}» · класс: ${cls}${src} · id=${currentProjectId}`;
+  const src = currentProjectMeta.object_class_source === 'custom' ? t('sidebar.project.customClass') : '';
+  el.textContent = t('sidebar.project.info', { name: currentProjectMeta.name, cls, src, id: currentProjectId });
 }
 function highlightProject(el) {
   document.querySelectorAll('#projects > div').forEach(d => {
@@ -1855,7 +1855,7 @@ async function submitProjectModal() {
     const name = nameInput.value.trim();
     if (!name) { setStatus(t('projectModal.enterName')); return; }
     okBtn.disabled = true;
-    okBtn.textContent = 'Создаём…';
+    okBtn.textContent = t('common.creating');
     try {
       const body = new URLSearchParams({
         name: name,
@@ -1875,7 +1875,7 @@ async function submitProjectModal() {
       haptic('success');
     } catch (e) {
       okBtn.disabled = false;
-      okBtn.textContent = 'Создать';
+      okBtn.textContent = t('projectModal.create');
       setError(t('error.prefix') + String(e.message).slice(0, 160));
     }
     return;
@@ -1883,7 +1883,7 @@ async function submitProjectModal() {
 
   if (_projectModalMode === 'edit' && _projectModalTarget) {
     okBtn.disabled = true;
-    okBtn.textContent = 'Сохраняем…';
+    okBtn.textContent = t('common.saving');
     try {
       const target = _projectModalTarget;
       const body = {
@@ -1940,7 +1940,7 @@ async function submitProjectModal() {
       haptic('success');
     } catch (e) {
       okBtn.disabled = false;
-      okBtn.textContent = 'Сохранить';
+      okBtn.textContent = t('projectModal.save');
       if (e.status === 409) setError(t('msg_1d809c'), 6000);
       else setError(t('error.prefix') + String(e.message).slice(0, 160));
     }
@@ -1962,7 +1962,7 @@ async function clearProjectAnnotations() {
   const btn = document.getElementById('projectClearAnnBtn');
   const origText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = 'Очищаем…';
+  btn.textContent = t('common.clearing');
   try {
     const r = await api(`/api/projects/${info.id}/clear_annotations`, { method: 'POST' });
     _projectModalTarget.annotations_count = 0;
@@ -2251,12 +2251,12 @@ async function clearLogs() {
 async function doBackup() {
   if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
   const btn = document.getElementById('backupBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Бэкапим…'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('backup.busy'); }
   setStatus(t('msg_140753'), 60000);
   try {
     const r = await api(`/api/projects/${currentProjectId}/backup`, { method: 'POST' });
     const sizeMb = (r.size / 1024 / 1024).toFixed(2);
-    setSuccess(`Бэкап готов: ${r.filename} (${sizeMb} МБ)`, 7000);
+    setSuccess(t('backup.ready', { file: r.filename, size: sizeMb }), 7000);
     await showBackupResult(r);
     haptic('success');
   } catch (e) {
@@ -2264,7 +2264,7 @@ async function doBackup() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Сделать бэкап';
+      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>' + t('settings.backup');
     }
   }
 }
@@ -2292,8 +2292,8 @@ function showBackupResult(r) {
     textEl.style.display = '';
     inputWrap.style.display = 'none';
     cancelBtn.style.display = '';
-    cancelBtn.textContent = 'Закрыть';
-    okBtn.textContent = 'Скачать';
+    cancelBtn.textContent = t('settings.close');
+    okBtn.textContent = t('common.download');
     okBtn.className = 'btn btn-primary';
 
     const cleanup = () => {
@@ -2383,13 +2383,13 @@ function renderTagsManager() {
     cnt.className = 'tag-count'; cnt.textContent = t('tags.count', { n: tag.count });
     const editBtn = document.createElement('button');
     editBtn.className = 'icon-btn';
-    editBtn.setAttribute('aria-label', 'Редактировать тег');
+    editBtn.setAttribute('aria-label', t('tags.editAria'));
     editBtn.dataset.tooltip = t('tags.manager.edit');
     editBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
     editBtn.onclick = () => editTag(tag);
     const delBtn = document.createElement('button');
     delBtn.className = 'icon-btn';
-    delBtn.setAttribute('aria-label', 'Удалить тег');
+    delBtn.setAttribute('aria-label', t('tags.deleteAria'));
     delBtn.dataset.tooltip = t('tags.manager.delete');
     delBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
     delBtn.onclick = () => deleteTag(tag);
@@ -2899,10 +2899,10 @@ function showImageSkeleton() {
 }
 function makeStatusDot(img) {
   const status = document.createElement('span');
-  let statusKey = 'empty', title = 'Не размечено';
+  let statusKey = 'empty', title = t('status.unannotated');
   if ((img.annotation_count || 0) > 0) {
-    if ((img.low_conf_count || 0) > 0) { statusKey = 'suspicious'; title = `Низкая уверенность (${img.low_conf_count})`; }
-    else { statusKey = 'annotated'; title = 'Размечено'; }
+    if ((img.low_conf_count || 0) > 0) { statusKey = 'suspicious'; title = t('status.lowConfidence', { n: img.low_conf_count }); }
+    else { statusKey = 'annotated'; title = t('stats.annotated'); }
   }
   status.className = 'img-status';
   status.dataset.status = statusKey;
@@ -2915,8 +2915,8 @@ function makeHardIndicator(isHard) {
   el.className = 'img-hard' + (isHard ? ' flagged' : '');
   el.setAttribute('aria-hidden', 'true');
   if (isHard) {
-    el.setAttribute('aria-label', 'Помечен как сложный');
-    el.dataset.tooltip = 'Помечен как сложный';
+    el.setAttribute('aria-label', t('images.hard.aria'));
+    el.dataset.tooltip = t('images.hard.aria');
   }
   el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20h2v-8h14l-3-5 3-5H6V2H4z"/></svg>';
   return el;
@@ -3065,7 +3065,7 @@ function renderImageList(opts = {}) {
     if (viewMode === 'trash') e.textContent = t('sidebar.images.empty.trash');
     else {
       e.textContent = (activeFilter !== 'none' || activeTagIds.size || searchQuery)
-        ? 'Нет изображений по фильтрам' : 'Нет изображений';
+        ? t('sidebar.images.empty.filtered') : t('sidebar.images.empty.none');
     }
     inner.appendChild(e);
     return;
@@ -3224,7 +3224,7 @@ function makeMainRow(img, index) {
   check.type = 'checkbox';
   check.className = 'img-check';
   check.checked = selectedForDelete.has(img.id);
-  check.setAttribute('aria-label', `Выбрать ${img.filename}`);
+  check.setAttribute('aria-label', t('images.select.aria', { name: img.filename }));
   check.addEventListener('click', e => e.stopPropagation());
   check.addEventListener('change', () => {
     if (check.checked) selectedForDelete.add(img.id); else selectedForDelete.delete(img.id);
@@ -3242,7 +3242,7 @@ function makeMainRow(img, index) {
     thumb.onerror = null;
     thumb.style.background = 'rgba(255,59,48,0.15)';
     thumb.removeAttribute('src');
-    thumb.dataset.tooltip = 'Файл отсутствует';
+    thumb.dataset.tooltip = t('error.fileMissing');
   };
   row.appendChild(thumb);
   row.appendChild(makeStatusDot(img));
@@ -3268,8 +3268,8 @@ function makeMainRow(img, index) {
   const rename = document.createElement('button');
   rename.type = 'button';
   rename.className = 'img-action img-rename';
-  rename.setAttribute('aria-label', `Переименовать ${img.filename}`);
-  rename.dataset.tooltip = 'Переименовать';
+  rename.setAttribute('aria-label', t('images.rename.aria', { name: img.filename }));
+  rename.dataset.tooltip = t('common.rename');
   rename.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
   rename.onclick = (e) => { e.stopPropagation(); renameImage(img.id, img.filename); };
   row.appendChild(rename);
@@ -3277,8 +3277,8 @@ function makeMainRow(img, index) {
   const reveal = document.createElement('button');
   reveal.type = 'button';
   reveal.className = 'img-action img-reveal';
-  reveal.setAttribute('aria-label', `Показать ${img.filename} на диске`);
-  reveal.dataset.tooltip = 'Показать на диске';
+  reveal.setAttribute('aria-label', t('images.reveal.aria', { name: img.filename }));
+  reveal.dataset.tooltip = t('model.menu.reveal');
   reveal.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg>';
   reveal.onclick = async (e) => {
     e.stopPropagation();
@@ -3289,8 +3289,8 @@ function makeMainRow(img, index) {
   const del = document.createElement('button');
   del.type = 'button';
   del.className = 'img-action img-del';
-  del.setAttribute('aria-label', `Удалить ${img.filename}`);
-  del.dataset.tooltip = 'Удалить';
+  del.setAttribute('aria-label', t('images.delete.aria', { name: img.filename }));
+  del.dataset.tooltip = t('common.delete');
   del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   del.onclick = (e) => { e.stopPropagation(); deleteImage(img.id, img.filename); };
   row.appendChild(del);
@@ -3323,7 +3323,7 @@ function makeTrashRow(img, index) {
   check.type = 'checkbox';
   check.className = 'img-check';
   check.checked = selectedForDelete.has(img.id);
-  check.setAttribute('aria-label', `Выбрать ${img.filename}`);
+  check.setAttribute('aria-label', t('images.select.aria', { name: img.filename }));
   check.addEventListener('click', e => e.stopPropagation());
   check.addEventListener('change', () => {
     if (check.checked) selectedForDelete.add(img.id); else selectedForDelete.delete(img.id);
@@ -3343,22 +3343,22 @@ function makeTrashRow(img, index) {
   if (img.days_left != null) {
     const days = document.createElement('span');
     days.className = 'img-days';
-    days.textContent = img.days_left <= 0 ? 'истекает' : `${img.days_left} дн.`;
+    days.textContent = img.days_left <= 0 ? t('trash.expires') : t('trash.daysLeft', { n: img.days_left });
     row.appendChild(days);
   }
   const actions = document.createElement('div');
   actions.className = 'trash-actions';
   const restore = document.createElement('button');
   restore.className = 'trash-act restore';
-  restore.setAttribute('aria-label', 'Восстановить');
-  restore.dataset.tooltip = 'Восстановить';
+  restore.setAttribute('aria-label', t('bulk.restore'));
+  restore.dataset.tooltip = t('bulk.restore');
   restore.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
   restore.onclick = (e) => { e.stopPropagation(); restoreImage(img.id); };
   actions.appendChild(restore);
   const perm = document.createElement('button');
   perm.className = 'trash-act perm-del';
-  perm.setAttribute('aria-label', 'Удалить навсегда');
-  perm.dataset.tooltip = 'Удалить навсегда';
+  perm.setAttribute('aria-label', t('bulk.permanent'));
+  perm.dataset.tooltip = t('bulk.permanent');
   perm.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   perm.onclick = (e) => { e.stopPropagation(); permanentDelete(img.id, img.filename); };
   actions.appendChild(perm);
@@ -3387,31 +3387,31 @@ function makeProjectTrashRow(item, index) {
   const name = document.createElement('span');
   name.className = 'img-name';
   name.textContent = item.name;
-  name.setAttribute('aria-label', `Проект ${item.name}`);
+  name.setAttribute('aria-label', t('trash.projectAria', { name: item.name }));
   row.appendChild(name);
   const cnt = document.createElement('span');
   cnt.className = 'img-days';
-  cnt.textContent = `${item.images_count} фото`;
+  cnt.textContent = `${item.images_count} ${pluralImages(item.images_count)}`;
   row.appendChild(cnt);
   if (item.days_left != null) {
     const days = document.createElement('span');
     days.className = 'img-days';
-    days.textContent = item.days_left <= 0 ? 'истекает' : `${item.days_left} дн.`;
+    days.textContent = item.days_left <= 0 ? t('trash.expires') : t('trash.daysLeft', { n: item.days_left });
     row.appendChild(days);
   }
   const actions = document.createElement('div');
   actions.className = 'trash-actions';
   const restore = document.createElement('button');
   restore.className = 'trash-act restore';
-  restore.setAttribute('aria-label', `Восстановить проект «${item.name}»`);
-  restore.dataset.tooltip = 'Восстановить';
+  restore.setAttribute('aria-label', t('trash.restoreProjectAria', { name: item.name }));
+  restore.dataset.tooltip = t('bulk.restore');
   restore.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
   restore.onclick = (e) => { e.stopPropagation(); restoreProject(item.id); };
   actions.appendChild(restore);
   const perm = document.createElement('button');
   perm.className = 'trash-act perm-del';
-  perm.setAttribute('aria-label', `Удалить проект «${item.name}» навсегда`);
-  perm.dataset.tooltip = 'Удалить навсегда';
+  perm.setAttribute('aria-label', t('trash.deleteProjectAria', { name: item.name }));
+  perm.dataset.tooltip = t('bulk.permanent');
   perm.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   perm.onclick = (e) => { e.stopPropagation(); permanentDeleteProject(item.id, item.name); };
   actions.appendChild(perm);
@@ -3514,7 +3514,7 @@ function updateTrashActionsBar() {
     const parts = [];
     if (projCount) parts.push(`${projCount} ${pluralProjects(projCount)}`);
     if (imgCount) parts.push(`${imgCount} ${pluralImages(imgCount)}`);
-    el.textContent = parts.join(' · ') + ' в корзине';
+    el.textContent = t('trash.summary', { parts: parts.join(' · ') });
     if (btn) btn.style.display = '';
   }
 }
@@ -3579,8 +3579,8 @@ function _refreshAttrBar() {
   const counter = document.getElementById('attrCounter');
   if (counter) {
     counter.textContent = sel.length
-      ? `выделено: ${sel.length}`
-      : 'выдели рамку';
+      ? t('attr.counter.selected', { n: sel.length })
+      : t('attr.counter.hint');
   }
   const targets = sel.length ? sel : [];
   // Значения — из выделенных (если одинаковые), иначе из первой рамки.
@@ -3620,7 +3620,7 @@ function _refreshAttrBar() {
     const ss = String(Math.floor(sec % 60)).padStart(2, '0');
     const ms = String(Math.floor((sec % 1) * 10));
     tmVal.textContent = `${mm}:${ss}.${ms}`;
-    if (meta.frame_index != null) tmVal.textContent += ` (кадр ${meta.frame_index})`;
+    if (meta.frame_index != null) tmVal.textContent += ' ' + t('attr.timing.frame', { n: meta.frame_index });
     tmWrap.style.display = '';
   } else {
     tmWrap.style.display = 'none';
@@ -4026,7 +4026,7 @@ function closeTracksModal() { closeModal('tracksModal'); }
 async function openTrackMgmtModal() {
   if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
   const body = document.getElementById('trackMgmtBody');
-  body.innerHTML = '<p style="color:var(--text-secondary);">Загрузка…</p>';
+  body.innerHTML = '<p style="color:var(--text-secondary);">' + t('common.loading') + '</p>';
   openModal('trackMgmtModal');
   try {
     const [q, tracks] = await Promise.all([
@@ -4036,15 +4036,15 @@ async function openTrackMgmtModal() {
     body.innerHTML = '';
     const summary = document.createElement('div');
     summary.style.cssText = 'padding:10px 12px;background:var(--bg-hover);border-radius:10px;margin-bottom:12px;font-size:0.8125rem;';
-    summary.innerHTML = `<div>Треков: <b>${q.total_tracks}</b></div>
-      <div>Треков из 1 кадра: <b style="color:var(--warning)">${q.single_frame_tracks.length}</b> (${q.single_frame_pct.toFixed(1)}%)</div>
-      <div>Разрывов &gt; 3: <b style="color:var(--warning)">${q.big_gaps.length}</b></div>`;
+    summary.innerHTML = `<div>${t('tracks.quality.total')}: <b>${q.total_tracks}</b></div>
+      <div>${t('tracks.quality.singleFrame')}: <b style="color:var(--warning)">${q.single_frame_tracks.length}</b> (${q.single_frame_pct.toFixed(1)}%)</div>
+      <div>${t('tracks.quality.gaps')} &gt; 3: <b style="color:var(--warning)">${q.big_gaps.length}</b></div>`;
     body.appendChild(summary);
     const _metricsRow = document.createElement('div');
     _metricsRow.style.cssText = 'padding:8px 0 12px;';
     const _metricsBtn = document.createElement('button');
     _metricsBtn.className = 'btn btn-primary btn-sm';
-    _metricsBtn.textContent = 'Рассчитать метрики (MOTA/IDF1)';
+    _metricsBtn.textContent = t('tracks.metrics.compute');
     _metricsBtn.onclick = () => window._computeTrackMetrics();
     _metricsRow.appendChild(_metricsBtn);
     body.appendChild(_metricsRow);
@@ -4054,7 +4054,7 @@ async function openTrackMgmtModal() {
       row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--hairline);flex-wrap:wrap;';
       const nm = document.createElement('span');
       nm.style.flex = '1 1 120px'; nm.style.minWidth = '120px';
-      nm.textContent = `#${it.animal_id} — ${it.frames_count} кадров`;
+      nm.textContent = '#' + it.animal_id + ' — ' + t('tracks.meta', { n: it.frames_count });
       row.appendChild(nm);
       const btns = document.createElement('div');
       btns.style.cssText = 'display:flex;gap:6px;flex:none;';
@@ -4111,7 +4111,7 @@ async function openTrackMgmtModal() {
       body.appendChild(row);
     });
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message)) + '</p>';
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message)) + '</p>';
   }
 }
 
@@ -4316,7 +4316,7 @@ async function openInterpolateDialog() {
   if (box.animal_id == null) { setStatus(t('msg_209ba2')); return; }
   const annId = (currentImageId && window._currentAnnIds) ? window._currentAnnIds[sel[0]] : null;
   if (!annId) { setStatus(t('msg_b47bca')); return; }
-  const tid = await showPrompt('ID конечной рамки (to_ann_id)', { okText: 'Интерполировать' });
+  const tid = await showPrompt(t('prompt.interpolateId.title'), { okText: t('prompt.interpolateId.ok') });
   if (!tid) return;
   const toId = parseInt(tid, 10);
   if (isNaN(toId)) return;
@@ -4454,7 +4454,7 @@ async function openTrackPlayer(animalId) {
   body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;">'
                   + t('common.loading') + '</p>';
   meta.textContent = '';
-  title.textContent = 'Трек #' + animalId;
+  title.textContent = t('tracks.player.title', { id: animalId });
   openModal('trackPlayerModal');
   try {
     const r = await api(`/api/projects/${currentProjectId}/tracks/${animalId}/frames`);
@@ -4467,7 +4467,7 @@ async function openTrackPlayer(animalId) {
     _playerTrack = { animal_id: animalId, frames: items, currentIdx: 0 };
     _renderTrackPlayer();
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: '
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix')
                    + escapeHtml(String(e.message || e)) + '</p>';
   }
 }
@@ -4511,7 +4511,7 @@ function _renderTrackPlayer() {
   const cur = items[_playerTrack.currentIdx];
   const total = items.length;
   const bi = cur.behavior ? ' · ' + t('behavior.' + cur.behavior) : '';
-  meta.textContent = `#${_playerTrack.animal_id} · кадр ${_playerTrack.currentIdx + 1} из ${total}`
+  meta.textContent = t('tracks.player.meta', { id: _playerTrack.animal_id, cur: _playerTrack.currentIdx + 1, total })
                    + (cur.frame_index != null ? ' (f' + cur.frame_index + ')' : '')
                    + bi;
   // disable кнопок на границах
@@ -4770,7 +4770,7 @@ function _pickSmartCopySource(items) {
       info.appendChild(nm);
       const meta = document.createElement('div');
       meta.style.cssText = 'font-size:0.6875rem;color:var(--text-secondary);margin-top:2px;';
-      meta.textContent = `Hamming ${it.distance} · рамок: ${it.annotation_count || 0}`;
+      meta.textContent = t('similar.hamming', { d: it.distance, n: it.annotation_count || 0 });
       info.appendChild(meta);
       row.appendChild(info);
       const radio = document.createElement('input');
@@ -4841,8 +4841,8 @@ function _installAttrBar() {
     vb.type = 'button';
     vb.className = 'attr-btn attr-btn-wide';
     vb.id = 'attrValidateBehBtn';
-    vb.title = 'Валидировать поведение (Ground Truth)';
-    vb.textContent = 'валидация';
+    vb.title = t('attr.validate.title');
+    vb.textContent = t('attr.validate');
     vb.addEventListener('click', function () {
       if (typeof window._validateBehavior === 'function') window._validateBehavior();
     });
@@ -4953,7 +4953,7 @@ async function uploadImages() {
       if (res.status === 409) {
         dup++;
         const data = await res.json().catch(() => ({}));
-        dupNames.push({ name: file.name, reason: data.detail || 'дубликат' });
+        dupNames.push({ name: file.name, reason: data.detail || t('import.duplicateReason') });
       } else if (res.ok) {
         const data = await res.json();
         added++;
@@ -4990,7 +4990,7 @@ async function handleImport() {
   const progressPhase = document.getElementById('importProgressPhase');
   const progressBar = document.getElementById('importProgressBar');
   const importTitle = document.getElementById('importTitle');
-  if (importTitle) importTitle.textContent = 'Импорт датасета';
+  if (importTitle) importTitle.textContent = t('importModal.title');
   status.textContent = t('importModal.loading');
   status.style.color = '';
   result.style.display = 'none'; result.innerHTML = '';
@@ -4998,13 +4998,13 @@ async function handleImport() {
   if (progressWrap) progressWrap.style.display = 'block';
   if (progressFill) progressFill.style.width = '0%';
   if (progressText) progressText.textContent = '0%';
-  if (progressPhase) progressPhase.textContent = 'Загрузка и обработка…';
+  if (progressPhase) progressPhase.textContent = t('import.uploading');
   if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
   openModal('importModal');
   // V7.8.2: убран поллинг /api/import/status — такого эндпоинта нет.
   // Сервер отдаёт результат одним запросом, поэтому промежуточный
   // прогресс всё равно недоступен. Показываем indeterminate-состояние.
-  if (progressPhase) progressPhase.textContent = 'Обработка (может занять минуту)…';
+  if (progressPhase) progressPhase.textContent = t('importModal.working');
   if (progressFill) progressFill.style.width = '30%';
   if (progressText) progressText.textContent = '…';
   if (progressBar) progressBar.setAttribute('aria-valuenow', '30');
@@ -5044,29 +5044,29 @@ async function handleImport() {
     if (!res.ok) {
       // 409 + importCancelled -> cancellation, not error
       if (res.status === 409 && data.detail && data.detail.key === 'error.importCancelled') {
-        status.textContent = 'Импорт отменён';
+        status.textContent = t('error.importCancelled');
         status.style.color = 'var(--warning)';
         result.style.display = 'block';
-        result.innerHTML = '<div>Импорт отменён пользователем. Уже загруженные файлы остались в проекте.</div>';
+        result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
         try { await loadImages(); } catch (er) {}
       } else {
-        status.textContent = 'Ошибка импорта';
+        status.textContent = t('error.importFailed');
         status.style.color = 'var(--danger)';
         result.style.display = 'block';
-        result.textContent = data.detail || 'Не удалось импортировать.';
+        result.textContent = data.detail || t('import.failed');
       }
     } else {
-      status.textContent = 'Импорт завершён ';
+      status.textContent = t('import.done');
       status.style.color = 'var(--success)';
       result.style.display = 'block';
-      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT XML', ls: 'Label Studio', images_only: 'Только изображения' })[data.format] || data.format;
-      let html = `<div>Формат: <b>${escapeHtml(fmt)}</b></div>`;
-      if (data.imported_images) html += `<div>Загружено изображений: <b>${data.imported_images}</b></div>`;
-      if (data.skipped_duplicates) html += `<div>Пропущено дубликатов: <b>${data.skipped_duplicates}</b></div>`;
-      if (data.failed_images) html += `<div>Не удалось открыть: <b>${data.failed_images}</b></div>`;
-      html += `<div>Совпало изображений: <b>${data.matched_images}</b></div>`;
-      html += `<div>Добавлено рамок: <b>${data.added_annotations}</b></div>`;
-      if (data.unmatched_count) html += `<div style="margin-top:8px;">Не найдено: <b>${data.unmatched_count}</b></div>`;
+      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT XML', ls: 'Label Studio', images_only: t('import.format.imagesOnly') })[data.format] || data.format;
+      let html = `<div>${t('import.result.format')}: <b>${escapeHtml(fmt)}</b></div>`;
+      if (data.imported_images) html += `<div>${t('import.result.images')}: <b>${data.imported_images}</b></div>`;
+      if (data.skipped_duplicates) html += `<div>${t('import.result.duplicates')}: <b>${data.skipped_duplicates}</b></div>`;
+      if (data.failed_images) html += `<div>${t('import.result.unreadable')}: <b>${data.failed_images}</b></div>`;
+      html += `<div>${t('import.result.matched')}: <b>${data.matched_images}</b></div>`;
+      html += `<div>${t('import.result.added')}: <b>${data.added_annotations}</b></div>`;
+      if (data.unmatched_count) html += `<div style="margin-top:8px;">${t('import.result.unmatched')}: <b>${data.unmatched_count}</b></div>`;
       result.innerHTML = html;
       await loadImages();
       if (data.is_full_backup) {
@@ -5089,14 +5089,14 @@ async function handleImport() {
     if (e && e.name === 'AbortError') {
       // V10.4.1: пользователь нажал «Отменить» — это не ошибка.
       if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = 'Импорт отменён';
+      status.textContent = t('error.importCancelled');
       status.style.color = 'var(--warning)';
       result.style.display = 'block';
-      result.innerHTML = '<div>Импорт отменён пользователем. Уже загруженные файлы остались в проекте.</div>';
+      result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
       try { await loadImages(); } catch (er) {}
     } else {
       if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = 'Ошибка сети';
+      status.textContent = t('error.network');
       status.style.color = 'var(--danger)';
       result.style.display = 'block';
       result.textContent = String(e.message || e);
@@ -5126,27 +5126,27 @@ async function _runExternalImport(label, fn) {
   const progressPhase = document.getElementById('importProgressPhase');
   const importTitle = document.getElementById('importTitle');
 
-  if (importTitle) importTitle.textContent = 'Импорт — ' + label;
-  if (status) { status.textContent = 'Идёт импорт…'; status.style.color = ''; }
+  if (importTitle) importTitle.textContent = t('import.title', { label });
+  if (status) { status.textContent = t('import.running'); status.style.color = ''; }
   if (result) { result.style.display = 'none'; result.innerHTML = ''; }
   if (closeBtn) closeBtn.style.display = 'none';
   if (progressWrap) progressWrap.style.display = 'block';
   if (progressFill) progressFill.style.width = '30%';
   if (progressText) progressText.textContent = '…';
-  if (progressPhase) progressPhase.textContent = 'Скачивание и распаковка (может занять минуту)…';
+  if (progressPhase) progressPhase.textContent = t('import.downloadUnpack');
   openModal('importModal');
   try {
     const data = await fn();
     if (progressWrap) progressWrap.style.display = 'none';
-    if (status) { status.textContent = 'Импорт завершён '; status.style.color = 'var(--success)'; }
+    if (status) { status.textContent = t('import.done'); status.style.color = 'var(--success)'; }
     if (result) {
       result.style.display = 'block';
-      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT', ls: 'Label Studio', images_only: 'Только изображения' })[data.format] || data.format;
-      let html = `<div>Формат: <b>${escapeHtml(fmt)}</b></div>`;
-      html += `<div>Загружено изображений: <b>${data.imported_images || 0}</b></div>`;
-      if (data.skipped_duplicates) html += `<div>Пропущено дубликатов: <b>${data.skipped_duplicates}</b></div>`;
-      html += `<div>Совпало: <b>${data.matched_images || 0}</b></div>`;
-      html += `<div>Добавлено рамок: <b>${data.added_annotations || 0}</b></div>`;
+      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT', ls: 'Label Studio', images_only: t('import.format.imagesOnly') })[data.format] || data.format;
+      let html = `<div>${t('import.result.format')}: <b>${escapeHtml(fmt)}</b></div>`;
+      html += `<div>${t('import.result.images')}: <b>${data.imported_images || 0}</b></div>`;
+      if (data.skipped_duplicates) html += `<div>${t('import.result.duplicates')}: <b>${data.skipped_duplicates}</b></div>`;
+      html += `<div>${t('import.result.matched.short')}: <b>${data.matched_images || 0}</b></div>`;
+      html += `<div>${t('import.result.added')}: <b>${data.added_annotations || 0}</b></div>`;
       result.innerHTML = html;
     }
     await loadImages();
@@ -5157,10 +5157,10 @@ async function _runExternalImport(label, fn) {
     const _isCancelled = e && e.status === 409
       && !!(e.detail && e.detail.key === 'error.importCancelled');
     if (_isCancelled) {
-      if (status) { status.textContent = 'Импорт отменён'; status.style.color = 'var(--warning)'; }
-      if (result) { result.style.display = 'block'; result.textContent = 'Импорт отменён пользователем. Уже загруженные файлы остались в проекте.'; }
+      if (status) { status.textContent = t('error.importCancelled'); status.style.color = 'var(--warning)'; }
+      if (result) { result.style.display = 'block'; result.textContent = t('import.cancelled.text'); }
     } else {
-      if (status) { status.textContent = 'Ошибка'; status.style.color = 'var(--danger)'; }
+      if (status) { status.textContent = t('common.error'); status.style.color = 'var(--danger)'; }
       if (result) { result.style.display = 'block'; result.textContent = String(e.message || e); }
     }
   }
@@ -5177,13 +5177,13 @@ async function importFromUrl() {
   }));
 }
 async function importFromRoboflow() {
-  const apiKey = await showPrompt('Roboflow: API key', { text: 'Найди в Settings → API Keys.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.roboflow.apiKey'), { text: t('importSource.roboflow.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const workspace = await showPrompt('Roboflow: workspace', { okText: 'Далее' });
+  const workspace = await showPrompt(t('importSource.roboflow.workspace'), { okText: t('common.next') });
   if (!workspace) return;
-  const project = await showPrompt('Roboflow: project slug', { okText: 'Далее' });
+  const project = await showPrompt(t('importSource.roboflow.project'), { okText: t('common.next') });
   if (!project) return;
-  const versionStr = await showPrompt('Roboflow: version', { defaultValue: '1', okText: 'Импортировать' });
+  const versionStr = await showPrompt(t('importSource.roboflow.version'), { defaultValue: '1', okText: t('importSource.ok') });
   if (versionStr === null) return;
   const version = parseInt(versionStr, 10);
   if (isNaN(version)) { setError(t('msg_27fbce')); return; }
@@ -5194,13 +5194,13 @@ async function importFromRoboflow() {
   }));
 }
 async function importFromSupervisely() {
-  const token = await showPrompt('Supervisely: API token', { text: 'Account settings → API Token.', okText: 'Далее' });
+  const token = await showPrompt(t('importSource.supervisely.token'), { text: t('importSource.supervisely.tokenText'), okText: t('common.next') });
   if (!token) return;
-  const pidStr = await showPrompt('Supervisely: project ID', { okText: 'Далее' });
+  const pidStr = await showPrompt(t('importSource.supervisely.projectId'), { okText: t('common.next') });
   if (!pidStr) return;
   const pid = parseInt(pidStr, 10);
   if (isNaN(pid)) { setError(t('msg_d4ae47')); return; }
-  const dsStr = await showPrompt('Supervisely: dataset ID (опционально)', { text: 'Оставь пустым.', defaultValue: '', okText: 'Импортировать' });
+  const dsStr = await showPrompt(t('importSource.supervisely.datasetId'), { text: t('importSource.supervisely.datasetText'), defaultValue: '', okText: t('importSource.ok') });
   if (dsStr === null) return;
   const dsId = dsStr.trim() ? parseInt(dsStr, 10) : null;
   closeImportSourceModal();
@@ -5218,15 +5218,15 @@ async function importFromLocalFolder() {
   if (recursiveStr === null) return;
   const recursive = ['y', 'yes', '\u0434\u0430', '1', 'true'].includes(String(recursiveStr).trim().toLowerCase()); // RU "yes" as an escape: typed input alias, not UI text
   closeImportSourceModal();
-  await _runExternalImport('Папка', () => api(`/api/projects/${currentProjectId}/import/local_folder`, {
+  await _runExternalImport(t('importSource.folder'), () => api(`/api/projects/${currentProjectId}/import/local_folder`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path: String(path).trim(), recursive }),
   }));
 }
 async function importFromLabelbox() {
-  const apiKey = await showPrompt('Labelbox: API key', { text: 'Account → API key.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.labelbox.apiKey'), { text: t('importSource.labelbox.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const projectId = await showPrompt('Labelbox: Project ID', { text: 'ID в URL или в настройках проекта.', okText: 'Импортировать' });
+  const projectId = await showPrompt(t('importSource.labelbox.projectId'), { text: t('importSource.labelbox.projectIdText'), okText: t('importSource.ok') });
   if (!projectId) return;
   closeImportSourceModal();
   await _runExternalImport('Labelbox', () => api(`/api/projects/${currentProjectId}/import/labelbox`, {
@@ -5235,9 +5235,9 @@ async function importFromLabelbox() {
   }));
 }
 async function importFromScale() {
-  const apiKey = await showPrompt('Scale AI: API key', { text: 'Settings → API Keys.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.scale.apiKey'), { text: t('importSource.scale.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const dsId = await showPrompt('Scale AI: Dataset ID', { text: 'ID датасета в Nucleus.', okText: 'Импортировать' });
+  const dsId = await showPrompt(t('importSource.scale.datasetId'), { text: t('importSource.scale.datasetIdText'), okText: t('importSource.ok') });
   if (!dsId) return;
   closeImportSourceModal();
   await _runExternalImport('Scale AI', () => api(`/api/projects/${currentProjectId}/import/scale`, {
@@ -5246,13 +5246,13 @@ async function importFromScale() {
   }));
 }
 async function importFromDarwin() {
-  const apiKey = await showPrompt('V7 Darwin: API key', { text: 'Settings → API keys.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.darwin.apiKey'), { text: t('importSource.darwin.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const team = await showPrompt('V7 Darwin: team slug', { text: 'Slug команды.', okText: 'Далее' });
+  const team = await showPrompt(t('importSource.darwin.team'), { text: t('importSource.darwin.teamText'), okText: t('common.next') });
   if (!team) return;
-  const ds = await showPrompt('V7 Darwin: dataset slug', { text: 'Slug датасета.', okText: 'Далее' });
+  const ds = await showPrompt(t('importSource.darwin.dataset'), { text: t('importSource.darwin.datasetText'), okText: t('common.next') });
   if (!ds) return;
-  const ver = await showPrompt('V7 Darwin: имя версии (опционально)', { text: 'Оставь пустым для автоимени.', defaultValue: '', okText: 'Импортировать' });
+  const ver = await showPrompt(t('importSource.darwin.version'), { text: t('importSource.darwin.versionText'), defaultValue: '', okText: t('importSource.ok') });
   if (ver === null) return;
   closeImportSourceModal();
   await _runExternalImport('V7 Darwin', () => api(`/api/projects/${currentProjectId}/import/darwin`, {
@@ -5321,7 +5321,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
       img.style.display = 'none';
       const ph = document.createElement('div');
       ph.className = 'missing-image-placeholder';
-      ph.textContent = 'Файл отсутствует';
+      ph.textContent = t('error.fileMissing');
       ph.style.width = '640px';
       ph.style.height = '640px';
       ph.style.display = 'flex';
@@ -5338,7 +5338,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   });
   const meta = allImages.find(i => i.id === id);
   State.crop = cropFromOriginal(meta && meta.original_width, meta && meta.original_height);
-  img.alt = meta ? `Размеченное изображение: ${meta.filename}` : 'Размеченное изображение';
+  img.alt = meta ? t('canvas.image.altNamed', { name: meta.filename }) : t('canvas.image.alt');
   img.src = `/api/images/${id}/file?t=${Date.now()}`;
 
   const loadAnnotations = async () => {
@@ -5430,8 +5430,8 @@ async function renameImage(id, currentName) {
   const oldExt = getExt(currentName);
   const oldStem = getStem(currentName);
   const hint = oldExt
-    ? `Расширение .${oldExt} сохраняется автоматически. Недопустимые: \\ / : * ? " < > |`
-    : 'Недопустимые символы: \\ / : * ? " < > |';
+    ? t('rename.extKept', { ext: oldExt })
+    : t('rename.invalidChars');
   const input = await showPrompt(t('prompt.renameFile.title'), {
     text: t('prompt.renameFile.text'),
     defaultValue: oldStem,
@@ -5560,8 +5560,8 @@ async function batchRestore() {
     });
     selectedForDelete.clear();
     await loadImages();
-    let msg = `Восстановлено: ${r.restored}`;
-    if (r.renamed) msg += ` (переименовано: ${r.renamed})`;
+    let msg = t('trash.restored', { n: r.restored });
+    if (r.renamed) msg += ' ' + t('trash.renamed', { n: r.renamed });
     setStatus(msg, 5000);
     haptic('success');
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
@@ -5571,10 +5571,10 @@ async function batchRestore() {
 function openPreview(id, filename, daysLeft) {
   document.getElementById('previewName').textContent = filename;
   document.getElementById('previewDays').textContent = daysLeft != null
-    ? (daysLeft <= 0 ? 'истекает' : `осталось ${daysLeft} дн.`) : '';
+    ? (daysLeft <= 0 ? t('trash.expires') : t('trash.daysLeftRemaining', { n: daysLeft })) : '';
   const previewImg = document.getElementById('previewImg');
   previewImg.src = `/api/images/${id}/display?w=1200`;
-  previewImg.alt = `Превью: ${filename}`;
+  previewImg.alt = t('preview.aria', { name: filename });
   openModal('previewModal');
 }
 function closePreview() {
@@ -5622,9 +5622,9 @@ async function openStats() {
     const trkList = document.getElementById('statsTracksList');
     if (trkList && s.track_stats) {
       trkList.innerHTML = `
-        <div class="stat-card" style="flex:1;"><div class="stat-value">${s.track_stats.total}</div><div class="stat-label">Всего</div></div>
-        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--success)">${s.track_stats.long}</div><div class="stat-label" data-i18n="stats.tracks.long">Полных</div></div>
-        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--warning)">${s.track_stats.single}</div><div class="stat-label" data-i18n="stats.tracks.single">Одиночных</div></div>
+        <div class="stat-card" style="flex:1;"><div class="stat-value">${s.track_stats.total}</div><div class="stat-label">${t('stats.total')}</div></div>
+        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--success)">${s.track_stats.long}</div><div class="stat-label" data-i18n="stats.tracks.long">${t('stats.tracks.long')}</div></div>
+        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--warning)">${s.track_stats.single}</div><div class="stat-label" data-i18n="stats.tracks.single">${t('stats.tracks.single')}</div></div>
       `;
     }
     const c = s.confidence;
@@ -5642,7 +5642,7 @@ async function openStats() {
     if (!s.top_suspicious.length) {
       const e = document.createElement('div');
       e.style.cssText = 'color:var(--text-secondary);font-size:0.8125rem;padding:8px 4px;';
-      e.textContent = 'Размеченных нет.';
+      e.textContent = t('stats.suspiciousEmpty');
       list.appendChild(e);
     } else {
       s.top_suspicious.forEach(item => {
@@ -5662,7 +5662,7 @@ async function openStats() {
         row.appendChild(badge);
         const cnt = document.createElement('span');
         cnt.className = 'susp-count';
-        cnt.textContent = `${item.annotation_count} шт.`;
+        cnt.textContent = t('stats.pieces', { n: item.annotation_count });
         row.appendChild(cnt);
         const handler = async () => {
           closeStats();
@@ -5706,8 +5706,8 @@ async function openValidateModal() {
     html += `<div class="stat-card filter-card" data-filter-type="unannotated" style="cursor:pointer;"><div class="stat-value">${r.unannotated.length}</div><div class="stat-label">${t('validate.unannotated')}</div></div>`;
     html += `</div>`;
     html += `<div class="validator-summary">`;
-    html += `<div class="stat-card filter-card" data-filter-type="blurry" style="cursor:pointer;"><div class="stat-value" style="color:var(--warning)">${bt.blurry || 0}</div><div class="stat-label">Блюр</div></div>`;
-    html += `<div class="stat-card filter-card" data-filter-type="occluded_keypoint" style="cursor:pointer;"><div class="stat-value" style="color:#ff375f">${bt.occluded_keypoint || 0}</div><div class="stat-label">Окклюзия</div></div>`;
+    html += `<div class="stat-card filter-card" data-filter-type="blurry" style="cursor:pointer;"><div class="stat-value" style="color:var(--warning)">${bt.blurry || 0}</div><div class="stat-label">${t('validate.blurry')}</div></div>`;
+    html += `<div class="stat-card filter-card" data-filter-type="occluded_keypoint" style="cursor:pointer;"><div class="stat-value" style="color:#ff375f">${bt.occluded_keypoint || 0}</div><div class="stat-label">${t('validate.occluded')}</div></div>`;
     html += `</div>`;
     html += `<div class="validator-summary">`;
     html += `<div class="stat-card filter-card" data-filter-type="all" style="grid-column: 1 / -1; cursor:pointer;"><div class="stat-value" style="color:${r.total_issues ? 'var(--danger)' : 'var(--success)'}">${r.total_issues}</div><div class="stat-label">${t('validate.totalIssues')}</div></div>`;
@@ -5723,8 +5723,8 @@ async function openValidateModal() {
           out_of_bounds: t('validate.outOfBounds'),
           aspect: t('validate.aspect'),
           nested_box: t('validate.nested'),
-          blurry: 'Блюр',
-          occluded_keypoint: 'Окклюзия'
+          blurry: t('validate.blurry'),
+          occluded_keypoint: t('validate.occluded')
         };
         r.issues.forEach(it => {
           const detailShort = escapeHtml(String(it.detail).slice(0, 70));
@@ -5736,7 +5736,7 @@ async function openValidateModal() {
         });
       }
       if (r.unannotated.length) {
-        html += `<div class="stats-section-title" style="margin-top:16px;">Без разметки (${r.unannotated.length})</div>`;
+        html += `<div class="stats-section-title" style="margin-top:16px;">${t('validate.unannotated')} (${r.unannotated.length})</div>`;
         r.unannotated.forEach(it => {
           html += `<div class="validator-issue unannotated" data-image-id="${it.id}" role="button" tabindex="0">`;
           html += `<span class="vi-type">${t('validate.empty')}</span>`;
@@ -5773,7 +5773,7 @@ async function openValidateModal() {
       onActivate(el, handler);
     });
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message || e)) + '</p>';
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</p>';
   }
 }
 function closeValidateModal() { closeModal('validateModal'); }
@@ -6028,7 +6028,7 @@ function setSamMode(on) {
   if (btn) {
     btn.classList.toggle('active', samMode);
     btn.setAttribute('aria-pressed', samMode ? 'true' : 'false');
-    const tt = samMode ? 'SAM-режим включён (M / Esc — выйти)' : 'SAM: кликнуть по объекту (M)';
+    const tt = samMode ? t('sam.status.on') : t('sam.status.off');
     btn.setAttribute('aria-label', tt);
     btn.dataset.tooltip = tt;
   }
@@ -6078,7 +6078,7 @@ function _renderSamPreview() {
 
   const hint = document.createElement('span');
   hint.className = 'sam-hint';
-  hint.textContent = `Enter — принять${samPreview.score != null ? ' · ' + Math.round(samPreview.score * 100) + '%' : ''}`;
+  hint.textContent = t('sam.hint.accept') + (samPreview.score != null ? ' · ' + Math.round(samPreview.score * 100) + '%' : '');
   box.appendChild(hint);
 
   layer.appendChild(box);
@@ -6222,7 +6222,7 @@ async function openModelCompare() {
     return;
   }
   const body = document.getElementById('metricsBody');
-  document.getElementById('metricsTitle').textContent = 'Сравнение моделей';
+  document.getElementById('metricsTitle').textContent = t('metrics.compare.title');
   body.innerHTML = '';
   const mkSelect = (side) => {
     const sel = document.createElement('select');
@@ -6253,7 +6253,7 @@ async function openModelCompare() {
       const col = document.createElement('div');
       col.id = 'modelCompareCol-' + folder;
       col.style.cssText = 'min-width:0;';
-      col.innerHTML = '<div style="color:var(--text-secondary);font-size:0.8125rem;">Загрузка…</div>';
+      col.innerHTML = '<div style="color:var(--text-secondary);font-size:0.8125rem;">' + t('common.loading') + '</div>';
       grid.appendChild(col);
       try {
         const m = await api(`/api/train/runs/${encodeURIComponent(folder)}/metrics`);
@@ -6262,7 +6262,7 @@ async function openModelCompare() {
         const summary = meta.summary || {};
         const head = document.createElement('div');
         head.innerHTML = `<div style="font-weight:600;margin-bottom:8px;">${escapeHtml(meta.model_name || folder)}</div>
-          <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:8px;">${escapeHtml(meta.created_at || '')} · ${meta.annotated_count || 0} фото</div>`;
+          <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:8px;">${escapeHtml(meta.created_at || '')} · ${meta.annotated_count || 0} ${pluralImages(meta.annotated_count || 0)}</div>`;
         col.appendChild(head);
         const cards = document.createElement('div');
         cards.className = 'metrics-cards';
@@ -6271,7 +6271,7 @@ async function openModelCompare() {
           ['mAP@50-95', summary.mAP50_95],
           ['Precision', summary.precision],
           ['Recall', summary.recall],
-          ['Лучшая эпоха', summary.best_epoch],
+          [t('metrics.bestEpoch'), summary.best_epoch],
         ];
         items2.forEach(([lbl, v]) => {
           const c = document.createElement('div'); c.className = 'metrics-card';
@@ -6292,7 +6292,7 @@ async function openModelCompare() {
           }));
         }
       } catch (e) {
-        col.innerHTML = '<div style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message)) + '</div>';
+        col.innerHTML = '<div style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message)) + '</div>';
       }
     }
   }
@@ -6314,7 +6314,7 @@ async function openMetricsModal(runFolder) {
     if (!folder) {
       const list = await api('/api/train/runs?project_id=' + currentProjectId);
       if (!list.items.length) {
-        body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;padding:12px 0;text-align:center;">Пока нет ни одного обучения.</p>';
+        body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;padding:12px 0;text-align:center;">' + t('metrics.noRuns') + '</p>';
         return;
       }
       folder = list.items[0].folder;
@@ -6322,7 +6322,7 @@ async function openMetricsModal(runFolder) {
     const m = await api(`/api/train/runs/${encodeURIComponent(folder)}/metrics`);
     _renderMetrics(body, folder, m);
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message || e)) + '</p>';
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</p>';
   }
 }
 function closeMetricsModal() { closeModal('metricsModal'); }
@@ -6495,7 +6495,7 @@ function _renderMetricsChart({ title, yMin, yMax, series, xLabels }) {
       txt.setAttribute('y', H - 6);
       txt.setAttribute('text-anchor', i === 0 ? 'start' : (i === 2 ? 'end' : 'middle'));
       txt.setAttribute('class', 'metrics-chart-axis');
-      txt.textContent = 'эп. ' + lbl;
+      txt.textContent = t('metrics.epochShort', { label: lbl });
       svg.appendChild(txt);
     });
   }
@@ -6522,12 +6522,12 @@ function _renderMetricsChart({ title, yMin, yMax, series, xLabels }) {
 async function _refreshStorageInfo() {
   const wrap = document.getElementById('storageInfo');
   if (!wrap) return;
-  wrap.innerHTML = '<div class="storage-loading">Загрузка…</div>';
+  wrap.innerHTML = '<div class="storage-loading">' + t('common.loading') + '</div>';
   try {
     const info = await api('/api/storage/info');
     _renderStorageInfo(info);
   } catch (e) {
-    wrap.innerHTML = '<div class="storage-error">Ошибка: ' + escapeHtml(String(e.message || e)) + '</div>';
+    wrap.innerHTML = '<div class="storage-error">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</div>';
   }
 }
 function _renderStorageInfo(info) {
@@ -6610,11 +6610,11 @@ function _renderStorageInfo(info) {
 async function _downloadDbBackup(btn) {
   const orig = btn.innerHTML;
   btn.disabled = true;
-  btn.textContent = 'Готовим…';
+  btn.textContent = t('storage.preparing');
   try {
     const res = await fetch('/api/storage/backup_db', { method: 'POST', headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' } });
     if (!res.ok) {
-      let msg = 'Ошибка';
+      let msg = t('common.error');
       try { msg = (await res.json()).detail || msg; } catch (e) {}
       throw new Error(msg);
     }
@@ -6827,7 +6827,7 @@ async function _refreshFfmpegStatus() {
     const r = await api('/api/system/ffmpeg');
     _renderFfmpegStatus(r);
   } catch (e) {
-    wrap.innerHTML = '<div class="storage-error">Ошибка: ' + escapeHtml(String(e.message || e)) + '</div>';
+    wrap.innerHTML = '<div class="storage-error">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</div>';
   }
 }
 function _renderFfmpegStatus(r) {
@@ -6941,10 +6941,10 @@ function closeFfmpegHelp() { closeModal('ffmpegHelpModal'); }
 async function setFfmpegPathManually(r) {
   const cur = (r && r.ffmpeg && r.ffmpeg !== 'ffmpeg' && r.ffmpeg !== 'ffprobe') ? r.ffmpeg : '';
   const hint = (r && r.os === 'win')
-    ? 'Полный путь к ffmpeg.exe, например C:\\ffmpeg\\bin\\ffmpeg.exe\nПусто — искать автоматически'
-    : 'Полный путь к ffmpeg, например /usr/local/bin/ffmpeg\nПусто — искать автоматически';
+    ? t('prompt.ffmpegPath.hintWin')
+    : t('prompt.ffmpegPath.hintUnix');
   const path = await showPrompt(t('prompt.ffmpegPath.title'),
-    { text: hint, defaultValue: cur, okText: 'Сохранить' });
+    { text: hint, defaultValue: cur, okText: t('prompt.ffmpegPath.ok') });
   if (path === null) return;
   try {
     const res = await api('/api/system/ffmpeg/set_path', {
@@ -6978,7 +6978,7 @@ async function checkVideoCapabilities() {
     };
     try { console.log('[video/capabilities]', r); } catch (e) {}
   } catch (e) {
-    _videoCaps = { ffmpeg: false, error: 'API недоступен: ' + String(e.message || e) };
+    _videoCaps = { ffmpeg: false, error: t('video.apiUnavailable') + String(e.message || e) };
     try { console.warn('[video/capabilities] failed', e); } catch (_) {}
   }
   return _videoCaps;
@@ -6990,9 +6990,8 @@ async function triggerVideoExtract() {
   // Всегда перепроверяем: пользователь мог только что установить ffmpeg
   const caps = await checkVideoCapabilities();
   if (!caps.ffmpeg) {
-    const err = caps.error || 'ffmpeg не найден в PATH';
-    setError(t('msg_2a9598') + err +
-             '. Открой Настройки → Видео (ffmpeg) → «Указать путь» или «Как установить».', 10000);
+    const err = caps.error || t('video.ffmpegMissing');
+    setError(t('msg_2a9598') + err + t('video.ffmpegHelp'), 10000);
     return;
   }
   const inp = document.getElementById('videoInput');
@@ -7030,15 +7029,15 @@ async function extractVideoFrames() {
   const progressBar = document.getElementById('importProgressBar');
   const importTitle = document.getElementById('importTitle');
 
-  if (importTitle) importTitle.textContent = 'Извлечение кадров';
-  status.textContent = 'Загрузка видео и извлечение кадров…';
+  if (importTitle) importTitle.textContent = t('video.extract.title');
+  status.textContent = t('video.extract.uploading');
   status.style.color = '';
   result.style.display = 'none'; result.innerHTML = '';
   closeBtn.style.display = 'none';
   if (progressWrap) progressWrap.style.display = 'block';
   if (progressFill) progressFill.style.width = '20%';
   if (progressText) progressText.textContent = '20%';
-  if (progressPhase) progressPhase.textContent = 'Обработка (может занять минуту-две)…';
+  if (progressPhase) progressPhase.textContent = t('video.extract.processing');
   if (progressBar) progressBar.setAttribute('aria-valuenow', '20');
   openModal('importModal');
 
@@ -7051,20 +7050,20 @@ async function extractVideoFrames() {
     const data = await res.json().catch(() => ({}));
     if (progressWrap) progressWrap.style.display = 'none';
     if (!res.ok) {
-      status.textContent = 'Ошибка извлечения';
+      status.textContent = t('video.extract.error');
       status.style.color = 'var(--danger)';
       result.style.display = 'block';
-      result.textContent = data.detail || 'Не удалось обработать видео.';
+      result.textContent = data.detail || t('video.extract.failed');
     } else {
-      status.textContent = 'Готово ';
+      status.textContent = t('train.status.done');
       status.style.color = 'var(--success)';
       result.style.display = 'block';
       result.innerHTML = `
-        <div>Файл: <b>${escapeHtml(data.filename || file.name)}</b></div>
-        <div>Извлечено кадров: <b>${data.images_count}</b></div>
-        <div>FPS извлечения: <b>${data.extract_fps}</b></div>
-        ${data.duration_sec ? `<div>Длительность видео: <b>${Number(data.duration_sec).toFixed(1)} сек</b></div>` : ''}
-        <div style="margin-top:8px;color:var(--text-secondary);font-size:0.75rem;">Кадры добавлены в список изображений.</div>
+        <div>${t('video.extract.file')}: <b>${escapeHtml(data.filename || file.name)}</b></div>
+        <div>${t('video.extract.frames')}: <b>${data.images_count}</b></div>
+        <div>${t('video.extract.fps')}: <b>${data.extract_fps}</b></div>
+        ${data.duration_sec ? `<div>${t('video.extract.duration')}: <b>${Number(data.duration_sec).toFixed(1)} ${t('video.extract.seconds')}</b></div>` : ''}
+        <div style="margin-top:8px;color:var(--text-secondary);font-size:0.75rem;">${t('video.extract.added')}</div>
       `;
       await loadImages();
       haptic('success');
@@ -7072,7 +7071,7 @@ async function extractVideoFrames() {
     }
   } catch (e) {
     if (progressWrap) progressWrap.style.display = 'none';
-    status.textContent = 'Ошибка сети';
+    status.textContent = t('error.network');
     status.style.color = 'var(--danger)';
     result.style.display = 'block';
     result.textContent = String(e.message || e);
@@ -7240,7 +7239,7 @@ function _updateTrainSelects() {
 
   // 2. Обновляем текст размеров (YOLOv8n -> YOLO11n)
   Array.from(baseModelEl.options).forEach(opt => {
-    if (opt.value === 'n') opt.textContent = `${famName}n (nano — быстрая)`;
+    if (opt.value === 'n') opt.textContent = t('train.size.nanoFamily', { family: famName });
     if (opt.value === 's') opt.textContent = `${famName}s (small)`;
     if (opt.value === 'm') opt.textContent = `${famName}m (medium)`;
   });
@@ -7256,7 +7255,7 @@ function _updateTrainSelects() {
     if (!pretrainEl.querySelector('option[value="oiv7"]')) {
       const opt = document.createElement('option');
       opt.value = 'oiv7';
-      opt.textContent = 'OpenImages V7 (601 класс, есть Pig) — рекомендовано';
+      opt.textContent = t('train.pretrain.oiv7');
       pretrainEl.insertBefore(opt, pretrainEl.firstChild);
       pretrainEl.value = 'oiv7';
     }
@@ -7264,7 +7263,7 @@ function _updateTrainSelects() {
 
   // 4. Меняем подсказку в имени модели для Pose
   if (nameInput) {
-    nameInput.placeholder = task === 'pose' ? 'например, pig_v1_pose' : 'например, pig_v1';
+    nameInput.placeholder = task === 'pose' ? t('train.name.placeholderPose') : t('train.name.placeholder');
   }
 }
 window._updateTrainSelects = _updateTrainSelects;
@@ -7319,7 +7318,7 @@ async function downloadModel() {
 }
 async function loadModelsIntoUI() {
   const wrap = document.getElementById('modelsList');
-  wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">Загрузка…</div>';
+  wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">' + t('common.loading') + '</div>';
   try {
     const r = await api('/api/models');
     const single = r.use_single;
@@ -7339,7 +7338,7 @@ async function loadModelsIntoUI() {
     }
     wrap.innerHTML = '';
     if (!models.length) {
-      wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">Моделей нет.</div>';
+      wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">' + t('models.empty') + '</div>';
       return;
     }
 
@@ -7395,7 +7394,7 @@ async function loadModelsIntoUI() {
         if (ci && ci.compatible === false && currentProjectMeta && currentProjectMeta.object_class) {
           const warn = document.createElement('span');
           warn.className = 'model-warn';
-          warn.dataset.tooltip = `Не знает класс «${currentProjectMeta.object_class}». Авторазметка работать не будет.`;
+          warn.dataset.tooltip = t('models.incompatible.tooltip', { cls: currentProjectMeta.object_class });
           warn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
           row.appendChild(warn);
           row.classList.add('model-incompatible');
@@ -7446,7 +7445,7 @@ async function loadModelsIntoUI() {
 
             menu.appendChild(mkBtn(
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
-                'Скачать Edge-пакет', () => window.downloadEdgePackage(m.name)
+                t('model.menu.edge'), () => window.downloadEdgePackage(m.name)
             ));
 
             menu.appendChild(mkBtn(
@@ -7489,7 +7488,7 @@ async function loadModelsIntoUI() {
       wrap.appendChild(renderSec(t('settings.models.pose'), models.filter(m => m.kind === 'pose'), r.active_pose));
     }
   } catch (e) {
-    wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--danger);padding:8px 4px;">Ошибка: ' + escapeHtml(e.message) + '</div>';
+    wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--danger);padding:8px 4px;">' + t('error.prefix') + escapeHtml(e.message) + '</div>';
   }
 }
 
@@ -7720,16 +7719,16 @@ function subscribeTrainEvents() {
       if (s.status === 'done' || s.status === 'error' || s.status === 'stopped') {
         // V7.9.3: терминальный статус замещает висящий «Останавливаю…»,
         // и через 5–8 секунд глобальная плашка в тулбаре сама гаснет.
-        if (s.status === 'stopped') setStatus(s.message || 'Обучение остановлено', 5000);
-        else if (s.status === 'done') setSuccess(s.message || 'Обучение завершено', 6000);
-        else setError(s.message || 'Ошибка обучения', 8000);
+        if (s.status === 'stopped') setStatus(s.message || t('toast.notify.trainStopped'), 5000);
+        else if (s.status === 'done') setSuccess(s.message || t('toast.notify.trainDone'), 6000);
+        else setError(s.message || t('toast.notify.trainError'), 8000);
         // V8.1.0: системное уведомление, если вкладка свёрнута/в фоне.
         try {
           if (document.hidden) {
-            const t = s.status === 'done' ? 'Обучение завершено'
-                    : s.status === 'stopped' ? 'Обучение остановлено'
-                    : 'Ошибка обучения';
-            _showTrainingNotification(t, s.model_name ? `Модель: ${s.model_name}` : (s.message || ''));
+            const tt = s.status === 'done' ? t('toast.notify.trainDone')
+                    : s.status === 'stopped' ? t('toast.notify.trainStopped')
+                    : t('toast.notify.trainError');
+            _showTrainingNotification(tt, s.model_name ? t('toast.notify.modelLine', { name: s.model_name }) : (s.message || ''));
           }
         } catch (e) {}
         es.close(); trainEventSource = null;
@@ -7746,7 +7745,7 @@ function _updateTrainingIndicator(s) {
   if (!btn) return;
   const isTraining = (s && (s.status === 'running' || s.status === 'stopping' || s.status === 'preparing'));
   btn.classList.toggle('training-pulse', !!isTraining);
-  const label = isTraining ? 'Настройки — обучение идёт' : 'Настройки';
+  const label = isTraining ? t('header.settings.training') : t('settings.title');
   btn.dataset.tooltip = label;
   btn.setAttribute('aria-label', label);
 }
@@ -7769,7 +7768,7 @@ function renderTrainState(s) {
   document.getElementById('trainProgressFill').style.width = (s.progress || 0) + '%';
   const bar = document.getElementById('trainProgressBar');
   if (bar) bar.setAttribute('aria-valuenow', String(pct));
-  document.getElementById('trainEpochText').textContent = `Эпоха ${s.current_epoch || 0} / ${s.total_epochs || 0}`;
+  document.getElementById('trainEpochText').textContent = t('train.epochProgress', { cur: s.current_epoch || 0, total: s.total_epochs || 0 });
   document.getElementById('trainPercentText').textContent = (s.progress || 0).toFixed(1) + '%';
   document.getElementById('trainMessage').textContent = s.message || '';
   document.getElementById('trainModelResult').textContent = s.model_name ? `→ ${s.model_name}` : '';
@@ -7956,7 +7955,7 @@ function renderBatchState(s) {
   const bar = document.getElementById('progressBar');
   const btn = document.getElementById('batchAutolabelBtn');
   if (s.status === 'running') {
-    label.textContent = 'Авторазметка';
+    label.textContent = t('settings.autolabel');
     const pct = s.total > 0 ? (s.done / s.total * 100) : 0;
     fill.style.width = pct.toFixed(1) + '%';
     fill.classList.add('batch');
@@ -8104,11 +8103,11 @@ function confLabelText(b) {
   return `${b.label || currentObjectClass()} ${b.confidence.toFixed(2)}`;
 }
 function _boxAriaLabel(b, index) {
-  const conf = b.confidence != null ? `уверенность ${b.confidence.toFixed(2)}` : 'ручная';
-  const frozen = b.frozen ? ', заморожена' : '';
-  const beh = b.behavior ? `, поведение: ${t('behavior.' + b.behavior)}` : '';
-  const aid = b.animal_id != null ? `, номер: ${b.animal_id}` : '';
-  return `Рамка ${index + 1}: ${b.label || currentObjectClass()}, ${conf}${frozen}${beh}${aid}`;
+  const conf = b.confidence != null ? t('boxes.aria.confidence', { value: b.confidence.toFixed(2) }) : t('boxes.aria.manual');
+  const frozen = b.frozen ? t('boxes.aria.frozen') : '';
+  const beh = b.behavior ? t('boxes.aria.behavior', { name: t('behavior.' + b.behavior) }) : '';
+  const aid = b.animal_id != null ? t('boxes.aria.number', { id: b.animal_id }) : '';
+  return t('boxes.aria', { index: index + 1, label: b.label || currentObjectClass(), conf, frozen, beh, aid });
 }
 function _createBoxElement(b, i) {
   const div = document.createElement('div');
@@ -8159,8 +8158,8 @@ function _createBoxElement(b, i) {
     setIcon(del, 'close');
     del.setAttribute('role', 'button');
     del.setAttribute('tabindex', '0');
-    del.setAttribute('aria-label', 'Удалить рамку');
-    del.dataset.tooltip = 'Удалить';
+    del.setAttribute('aria-label', t('boxes.delete.box'));
+    del.dataset.tooltip = t('common.delete');
     del.addEventListener('mousedown', e => e.stopPropagation());
     del.addEventListener('click', e => { e.stopPropagation(); deleteBox(i); });
     del.addEventListener('keydown', (e) => {
@@ -8274,8 +8273,8 @@ function updateDelBoxBtn() {
   const ok = freezable.length > 0;
   btn.disabled = !ok; btn.style.opacity = ok ? '' : '0.5';
   btn.innerHTML = (ok && freezable.length > 1)
-    ? `Удалить (${freezable.length}) <kbd>D</kbd>`
-    : `Удалить рамку <kbd>D</kbd>`;
+    ? `${t('boxes.delete.count', { n: freezable.length })} <kbd>D</kbd>`
+    : `${t('boxes.delete.box')} <kbd>D</kbd>`;
 }
 /**
  * V11.2.0: A11y - создание рамки в центре экрана (Shift+N).
@@ -8464,11 +8463,11 @@ async function runAutolabel() {
       _updateImageMeta(currentImageId);
       applyFiltersAndRender();
       _refreshRowMeta(currentImageId, { flash: true });
-      let msg = `Debug: всего ${r.total}, целевых ${r.target_count}`;
+      let msg = t('autolabel.debug.summary', { total: r.total, target: r.target_count });
       if (mode === 'add') {
-        msg += ` · +${r.added || 0} новых` + (r.skipped ? `, ${r.skipped} пропущено` : '');
+        msg += ' ' + t('autolabel.debug.added', { n: r.added || 0 }) + (r.skipped ? t('autolabel.debug.skipped', { n: r.skipped }) : '');
       }
-      setStatus(msg + ' (сохранено)', 6000, 'success');
+      setStatus(msg + ' ' + t('autolabel.debug.saved'), 6000, 'success');
       haptic('success');
     } catch (e) {
       haptic('error');
@@ -8515,8 +8514,8 @@ async function runAutolabel() {
       const skipped = r.skipped || 0;
       if (added === 0) {
         setStatus(skipped
-          ? `Авторазметка: ничего нового (${skipped} ${plural(skipped, 'дубликат', 'дубликата', 'дубликатов')})`
-          : 'Авторазметка: ничего не найдено');
+          ? t('autolabel.noneNew', { n: skipped })
+          : t('autolabel.noneFound'));
       } else {
         setStatus(t('msg.autolabelAdded', { n: added }) + (skipped ? ', ' + t('msg.skippedCount', { n: skipped }) : '') + ' ' + t('msg.saved'));
       }
@@ -8526,7 +8525,7 @@ async function runAutolabel() {
   } catch (e) {
     haptic('error');
     if (e.status === 501) setStatus(t('toast.noModelAutolabel'), 8000);
-    else if (e.status === 422) setStatus(String(e.detail || 'Класс не поддерживается активной моделью'), 8000);
+    else if (e.status === 422) setStatus(String(e.detail || t('autolabel.classUnsupported')), 8000);
     else setError(t('msg_fdc06f') + String(e.message).slice(0, 160), 5000);
   }
 }
@@ -8777,8 +8776,8 @@ function _installDropZone() {
       <polyline points="17 8 12 3 7 8"/>
       <line x1="12" y1="3" x2="12" y2="15"/>
     </svg>
-    <div class="drop-overlay-text">Отпусти файлы, чтобы добавить</div>
-    <div class="drop-overlay-hint">Изображения или .zip с разметкой</div>
+    <div class="drop-overlay-text">${t('drop.overlay.text')}</div>
+    <div class="drop-overlay-hint">${t('drop.overlay.hint')}</div>
   `;
   main.appendChild(overlay);
   let dragCounter = 0;
@@ -8831,9 +8830,9 @@ async function _uploadFilesViaDrag(files) {
     } catch (e) { failed++; }
   }
   await loadImages();
-  const parts = [`Загружено: ${added}`];
-  if (dup) parts.push(`дубликатов: ${dup}`);
-  if (failed) parts.push(`ошибок: ${failed}`);
+  const parts = [t('upload.added', { n: added })];
+  if (dup) parts.push(t('upload.dups', { n: dup }));
+  if (failed) parts.push(t('upload.failed', { n: failed }));
   setStatus(parts.join(', '), 6000);
   if (added > 0) haptic('success');
 }
@@ -8846,7 +8845,7 @@ async function _importZipViaDrag(file) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { setError(t('msg_ba991a') + (data.detail || '')); return; }
     await loadImages();
-    setSuccess(`Импорт: +${data.imported_images || 0} фото, ${data.added_annotations || 0} рамок`, 6000);
+    setSuccess(t('import.zip.success', { images: data.imported_images || 0, boxes: data.added_annotations || 0 }), 6000);
     haptic('success');
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
 }
@@ -8898,7 +8897,7 @@ let _devPanel = null;
 let _devPanelTimer = null;
 
 function _buildCurlString() {
-  if (!currentImageId) return '# нет выбранного изображения';
+  if (!currentImageId) return t('dev.curl.noImage');
   const payload = (State.boxes || []).map(b => ({
     x: b.x, y: b.y, w: b.w, h: b.h,
     label: b.label, confidence: b.confidence, frozen: b.frozen,
@@ -8986,7 +8985,7 @@ function _startDevPanel() {
     'display:flex;gap:6px;padding:8px 12px;border-top:1px solid rgba(255,255,255,0.1);';
 
   const btnCurl = document.createElement('button');
-  btnCurl.textContent = 'Скопировать cURL';
+  btnCurl.textContent = t('dev.copyCurl');
   btnCurl.setAttribute('aria-label', (typeof window.t === 'function' ? window.t('dev.copyCurl') : 'Copy cURL'));
   btnCurl.style.cssText =
     'flex:1;padding:6px 10px;border-radius:6px;'
@@ -8994,8 +8993,8 @@ function _startDevPanel() {
   btnCurl.onclick = async () => {
     try {
       await navigator.clipboard.writeText(_buildCurlString());
-      btnCurl.textContent = 'Скопировано';
-      setTimeout(() => { btnCurl.textContent = 'Скопировать cURL'; }, 1500);
+      btnCurl.textContent = t('dev.copied');
+      setTimeout(() => { btnCurl.textContent = t('dev.copyCurl'); }, 1500);
     } catch (e) {
       setError(t('msg_7357ef') + (e.message || e));
     }
@@ -9013,7 +9012,7 @@ function _startDevPanel() {
   const btnDl = document.createElement('button');
   btnDl.textContent = '⤓ JSON';
   btnDl.setAttribute('aria-label', 'Download full state as JSON');
-  btnDl.title = 'Скачать полный state в JSON';
+  btnDl.title = t('dev.downloadState');
   btnDl.style.cssText =
     'padding:6px 10px;border-radius:6px;'
     + 'background:rgba(255,255,255,0.1);color:#f5f5f7;border:none;cursor:pointer;font-size:11px;';
@@ -9305,7 +9304,7 @@ async function auditBehaviorCurrent() {
     const r = await api(`/api/images/${currentImageId}/behavior_audit`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
     });
-    const msg = `Согласие: ${r.agree}/${r.total} (${(r.agreement * 100).toFixed(1)}%)`;
+    const msg = t('audit.agreement', { agree: r.agree, total: r.total, pct: (r.agreement * 100).toFixed(1) });
     if (r.rows.length) { console.table(r.rows); setStatus(msg, 6000); }
     else { setStatus(t('msg_1e6370'), 4000); }
   } catch (e) { setError(t('msg_98927b') + String(e.message).slice(0, 160)); }
@@ -9430,13 +9429,13 @@ window.showBehaviorThresholds = async () => {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'font-size:0.875rem; line-height:1.8; background:var(--bg-hover); padding:12px; border-radius:8px;';
     wrap.innerHTML = `
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>drink_thr (нос внизу):</span> <b>${tv.drink_thr}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>active_delta (сдвиг):</span> <b>${tv.active_delta}</b></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.drink')}:</span> <b>${tv.drink_thr}</b></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.activeDelta')}:</span> <b>${tv.active_delta}</b></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>active_per_frame:</span> <b>${tv.active_per_frame}</b></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>active_bbox_ratio:</span> <b>${tv.active_bbox_ratio}</b></div>
     `;
     _openCustomDialog({
-      title: 'Текущие пороги поведения',
+      title: t('behavior.thresholds.title'),
       selectorEl: wrap,
       okText: 'OK'
     });
@@ -9758,7 +9757,7 @@ function _setStageChip(stage, status, msg) {
   const el = document.getElementById('pipelineStage_' + stage + '_chip');
   if (!el) return;
   el.className = 'pipeline-stage ' + status;
-  const label = {autolabel: 'Рамки', pose: 'Скелеты', track: 'Трекинг', behavior: 'Поведение'}[stage] || stage;
+  const label = t('pipeline.chip.' + stage) || stage;
   // Status is carried by the tinted class; W7 adds the sprite icon.
   el.innerHTML = `<span>${label}</span>` + (msg ? `<span class="pipeline-stage-msg">${escapeHtml(String(msg).slice(0, 80))}</span>` : '');
 }
@@ -9991,7 +9990,7 @@ async function _loadKeypointSchemaForProject(projectId) {
   } catch (e) {
     console.warn('load keypoint_schema failed:', e);
     const host = document.getElementById('kpschemaEditor');
-    if (host) host.innerHTML = '<div style="padding:8px;color:var(--text-secondary);font-size:0.75rem;">Не удалось загрузить схему</div>';
+    if (host) host.innerHTML = '<div style="padding:8px;color:var(--text-secondary);font-size:0.75rem;">' + t('kpschema.loadFailed') + '</div>';
   }
 }
 
@@ -10032,7 +10031,7 @@ function _renderKeypointSchemaEditor() {
     badge.appendChild(b);
   }
   if (count) {
-    count.textContent = _kpschemaCurrentSchema.length + ' точек';
+    count.textContent = t('kpschema.count', { n: _kpschemaCurrentSchema.length });
   }
 }
 
@@ -10055,7 +10054,7 @@ function _appendKeypointRow(tbody, pt, idx) {
   del.type = 'button';
   del.className = 'kpschema-del';
   setIcon(del, 'close');
-  del.setAttribute('aria-label', 'Удалить точку');
+  del.setAttribute('aria-label', t('kpschema.deletePoint'));
   del.onclick = () => {
     _kpschemaCurrentSchema.splice(idx, 1);
     _renderKeypointSchemaEditor();
@@ -10107,7 +10106,7 @@ async function _resetKeypointSchema() {
   if (!_kpschemaProjectId) return;
   const ok = await window.showConfirm(
     window.t('kpschema.reset'),
-    'Сбросить схему к дефолтной 17-точечной?',
+    window.t('kpschema.resetConfirm'),
     { okText: window.t('kpschema.reset'), danger: true }
   );
   if (!ok) return;
@@ -10127,7 +10126,7 @@ async function _resetKeypointSchema() {
 async function _refreshClassifierMeta(projectId) {
   const el = document.getElementById('projectClassifierStatus');
   if (!el || !projectId) return;
-  el.innerHTML = '<span style="color:var(--text-secondary);">Загрузка…</span>';
+  el.innerHTML = '<span style="color:var(--text-secondary);">' + window.t('common.loading') + '</span>';
   try {
     const r = await api(`/api/projects/${projectId}/behavior/classifier_meta`);
     el.innerHTML = '';
@@ -10354,7 +10353,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         const _le = document.getElementById('loginError');
         if (_le) {
-          _le.textContent = 'Требуется первичная настройка: POST /api/setup/admin {username, password}';
+          _le.textContent = t('auth.setupRequired');
           _le.style.display = 'block';
         }
         window.openModal('loginModal');
@@ -10780,7 +10779,7 @@ window.createVersionSnapshot = async function() {
       method: 'POST',
       headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' },
     });
-    window.setSuccess && window.setSuccess(`Snapshot: ${r.hash.slice(0, 12)}… (${r.image_count} фото, ${r.annotation_count} рамок)`, 6000);
+    window.setSuccess && window.setSuccess(t('versions.snapshot.created', { hash: r.hash.slice(0, 12), images: r.image_count, boxes: r.annotation_count }), 6000);
     if (window.haptic) window.haptic('success');
   } catch (e) {
     window.setError && window.setError(t('msg_04b249') + String(e.message).slice(0, 160));
@@ -11164,7 +11163,7 @@ window.runAsyncAutolabel = async function () {
       fill.classList.add('batch');
     }
     if (label) label.textContent = 'Async Autolabel';
-    if (text) text.textContent = 'Запуск...';
+    if (text) text.textContent = t('asyncAutolabel.starting');
     if (bar) bar.setAttribute('aria-valuenow', '0');
 
     let tries = 0;
@@ -11182,16 +11181,16 @@ window.runAsyncAutolabel = async function () {
           clearInterval(poll);
           if (btn) btn.disabled = false;
 
-          window.setSuccess && window.setSuccess(`Async autolabel готов (${st.result?.images || '?'} фото)`);
+          window.setSuccess && window.setSuccess(t('asyncAutolabel.done', { n: st.result?.images || '?' }));
 
           if (fill) fill.style.width = '100%';
-          if (label) label.textContent = 'Готово';
-          if (text) text.textContent = `Размечено: ${st.result?.images || '?'}`;
+          if (label) label.textContent = t('train.status.done');
+          if (text) text.textContent = t('asyncAutolabel.labeled', { n: st.result?.images || '?' });
 
           // Сбрасываем полоску через 3 секунды
           setTimeout(() => {
             if (fill) { fill.style.width = '0%'; fill.classList.remove('batch'); }
-            if (label) label.textContent = 'Размечено';
+            if (label) label.textContent = t('stats.annotated');
             if (typeof window.loadImages === 'function') window.loadImages();
             if (typeof window.updateProgress === 'function') window.updateProgress();
           }, 3000);
@@ -11201,7 +11200,7 @@ window.runAsyncAutolabel = async function () {
           if (btn) btn.disabled = false;
           window.setError && window.setError(t('msg_bb3cc6'));
           if (fill) fill.classList.remove('batch');
-          if (label) label.textContent = 'Размечено';
+          if (label) label.textContent = t('stats.annotated');
           if (typeof window.updateProgress === 'function') window.updateProgress();
         } else if (tries > 900) {
           // Таймаут 30 минут
@@ -11250,7 +11249,7 @@ window.openDatasetVersionsModal = async function () {
     body.innerHTML = '';
 
     if (!items.length) {
-      body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;">Версий пока нет. Нажми «snapshot» в панели атрибутов.</p>';
+      body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;">' + window.t('versions.empty') + '</p>';
       return;
     }
 
@@ -11283,9 +11282,8 @@ window.openDatasetVersionsModal = async function () {
       hashLine.textContent = v.hash;
       const metaLine = document.createElement('div');
       metaLine.className = 'ver-meta';
-      metaLine.textContent = v.image_count + ' фото · ' +
-                              v.annotation_count + ' рамок · ' +
-                              fmtDate(v.created_at);
+      metaLine.textContent = t('versions.meta', { images: `${v.image_count} ${pluralImages(v.image_count)}`,
+                              boxes: v.annotation_count, date: fmtDate(v.created_at) });
       info.appendChild(hashLine);
       info.appendChild(metaLine);
       row.appendChild(info);
@@ -11476,12 +11474,12 @@ window.refreshWebhooksList = async function () {
   const list = document.getElementById('webhooksList');
   if (!pid || !list) return;
 
-  list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;padding:8px;">Загрузка…</div>';
+  list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;padding:8px;">' + t('common.loading') + '</div>';
   try {
     const rows = await api('/api/projects/' + pid + '/webhooks');
     const items = Array.isArray(rows) ? rows : [];
     if (!items.length) {
-      list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;text-align:center;padding:20px 0;">Подписок пока нет.</div>';
+      list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;text-align:center;padding:20px 0;">' + t('webhooks.empty') + '</div>';
       return;
     }
     list.innerHTML = '';
@@ -11513,7 +11511,7 @@ window.refreshWebhooksList = async function () {
       list.appendChild(whRow);
     });
   } catch (e) {
-    list.innerHTML = '<div style="color:var(--danger,#f00);font-size:0.8125rem;">Ошибка: ' + window.escapeHtml(String(e.message)) + '</div>';
+    list.innerHTML = '<div style="color:var(--danger,#f00);font-size:0.8125rem;">' + t('error.prefix') + window.escapeHtml(String(e.message)) + '</div>';
   }
 };
 
@@ -11533,10 +11531,10 @@ window._computeTrackMetrics = async function () {
     let vid = vids[0].id;
     if (vids.length > 1) {
       const vlist = vids.map(v => `${v.id}: ${v.filename}`).join('\n');
-      const input = await window.showPrompt('ID видео для расчёта метрик', {
+      const input = await window.showPrompt(t('video.metrics.prompt'), {
         defaultValue: String(vid),
-        hint: 'Доступные:\n' + vlist,
-        okText: 'Рассчитать',
+        hint: t('video.metrics.available') + '\n' + vlist,
+        okText: t('video.metrics.ok'),
       });
       if (!input) return;
       vid = parseInt(input, 10);
@@ -11545,15 +11543,15 @@ window._computeTrackMetrics = async function () {
     const m = await api(`/api/videos/${vid}/track/metrics`);
     let msg;
     if (m.mota != null) {
-      msg = `Метрики видео #${vid}\n\n`
+      msg = t('video.metrics.title', { id: vid }) + '\n\n'
           + `MOTA:  ${(m.mota * 100).toFixed(2)}%\n`
           + `IDF1:  ${(m.idf1 * 100).toFixed(2)}%\n`
-          + `GT:    ${m.gt_count} рамок\n`
-          + `Pred:  ${m.pred_count} рамок`;
+          + t('video.metrics.gt', { n: m.gt_count }) + '\n'
+          + t('video.metrics.pred', { n: m.pred_count });
     } else {
-      msg = `Метрики недоступны\n\n${m.hint || m.reason || 'unknown'}`;
+      msg = t('video.metrics.unavailable') + '\n\n' + (m.hint || m.reason || 'unknown');
     }
-    if (window.showAlert) await window.showAlert('Оценка трекинга', msg);
+    if (window.showAlert) await window.showAlert(t('video.metrics.alertTitle'), msg);
     else alert(msg);
     if (window.haptic) window.haptic('selection');
   } catch (e) {
@@ -11590,10 +11588,10 @@ window._validateBehavior = async function () {
     return;
   }
   const trueLabel = await window.showPrompt(
-    'Истинное поведение (Ground Truth)',
+    t('attr.validate.prompt'),
     {
       hint: 'eat / walk / lie / drink / stand / active',
-      okText: 'Проверить',
+      okText: t('attr.validate.ok'),
     }
   );
   if (!trueLabel) return;
@@ -11624,10 +11622,10 @@ window._validateBehavior = async function () {
     }
     if (r.is_match) {
       if (window.setSuccess) window.setSuccess(
-        `Валидация: "${norm}" совпадает с авто (${r.auto_behavior})`);
+        t('attr.validate.match', { norm, auto: r.auto_behavior }));
     } else {
       if (window.setError) window.setError(
-        `Валидация: авто="${r.auto_behavior}", эксперта="${r.true_behavior}"`);
+        t('attr.validate.mismatch', { auto: r.auto_behavior, true: r.true_behavior }));
     }
     if (window.haptic) window.haptic(r.is_match ? 'success' : 'warning');
   } catch (e) {
@@ -11717,12 +11715,12 @@ window.submitLogin = async function () {
   if (err) { err.style.display = 'none'; err.textContent = ''; }
 
   if (!u || !p) {
-    if (err) { err.textContent = 'Введите логин и пароль'; err.style.display = 'block'; }
+    if (err) { err.textContent = t('auth.enterCredentials'); err.style.display = 'block'; }
     return;
   }
 
   const btn = document.querySelector('button[data-action="submitLogin"]');
-  if (btn) { btn.disabled = true; btn.textContent = 'Вход...'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('auth.signingIn'); }
 
   try {
     console.log('[AUTH] Sending login request for:', u);
@@ -11736,7 +11734,7 @@ window.submitLogin = async function () {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      let msg = 'Ошибка входа';
+      let msg = t('auth.loginFailed');
       if (data && data.detail) {
         msg = typeof data.detail === 'string' ? data.detail : (data.detail.fallback || data.detail.key || msg);
       }
@@ -11750,7 +11748,7 @@ window.submitLogin = async function () {
   } catch (e) {
     console.error('[AUTH] Login error:', e);
     if (err) { err.textContent = String(e.message || e); err.style.display = 'block'; }
-    if (btn) { btn.disabled = false; btn.textContent = 'Войти'; }
+    if (btn) { btn.disabled = false; btn.textContent = t('login.submit'); }
   }
 };
 window.logout = async function () {
@@ -11774,7 +11772,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   const loginBtn = document.getElementById('loginBtn');
                   if (loginBtn) {
                     loginBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
-                    loginBtn.setAttribute('title', `Выйти (${u.username})`);
+                    loginBtn.setAttribute('title', t('auth.logoutTitle', { name: u.username }));
                     loginBtn.removeAttribute('data-action');
                     const newBtn = loginBtn.cloneNode(true);
                     loginBtn.parentNode.replaceChild(newBtn, loginBtn);
@@ -11794,7 +11792,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // [/HOTFIX:auth-logic]
 
 window.addEventListener('keydown', (e) => {
-  if ((e.code === 'KeyS' || e.key === 's' || e.key === 'ы') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  if ((e.code === 'KeyS' || e.key === 's' || e.key === '\u044b') && !e.ctrlKey && !e.metaKey && !e.altKey) { // RU layout alias for S
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     e.preventDefault();
@@ -11835,11 +11833,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const newPw = document.getElementById('cpNewPw').value;
     const newPw2 = document.getElementById('cpNewPw2').value;
     if (newPw.length < 8) {
-      err.textContent = 'Пароль минимум 8 символов';
+      err.textContent = t('auth.passwordMin');
       err.style.display = 'block'; return;
     }
     if (newPw !== newPw2) {
-      err.textContent = 'Пароли не совпадают';
+      err.textContent = t('auth.passwordMismatch');
       err.style.display = 'block'; return;
     }
     try {
@@ -11947,9 +11945,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const err = document.getElementById('assignError');
     if (err) err.style.display = 'none';
     const ids = Array.from(window.selectedForDelete || []);
-    if (!ids.length) { if (err) { err.textContent = 'Нет выбранных кадров'; err.style.display = 'block'; } return; }
+    if (!ids.length) { if (err) { err.textContent = t('assign.noFrames'); err.style.display = 'block'; } return; }
     const pid = window.currentProjectId;
-    if (!pid) { if (err) { err.textContent = 'Нет проекта'; err.style.display = 'block'; } return; }
+    if (!pid) { if (err) { err.textContent = t('assign.noProject'); err.style.display = 'block'; } return; }
 
     const mode = document.getElementById('assignModeSelect').value;
     const single = parseInt(document.getElementById('assignUserSelect').value, 10);
@@ -11962,7 +11960,7 @@ document.addEventListener('DOMContentLoaded', () => {
         url = `/api/projects/${pid}/assign/round_robin`;
         body = { image_ids: ids, user_ids: uids };
       } else {
-        if (isNaN(single)) throw new Error('Выберите пользователя');
+        if (isNaN(single)) throw new Error(t('assign.pickUser'));
         url = `/api/projects/${pid}/assign`;
         body = { image_ids: ids, user_id: single };
       }
@@ -11973,7 +11971,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify(body),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || 'Ошибка назначения');
+      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || t('assign.error'));
       if (window.setSuccess) window.setSuccess(t('msg_a12c76') + (data.assigned || 0));
       window.closeAssignModal();
       if (window.loadImages) window.loadImages();
@@ -11993,7 +11991,7 @@ document.addEventListener('DOMContentLoaded', () => {
       body: '{}',
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((data.detail && data.detail.fallback) || 'Ошибка');
+    if (!r.ok) throw new Error((data.detail && data.detail.fallback) || t('common.error'));
     return data;
   }
 
@@ -12019,8 +12017,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (window.showPrompt) {
         comment = await window.showPrompt(t('prompt.rejectImage.title'),
-          { text: 'Причина (необязательно)', defaultValue: '',
-            okText: 'Вернуть' });
+          { text: t('prompt.rejectImage.text'), defaultValue: '',
+            okText: t('prompt.rejectImage.ok') });
       }
     } catch (e) {}
     try {
@@ -12033,7 +12031,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ comment: comment || null }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || 'Ошибка');
+      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || t('common.error'));
       if (window.setStatus) window.setStatus(t('msg_089b68'));
       if (window.loadImages) window.loadImages();
     } catch (e) { if (window.setError) window.setError(String(e.message || e)); }
@@ -12050,7 +12048,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (menu.querySelector('[data-action="openAssignModal"]')) return;
       const btn = document.createElement('button');
       btn.setAttribute('data-action', 'openAssignModal');
-      btn.innerHTML = '<span>Назначить на пользователя…</span>';
+      btn.innerHTML = '<span>' + t('assign.menuItem') + '</span>';
       menu.appendChild(btn);
     }, 900);
   }
@@ -12086,12 +12084,12 @@ window.submitProfile = async function () {
   err.style.display = 'none';
 
   if (newPw && newPw !== newPw2) {
-    err.textContent = 'Пароли не совпадают'; err.style.display = 'block'; return;
+    err.textContent = t('auth.passwordMismatch'); err.style.display = 'block'; return;
   }
   const payload = {};
   if (un) payload.username = un;
   if (newPw) {
-    if (!oldPw) { err.textContent = 'Введите текущий пароль'; err.style.display = 'block'; return; }
+    if (!oldPw) { err.textContent = t('auth.currentPasswordRequired'); err.style.display = 'block'; return; }
     payload.password = newPw;
     payload.old_password = oldPw;
   }
@@ -12108,13 +12106,13 @@ window.submitProfile = async function () {
 window._refreshUsersList = async function () {
   const list = document.getElementById('usersList');
   if (!list) return;
-  list.innerHTML = '<div style="color:var(--text-secondary);padding:8px;">Загрузка…</div>';
+  list.innerHTML = '<div style="color:var(--text-secondary);padding:8px;">' + t('common.loading') + '</div>';
   try {
     const r = await window.api('/api/users');
     const items = (r && r.items) || [];
     list.innerHTML = '';
     if (!items.length) {
-      list.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:12px 0;">Пользователей пока нет</div>';
+      list.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:12px 0;">' + t('users.empty') + '</div>';
       return;
     }
     items.forEach(u => {
@@ -12132,17 +12130,17 @@ window._refreshUsersList = async function () {
       passRow.style.cssText = 'font-size:0.75rem; color:var(--text-secondary); margin-top:4px;';
       // Безопасное создание элемента без innerHTML
       if (u.temp_password) {
-        passRow.innerHTML = 'Пароль: ';
+        passRow.innerHTML = t('users.passwordLabel');
         const span = document.createElement('span');
         span.className = 'temp-pw';
-        span.title = 'Нажмите, чтобы показать';
+        span.title = t('users.showPassword');
         span.textContent = u.temp_password;
         span.addEventListener('click', function() {
           this.classList.toggle('revealed');
         });
         passRow.appendChild(span);
       } else {
-        passRow.innerHTML = 'Пароль: <span style="opacity:0.5;">изменён пользователем</span>';
+        passRow.innerHTML = t('users.passwordLabel') + '<span style="opacity:0.5;">' + t('users.passwordChanged') + '</span>';
       }
       info.appendChild(passRow);
 
@@ -12163,7 +12161,7 @@ window._refreshUsersList = async function () {
       list.appendChild(row);
     });
   } catch (e) {
-    list.innerHTML = '<div style="color:var(--danger);padding:8px;">Ошибка: ' + window.escapeHtml(String(e.message)) + '</div>';
+    list.innerHTML = '<div style="color:var(--danger);padding:8px;">' + t('error.prefix') + window.escapeHtml(String(e.message)) + '</div>';
   }
 };
 
@@ -12186,8 +12184,8 @@ window.createUserBtn = async function () {
     await window._refreshUsersList();
   } catch (e) {
     let msg = String(e.message);
-    if (msg.includes('409') || msg.includes('already exists') || msg.includes('Это имя уже занято')) {
-      msg = 'Пользователь с таким логином уже существует.';
+    if (e.status === 409 || msg.includes('already exists')) {
+      msg = t('users.error.usernameTaken');
     }
     window.setError(msg.slice(0, 160));
   }
@@ -12206,7 +12204,7 @@ let _fullImportEventSource = null;
 
 window.openFullBackupModal = function () {
   if (!window.currentProjectId) {
-    window.setStatus && window.setStatus('Сначала выберите проект');
+    window.setStatus && window.setStatus(t('toast.pickProject'));
     return;
   }
   document.getElementById('fullBackupForm').style.display = '';
@@ -12246,7 +12244,7 @@ window.startFullBackup = async function () {
     if (r.status !== 'started') throw new Error(r.detail || 'Start failed');
     _subscribeFullBackup();
   } catch (e) {
-    window.setError && window.setError('Экспорт: ' + String(e.message).slice(0, 200));
+    window.setError && window.setError(t('export.statusPrefix') + String(e.message).slice(0, 200));
     document.getElementById('fb_start_btn').style.display = '';
   }
 };
@@ -12269,7 +12267,7 @@ function _subscribeFullBackup() {
       try { es.close(); } catch (e) {}
       _fullBackupEventSource = null;
     } else if (s.status === 'error') {
-      window.setError && window.setError(s.message || 'Ошибка экспорта');
+      window.setError && window.setError(s.message || t('export.failed'));
       document.getElementById('fb_start_btn').style.display = '';
       try { es.close(); } catch (e) {}
       _fullBackupEventSource = null;
@@ -12294,9 +12292,9 @@ window.downloadFullBackup = async function () {
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
-    window.setSuccess && window.setSuccess('Скачано: ' + name);
+    window.setSuccess && window.setSuccess(t('export.downloaded', { name }));
   } catch (e) {
-    window.setError && window.setError('Скачивание: ' + String(e.message));
+    window.setError && window.setError(t('export.downloadError', { msg: String(e.message) }));
   }
 };
 
@@ -12319,7 +12317,7 @@ window.closeFullImportModal = function () {
 
 window.startFullImport = async function () {
   const f = document.getElementById('fi_file').files[0];
-  if (!f) { window.setStatus && window.setStatus('Выберите файл'); return; }
+  if (!f) { window.setStatus && window.setStatus(t('fullImport.pickFile')); return; }
   const fd = new FormData();
   fd.append('file', f);
 
@@ -12338,7 +12336,7 @@ window.startFullImport = async function () {
     if (!res.ok) throw new Error(data.detail || 'Start failed');
     _subscribeFullImport();
   } catch (e) {
-    window.setError && window.setError('Импорт: ' + String(e.message).slice(0, 200));
+    window.setError && window.setError(t('import.prefix') + String(e.message).slice(0, 200));
     document.getElementById('fi_start_btn').style.display = '';
   }
 };
@@ -12356,11 +12354,11 @@ function _subscribeFullImport() {
       (s.progress || 0) + '%';
     if (s.warnings && s.warnings.length) {
       document.getElementById('fi_warnings').textContent =
-        'Предупреждения: ' + s.warnings.slice(0, 5).join('; ');
+        t('fullImport.warnings', { list: s.warnings.slice(0, 5).join('; ') });
     }
     if (s.status === 'done') {
       const pid = s.result && s.result.project_id;
-      window.setSuccess && window.setSuccess('Импорт завершён (project #' + pid + ')');
+      window.setSuccess && window.setSuccess(t('fullImport.done', { id: pid }));
       try { es.close(); } catch (e) {}
       _fullImportEventSource = null;
       if (pid) {
@@ -12372,7 +12370,7 @@ function _subscribeFullImport() {
         }, 800);
       }
     } else if (s.status === 'error') {
-      window.setError && window.setError(s.message || 'Ошибка импорта');
+      window.setError && window.setError(s.message || t('error.importFailed'));
       document.getElementById('fi_start_btn').style.display = '';
       try { es.close(); } catch (e) {}
       _fullImportEventSource = null;

@@ -69,6 +69,7 @@ CDP 9222, isolated app on `127.0.0.1:8010`
 | Types, legacy baseline | `py -3.13 -m mypy app.py services/ routers/ --ignore-missing-imports` | **116 errors in 20 files** — unchanged |
 | Debt ratchet | `python scripts/check_ui_rules.py` | every delta 0, no baseline write |
 | i18n legacy | `python scripts/check_i18n.py` | **OK: no new untranslated strings (legacy baseline: 309)** |
+| Drag/trash e2e | `$env:E2E_URL="http://127.0.0.1:8010/"; node tests/e2e/drag-trash.mjs` | **9/9 scenarios passed** (incl. P1-9 crop round-trip) |
 | Runtime version | `curl http://127.0.0.1:8010/api/version` | `{"version":"V16.0.0","author":"Xulkvan"}` |
 | Shell version | browser probe `.version-badge` | `V16.0.0` |
 

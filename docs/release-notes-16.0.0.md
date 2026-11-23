@@ -67,6 +67,7 @@ nullable-колонки и таблицы, разметка и файлы не �
 | Типы, легаси-база | `py -3.13 -m mypy app.py services/ routers/ --ignore-missing-imports` | 116 ошибок, без изменений |
 | Долговой ratchet | `python scripts/check_ui_rules.py` | все дельты 0 |
 | i18n-легаси | `python scripts/check_i18n.py` | 309 (без прироста) |
+| Drag/trash e2e | `node tests/e2e/drag-trash.mjs` на `127.0.0.1:8010` | 9/9 сценариев |
 | Версия в рантайме | `curl http://127.0.0.1:8010/api/version` | `{"version":"V16.0.0"}` |
 | Браузер | Chrome, демо-инстанс 501 изображение | 0 ошибок консоли, 112 запросов, все 200 |
 
@@ -136,11 +137,11 @@ tables. Back up `DATA_ROOT` (or take a full project backup) before upgrading.
 
 ## Verification (this session)
 
-484 backend tests passed (3 environment skips), 52 JS contracts, strict
-typecheck clean, `ruff` clean, mypy unchanged at 116 legacy errors, every
-ratchet counter delta 0, `check_i18n.py` unchanged at 309, the running app
-reports `V16.0.0`, and the browser run produced no console errors and 112
-successful requests.
+484 backend tests passed (3 environment skips), 52 JS contracts, 9/9 drag/trash
+e2e scenarios, strict typecheck clean, `ruff` clean, mypy unchanged at 116
+legacy errors, every ratchet counter delta 0, `check_i18n.py` unchanged at 309,
+the running app reports `V16.0.0`, and the browser run produced no console
+errors and 112 successful requests.
 
 ## Deliberately out of scope
 

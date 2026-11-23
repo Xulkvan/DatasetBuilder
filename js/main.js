@@ -9862,7 +9862,7 @@ function _renderPipelineState(s) {
   }
 
   if (s.status === 'done') setSuccess(t('msg_485965'), 6000);
-  else if (s.status === 'error') setError(t('msg_5eb74f'), 8000);
+  else if (s.status === 'error') setError(t('msg_5eb74f', { error: s.message || t('common.error') }), 8000);
   else if (s.status === 'stopped') setStatus(t('msg_85b761'), 4000);
 
   if (s.status === 'done' || s.status === 'error' || s.status === 'stopped') {
@@ -11199,7 +11199,7 @@ window.runAsyncAutolabel = async function () {
         } else if (st.status === 'error') {
           clearInterval(poll);
           if (btn) btn.disabled = false;
-          window.setError && window.setError(t('msg_bb3cc6'));
+          window.setError && window.setError(t('msg_bb3cc6', { error: st.message || t('common.error') }));
           if (fill) fill.classList.remove('batch');
           if (label) label.textContent = t('stats.annotated');
           if (typeof window.updateProgress === 'function') window.updateProgress();

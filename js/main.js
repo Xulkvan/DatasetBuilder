@@ -7100,7 +7100,7 @@ function closeGuide() {
 function openVersions() { renderVersions().then(() => openModal('versionsModal')); }
 function closeVersions() { closeModal('versionsModal'); }
 async function renderVersions() {
-  const { VERSION_HISTORY } = await import('./changelog.js');
+  const { VERSION_HISTORY, changesFor } = await import('./changelog.js');
   const list = document.getElementById('versionsList');
   if (!list) return;
   const frag = document.createDocumentFragment();
@@ -7121,7 +7121,7 @@ async function renderVersions() {
     const ul = document.createElement('ul');
     ul.className = 'version-changes';
     let currentLi = null;
-    v.changes.forEach(c => {
+    changesFor(v, window.getLang ? window.getLang() : 'ru').forEach(c => {
       const isContinuation = /^\s/.test(c);
       if (isContinuation && currentLi) {
         currentLi.appendChild(document.createElement('br'));

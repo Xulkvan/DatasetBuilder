@@ -22,6 +22,28 @@ export const VERSION_HISTORY = [
     'Исправлено: перетаскиваемая строка не раскрывает кнопки действий, имя файла не обрезается, а счётчик корзины не перекрывается призраком.',
     'Исправлено: у всех модальных окон есть доступное имя — экранный диктор называет окно, а не «диалог».',
     'Исправлено: окончательное удаление изображения убирает и его производные миниатюры.',
+  ], changesEn: [
+    'A new look for the sidebar, toolbar and attribute panel — the start of the 16.0 interface update.',
+    'Panels no longer slide off the screen: only the image area scrolls.',
+    'Project and image lists are fully keyboard-driven — Tab, arrows, Home/End, Enter.',
+    'Buttons, icons and checkboxes are easier to hit: the target area is larger.',
+    'Fixed: labels and counters no longer blend into the background in light or dark theme.',
+    'The app opens faster — duplicate requests at startup are gone.',
+    'Settings open centered; Esc closes them and returns focus to the button.',
+    'The sign-in form has real field labels and submits on Enter.',
+    'Export, import and the sort/filter menus are built on 16.0 components.',
+    'Trash has compact rows, an empty state and accessible actions.',
+    'The command palette is keyboard-driven: Tab into the list, arrows, Enter, Esc.',
+    'Training settings and the run comparison are built on 16.0 components.',
+    'Photos in the list, canvas and preview keep their original proportions with no grey bars; annotations stay in the 640×640 space.',
+    'Tooltips and accessible names are translated into English alongside Russian; emoji are gone from the interface and version history.',
+    'Photos and projects can be dragged to the trash: the lid opens, undo is in the toast; Delete and Shift+Delete work from the keyboard.',
+    'The command palette opens instantly, with no entrance animation: it is a keyboard action used many times a day.',
+    'Video player and track navigation buttons now use the shared icon set and have screen-reader names.',
+    'Fixed: a slow row drag no longer falls back to the browser drag — the ghost appears immediately.',
+    'Fixed: a dragged row no longer reveals its action buttons, the file name is not truncated, and the ghost does not cover the trash counter.',
+    'Fixed: every modal has an accessible name — the screen reader announces the dialog, not just "dialog".',
+    'Fixed: permanent image deletion also removes its derived thumbnails.',
   ]},
   { version: 'V15.8.0', current: true, changes: [
     'В настройках появился переключатель «Простой / Экспертный» режим интерфейса.',
@@ -1616,3 +1638,14 @@ export const VERSION_HISTORY = [
     'Авторазметка YOLO, экспорт YOLO/COCO.',
   ]},
 ];
+
+/**
+ * Changelog lines for the active locale. Entries that ship a translation carry
+ * `changesEn`; legacy entries predate the EN pass and fall back to RU.
+ * @param {{changes: string[], changesEn?: string[]}} entry
+ * @param {string} lang
+ * @returns {string[]}
+ */
+export function changesFor(entry, lang) {
+  return lang === 'en' && Array.isArray(entry.changesEn) ? entry.changesEn : entry.changes;
+}

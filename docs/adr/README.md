@@ -23,6 +23,7 @@
 | [0017](0017-icon-system.md) | Icon system and emoji removal | Accepted (V16.0) |
 | [0018](0018-request-dedupe.md) | Дедупликация холодных GET-запросов на границе fetch | Accepted (V16.0, W2a) |
 | [0019](0019-fixed-chrome-scrolling-canvas.md) | Неподвижный chrome, прокручиваемый канвас | Accepted (V16.0, W2a) |
+| [0020](0020-audit-followup-scope.md) | Что остаётся вне 16.0.0 после аудита M6 | Proposed |
 
 ## Шаблон нового ADR
 

@@ -3430,11 +3430,6 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   position: absolute;
   border-radius: 12px;
   box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.6), 0 0 0 3px var(--accent);
-  transition: left var(--dur-slow) var(--ease-emphasized),
-              top var(--dur-slow) var(--ease-emphasized),
-              width var(--dur-slow) var(--ease-emphasized),
-              height var(--dur-slow) var(--ease-emphasized),
-              box-shadow var(--dur-slow) var(--ease-out);
   pointer-events: none; /* Блокируем клики сквозь вырез */
 }
 .tour-tooltip {

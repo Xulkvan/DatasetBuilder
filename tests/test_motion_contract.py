@@ -150,6 +150,25 @@ def test_motion_tokens_are_used_instead_of_literals():
     assert "260ms" not in palette.group(0)
 
 
+def test_tour_spotlight_does_not_animate_layout():
+    """AGENTS §4.4: no `top/left/width/height/box-shadow` transitions.
+
+    The spotlight is a full-viewport shadow cutout; animating its box repaints
+    the screen on every frame. The tour is a step change: snap the hole, let the
+    tooltip explain the move with opacity/transform only.
+    """
+    css = _without_comments(_read(STYLE))
+    block = re.search(r"\.tour-spotlight\s*\{(.*?)\}", css, re.S)
+    assert block, ".tour-spotlight block missing"
+    body = block.group(1)
+    assert "transition:" not in body, (
+        ".tour-spotlight must not transition its geometry or shadow (motion-spec §1)"
+    )
+    assert "_tourSpotlight.style.transition" not in _read(MAIN), (
+        "the inline spotlight transition re-introduced the layout animation"
+    )
+
+
 def test_drag_reduced_motion_is_a_complete_mode():
     css = _without_comments(_read(KIT))
     block = re.search(

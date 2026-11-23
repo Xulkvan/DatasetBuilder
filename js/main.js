@@ -9645,7 +9645,6 @@ function _tourRender(animate = true) {
     el.dataset.tourForced = '1';
   }
   const rect = el.getBoundingClientRect();
-  _tourSpotlight.style.transition = animate ? 'left var(--dur-slow) var(--ease-emphasized), top var(--dur-slow) var(--ease-emphasized), width var(--dur-slow) var(--ease-emphasized), height var(--dur-slow) var(--ease-emphasized), box-shadow var(--dur-slow) var(--ease-out)' : 'none';
   _tourTooltip.style.transition = animate ? 'opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-emphasized)' : 'none';
   _tourSpotlight.style.left = (rect.left - 6) + 'px';
   _tourSpotlight.style.top = (rect.top - 6) + 'px';

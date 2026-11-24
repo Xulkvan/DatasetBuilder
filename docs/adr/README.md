@@ -24,6 +24,7 @@
 | [0018](0018-request-dedupe.md) | Дедупликация холодных GET-запросов на границе fetch | Accepted (V16.0, W2a) |
 | [0019](0019-fixed-chrome-scrolling-canvas.md) | Неподвижный chrome, прокручиваемый канвас | Accepted (V16.0, W2a) |
 | [0020](0020-audit-followup-scope.md) | Что остаётся вне 16.0.0 после аудита M6 | Accepted (V16.0) |
+| [0021](0021-apple-pro-shell.md) | Apple Pro shell: единый тулбар, rail, инспектор справа | Accepted (post-16.0) |
 
 ## Шаблон нового ADR
 

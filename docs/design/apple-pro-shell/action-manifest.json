@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "captured": "2026-11-25",
+  "source": "index.html",
+  "notes": "Baseline of existing commands. The shell redesign may move a node but must not remove, rename or duplicate a command.",
+  "toolbar": [
+    { "id": "autolabelBtn", "action": "autolabel", "key": "toolbar.autolabel", "destination": "center" },
+    { "id": "pipelineBtn", "action": "runFullPipeline", "key": "pipeline.btn", "requires": "pipeline.run", "destination": "trailing-primary" },
+    { "id": null, "action": "runAsyncAutolabel", "expert": true, "destination": "more" },
+    { "id": null, "action": "saveAnnotations", "destination": "center" },
+    { "id": "skeletonModeBtn", "action": "toggleSkeletonMode", "destination": "center" },
+    { "id": "samBtn", "action": "toggleSamMode", "expert": true, "destination": "center" },
+    { "id": "freezeBtn", "action": "toggleFreezeSelected", "expert": true, "destination": "center" },
+    { "id": "hardBtn", "action": "toggleHardCurrent", "destination": "center" },
+    { "id": null, "action": "clearBoxes", "key": "toolbar.clear", "destination": "more" },
+    { "id": "bulkTagBtn", "action": "toggleBulkTagMenu", "hidden": true, "destination": "trailing-contextual" },
+    { "id": "fileOpsBtn", "action": "toggleFileOpsMenu", "hidden": true, "destination": "trailing-contextual" },
+    { "id": "streamsBtn", "action": "openStreamMgmtModal", "expert": true, "destination": "more" },
+    { "id": "tracksBtn", "action": "openTracksModal", "destination": "more" },
+    { "id": "videoPlayerBtn", "action": "openVideoPlayerFromCurrent", "destination": "more" },
+    { "id": "trackMgmtBtn", "action": "openTrackMgmtModal", "expert": true, "destination": "more" },
+    { "id": "webhooksBtn", "action": "openWebhooksModal", "expert": true, "destination": "more" },
+    { "id": "exportBtn", "action": "toggleExportMenu", "key": "toolbar.export", "requires": "dataset.export", "destination": "trailing" },
+    { "id": "focusModeBtn", "action": "toggleFocusMode", "destination": "more" },
+    { "id": "cancelOpBtn", "action": "cancelActiveOperation", "hidden": true, "destination": "trailing-contextual" }
+  ],
+  "sidebar_header": [
+    { "id": null, "action": "openCommandPalette", "destination": "brand" },
+    { "id": null, "action": "openShortcuts", "destination": "brand" },
+    { "id": "guideBtn", "action": "openGuide", "destination": "brand" },
+    { "id": "tourBtn", "action": null, "destination": "brand" },
+    { "id": "usersBtn", "action": "openUsersModal", "requires": "user.manage", "hiddenLocal": true, "destination": "brand" },
+    { "id": "profileBtn", "action": "openProfile", "hiddenLocal": true, "destination": "brand" },
+    { "id": "loginBtn", "action": "openLogin", "hiddenLocal": true, "destination": "brand" },
+    { "id": "settingsBtn", "action": "openSettings", "destination": "brand" },
+    { "id": null, "action": "openVersions", "className": "version-badge", "destination": "brand" }
+  ],
+  "projects": [
+    { "id": "trashToggleBtn", "action": "toggleTrash", "badge": "trashBadge", "destination": "rail-and-projects-header" },
+    { "id": "createProjectBtn", "action": "createProject", "destination": "projects-panel" },
+    { "id": null, "className": "proj-settings", "dynamic": true, "destination": "projects-panel" },
+    { "id": null, "className": "proj-del", "dynamic": true, "destination": "projects-panel" }
+  ],
+  "upload": [
+    { "id": null, "action": "triggerVideoExtract", "destination": "upload-panel" },
+    { "id": "fileInput", "changeAction": "uploadImages", "destination": "upload-panel" },
+    { "id": "importInput", "changeAction": "handleImport", "destination": "upload-panel" },
+    { "id": null, "action": "openImportSourceModal", "destination": "upload-panel" }
+  ],
+  "images": [
+    { "id": "selectAllCheck", "destination": "images-panel" },
+    { "id": "statsBtn", "action": "openStats", "destination": "images-panel" },
+    { "id": "dataQualityBtn", "action": "openDataQualityModal", "destination": "images-panel" },
+    { "id": "filterBtn", "action": null, "destination": "images-panel" },
+    { "id": "sortBtn", "action": null, "destination": "images-panel" }
+  ],
+  "attr_bar": [
+    { "id": "behaviorSelect", "kind": "select", "destination": "inspector-object" },
+    { "id": "animalIdInput", "kind": "input", "destination": "inspector-object" },
+    { "id": "animalIdNewBtn", "kind": "button", "destination": "inspector-object" },
+    { "id": "animalIdClearBtn", "kind": "button", "destination": "inspector-object" },
+    { "id": "attrTrackBtn", "kind": "button", "destination": "inspector-object" },
+    { "id": "attrLinkPrevBtn", "kind": "button", "destination": "inspector-object" },
+    { "id": "attrInterpolateBtn", "action": "openInterpolateDialog", "kind": "button", "destination": "inspector-object" },
+    { "id": "attrSmartCopyBtn", "kind": "button", "destination": "inspector-object" },
+    { "id": "attrPredictBehBtn", "kind": "button", "destination": "inspector-quick-actions" },
+    { "id": "attrAuditBehBtn", "action": "auditBehaviorCurrent", "kind": "button", "destination": "inspector-quick-actions" },
+    { "id": "attrSkeletonPoseBtn", "kind": "button", "destination": "inspector-quick-actions" },
+    { "id": "attrDeleteSkelBtn", "kind": "button", "destination": "inspector-quick-actions" },
+    { "id": "attrVectorBtn", "kind": "button", "destination": "inspector-quick-actions" },
+    { "id": "attrBlurBtn", "action": "toggleBlurMode", "kind": "button", "destination": "inspector-display" },
+    { "id": "attrClearBlurBtn", "action": "clearBlurRegions", "kind": "button", "destination": "inspector-display" },
+    { "id": "attrSnapshotBtn", "action": "createVersionSnapshot", "kind": "button", "destination": "inspector-actions" },
+    { "id": "attrVersionsBtn", "action": "openDatasetVersionsModal", "kind": "button", "destination": "inspector-actions" },
+    { "id": "attrValidateBehBtn", "kind": "button", "destination": "inspector-actions" },
+    { "id": "attrApplyAllBtn", "kind": "button", "destination": "inspector-actions" },
+    { "id": "attrSubmitReviewBtn", "action": "_submitForReview", "requires": "annotation.write", "kind": "button", "destination": "inspector-review" },
+    { "id": "attrApproveBtn", "action": "_approveImage", "requires": "annotation.review", "kind": "button", "destination": "inspector-review" },
+    { "id": "attrRejectBtn", "action": "_rejectImage", "requires": "annotation.review", "kind": "button", "destination": "inspector-review" },
+    { "id": "attrCounter", "kind": "display", "destination": "inspector-meta" },
+    { "id": "attrTiming", "kind": "display", "destination": "inspector-meta" }
+  ],
+  "tags": [
+    { "id": "tagChipsBar", "destination": "inspector-tags-bottom" },
+    { "id": "tagChipsList", "destination": "inspector-tags-bottom" },
+    { "id": "tagChipsBulk", "destination": "inspector-tags-bottom" },
+    { "id": null, "action": "openTagCreate", "destination": "inspector-tags-bottom" },
+    { "id": "newTagNameInline", "kind": "input", "destination": "tag-create-modal" }
+  ],
+  "dynamic_rows": [
+    ".proj-settings",
+    ".proj-del",
+    ".img-row[data-image-id]",
+    ".img-action",
+    ".trash-act",
+    ".trash-actions",
+    ".tag-chip"
+  ]
+}

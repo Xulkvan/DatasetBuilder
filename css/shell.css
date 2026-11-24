@@ -1,0 +1,162 @@
+/* =========================================================
+   DatasetBuilder 16 — Apple Pro shell (Phase 1)
+   Window frame, one-row toolbar with three zones, workspace
+   grid, hidden inspector slot.
+
+   Loaded after style.css and css/components.css. Tokens only:
+   no raw colour, no !important, no inline styles, no
+   `transition: all`. Legacy aliases (.app, .toolbar, .sidebar,
+   .main) stay on the new nodes while js/main.js queries them
+   (decisions.md D20). style.css is not edited: its legacy
+   layout blocks are neutralised here by cascade order.
+   ========================================================= */
+
+/* ---------- window frame ---------- */
+/* .app stays as an alias: body.auth-locked .app still needs it. */
+.c-window {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg-app);
+}
+
+/* ---------- toolbar: one row, three zones (D3, D9) ---------- */
+.c-toolbar.toolbar {
+  position: static;
+  z-index: 30;
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: none;
+  height: 52px;
+  margin: 0;
+  padding: 0 var(--space-3);
+  background: var(--surface-1);
+  border: 0;
+  border-bottom: 1px solid var(--separator);
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.c-toolbar__leading,
+.c-toolbar__center,
+.c-toolbar__trailing {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.c-toolbar__leading { gap: var(--space-2); }
+.c-toolbar__center { justify-self: center; gap: var(--space-1); }
+.c-toolbar__trailing { justify-self: end; gap: var(--space-1); }
+
+.c-toolbar__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: var(--font-13);
+  font-weight: 500;
+}
+
+/* Dense toolbar controls: 28px, no frames, tint on hover and
+   selection, press is a tint only (no scale). */
+.c-toolbar .c-button {
+  height: var(--control-sm);
+  font-size: var(--font-13);
+}
+.c-toolbar .c-button--lg { padding: 0 var(--space-2); }
+.c-toolbar .c-icon-button,
+.c-toolbar .c-button--lg.c-icon-button {
+  width: var(--control-sm);
+  min-width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border-color: transparent;
+}
+.c-toolbar .c-button--ghost,
+.c-toolbar .c-button--ghost:hover:not(:disabled) {
+  border-color: transparent;
+}
+.c-toolbar .c-button--secondary {
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.c-toolbar .c-button--secondary:hover:not(:disabled) {
+  background: var(--fill-1);
+  border-color: transparent;
+}
+.c-toolbar .c-button.is-active,
+.c-toolbar .c-button[aria-pressed="true"] {
+  border-color: transparent;
+}
+.c-toolbar .c-button:active:not(:disabled) { transform: none; }
+
+/* ---------- workspace grid ---------- */
+.c-workspace {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr) 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Solid sidebar (D17); the legacy rule is glass. */
+.c-sidebar.sidebar {
+  background: var(--surface-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-right: 1px solid var(--separator);
+}
+
+/* The 248px sidebar is narrower than the legacy 340px frame. Until the
+   Phase 3 rail panels re-lay out the sections, let these two rows wrap so
+   no existing command is clipped: the upload Source button gets its own
+   line, and the Images header puts its five icon actions on a second line
+   instead of truncating the section title. */
+.c-sidebar .upload-row { flex-wrap: wrap; }
+.c-sidebar .upload-row .upload-import-source {
+  flex: 1 1 100%;
+}
+.c-sidebar #imagesSection > .section-label {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+.c-sidebar #imagesSection .section-actions {
+  flex: 1 1 100%;
+}
+
+.c-content.main {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* Phase 4 slot: hidden and 0-width, never takes space from content. */
+.c-inspector {
+  display: none;
+  min-width: 0;
+  background: var(--surface-2);
+  border-left: 1px solid var(--separator);
+}
+
+/* Focus mode (D12): both rails gone, toolbar stays, content fills. */
+html[data-focus-mode="1"] .c-toolbar.toolbar {
+  position: static;
+  margin: 0;
+  opacity: 1;
+}
+html[data-focus-mode="1"] .c-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-focus-mode="1"] .c-content.main {
+  min-height: 0;
+}

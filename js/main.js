@@ -31,7 +31,7 @@ import {
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
-import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/workspace-shell.js';
+import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js';
 import { flip as flipRows } from './motion.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 /* ===========================================
@@ -10635,7 +10635,7 @@ document.addEventListener('pointerdown', (e) => {
   // Игнорируем клики внутри холста (canvas.js сам справится)
   if (el.closest('#canvasViewport')) return;
   // Игнорируем панели, работающие с рамками
-  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar')) return;
+  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar') || el.closest('#inspector')) return;
   // Игнорируем модалки и меню
   if (el.closest('.modal-backdrop.open, .sort-menu.open, .custom-select.open, .class-search-menu, .command-palette-backdrop, #global-tooltip, .tour-overlay')) return;
 

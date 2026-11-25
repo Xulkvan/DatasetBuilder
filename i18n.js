@@ -360,6 +360,22 @@ const I18N_LOCALES = {
     'toolbar.focus.title': 'Focus-режим (⌘\\)',
     'toolbar.focus.aria': 'Focus-режим',
 
+    /* ============ Inspector (Phase 4) ============ */
+    'inspector.title': 'Инспектор',
+    'inspector.more': 'Инспектор',
+    'inspector.tags': 'Теги',
+    'inspector.empty': 'Нет открытого изображения',
+    'inspector.toggle.title': 'Инспектор (⌘⌥I)',
+    'inspector.toggle.aria': 'Инспектор',
+    'inspector.close.title': 'Скрыть инспектор',
+    'inspector.close.aria': 'Скрыть инспектор',
+    'inspector.resize.aria': 'Изменить ширину инспектора',
+    'inspector.sections.object': 'Объект',
+    'inspector.sections.quick': 'Быстрые действия',
+    'inspector.sections.display': 'Отображение',
+    'inspector.sections.actions': 'Действия',
+    'inspector.sections.review': 'Проверка',
+
     /* ============ Canvas ============ */
     'attr.behavior': 'Поведение',
     'attr.animalId': 'Номер',
@@ -2297,6 +2313,22 @@ const I18N_LOCALES = {
     'toolbar.export.title': 'Export dataset',
     'toolbar.focus.title': 'Focus mode (⌘\\)',
     'toolbar.focus.aria': 'Focus mode',
+
+    /* ============ Inspector (Phase 4) ============ */
+    'inspector.title': 'Inspector',
+    'inspector.more': 'Inspector',
+    'inspector.tags': 'Tags',
+    'inspector.empty': 'No image open',
+    'inspector.toggle.title': 'Inspector (⌘⌥I)',
+    'inspector.toggle.aria': 'Inspector',
+    'inspector.close.title': 'Hide inspector',
+    'inspector.close.aria': 'Hide inspector',
+    'inspector.resize.aria': 'Resize the inspector',
+    'inspector.sections.object': 'Object',
+    'inspector.sections.quick': 'Quick actions',
+    'inspector.sections.display': 'Display',
+    'inspector.sections.actions': 'Actions',
+    'inspector.sections.review': 'Review',
 
     /* ============ Canvas ============ */
     'attr.behavior': 'Behavior',

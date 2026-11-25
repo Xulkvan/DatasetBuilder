@@ -231,23 +231,63 @@
 }
 
 /* ---------- workspace grid: sidebar | rail | content | inspector ---------- */
+/* The inspector column is driven by --inspector-w (D13): the inspector module
+   writes the persisted width there, and closing the pane collapses the column
+   to 0 without touching the content column. */
+html {
+  --inspector-w: 300px;
+}
+
 .c-workspace {
+  --inspector-col: var(--inspector-w);
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: 248px 0 minmax(0, 1fr) 0;
+  grid-template-columns: 248px 0 minmax(0, 1fr) var(--inspector-col);
   min-height: 0;
   overflow: hidden;
+  /* Structural change only (motion-spec 4.2); disabled while dragging the
+     divider and under reduced motion. */
+  transition: grid-template-columns var(--dur-normal) var(--ease-emphasized);
+}
+html[data-inspector-open="0"] .c-workspace {
+  --inspector-col: 0px;
+}
+/* No transition while the divider is dragged: the pointer must lead. */
+html[data-resizing="1"] .c-workspace {
+  transition: none;
 }
 
 /* Expanded (and the tour override) show the 248px sidebar; the rail keeps a
    zero-width column so its panel can float over the content. */
 html:is([data-shell-mode="expanded"], [data-tour-expanded="1"]) .c-workspace {
-  grid-template-columns: 248px 0 minmax(0, 1fr) 0;
+  grid-template-columns: 248px 0 minmax(0, 1fr) var(--inspector-col);
 }
 
 /* Rail: the sidebar collapses to 0, the rail takes 52px. */
 html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-workspace {
-  grid-template-columns: 0 52px minmax(0, 1fr) 0;
+  grid-template-columns: 0 52px minmax(0, 1fr) var(--inspector-col);
+}
+
+/* Placement is explicit, never automatic: in the expanded mode the rail is
+   `display:none`, so auto-placement would drop `.main` into the zero-width rail
+   column and squeeze the canvas to 0. Each pane names its own column. */
+.c-workspace > .c-sidebar.sidebar {
+  grid-column: 1;
+}
+.c-workspace > .c-rail {
+  grid-column: 2;
+}
+.c-workspace > .c-content.main {
+  grid-column: 3;
+}
+.c-workspace > .c-inspector {
+  grid-column: 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c-workspace {
+    transition: none;
+  }
 }
 
 /* Solid sidebar (D17); the legacy rule is glass. */
@@ -463,12 +503,306 @@ html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
   min-height: 0;
 }
 
-/* Phase 4 slot: hidden and 0-width, never takes space from content. */
+/* ---------- inspector (Phase 4: D7, D8, D13, D17) ----------
+   A trailing pane, not a bottom bar: solid surface-2, one pixel divider, no
+   glass, no backdrop-filter. It hosts the live #attrBar and #tagChipsBar. */
 .c-inspector {
+  position: relative;
   display: none;
+  flex-direction: column;
   min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  z-index: 20;
   background: var(--surface-2);
   border-left: 1px solid var(--separator);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-inspector-open="1"] .c-workspace .c-inspector {
+  display: flex;
+}
+
+.c-inspector__header {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  height: 44px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--separator);
+}
+
+.c-inspector__title {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* The attribute bar is the scrolling content of the pane. The legacy card
+   (glass, radius, shadow, 900px cap) is neutralised here, not in style.css. */
+.c-inspector .attr-bar,
+.c-inspector .c-inspector__content {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: var(--space-3);
+  gap: var(--space-4);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--surface-2);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Sections: a title and a control stack, separated by hairlines. */
+.c-inspector__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+}
+.c-inspector__section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+.c-inspector__section[hidden] {
+  display: none;
+}
+
+.c-inspector__section-title {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Label left, control right, 28px row. */
+.c-inspector__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-sm);
+}
+.c-inspector__row > .attr-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-inspector__control {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.c-inspector .attr-bar .custom-select {
+  width: 100%;
+  max-width: 168px;
+}
+.c-inspector .attr-bar .attr-select {
+  max-width: 100%;
+}
+
+/* Action grids: two columns, never wider than the pane, never a clipped
+   label — the tooltip carries the full name. */
+.c-inspector__grid,
+.c-inspector .attr-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-width: 0;
+}
+.c-inspector__grid > .c-button,
+.c-inspector .attr-actions > .c-button,
+.c-inspector .attr-actions > .attr-btn {
+  min-width: 0;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+}
+.c-inspector .attr-bar .c-button > span:not(.c-icon),
+.c-inspector .attr-actions > .attr-btn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-inspector .attr-bar .c-button > .c-icon {
+  flex: 0 0 auto;
+}
+
+/* Display-only strip: the box counter and the frame timing. */
+.c-inspector__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--separator);
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+}
+.c-inspector__meta .attr-counter {
+  max-width: none;
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  white-space: normal;
+}
+
+/* Tags: the last block of the pane, full width, chips wrap. The title lives
+   inside #tagChipsBar so it hides together with the bar (D8). */
+.c-inspector .tag-chips-bar {
+  flex: 0 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+  width: auto;
+  max-width: none;
+  max-height: 40%;
+  margin: 0;
+  padding: var(--space-3);
+  overflow-y: auto;
+  border-top: 1px solid var(--separator);
+}
+.tag-chips-title {
+  color: var(--text-tertiary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.c-inspector .tag-chip-add {
+  align-self: flex-start;
+}
+.c-inspector .tag-chips-bulk {
+  margin-left: 0;
+}
+
+/* Calm empty state: a hint, not a card. #attrBar hides itself when no image
+   is open (main.js owns that decision); the module mirrors it. */
+.c-inspector__empty {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--space-6) var(--space-4);
+  color: var(--text-tertiary);
+  font-size: var(--font-13);
+  text-align: center;
+}
+.c-inspector__empty[hidden] {
+  display: none;
+}
+.c-inspector__empty-text {
+  max-width: 24ch;
+  margin: 0;
+}
+
+/* Resize divider: 1px visible line + 8px invisible hit area (D13). */
+.c-inspector__resizer {
+  position: absolute;
+  inset-block: 0;
+  left: -4px;
+  display: none;
+  width: 9px;
+  z-index: 2;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.c-inspector__resizer::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 4px;
+  width: 1px;
+  background: var(--separator);
+}
+.c-inspector__resizer:hover::before,
+.c-inspector__resizer:focus-visible::before {
+  background: var(--accent);
+}
+.c-inspector__resizer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (min-width: 1100px) {
+  html[data-inspector-open="1"] .c-inspector__resizer {
+    display: block;
+  }
+}
+
+/* Overlay scrim: shown only by the module, only below 1100. */
+.c-inspector__scrim {
+  position: fixed;
+  inset: 0;
+  display: none;
+  z-index: 35;
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* The More menu's inspector row is chrome, not a command. */
+.c-toolbar__more-chrome {
+  margin-top: var(--space-1);
+  border-top: 1px solid var(--separator);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+/* ---------- inspector as an overlay (shell-spec 6.3, 10) ----------
+   Below 1100 the pane is not a column: it floats over the content with a
+   scrim, keeps a fixed 300px width and the content column never shrinks. */
+@media (width < 1100px) {
+  .c-workspace {
+    --inspector-col: 0px;
+  }
+  html[data-inspector-open="1"] .c-workspace .c-inspector {
+    display: none;
+  }
+  html[data-inspector-overlay="1"] .c-window .c-workspace .c-inspector {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    width: 300px;
+    max-width: calc(100vw - 52px);
+    height: 100%;
+    z-index: 40;
+    box-shadow: var(--elev-2);
+  }
+  html[data-inspector-overlay="1"] .c-inspector__scrim:not([hidden]) {
+    display: block;
+  }
+  .c-inspector__resizer {
+    display: none;
+  }
 }
 
 /* Focus mode (D12): sidebar and rail gone, toolbar stays, content fills.
@@ -477,7 +811,17 @@ html[data-focus-mode="1"] .c-window .c-workspace {
   grid-template-columns: minmax(0, 1fr);
 }
 html[data-focus-mode="1"] .c-window .c-sidebar,
-html[data-focus-mode="1"] .c-window .c-rail {
+html[data-focus-mode="1"] .c-window .c-rail,
+html[data-focus-mode="1"] .c-window .c-workspace .c-inspector,
+html[data-focus-mode="1"] .c-inspector__scrim {
+  display: none;
+}
+/* One column left: the explicit placement above must not create implicit ones. */
+html[data-focus-mode="1"] .c-window .c-workspace > .c-content.main {
+  grid-column: 1;
+}
+html[data-focus-mode="1"] #inspectorToggleBtn,
+html[data-focus-mode="1"] #inspectorMoreBtn {
   display: none;
 }
 html[data-focus-mode="1"] .c-toolbar.toolbar {

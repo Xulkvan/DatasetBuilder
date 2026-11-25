@@ -5,7 +5,8 @@ Phase 0 guardrail for ``docs/design/apple-pro-shell/``. The baseline is
 phase that drops an ``id``/``data-action``, duplicates a node or rebuilds the
 primary button fails here before anyone looks at a screenshot.
 
-Not asserted yet (Phase 4): ``#attrBar``/``#tagChipsBar`` inside ``#inspector``.
+Not asserted yet by Phase 3: ``#attrBar``/``#tagChipsBar`` inside ``#inspector``;
+Phase 4 covers it below.
 
 Deliberate scope: no DOM library. ``index.html`` is a single static file, so a
 tag scan over ``pathlib``/``re`` is enough for the checks below.
@@ -552,14 +553,20 @@ def test_sidebar_toggle_is_wired_not_disabled():
     assert "data-tooltip=" in attrs or "data-i18n-tooltip=" in attrs
 
 
-def test_attr_bar_and_tags_stay_in_main_content_until_phase4():
+def test_attr_bar_and_tags_moved_into_the_inspector():
+    """Phase 4: the live nodes live in #inspector, never copied into it."""
     markup = _markup()
     main = _innards(markup, "mainContent")
-    assert 'id="attrBar"' in main, "#attrBar stays in .main until Phase 4"
-    assert 'id="tagChipsBar"' in main, "#tagChipsBar stays in .main until Phase 4"
-    assert not _innards(markup, "inspector").strip(), (
-        "#inspector stays an empty Phase 4 slot"
+    assert 'id="attrBar"' not in main, "#attrBar moved out of .main in Phase 4"
+    assert 'id="tagChipsBar"' not in main, "#tagChipsBar moved out of .main in Phase 4"
+
+    inspector = _innards(markup, "inspector")
+    assert 'id="attrBar"' in inspector, "#attrBar must live inside #inspector"
+    assert 'id="tagChipsBar"' in inspector, "#tagChipsBar must live inside #inspector"
+    assert inspector.find('id="attrBar"') < inspector.find('id="tagChipsBar"'), (
+        "tags are the last block: #tagChipsBar comes after #attrBar"
     )
+
 
 
 def test_rail_icons_exist():
@@ -701,3 +708,275 @@ def test_frozen_modules_are_unchanged(relative_path: str):
         path.read_text(encoding="utf-8").replace("\r\n", "\n")
         == result.stdout.replace("\r\n", "\n")
     ), f"{relative_path} is frozen and must not change in Phase 3"
+
+# --------------------------------------------------------------------------
+# Phase 4 — trailing inspector and tags. The pane moves the live #attrBar and
+# #tagChipsBar into the trailing column, splits the bar into sections, and adds
+# a resize divider, an empty state and two chrome toggles. No command is added.
+# --------------------------------------------------------------------------
+
+INSPECTOR_JS = ROOT / "js" / "features" / "inspector-shell.js"
+INSPECTOR_UID = (
+    "inspector",
+    "inspectorScrim",
+    "inspectorResizer",
+    "inspectorTitle",
+    "inspectorCloseBtn",
+    "inspectorEmpty",
+    "inspectorToggleBtn",
+    "inspectorMoreBtn",
+)
+ATTR_SECTION_IDS = (
+    "attrSectionObject",
+    "attrSectionQuick",
+    "attrSectionDisplay",
+    "attrSectionActions",
+    "reviewSection",
+)
+
+
+def _class_occurrences(html: str, class_name: str) -> list[str]:
+    """Start tags inside ``html`` whose class list contains ``class_name``.
+
+    A plain regex boundary would count ``c-inspector__section-title`` as a
+    ``c-inspector__section``; token comparison does not.
+    """
+    found = []
+    for match in _TAG_RE.finditer(html):
+        if match.group(1):
+            continue
+        tokens = _CLASS_ATTR_RE.findall(match.group(3))
+        if tokens and class_name in tokens[0].split():
+            found.append(match.group(0))
+    return found
+
+
+def test_inspector_pane_ids_exist_exactly_once():
+    counts = Counter(_ID_ATTR_RE.findall(_html()))
+    for node_id in INSPECTOR_UID:
+        assert counts[node_id] == 1, f"#{node_id} appears {counts[node_id]} times"
+
+
+def test_inspector_is_labelled_and_open_by_default():
+    html = _markup()
+    attrs = _attrs(html, "inspector")
+    assert 'aria-labelledby="inspectorTitle"' in attrs, (
+        "#inspector must be labelled by its own header title"
+    )
+    assert not re.search(r'aria-hidden="true"', attrs), (
+        "the static aria-hidden is gone: the module owns the closed state"
+    )
+    root = _TAG_RE.search(_COMMENT_RE.sub("", _html()))
+    assert root is not None
+    assert 'data-inspector-open="1"' in root.group(3), (
+        "<html> starts with the inspector open so the wide layout has no flash"
+    )
+    assert 'data-inspector-overlay="0"' in root.group(3), (
+        "the overlay state is separate and starts closed below 1100"
+    )
+
+
+def test_every_attr_id_from_the_manifest_is_inside_the_inspector():
+    markup = _markup()
+    inspector = _innards(markup, "inspector")
+    attr_bar = _innards(markup, "attrBar")
+
+    missing = [
+        entry["id"]
+        for entry in _manifest()["attr_bar"]
+        if f'id="{entry["id"]}"' not in inspector
+    ]
+    assert not missing, f"attribute controls missing from #inspector: {missing}"
+
+    outside = [
+        entry["id"]
+        for entry in _manifest()["attr_bar"]
+        if f'id="{entry["id"]}"' not in attr_bar
+    ]
+    assert not outside, f"attribute controls left outside #attrBar: {outside}"
+
+
+def test_attr_bar_is_split_into_sections():
+    markup = _markup()
+    attr_bar = _innards(markup, "attrBar")
+    for node_id in ATTR_SECTION_IDS:
+        assert f'id="{node_id}"' in attr_bar, f"#{node_id} must live inside #attrBar"
+
+    sections = _class_occurrences(attr_bar, "c-inspector__section")
+    titles = _class_occurrences(attr_bar, "c-inspector__section-title")
+    assert len(sections) == len(ATTR_SECTION_IDS), (
+        f"#attrBar has {len(sections)} sections, expected {len(ATTR_SECTION_IDS)}"
+    )
+    assert len(titles) == len(ATTR_SECTION_IDS), (
+        "every section needs its own .c-inspector__section-title"
+    )
+
+    assert 'class="attr-actions"' in attr_bar, (
+        ".attr-actions must stay inside #attrBar: _installAttrBar inserts the "
+        "validate button into it"
+    )
+    assert attr_bar.count('class="attr-actions"') == 1, (
+        "one action container only: a second one would swallow the validate insert"
+    )
+
+
+def test_review_section_wraps_the_review_group():
+    markup = _markup()
+    section = _innards(markup, "reviewSection")
+    assert 'id="reviewActionsGroup"' in section, (
+        "#reviewSection must wrap the existing group so one hide rule covers both"
+    )
+    group = _attrs(markup, "reviewActionsGroup")
+    assert 'style="display:none;"' in group, (
+        "the group keeps its own inline display logic (main.js/permissions own it)"
+    )
+    for node_id in ("attrSubmitReviewBtn", "attrApproveBtn", "attrRejectBtn"):
+        assert f'id="{node_id}"' in section
+
+
+def test_tag_bar_is_last_and_keeps_its_children():
+    markup = _markup()
+    inspector = _innards(markup, "inspector")
+    bar = _innards(markup, "tagChipsBar")
+
+    tags_start = inspector.find('id="tagChipsBar"')
+    assert tags_start > inspector.find('id="attrBar"'), (
+        "#tagChipsBar is the last block, after #attrBar"
+    )
+    assert tags_start < inspector.find('id="inspectorEmpty"'), (
+        "the empty state is the final sibling, not a section between bar and tags"
+    )
+
+    first_child = _TAG_RE.search(bar)
+    assert first_child is not None
+    assert "tag-chips-title" in first_child.group(3), (
+        "the tag title is the first child of #tagChipsBar so it hides with the bar"
+    )
+    assert 'data-i18n="inspector.tags"' in bar
+    for node_id in ("tagChipsList", "tagChipsBulk"):
+        assert f'id="{node_id}"' in bar
+    assert 'data-action="openTagCreate"' in bar
+
+
+def test_inspector_toggle_is_chrome_not_a_command():
+    markup = _markup()
+    attrs = _attrs(markup, "inspectorToggleBtn")
+    assert not re.search(r"\bdata-action\s*=", attrs), (
+        "#inspectorToggleBtn is chrome: it must not introduce a data-action"
+    )
+    assert 'data-inspector-toggle="1"' in attrs
+    assert 'aria-controls="inspector"' in attrs
+    assert 'aria-expanded="true"' in attrs, "the toggle starts expanded (wide default)"
+    assert 'aria-keyshortcuts=' in attrs
+    assert 'aria-label=' in attrs
+    assert "data-tooltip=" in attrs or "data-i18n-tooltip=" in attrs
+
+    trailing = _zone_innards("c-toolbar__trailing")
+    assert trailing.find('id="inspectorToggleBtn"') < trailing.find('id="exportBtn"'), (
+        "the inspector toggle sits before Export in the trailing zone"
+    )
+
+
+def test_more_menu_carries_the_inspector_chrome_outside_the_command_group():
+    markup = _markup()
+    menu = _innards(markup, MORE_MENU)
+    assert 'id="inspectorMoreBtn"' in menu, "the More menu must expose the toggle too"
+
+    row = _attrs(markup, "inspectorMoreBtn")
+    assert 'data-inspector-toggle="1"' in row
+    assert not re.search(r"\bdata-action\s*=", row), (
+        "the More row is chrome: More is a container, not a command source"
+    )
+    assert 'aria-expanded="true"' in row
+
+    group = _innards(markup, MORE_GROUP)
+    assert 'id="inspectorMoreBtn"' not in group, (
+        "the chrome row must stay outside #toolbarMoreGroup: the overflow manager "
+        "counts every node in that group as a command"
+    )
+
+
+def test_toolbar_still_has_exactly_the_manifest_commands():
+    toolbar = _toolbar_innards()
+    found = set(_ACTION_ATTR_RE.findall(toolbar))
+    expected = {
+        entry["action"]
+        for entry in _manifest()["toolbar"]
+        if entry.get("action")
+    }
+    assert found == expected, (
+        f"toolbar actions differ from the manifest: "
+        f"extra={sorted(found - expected)} missing={sorted(expected - found)}"
+    )
+
+
+def test_resizer_exposes_the_keyboard_contract():
+    attrs = _attrs(_markup(), "inspectorResizer")
+    assert 'role="separator"' in attrs
+    assert 'aria-orientation="vertical"' in attrs
+    assert 'aria-valuemin="240"' in attrs
+    assert 'aria-valuemax="380"' in attrs
+    assert 'aria-valuenow="300"' in attrs
+    assert 'tabindex="0"' in attrs, "the divider must be reachable from the keyboard"
+
+
+def test_empty_state_is_a_status_hidden_by_default():
+    attrs = _attrs(_markup(), "inspectorEmpty")
+    assert 'role="status"' in attrs
+    assert re.search(r"(?<![\w-])hidden(?:[\s/>]|$)", attrs), (
+        "#inspectorEmpty is hidden until #attrBar hides itself"
+    )
+
+
+def test_inspector_shell_module_is_imported_and_installs():
+    main = _js(ROOT / "js" / "main.js")
+    import_lines = [line for line in main.splitlines() if "inspector-shell.js" in line]
+    assert len(import_lines) == 1, "exactly one side-effect import of the module"
+    assert "workspace-shell.js" in import_lines[0], (
+        "the import rides on the existing side-effect import line: main.js does "
+        "not grow a new line for Phase 4"
+    )
+
+    source = _js(INSPECTOR_JS)
+    assert "export function installInspectorShell" in source
+    assert "installInspectorShell();" in source
+    assert "html.dataset.inspectorReady = '1'" in source, "install must be idempotent"
+    assert not re.search(r"\bwindow\.[A-Za-z_$][\w$]*\s*=(?!=)", source), (
+        "the module must not add window globals"
+    )
+    for needle in ("pdb_inspector_width", "pdb_inspector_open", "data-inspector-overlay"):
+        assert needle in source
+
+
+def test_inspector_is_in_the_global_deselect_ignore_list():
+    main = _js(ROOT / "js" / "main.js")
+    line = next(
+        (row for row in main.splitlines() if "closest('.tag-chips-bar')" in row),
+        None,
+    )
+    assert line is not None, "the global deselect line moved; update this guard"
+    assert "closest('#inspector')" in line, (
+        "clicking the inspector header, a section title or the divider must not "
+        "clear the box selection (decisions D20)"
+    )
+
+
+def test_shell_css_has_the_inspector_states_and_no_new_debt():
+    css = re.sub(r"/\*.*?\*/", "", SHELL_CSS.read_text(encoding="utf-8"), flags=re.S)
+    for needle in (
+        "--inspector-w",
+        'html[data-inspector-open="0"]',
+        'html[data-inspector-overlay="1"]',
+        'html[data-resizing="1"]',
+        ".c-inspector__resizer",
+        ".c-inspector__empty",
+        ".c-inspector__scrim",
+        "var(--modal-backdrop)",
+    ):
+        assert needle in css, f"shell.css is missing {needle}"
+
+    assert "position: fixed" in css, "the overlay is a fixed pane"
+    assert "!important" not in css
+    assert "transition: all" not in css
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css), "shell.css must use tokens, not raw hex"
+    assert "backdrop-filter: none" in css, "the pane must neutralise the legacy glass"

@@ -385,3 +385,47 @@ def test_every_toolbar_action_is_unique():
         if entry.get("action") and counts[entry["action"]] > 1
     ]
     assert not duplicated, f"toolbar data-actions duplicated in index.html: {duplicated}"
+
+
+# --------------------------------------------------------------------------
+# Phase 2 audit fixes (P1-01, P1-02): the More menu mirrors state and never
+# owns it, and the migrated popovers are closed through their owner.
+# --------------------------------------------------------------------------
+
+TOOLBAR_OVERFLOW_JS = ROOT / "js" / "features" / "toolbar-overflow.js"
+MENUS_JS = ROOT / "js" / "features" / "w2b" / "menus.js"
+
+
+def _js(path: Path) -> str:
+    return path.read_text(encoding="utf-8")
+
+
+def test_focus_mode_keeps_its_owner_state_attribute():
+    """js/theme.js writes aria-pressed on focusModeBtn; markup must keep it."""
+    attrs = _attrs(_markup(), "focusModeBtn")
+    assert 'aria-pressed="false"' in attrs, (
+        "#focusModeBtn must keep aria-pressed: js/theme.js owns that state"
+    )
+
+
+def test_more_menu_mirrors_state_instead_of_owning_it():
+    """aria-checked is a mirror: never read it back, never drop aria-pressed."""
+    source = _js(TOOLBAR_OVERFLOW_JS)
+    assert "node.removeAttribute('aria-pressed')" not in source, (
+        "the More menu must not remove the owner's aria-pressed"
+    )
+    assert "getAttribute('aria-checked') === 'true'" not in source, (
+        "a stale aria-checked must not be read as the pressed state"
+    )
+
+
+def test_more_closes_the_migrated_popovers():
+    """Export/bulk/file are c-popovers: More must close them through their owner."""
+    overflow = _js(TOOLBAR_OVERFLOW_JS)
+    assert "export function closeMenuPopovers()" in _js(MENUS_JS), (
+        "js/features/w2b/menus.js must expose the shared close path"
+    )
+    assert "import { closeMenuPopovers }" in overflow
+    assert "closeMenuPopovers();" in overflow, (
+        "opening More must close the migrated menus (no pointerdown on keyboard)"
+    )

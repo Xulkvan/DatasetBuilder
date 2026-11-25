@@ -19,6 +19,8 @@
  * Installed at import time like `./w2a.js`; no globals.
  */
 
+import { closeMenuPopovers } from './w2b/menus.js';
+
 /** Below this viewport width the optional tools live in More (shell-spec §3.4). */
 const NARROW_WIDTH = 1180;
 const MENU_GAP = 6;
@@ -136,6 +138,10 @@ export function installToolbarOverflow() {
   /* ---------------- More menu ---------------- */
 
   const closeOtherPopovers = () => {
+    // `#exportMenu` and the other migrated menus are `c-popover` roots owned by
+    // `js/features/w2b/menus.js`; they close on pointerdown, which a keyboard
+    // activation of More does not produce. Close them through their owner.
+    closeMenuPopovers();
     document.querySelectorAll('.sort-menu.open').forEach((el) => {
       el.classList.remove('open');
       if (el.id === 'exportMenu') {
@@ -286,13 +292,21 @@ export function installToolbarOverflow() {
     }, 0);
   });
 
+  // Capture: the migrated menu anchors (`js/features/w2b/menus.js`) stop
+  // click propagation, so a bubble listener would never see Export/Sort being
+  // activated while More is open.
   document.addEventListener('click', (event) => {
     if (!isOpen) return;
     const target = event.target;
     if (!(target instanceof Node)) return;
     if (trigger.contains(target) || menu.contains(target)) return;
-    closeMenu();
-  });
+    // Activating another control: let focus follow the click, do not yank it
+    // back to the More trigger (D3 still applies to plain outside clicks).
+    const control = target instanceof Element
+      ? target.closest('button, a[href], input, select, textarea, [role="menuitem"]')
+      : null;
+    closeMenu({ restoreFocus: !control });
+  }, true);
 
   document.addEventListener('keydown', (event) => {
     if (!isOpen || event.key !== 'Escape') return;
@@ -310,12 +324,12 @@ export function installToolbarOverflow() {
     // A menuitem role is only valid inside the menu; in the toolbar the same
     // node must stay a plain button.
     if (!inMenu) {
-      const checked = node.getAttribute('aria-checked');
-      if (checked !== null) {
-        node.setAttribute('aria-pressed', checked === 'true' ? 'true' : 'false');
-        node.removeAttribute('aria-checked');
-      }
+      // `aria-pressed` belongs to the command owner (`main.js`, `theme.js`).
+      // Only the menu mirror is dropped here: deriving the real state from
+      // the mirror is what turned a stale `aria-checked` into a pressed
+      // toolbar button after a resize.
       node.removeAttribute('role');
+      node.removeAttribute('aria-checked');
       return;
     }
 
@@ -324,15 +338,16 @@ export function installToolbarOverflow() {
       || node.getAttribute('role') === 'menuitemcheckbox';
     if (!isToggle) {
       node.setAttribute('role', 'menuitem');
+      node.removeAttribute('aria-checked');
       return;
     }
-    // Toggles (SAM, hard, focus) expose state with aria-checked, which is the
-    // only state attribute a menuitemcheckbox may carry.
+    // Toggles (SAM, hard, focus) mirror their owner state into `aria-checked`,
+    // the state attribute a menuitemcheckbox carries. The owner's
+    // `aria-pressed` stays in place, so the mirror is always re-read from the
+    // live value and never becomes a source of truth itself.
     const pressed = node.getAttribute('aria-pressed') === 'true'
-      || node.classList.contains('active')
-      || node.getAttribute('aria-checked') === 'true';
+      || node.classList.contains('active');
     node.setAttribute('aria-checked', pressed ? 'true' : 'false');
-    node.removeAttribute('aria-pressed');
     node.setAttribute('role', 'menuitemcheckbox');
   };
 

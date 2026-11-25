@@ -27,6 +27,24 @@ const MENUS = [
 ];
 
 /**
+ * Popovers created by this module, so another menu can close them without
+ * synthesising the pointerdown they listen for.
+ * @type {{ popover: { isOpen: () => boolean, close: () => void } }[]}
+ */
+const menuPopovers = [];
+
+/**
+ * Close every migrated menu popover. Used by the toolbar More menu: a keyboard
+ * activation produces no `pointerdown`, so the popover's own outside handler
+ * never runs.
+ */
+export function closeMenuPopovers() {
+  for (const entry of menuPopovers) {
+    if (entry.popover.isOpen()) entry.popover.close();
+  }
+}
+
+/**
  * @param {MenuPair} pair
  */
 function migrateMenu(pair) {
@@ -47,6 +65,7 @@ function migrateMenu(pair) {
     className: `c-popover--menu ${keepClass}`.trim(),
   });
   popover.root.id = pair.menuId;
+  menuPopovers.push({ popover });
   for (const attr of ['aria-label', 'aria-labelledby']) {
     const value = menu.getAttribute(attr);
     if (value) popover.root.setAttribute(attr, value);

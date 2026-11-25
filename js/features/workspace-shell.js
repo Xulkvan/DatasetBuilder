@@ -58,6 +58,9 @@ const OWN_MENU_SELECTOR = [
 const OVERLAY_SELECTOR = [
   '.modal-backdrop.open',
   '.c-modal-backdrop.is-open',
+  // Settings/export/import are mounted by the kit shell with is-legacy-stack
+  // and opened with the legacy `.open` class, not `.is-open`.
+  '.c-modal-backdrop.is-legacy-stack.open',
   '.c-sheet-backdrop.open',
   '.c-sheet-backdrop.is-open',
   '.command-palette-backdrop.open',

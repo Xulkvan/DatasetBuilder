@@ -655,6 +655,24 @@ def test_rail_panel_hides_the_other_sections_at_id_specificity():
         ), f"the rail panel must hide {node_id} with an id-specific selector"
 
 
+DIALOG_SHELL_JS = ROOT / "js" / "features" / "w2b" / "dialog-shell.js"
+
+
+def test_overlay_selector_closes_panels_for_kit_legacy_dialogs():
+    """Kit dialogs are mounted as `.c-modal-backdrop.is-legacy-stack` and opened
+    with the legacy `.open` class. If the overlay list misses them, the rail
+    panel stays open under the dialog and the first Escape closes the panel
+    instead of the dialog (Phase 3 audit P1-01)."""
+    assert "is-legacy-stack" in _js(DIALOG_SHELL_JS), (
+        "dialog-shell.js is expected to mark kit dialogs as is-legacy-stack"
+    )
+    shell = _js(WORKSPACE_SHELL_JS)
+    overlay = re.search(r"const OVERLAY_SELECTOR = \[(.*?)\]\.join", shell, re.S)
+    assert overlay, "workspace-shell.js must keep OVERLAY_SELECTOR as a joined list"
+    assert "'.c-modal-backdrop.is-legacy-stack.open'" in overlay.group(1), (
+        "the kit dialog open state (.c-modal-backdrop.is-legacy-stack.open) must "
+        "close the rail panel: otherwise it stays open and steals the first Escape"
+    )
 
 
 @pytest.mark.parametrize("relative_path", FROZEN_MODULES)

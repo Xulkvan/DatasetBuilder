@@ -116,7 +116,10 @@ export function trapFocus(modalEl) {
         'select:not([disabled]), textarea:not([disabled]), ' +
         '[tabindex]:not([tabindex="-1"])'
       )
-    ).filter(el => el.offsetParent !== null || el === document.activeElement);
+    // `[href]` also matches SVG <use>; for SVG offsetParent is undefined (not
+    // null), which made a hidden icon the "last" focusable and let Tab escape.
+    ).filter(el => el instanceof HTMLElement
+      && (el.offsetParent !== null || el === document.activeElement));
     if (!focusables.length) return;
     const first = focusables[0];
     const last = focusables[focusables.length - 1];

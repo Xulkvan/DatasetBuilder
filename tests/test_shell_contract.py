@@ -1065,3 +1065,25 @@ def test_tag_block_never_wraps_into_a_second_column():
         "add button out of the 300px pane"
     )
     assert "max-height" in block.group(1) and "overflow-y: auto" in block.group(1)
+
+
+UI_JS = ROOT / "js" / "ui.js"
+
+
+def test_focus_trap_counts_only_html_controls():
+    """`[href]` also matches SVG <use>; for SVG ``offsetParent`` is undefined
+    (not null), so a hidden icon became ``last`` and Tab escaped the empty-state
+    inspector overlay (Phase 4 audit P1-01). Only real HTML controls may count."""
+    source = _js(UI_JS)
+    trap = re.search(r"export function trapFocus\(modalEl\) \{(.*?)\n\}", source, re.S)
+    assert trap, "trapFocus moved; update this guard"
+    assert "el instanceof HTMLElement" in trap.group(1), (
+        "SVG icons must not enter the focus trap: they are not focusable and "
+        "their offsetParent is undefined, which breaks the first/last wrap"
+    )
+    assert "el.offsetParent !== null" in trap.group(1), (
+        "hidden descendants must stay excluded"
+    )
+    assert "el === document.activeElement" in trap.group(1), (
+        "the element that already owns focus must never be filtered out"
+    )

@@ -23,7 +23,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "index.html"
 MANIFEST = ROOT / "docs" / "design" / "apple-pro-shell" / "action-manifest.json"
 
-# Nodes that must survive every shell phase exactly once (inventory §7).
+# Nodes that must survive every shell phase exactly once (inventory В§7).
 FROZEN_NODES = (
     "trashToggleBtn",
     "saveIndicator",
@@ -81,7 +81,10 @@ def _start_tag(html: str, element_id: str) -> re.Match[str]:
 
 def _innards(html: str, element_id: str) -> str:
     """Inner HTML of the element carrying ``element_id`` (same-tag depth walk)."""
-    start = _start_tag(html, element_id)
+    return _inner_from_start(html, _start_tag(html, element_id))
+
+
+def _inner_from_start(html: str, start: re.Match[str]) -> str:
     tag = start.group(2).lower()
     if tag in _VOID_TAGS or start.group(3).rstrip().endswith("/"):
         return ""
@@ -95,7 +98,22 @@ def _innards(html: str, element_id: str) -> str:
         depth += -1 if match.group(1) else 1
         if depth == 0:
             return html[start.end():match.start()]
-    raise AssertionError(f'<{tag} id="{element_id}"> is never closed')
+    raise AssertionError(f"<{tag}> is never closed")
+
+
+def _start_tag_with_class(html: str, class_name: str) -> re.Match[str]:
+    """First start tag whose class attribute contains ``class_name``."""
+    for match in _TAG_RE.finditer(html):
+        if match.group(1):
+            continue
+        classes = _CLASS_ATTR_RE.findall(match.group(3))
+        if classes and class_name in classes[0].split():
+            return match
+    raise AssertionError(f'index.html has no element with class "{class_name}"')
+
+
+def _attrs(html: str, element_id: str) -> str:
+    return _start_tag(html, element_id).group(3)
 
 
 def test_index_ids_are_unique():
@@ -197,3 +215,173 @@ def test_every_toolbar_command_is_in_index_html():
     assert not missing, f"toolbar commands missing from index.html: {missing}"
     assert not duplicated, f"toolbar command ids duplicated: {duplicated}"
     assert not detached, f"toolbar id and data-action are on different nodes: {detached}"
+
+
+# --------------------------------------------------------------------------
+# Phase 2 вЂ” toolbar composition: More is a container, the centre has
+# permanent and optional nodes, and no command is lost or duplicated.
+# --------------------------------------------------------------------------
+
+MORE_TRIGGER = "toolbarMoreBtn"
+MORE_MENU = "toolbarMoreMenu"
+MORE_GROUP = "toolbarMoreGroup"
+
+# Tour targets (D19): they must never be optional.
+PERMANENT_IDS = ("autolabelBtn", "skeletonModeBtn")
+OPTIONAL_IDS = ("samBtn", "freezeBtn", "hardBtn")
+
+
+def _toolbar_innards() -> str:
+    """Inner HTML of ``header.c-toolbar`` (comments stripped)."""
+    return _inner_from_start(_markup(), _start_tag_with_class(_markup(), "c-toolbar"))
+
+
+def _zone_innards(class_name: str) -> str:
+    markup = _markup()
+    return _inner_from_start(markup, _start_tag_with_class(markup, class_name))
+
+
+def test_more_trigger_and_menu_exist_once():
+    counts = Counter(_ID_ATTR_RE.findall(_html()))
+    assert counts[MORE_TRIGGER] == 1, f"#{MORE_TRIGGER} appears {counts[MORE_TRIGGER]} times"
+    assert counts[MORE_MENU] == 1, f"#{MORE_MENU} appears {counts[MORE_MENU]} times"
+    assert counts[MORE_GROUP] == 1, f"#{MORE_GROUP} appears {counts[MORE_GROUP]} times"
+
+
+def test_more_trigger_is_not_a_command():
+    attrs = _attrs(_markup(), MORE_TRIGGER)
+    assert not re.search(r"\bdata-action\s*=", attrs), (
+        "#toolbarMoreBtn is a container trigger, not a command: no data-action"
+    )
+    assert 'aria-haspopup="menu"' in attrs
+    assert f'aria-controls="{MORE_MENU}"' in attrs
+    assert 'aria-expanded="false"' in attrs, "#toolbarMoreBtn starts collapsed"
+
+
+def test_more_menu_is_a_menu_inside_the_toolbar():
+    attrs = _attrs(_markup(), MORE_MENU)
+    assert 'role="menu"' in attrs, "#toolbarMoreMenu must be role=menu"
+    assert re.search(r"(?<![\w-])hidden(?:[\s/>]|$)", attrs), (
+        "#toolbarMoreMenu must be hidden by default, not inline-styled"
+    )
+    toolbar = _toolbar_innards()
+    assert f'id="{MORE_MENU}"' in toolbar, (
+        "#toolbarMoreMenu must live inside header.c-toolbar: the global box "
+        "deselect in js/main.js ignores .toolbar"
+    )
+    assert f'id="{MORE_GROUP}"' in _innards(_markup(), MORE_MENU), (
+        f"#{MORE_GROUP} must be inside #{MORE_MENU}"
+    )
+
+
+def test_more_group_holds_manifest_more_commands():
+    group = _innards(_markup(), MORE_GROUP)
+    entries = [e for e in _manifest()["toolbar"] if e.get("destination") == "more"]
+    assert len(entries) == 8, f"manifest lists {len(entries)} More commands, expected 8"
+
+    missing = [
+        entry["action"]
+        for entry in entries
+        if f'data-action="{entry["action"]}"' not in group
+    ]
+    assert not missing, f"More destinations missing from #{MORE_GROUP}: {missing}"
+
+
+def test_more_commands_left_the_center_and_trailing_zones():
+    center = _zone_innards("c-toolbar__center")
+    trailing = _zone_innards("c-toolbar__trailing")
+    leaked = []
+    for entry in _manifest()["toolbar"]:
+        if entry.get("destination") != "more":
+            continue
+        needle = f'data-action="{entry["action"]}"'
+        if needle in center or needle in trailing:
+            leaked.append(entry["action"])
+    assert not leaked, f"More-only commands still in center/trailing: {leaked}"
+
+
+def test_toolbar_center_marks_permanent_and_optional_nodes():
+    markup = _markup()
+    for node_id in PERMANENT_IDS:
+        assert 'data-toolbar="permanent"' in _attrs(markup, node_id), (
+            f"#{node_id} is a tour target and must be data-toolbar=permanent"
+        )
+    save_wrap = _start_tag_with_class(markup, "save-wrap").group(3)
+    assert 'data-toolbar="permanent"' in save_wrap, (
+        "the save group is a tour target and must be data-toolbar=permanent"
+    )
+
+    for node_id in OPTIONAL_IDS:
+        attrs = _attrs(markup, node_id)
+        assert 'data-toolbar="optional"' in attrs, (
+            f"#{node_id} may overflow and must be data-toolbar=optional"
+        )
+        assert "optional" in _CLASS_ATTR_RE.findall(attrs)[0].split()
+        assert 'data-toolbar="permanent"' not in attrs, (
+            f"#{node_id} cannot be both permanent and optional"
+        )
+
+
+def test_more_trigger_follows_the_primary():
+    markup = _markup()
+    assert markup.find(f'id="pipelineBtn"') < markup.find(f'id="{MORE_TRIGGER}"'), (
+        "#pipelineBtn must come before #toolbarMoreBtn in the trailing group"
+    )
+
+
+def test_primary_is_the_only_accent_fill_in_the_toolbar():
+    toolbar = _toolbar_innards()
+    primaries = re.findall(r'class="[^"]*\bc-button--primary\b[^"]*"', toolbar)
+    assert len(primaries) == 1, f"toolbar has {len(primaries)} primary buttons"
+    assert 'id="pipelineBtn"' in toolbar
+
+
+def test_dense_toolbar_has_no_keyboard_chips():
+    assert "c-button__kbd" not in _toolbar_innards(), (
+        "shortcut chips belong in tooltips, the More menu and the shortcut "
+        "sheet, not in the dense toolbar"
+    )
+
+
+def test_more_items_carry_no_inline_styles():
+    group = _innards(_markup(), MORE_GROUP)
+    styled = [
+        match.group(0)[:80]
+        for match in _TAG_RE.finditer(group)
+        if re.search(r'\bstyle="', match.group(3))
+    ]
+    assert not styled, f"inline styles inside #{MORE_GROUP}: {styled}"
+
+
+def test_more_rows_use_menu_item_roles():
+    """A role="menu" popup must own menuitem children, not bare buttons."""
+    group = _innards(_markup(), MORE_GROUP)
+    rows = [
+        match for match in _TAG_RE.finditer(group)
+        if not match.group(1)
+        and _CLASS_ATTR_RE.findall(match.group(3))
+        and "c-toolbar__more-item" in _CLASS_ATTR_RE.findall(match.group(3))[0].split()
+    ]
+    assert len(rows) == 8, f"#{MORE_GROUP} holds {len(rows)} static rows, expected 8"
+    without_role = [
+        match.group(0)[:70]
+        for match in rows
+        if not re.search(r'role="menuitem(?:checkbox)?"', match.group(3))
+    ]
+    assert not without_role, f"More rows without a menuitem role: {without_role}"
+
+    focus = _attrs(_markup(), "focusModeBtn")
+    assert 'role="menuitemcheckbox"' in focus
+    assert 'aria-checked="false"' in focus, (
+        "a menuitemcheckbox exposes state with aria-checked, not aria-pressed"
+    )
+
+
+def test_every_toolbar_action_is_unique():
+    counts = Counter(_ACTION_ATTR_RE.findall(_markup()))
+    duplicated = [
+        entry["action"]
+        for entry in _manifest()["toolbar"]
+        if entry.get("action") and counts[entry["action"]] > 1
+    ]
+    assert not duplicated, f"toolbar data-actions duplicated in index.html: {duplicated}"

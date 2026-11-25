@@ -79,6 +79,7 @@
     <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10.268 21a2 2 0 0 0 3.464 0m-10.47-5.674A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
     <symbol id="i-maximize" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-sidebar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></g></symbol>
+    <symbol id="i-ellipsis" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></g></symbol>
     <symbol id="i-x-circle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/></g></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m6 9l6 6l6-6"/></symbol>
     <symbol id="i-sliders" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10 5H3m9 14H3M14 3v4m2 10v4m5-9h-9m9 7h-5m5-14h-7m-6 5v4m0-2H3"/></symbol>
@@ -138,10 +139,10 @@
     </div>
 
     <div class="c-toolbar__center" role="group">
-      <!-- 1. Frequent tools (D5): autolabel, save, skeleton, SAM, freeze, hard -->
-      <button class="c-button c-button--secondary" data-action="autolabel" id="autolabelBtn"><span data-i18n="toolbar.autolabel">Авторазметка</span><kbd class="c-button__kbd">A</kbd></button>
+      <!-- 1. Frequent tools (D5). Tour targets (D19): never overflow. -->
+      <button class="c-button c-button--secondary" data-action="autolabel" id="autolabelBtn" data-toolbar="permanent" data-tooltip="Авторазметка (A)" data-i18n-tooltip="toolbar.autolabel.title"><span data-i18n="toolbar.autolabel">Авторазметка</span></button>
 
-      <div class="save-wrap">
+      <div class="save-wrap" data-toolbar="permanent">
         <button class="c-button c-button--ghost c-button--lg c-icon-button" data-action="saveAnnotations" data-i18n-tooltip="toolbar.save.title" data-i18n-aria-label="toolbar.save.aria" data-tooltip="Сохранить (S)" aria-label="Сохранить разметку"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-save"/></svg></button>
         <span class="save-indicator clean" id="saveIndicator" role="status" aria-live="polite"
               data-i18n-aria-label="save.clean" aria-label="Все изменения сохранены">
@@ -154,32 +155,18 @@
 
       <div class="toolbar-divider" aria-hidden="true"></div>
 
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="skeletonModeBtn" data-action="toggleSkeletonMode" data-tooltip="Режим скелета (Shift+K)" aria-label="Режим скелета" aria-pressed="false"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-bone"/></svg></button>
+      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="skeletonModeBtn" data-toolbar="permanent" data-action="toggleSkeletonMode" data-tooltip="Режим скелета (Shift+K)" data-i18n-tooltip="toolbar.skeleton.title" aria-label="Режим скелета" data-i18n-aria-label="toolbar.skeleton.aria" aria-pressed="false"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-bone"/></svg></button>
 
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="samBtn" data-action="toggleSamMode" data-tooltip="SAM: кликнуть по объекту (M)" aria-label="SAM-сегментация" aria-pressed="false" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-crosshair"/></svg></button>
+      <!-- 2. Optional tools (D6): the overflow manager moves them into More and
+              back; the comments below are their stable restore slots. -->
+      <!-- toolbar-slot:samBtn -->
+      <button class="c-button c-button--ghost c-button--lg c-icon-button optional c-toolbar__more-item" id="samBtn" data-toolbar="optional" data-action="toggleSamMode" data-tooltip="SAM: кликнуть по объекту (M)" data-i18n-tooltip="toolbar.sam.title" aria-label="SAM-сегментация" data-i18n-aria-label="toolbar.sam.aria" aria-pressed="false" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-crosshair"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.sam.aria">SAM-сегментация</span></button>
 
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" data-action="toggleFreezeSelected" id="freezeBtn" data-tooltip="Заморозить/разморозить (L)" disabled aria-label="Заморозить или разморозить" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-lock"/></svg></button>
+      <!-- toolbar-slot:freezeBtn -->
+      <button class="c-button c-button--ghost c-button--lg c-icon-button optional c-toolbar__more-item" data-action="toggleFreezeSelected" id="freezeBtn" data-toolbar="optional" data-tooltip="Заморозить/разморозить (L)" data-i18n-tooltip="toolbar.freeze.title" disabled aria-label="Заморозить или разморозить" data-i18n-aria-label="toolbar.freeze.aria" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-lock"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.freeze.aria">Заморозить или разморозить</span></button>
 
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" data-action="toggleHardCurrent" id="hardBtn" data-tooltip="Пометить как сложный (F)" aria-label="Пометить как сложный"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-flag"/></svg></button>
-
-      <div class="toolbar-divider" aria-hidden="true"></div>
-
-      <!-- 2. Data and integration commands; Phase 2 moves these into More. -->
-      <button class="c-button c-button--ghost c-button--lg" data-action="clearBoxes"><span data-i18n="toolbar.clear">Очистить</span><kbd class="c-button__kbd">C</kbd></button>
-
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" data-action="runAsyncAutolabel" data-tooltip="Фоновая авторазметка" aria-label="Фоновая авторазметка" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-zap"/></svg></button>
-
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="streamsBtn" data-action="openStreamMgmtModal" data-tooltip="RTSP-стримы" aria-label="RTSP-стримы" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-signal"/></svg></button>
-
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="tracksBtn" data-action="openTracksModal" data-tooltip="Список треков проекта" aria-label="Треки"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-tracks"/></svg></button>
-
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="videoPlayerBtn" data-action="openVideoPlayerFromCurrent" data-tooltip="Плеер видео" aria-label="Плеер видео"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-video"/></svg></button>
-
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="trackMgmtBtn" data-action="openTrackMgmtModal" data-tooltip="Управление треками" aria-label="Управление треками" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-route"/></svg></button>
-
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="webhooksBtn" data-action="openWebhooksModal" data-tooltip="Webhooks" aria-label="Webhooks" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-bell"/></svg></button>
-
-      <button class="c-button c-button--ghost c-button--lg c-icon-button" id="focusModeBtn" data-action="toggleFocusMode" data-tooltip="Focus-режим (⌘\)" aria-label="Focus-режим" aria-pressed="false"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-maximize"/></svg></button>
+      <!-- toolbar-slot:hardBtn -->
+      <button class="c-button c-button--ghost c-button--lg c-icon-button optional c-toolbar__more-item" data-action="toggleHardCurrent" id="hardBtn" data-toolbar="optional" data-tooltip="Пометить как сложный (F)" data-i18n-tooltip="toolbar.hard.title" aria-label="Пометить как сложный" data-i18n-aria-label="toolbar.hard.aria"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-flag"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.hard.aria">Пометить как сложный</span></button>
     </div>
 
     <div class="c-toolbar__trailing" role="group">
@@ -192,7 +179,42 @@
 
       <button class="c-button c-button--primary" data-action="runFullPipeline" id="pipelineBtn" data-requires="pipeline.run" data-tooltip="Прогнать весь проект по всем этапам разметки"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="pipeline.btn">Полная разметка</span></button>
 
+      <!-- 4. More (D6): an overflow container, not a command. No data-action. -->
+      <button type="button" class="c-button c-button--ghost c-button--lg c-icon-button c-toolbar__more-button" id="toolbarMoreBtn"
+              aria-haspopup="menu" aria-controls="toolbarMoreMenu" aria-expanded="false"
+              aria-label="Ещё" data-i18n-aria-label="toolbar.more.aria"
+              data-tooltip="Ещё команды" data-i18n-tooltip="toolbar.more.title">
+        <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-ellipsis"/></svg>
+      </button>
+
       <button class="c-button c-button--ghost c-button--lg" id="cancelOpBtn" style="display:none;" data-action="cancelActiveOperation" data-tooltip="Отменить текущую операцию" aria-label="Отменить текущую операцию"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-x-circle"/></svg><span>Отменить</span></button>
+    </div>
+
+    <!-- 5. Toolbar More menu (D6). Lives inside header.c-toolbar: the global
+            box-deselect in js/main.js ignores .toolbar, so a menu outside the
+            toolbar would clear the box selection on every item click. -->
+    <div class="c-toolbar__more-menu" id="toolbarMoreMenu" role="menu" aria-label="Дополнительные команды" data-i18n-aria-label="toolbar.more.menuAria" hidden>
+      <div class="c-toolbar__more-group" id="toolbarMoreGroup">
+        <!-- The overflow manager inserts SAM / freeze / hard above this slot,
+                in that order; #hardBtn carries the divider to the static rows. -->
+        <!-- toolbar-overflow-slot -->
+
+        <button type="button" class="c-toolbar__more-item" role="menuitem" data-action="runAsyncAutolabel" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-zap"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.more.async">Фоновая авторазметка</span></button>
+
+        <button type="button" class="c-toolbar__more-item" role="menuitem" data-action="clearBoxes" data-tooltip="Очистить разметку (C)" data-i18n-tooltip="toolbar.clear.title"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-eraser"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.clear">Очистить</span><kbd class="c-toolbar__more-kbd">C</kbd></button>
+
+        <button type="button" class="c-toolbar__more-item" role="menuitem" id="streamsBtn" data-action="openStreamMgmtModal" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-signal"/></svg><span class="c-toolbar__more-label" data-i18n="streams.title">RTSP-стримы</span></button>
+
+        <button type="button" class="c-toolbar__more-item" role="menuitem" id="tracksBtn" data-action="openTracksModal"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-tracks"/></svg><span class="c-toolbar__more-label" data-i18n="tracks.title">Треки</span></button>
+
+        <button type="button" class="c-toolbar__more-item" role="menuitem" id="videoPlayerBtn" data-action="openVideoPlayerFromCurrent"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-video"/></svg><span class="c-toolbar__more-label" data-i18n="video.title">Плеер видео</span></button>
+
+        <button type="button" class="c-toolbar__more-item" role="menuitem" id="trackMgmtBtn" data-action="openTrackMgmtModal" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-route"/></svg><span class="c-toolbar__more-label" data-i18n="tracks.mgmt.title">Управление треками</span></button>
+
+        <button type="button" class="c-toolbar__more-item" role="menuitem" id="webhooksBtn" data-action="openWebhooksModal" data-expert-only="true"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-bell"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.more.webhooks">Webhooks</span></button>
+
+        <button type="button" class="c-toolbar__more-item" role="menuitemcheckbox" id="focusModeBtn" data-action="toggleFocusMode" data-tooltip="Focus-режим (⌘\)" aria-checked="false"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-maximize"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.focus.aria">Focus-режим</span><kbd class="c-toolbar__more-kbd">⌘\</kbd></button>
+      </div>
     </div>
   </header>
 

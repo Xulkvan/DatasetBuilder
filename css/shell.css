@@ -101,6 +101,135 @@
 }
 .c-toolbar .c-button:active:not(:disabled) { transform: none; }
 
+/* ---------- toolbar More (D6, shell-spec §3.3, §8) ----------
+   Solid surface, no glass; z-index 50 sits above the sidebar (20) and
+   below existing popovers (1200). Position is set by
+   js/features/toolbar-overflow.js from the trigger rect. */
+.c-toolbar__more-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 50;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--surface-1);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-2);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity var(--dur-fast) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.c-toolbar__more-menu[hidden] { display: none; }
+.c-toolbar__more-menu.is-open { opacity: 1; transform: translateY(0); }
+
+.c-toolbar__more-group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Divider between the overflowed centre tools and the static More commands.
+   #hardBtn is the last row the overflow manager inserts, and it is the one
+   optional tool that exists in simple mode too, so a plain border keeps the
+   divider honest in both modes without a state attribute. */
+.c-toolbar .c-toolbar__more-group #hardBtn {
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--separator);
+}
+
+/* Menu rows: 28px, label left, shortcut right, tint on hover, press is a
+   tint only (motion-spec §3). */
+.c-toolbar__more-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-13);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.c-toolbar__more-item:hover:not(:disabled) { background: var(--fill-1); }
+.c-toolbar__more-item:active:not(:disabled) { background: var(--fill-2); transform: none; }
+.c-toolbar__more-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-toolbar__more-item:disabled {
+  color: var(--text-tertiary);
+  cursor: default;
+}
+.c-toolbar__more-item.active,
+.c-toolbar__more-item[aria-pressed="true"],
+.c-toolbar__more-item[aria-checked="true"] { color: var(--accent); }
+.c-toolbar__more-item .c-icon { flex: 0 0 auto; }
+
+.c-toolbar__more-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-toolbar__more-kbd {
+  flex: 0 0 auto;
+  min-width: 16px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-11);
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+}
+
+/* An optional toolbar button becomes a full-width menu row when the
+   overflow manager moves it into the group; the same node, never a copy. */
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-sm);
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+}
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item:hover:not(:disabled) {
+  background: var(--fill-1);
+  border-color: transparent;
+}
+/* The label exists on the node so the menu can read it; in the centre the
+   control stays icon-only and 28px wide. */
+.c-toolbar__center .c-toolbar__more-label { display: none; }
+
+.c-toolbar__more-button[aria-expanded="true"] {
+  background: var(--fill-1);
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c-toolbar__more-menu,
+  .c-toolbar__more-menu.is-open {
+    transform: none;
+    transition: opacity var(--dur-fast) linear;
+  }
+}
+
 /* ---------- workspace grid ---------- */
 .c-workspace {
   flex: 1 1 auto;

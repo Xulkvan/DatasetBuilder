@@ -10635,7 +10635,7 @@ document.addEventListener('pointerdown', (e) => {
   // Игнорируем клики внутри холста (canvas.js сам справится)
   if (el.closest('#canvasViewport')) return;
   // Игнорируем панели, работающие с рамками
-  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar') || el.closest('#inspector')) return;
+  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar') || el.closest('#inspector') || el.closest('#inspectorScrim')) return;
   // Игнорируем модалки и меню
   if (el.closest('.modal-backdrop.open, .sort-menu.open, .custom-select.open, .class-search-menu, .command-palette-backdrop, #global-tooltip, .tour-overlay')) return;
 

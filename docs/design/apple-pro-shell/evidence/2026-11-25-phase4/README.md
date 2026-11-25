@@ -184,6 +184,26 @@ innerWidth` at every step).
 | reduced motion | `prefers-reduced-motion: reduce` → close/open completes instantly at 60ms (0 → 300), `.c-workspace` transition collapsed by the legacy global override (Phase 5 replaces it), no travel |
 | console / network | 0 errors, 0 warnings, 0 page errors, 0 failed requests, 0 HTTP ≥ 400 during the full interaction pass (image + box + inspector toggles + More + command palette) |
 
+### 4.3 Audit fixes (2026-11-25, post-review)
+
+A fresh-context review of the phase commit reproduced five integration defects; all are fixed and re-measured in the same browser session.
+
+| # | Defect | Repro (before) | After |
+|---|---|---|---|
+| 1 | Clicking the scrim cleared the box selection (the scrim is a sibling of `#inspector`, so the global deselect did not ignore it) | overlay → scrim click: `State.selectedIndex 0 → -1`, counter «выдели рамку» | `selectedIndex` stays 0, counter «выделено: 1», focus back on `#inspectorToggleBtn`; `#inspectorScrim` added to the same deselect line |
+| 2 | `Escape` in the overlay closed the pane and left the portaled behaviour listbox floating | listbox open → Escape: overlay `0`, `.custom-select.open` still true, menu `display:block`, trigger `aria-expanded=true`, pane hidden | 1st Escape closes only the listbox (overlay `1`, menu closed, focus on the close button); 2nd Escape closes the pane |
+| 3 | After one overlay open, the wide column kept the shared `trapFocus` listener (no teardown) → Tab could never leave the pane (WCAG 2.1.2) | trap attached, Tab from the last pane control wrapped back to the resizer | Tab from the last pane control leaves the pane (focus → body/toolbar); the overlay still traps 20/20 |
+| 4 | `Ctrl+Alt+I` acted while a dialog was open (wide path collapsed the column and pulled focus out of the dialog) | modal open, shortcut → `data-inspector-open 1 → 0`, `pdb_inspector_open 0`, focus on the toolbar toggle | dialog open, shortcut → state unchanged (`open=1`, `stored=1`), focus stays on the modal button; the overlay path also refuses (`overlay=0`); after closing the dialog the shortcut works again |
+| 5 | The tag block inherited `flex-wrap: wrap`, so many tags wrapped into a second column and pushed `+ Тег` outside the 300px pane | 14 chips at 240px: `+ Тег` measured `x=1276` (outside the pane) | `flex-wrap: nowrap` + `min-height:0` + non-shrinking children: 14 chips at 240px, add button `x=1053` inside the pane (1040–1280), block scrolls (`272 > 230`), no page scroll |
+
+New screenshot: `1280-light-tags-many-240.png` (14 chips at the 240px minimum).
+New contract tests: `test_inspector_and_scrim_are_in_the_global_deselect_ignore_list`,
+`test_escape_yields_to_an_open_menu_or_popover`,
+`test_open_overlay_refuses_while_a_modal_owns_the_screen`,
+`test_focus_trap_is_released_when_the_pane_is_a_column`,
+`test_tag_block_never_wraps_into_a_second_column`.
+
+
 ---
 
 ## 5. Findings
@@ -244,6 +264,27 @@ edited or deleted by this phase.
    is what `shell-spec.md` §6.3 asks for; the primary action is reachable after
    closing the pane (Escape, scrim, close button, or the still-visible toggle).
 5. **No exit animation** for the overlay (Phase 5 motion pass).
+6. **Resizer hit area is ~5px, inside the pane.** `left: -4px` is clipped by the
+   pane's `overflow: hidden`, so the divider cannot be grabbed from the canvas
+   side and the `::before` line sits next to the `border-left` (2px separator).
+   Pointer drag and keyboard work; widening the hit area needs the clip moved to
+   the scroll children (owner call).
+7. **No pre-paint state bootstrap.** `<html data-inspector-open="1">` is the
+   first paint; a user with `pdb_inspector_open=0` (or a 240/380 width) sees one
+   frame of the 300px column before the module applies the stored state. Fixing
+   it needs a line in `js/theme-init.js`, outside this phase's file set.
+8. **Focus-mode and breakpoint handoffs** rely on the browser: entering focus
+   mode with focus inside the pane (or crossing 1100 with focus in the overlay)
+   lands focus on `<body>`. The sidebar has the same pre-existing behaviour in
+   `js/theme.js`.
+9. **No behavioural unit test for the state machine** (`clampWidth`,
+   `readOpen`, overlay transitions). The new contract tests are DOM/source
+   assertions plus the browser matrix above; `tests/js/*.test.mjs` (fake DOM)
+   is available for a follow-up.
+10. **Both inspector toggles are not tinted while the pane is open.** §3.1 asks
+    for "selected = tint + accent icon"; the sidebar toggle has the same gap, so
+    this rides with the Phase 5 a11y/motion pass.
+
 
 ---
 
@@ -272,3 +313,4 @@ edited or deleted by this phase.
 | `1099-light-tag-modal.png` | tag modal over the closed overlay |
 | `1024-light-overlay-open.png`, `860-light-overlay-open.png` | narrow overlay |
 | `1024-dark-overlay-open.png` | dark scrim `rgba(0,0,0,0.55)` |
+| `1280-light-tags-many-240.png` | 14 tag chips at the 240px minimum (audit fix 5) |

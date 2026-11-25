@@ -678,15 +678,23 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
 .c-inspector .tag-chips-bar {
   flex: 0 1 auto;
   flex-direction: column;
+  flex-wrap: nowrap;
   align-items: stretch;
   gap: var(--space-2);
   width: auto;
   max-width: none;
   max-height: 40%;
+  min-height: 0;
   margin: 0;
   padding: var(--space-3);
   overflow-y: auto;
   border-top: 1px solid var(--separator);
+}
+/* A column that wraps would put the chips in a second *column* and push the
+   add button out of the pane; the children stack and the bar scrolls instead. */
+.c-inspector .tag-chips-bar > * {
+  flex: 0 0 auto;
+  min-width: 0;
 }
 .tag-chips-title {
   color: var(--text-tertiary);

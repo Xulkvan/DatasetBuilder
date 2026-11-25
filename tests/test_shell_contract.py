@@ -948,7 +948,7 @@ def test_inspector_shell_module_is_imported_and_installs():
         assert needle in source
 
 
-def test_inspector_is_in_the_global_deselect_ignore_list():
+def test_inspector_and_scrim_are_in_the_global_deselect_ignore_list():
     main = _js(ROOT / "js" / "main.js")
     line = next(
         (row for row in main.splitlines() if "closest('.tag-chips-bar')" in row),
@@ -958,6 +958,10 @@ def test_inspector_is_in_the_global_deselect_ignore_list():
     assert "closest('#inspector')" in line, (
         "clicking the inspector header, a section title or the divider must not "
         "clear the box selection (decisions D20)"
+    )
+    assert "closest('#inspectorScrim')" in line, (
+        "the scrim is clicked to dismiss the overlay below 1100: without the "
+        "guard the pointerdown clears the box selection on the way out"
     )
 
 
@@ -980,3 +984,84 @@ def test_shell_css_has_the_inspector_states_and_no_new_debt():
     assert "transition: all" not in css
     assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css), "shell.css must use tokens, not raw hex"
     assert "backdrop-filter: none" in css, "the pane must neutralise the legacy glass"
+
+# --------------------------------------------------------------------------
+# Phase 4 audit fixes: the overlay must not steal selection, Escape or focus
+# from the layers it sits above, and it must not turn the column into a trap.
+# --------------------------------------------------------------------------
+
+
+def _inspector_source() -> str:
+    return _js(INSPECTOR_JS)
+
+
+def test_escape_yields_to_an_open_menu_or_popover():
+    """The behaviour select is portaled to <body>; the pane must not eat its Escape."""
+    source = _inspector_source()
+    menu = re.search(r"const MENU_SELECTOR = \[(.*?)\]\.join", source, re.S)
+    assert menu, "inspector-shell.js must keep MENU_SELECTOR as a joined list"
+    for selector in (".custom-select.open", ".sort-menu.open", ".c-popover--menu"):
+        assert selector in menu.group(1), f"{selector} must own Escape before the pane"
+    escape = re.search(r"if \(event\.key !== 'Escape'.*?\n  }, true\);", source, re.S)
+    assert escape, "the overlay Escape handler moved; update this guard"
+    assert "querySelector(MENU_SELECTOR)" in escape.group(0), (
+        "an open dropdown inside the overlay must consume Escape first, otherwise "
+        "the pane closes and leaves the portaled listbox floating"
+    )
+    assert "stopPropagation" in escape.group(0)
+
+
+def test_open_overlay_refuses_while_a_modal_owns_the_screen():
+    source = _inspector_source()
+    guard = re.search(r"function layerOwnsScreen\(\) \{(.*?)\n  \}", source, re.S)
+    assert guard, "layerOwnsScreen moved; update this guard"
+    assert "querySelector(OVERLAY_SELECTOR)" in guard.group(1), (
+        "opening an aria-modal pane behind an open dialog steals focus out of it "
+        "and stays until the dialog closes"
+    )
+    assert ".tour-overlay.active" in guard.group(1), (
+        "the tour owns focus; the overlay must not open over it"
+    )
+    toggle = re.search(r"function toggleInspector\(trigger\) \{(.*?)\n  \}", source, re.S)
+    assert toggle, "toggleInspector moved; update this guard"
+    assert "layerOwnsScreen()" in toggle.group(1), (
+        "the wide path has no overlay to guard: the shortcut must also refuse to "
+        "collapse the column while a dialog is open"
+    )
+    overlay = re.search(r"function openOverlay\(trigger\) \{(.*?)\n  \}", source, re.S)
+    assert "layerOwnsScreen()" in overlay.group(1)
+
+
+def test_focus_trap_is_released_when_the_pane_is_a_column():
+    """trapFocus() has no teardown: a column must not keep the modal trap."""
+    source = _inspector_source()
+    guard = re.search(
+        r"inspectorEl\.addEventListener\('keydown', \(event\) => \{(.*?)\n  \}\);",
+        source,
+        re.S,
+    )
+    assert guard, "the column Trap guard moved; update this guard"
+    assert "event.key !== 'Tab'" in guard.group(1)
+    assert "data-inspector-overlay') === '1'" in guard.group(1), (
+        "the guard must keep the shared trap active while the overlay is open"
+    )
+    assert "stopImmediatePropagation" in guard.group(1), (
+        "stopPropagation would not stop ui.js's listener on the same node"
+    )
+    # Registered during install (not on the first overlay open), so it is always
+    # attached before ensureTrap() can add the shared handler.
+    assert source.index("inspectorEl.addEventListener('keydown'") < source.index(
+        "html.dataset.inspectorReady = '1'"
+    )
+    assert "openOverlay" not in guard.group(0)
+
+
+def test_tag_block_never_wraps_into_a_second_column():
+    css = re.sub(r"/\*.*?\*/", "", SHELL_CSS.read_text(encoding="utf-8"), flags=re.S)
+    block = re.search(r"\.c-inspector \.tag-chips-bar \{(.*?)\}", css, re.S)
+    assert block, "the inspector tag block rule moved"
+    assert "flex-wrap: nowrap" in block.group(1), (
+        "a wrapping column puts the chips in a second column and pushes the "
+        "add button out of the 300px pane"
+    )
+    assert "max-height" in block.group(1) and "overflow-y: auto" in block.group(1)

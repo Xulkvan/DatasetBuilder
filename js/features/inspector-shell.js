@@ -51,6 +51,20 @@ const OVERLAY_SELECTOR = [
   '.command-palette-backdrop.open',
 ].join(', ');
 
+/**
+ * Menus/popovers that own Escape before the overlay does. The behaviour select
+ * is portaled to `<body>` by `upgradeSelect()`, so without this list an Escape
+ * in the overlay would close the pane and leave the listbox floating.
+ */
+const MENU_SELECTOR = [
+  '.custom-select.open',
+  '.sort-menu.open',
+  '.class-search-menu:not([hidden])',
+  '.class-search.open',
+  '.color-picker-menu.open',
+  '.c-popover--menu:not([hidden])',
+].join(', ');
+
 /** Selectors that must not swallow the keyboard shortcut. */
 const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 
@@ -256,10 +270,21 @@ export function installInspectorShell() {
   /* ---------------- open / close ---------------- */
 
   /**
+   * A dialog, sheet, palette or the tour owns the screen: the pane must not
+   * open, close or steal focus while one of them is up.
+   * @returns {boolean}
+   */
+  function layerOwnsScreen() {
+    return Boolean(document.querySelector(OVERLAY_SELECTOR))
+      || Boolean(document.querySelector('.tour-overlay.active'));
+  }
+
+  /**
    * @param {HTMLElement | null} trigger
    */
   function openOverlay(trigger) {
     if (!media.matches || overlayOpen) return;
+    if (layerOwnsScreen()) return;
     closeFloatingLayers();
     overlayOpen = true;
     overlayTrigger = trigger;
@@ -315,6 +340,7 @@ export function installInspectorShell() {
    */
   function toggleInspector(trigger) {
     if (html.getAttribute('data-focus-mode') === '1') return;
+    if (layerOwnsScreen()) return;
     if (media.matches) {
       if (overlayOpen) {
         closeOverlay({ returnFocus: true });
@@ -345,6 +371,18 @@ export function installInspectorShell() {
     });
   }
 
+  /* `trapFocus` (js/ui.js) attaches a permanent listener with no teardown. A
+     modal trap must not follow the pane back into the wide column: that would
+     make the inspector a keyboard trap (WCAG 2.1.2), because it is the last
+     region in the tab order. This guard is registered before the shared handler
+     is attached and only releases Tab while the pane is a column; the overlay
+     path is untouched. */
+  inspectorEl.addEventListener('keydown', (event) => {
+    if (event.key !== 'Tab') return;
+    if (html.getAttribute('data-inspector-overlay') === '1') return;
+    event.stopImmediatePropagation();
+  });
+
   scrimEl.addEventListener('click', () => {
     closeOverlay({ returnFocus: true });
   });
@@ -364,6 +402,8 @@ export function installInspectorShell() {
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || !overlayOpen || suppressEscape) return;
     if (event.defaultPrevented) return;
+    // Let an open dropdown/popover consume its own Escape first.
+    if (document.querySelector(MENU_SELECTOR)) return;
     if (document.querySelector(OVERLAY_SELECTOR)) return;
     event.stopPropagation();
     closeOverlay({ returnFocus: true });

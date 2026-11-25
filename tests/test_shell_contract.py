@@ -1087,3 +1087,260 @@ def test_focus_trap_counts_only_html_controls():
     assert "el === document.activeElement" in trap.group(1), (
         "the element that already owns focus must never be filtered out"
     )
+
+# --------------------------------------------------------------------------
+# Phase 5 — motion and accessibility. Apple criteria: no decorative motion on
+# data, per-component reduced modes, solid chrome under reduced transparency,
+# stronger separators under increased contrast, labelled toolbar zones.
+# --------------------------------------------------------------------------
+
+STYLE_CSS = ROOT / "style.css"
+COMPONENTS_CSS = ROOT / "css" / "components.css"
+CANVAS_JS = ROOT / "js" / "canvas.js"
+I18N_JS = ROOT / "i18n.js"
+
+
+def _css_source(path: Path) -> str:
+    return re.sub(r"/\*.*?\*/", "", path.read_text(encoding="utf-8"), flags=re.S)
+
+
+def _rule(css: str, selector: str) -> list[str]:
+    """Bodies of every rule whose selector list contains ``selector`` verbatim."""
+    return re.findall(re.escape(selector) + r"[^{}]*\{([^}]*)\}", css, re.S)
+
+
+def test_reduced_motion_is_per_component_not_a_global_override():
+    css = _css_source(STYLE_CSS)
+    assert "0.001ms" not in css, (
+        "the global 0.001ms override is gone: reduced motion is per-component"
+    )
+    assert not re.search(r"\*\s*,\s*\*::before\s*,\s*\*::after\s*\{", css), (
+        "no universal reduced-motion override: it killed the 80ms opacity fades"
+    )
+    assert "prefers-reduced-motion: reduce" in css, (
+        "style.css must keep its per-component reduced-motion section"
+    )
+    assert "prefers-reduced-motion: reduce" in _css_source(SHELL_CSS)
+    assert "prefers-reduced-motion: reduce" in _css_source(COMPONENTS_CSS)
+
+
+def test_reduced_transparency_and_contrast_media_queries_exist():
+    style = _css_source(STYLE_CSS)
+    shell = _css_source(SHELL_CSS)
+    components = _css_source(COMPONENTS_CSS)
+
+    assert "@media (prefers-reduced-transparency: reduce)" in style
+    assert "@media (prefers-reduced-transparency: reduce)" in shell
+    assert "@media (prefers-reduced-transparency: reduce)" in components
+    assert "@media (prefers-contrast: more)" in style, (
+        "increased contrast is a token override in style.css"
+    )
+
+
+def test_reduced_transparency_makes_shell_surfaces_solid():
+    shell = _css_source(SHELL_CSS)
+    start = shell.find("@media (prefers-reduced-transparency: reduce)")
+    assert start != -1
+    block = shell[start:]
+    for selector in (".c-toolbar", ".c-sidebar", ".c-rail", ".c-inspector"):
+        assert selector in block, f"{selector} must go solid under reduced transparency"
+    assert "backdrop-filter: none" in block
+    assert "-webkit-backdrop-filter: none" in block
+
+
+def test_reduced_transparency_keeps_the_tooltip_legible():
+    """The tooltip inverts its colours per theme; only its blur may be removed."""
+    style = _css_source(STYLE_CSS)
+    start = style.find("@media (prefers-reduced-transparency: reduce)")
+    assert start != -1
+    block = style[start:]
+    rule = re.search(r"#global-tooltip\s*\{([^}]*)\}", block)
+    assert rule, "the tooltip needs an explicit reduced-transparency rule"
+    body = rule.group(1)
+    assert "backdrop-filter: none" in body
+    assert "background" not in body, (
+        "replacing the inverted tooltip background with --surface-1 makes its "
+        "text unreadable in both themes"
+    )
+
+
+def test_increased_contrast_strengthens_separator_tokens_in_both_themes():
+    style = _css_source(STYLE_CSS)
+    start = style.find("@media (prefers-contrast: more)")
+    assert start != -1
+    block = style[start:]
+    assert re.search(r":root\s*\{[^}]*--separator\s*:", block, re.S), (
+        "light theme separators must get a stronger token under contrast: more"
+    )
+    assert "--separator-strong" in block
+    assert re.search(r'html\[data-theme="dark"\]\s*\{[^}]*--separator\s*:', block, re.S), (
+        "dark theme needs its own stronger separator"
+    )
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", block), (
+        "contrast overrides use tokens, not raw hex"
+    )
+
+
+def test_switch_thumb_uses_emphasized_curve_not_a_spring():
+    components = _css_source(COMPONENTS_CSS)
+    bodies = _rule(components, ".c-switch__thumb")
+    assert bodies, ".c-switch__thumb rule moved"
+    body = bodies[0]
+    assert "--ease-emphasized" in body
+    assert "--ease-spring" not in body, (
+        "the switch communicates state; it must not overshoot or bounce"
+    )
+
+
+def test_spring_curve_is_only_the_frozen_trash_lid():
+    components = _css_source(COMPONENTS_CSS)
+    style = _css_source(STYLE_CSS)
+    assert components.count("--ease-spring") == 1, (
+        "only the frozen trash lid may use --ease-spring"
+    )
+    assert ".c-trash-target.is-lid-open" in components
+    # style.css keeps the token definition and no consumer.
+    consumers = [
+        line for line in style.splitlines()
+        if "--ease-spring" in line and not line.strip().startswith("--ease-spring:")
+    ]
+    assert not consumers, f"unexpected --ease-spring consumers: {consumers}"
+
+
+def test_data_motion_classes_have_no_animation_left():
+    css = _css_source(STYLE_CSS)
+    for selector in (
+        ".box.settling",
+        ".box.box-enter",
+        ".draw-dot",
+        ".img-row.row-entering",
+        ".img-row.row-leaving",
+        ".img-row.just-highlighted",
+        ".img-row.just-updated",
+        ".img-row.just-unflagged",
+        ".img-row.batch-processed",
+        ".skeleton",
+        ".skeleton-point.next",
+        ".skeleton-point.skeleton-pop",
+        ".img-fade-in",
+        ".save-indicator.dirty",
+    ):
+        for body in _rule(css, selector):
+            assert "animation" not in body, (
+                f"{selector} must not animate: rows, boxes, tags and dots are data"
+            )
+            assert "transition" not in body, (
+                f"{selector} must not transition: data motion is removed"
+            )
+
+    for keyframes in (
+        "rowEnter", "rowLeave", "rowHighlight", "rowUpdated", "rowUnflagged",
+        "batchFlash", "boxEnter", "boxSettle", "drawDot", "debugBoxIn",
+        "samPreviewIn", "alIn", "shimmer", "skeletonPulse", "skeletonPop",
+        "indicatorPulse",
+    ):
+        assert f"@keyframes {keyframes}" not in css, (
+            f"@{keyframes} is decorative data motion and must be deleted"
+        )
+
+
+def test_draw_dot_is_removed_from_canvas_and_css():
+    canvas = _js(CANVAS_JS)
+    assert "flashDrawDot" not in canvas, (
+        "the draw preview must not leave a visible dot after the pointer down"
+    )
+    assert "_drawDotEl" not in canvas
+    css = _css_source(STYLE_CSS)
+    assert ".draw-dot" not in css, "the draw-dot rule is deleted, not hidden"
+
+
+def test_rows_do_not_flip_or_slide():
+    main = _js(ROOT / "js" / "main.js")
+    assert "renderImageList({ flip: true })" not in main, (
+        "row FLIP is off: rows appear, leave and reorder without travel"
+    )
+    assert "flipRows" not in main, (
+        "the list no longer imports or calls the FLIP helper"
+    )
+    assert "row-entering" not in main, "no row enter stagger"
+    assert "row.classList.add('row-leaving')" not in main, (
+        "a removed row is removed immediately, not after a 200ms ghost"
+    )
+    assert "renderImageList({ force: true })" in main, (
+        "filter/sort still forces a full rebuild instead of the early-return path"
+    )
+    assert "_lastDomIds" not in main, (
+        "the FLIP id-set state must not survive as an undeclared assignment"
+    )
+
+
+def test_menu_materialize_is_a_two_pixel_fade_not_a_scale():
+    css = _css_source(STYLE_CSS)
+    block = re.search(r"@keyframes menuMaterialize\s*\{([^}]*)\}", css, re.S)
+    assert block, "legacy menus still use the shared enter keyframe"
+    body = block.group(1)
+    assert "translateY(-2px)" in body, "legacy menus enter with a 2px fade"
+    assert "scale(" not in body, "no scale on menus"
+
+
+def test_panes_and_menus_use_the_spec_durations():
+    shell = _css_source(SHELL_CSS)
+    workspace = _rule(shell, ".c-workspace")
+    assert workspace and "grid-template-columns var(--dur-normal)" in workspace[0]
+    assert "--ease-emphasized" in workspace[0]
+
+    more = _rule(shell, ".c-toolbar__more-menu")
+    assert more and "opacity var(--dur-fast)" in more[0]
+    assert "transform var(--dur-fast)" in more[0]
+    assert "scale(" not in more[0]
+
+    rail = re.search(r"@keyframes rail-panel-in\s*\{([^}]*)\}", shell, re.S)
+    assert rail and "translateX(-2px)" in rail.group(1)
+    assert "scale(" not in rail.group(1)
+
+
+def test_reduced_motion_keeps_fades_and_drops_travel():
+    style = _css_source(STYLE_CSS)
+    # The first media query in the file is the training-pulse tweak; the
+    # Phase-5 block is the last one. Slicing from the first made this test pass
+    # even if the Phase-5 block disappeared.
+    start = style.rfind("@media (prefers-reduced-motion: reduce)")
+    assert start != -1
+    block = style[start:]
+    assert ".save-indicator.saved" in block, (
+        "the Phase-5 reduced block must be the one under test"
+    )
+    assert "modalFadeIn" in block and "modalFadeOut" in block, (
+        "modals and alerts keep an opacity fade, not a scale"
+    )
+    assert "menuFadeIn" in block, "legacy menus fade without translate"
+    assert "#global-tooltip" in block and "#status" in block
+    assert "@keyframes menuFadeIn" in style
+    assert "view-transition-old(root)" in block, "the trash crossfade stays instant"
+    assert ".temp-pw" in block, "the password blur reveal must snap under reduce"
+    assert ".section-arrow" in block, "chevrons must not rotate under reduce"
+
+
+def test_toolbar_zones_are_labelled_groups():
+    markup = _markup()
+    for class_name in ("c-toolbar__leading", "c-toolbar__center", "c-toolbar__trailing"):
+        match = _start_tag_with_class(markup, class_name)
+        attrs = match.group(3)
+        assert 'role="group"' in attrs, f".{class_name} must be a labelled group"
+        assert 'aria-label="' in attrs, f".{class_name} needs an aria-label"
+        assert 'data-i18n-aria-label="' in attrs, (
+            f".{class_name} needs data-i18n-aria-label so RU/EN re-render"
+        )
+
+
+def test_toolbar_zone_i18n_keys_exist_in_both_locales():
+    markup = _markup()
+    keys = re.findall(
+        r'data-i18n-aria-label="(toolbar\.(?:leading|center|trailing)\.aria)"', markup
+    )
+    assert len(keys) == 3, f"expected three zone labels, found {keys}"
+    source = _js(I18N_JS)
+    for key in set(keys):
+        assert source.count(f"'{key}'") >= 2, (
+            f"{key} must exist in RU and EN"
+        )

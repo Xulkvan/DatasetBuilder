@@ -63,8 +63,8 @@
 }
 .c-button--primary:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
 .c-button--primary:active:not(:disabled) {
-  transform: scale(0.98);
-  transition-duration: var(--dur-instant);
+  /* Press is a tint, not travel: primary keeps the same dense feel as the bar. */
+  filter: brightness(0.96);
 }
 
 .c-button--secondary {
@@ -409,7 +409,7 @@
   border-radius: 50%;
   background: var(--surface-1);
   box-shadow: var(--elev-1);
-  transition: transform var(--dur-normal) var(--ease-spring);
+  transition: transform var(--dur-normal) var(--ease-emphasized);
 }
 .c-switch__input:checked + .c-switch__track { background: var(--accent-fill); border-color: var(--accent-fill); }
 .c-switch__input:checked + .c-switch__track .c-switch__thumb { transform: translateX(14px); }
@@ -925,7 +925,9 @@
 }
 
 /* ---------- reduced motion ----------
-   Every state still lands; nothing travels or springs. */
+   Every state still lands; nothing travels, springs or loops. */
+@keyframes c-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
 @media (prefers-reduced-motion: reduce) {
   .c-drag-ghost {
     transition: none;
@@ -938,21 +940,61 @@
   .c-button,
   .c-button--primary,
   .c-segmented__thumb,
-  .c-switch__track,
-  .c-switch__thumb,
-  .c-modal,
-  .c-sheet,
-  .c-popover,
-  .c-toast,
-  .c-row {
+  .c-row,
+  .c-field__input,
+  .c-select__control {
     transition: none;
   }
   .train-progress-fill { transition: none; }
-  .c-button--primary:active:not(:disabled) { transform: none; }
-  .c-modal { transform: none; }
-  .c-sheet { transform: none; }
-  .c-popover,
-  .c-toast { animation: none; }
+
+  /* Switch: the thumb is already in its final place. */
+  .c-switch__track,
+  .c-switch__thumb { transition: none; }
   .c-switch__input:checked + .c-switch__track .c-switch__thumb { transform: translateX(14px); }
+
+  /* Modal/sheet: opacity only, no scale and no slide. */
+  .c-modal { transform: none; transition: opacity var(--dur-fast) linear; }
+  .c-sheet { transform: none; transition: opacity var(--dur-fast) linear; }
+  .c-modal-backdrop.is-open .c-modal,
+  .c-modal-backdrop.is-legacy-stack.open .c-modal,
+  .c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: none; }
+  .c-sheet-backdrop.is-open .c-sheet,
+  .c-sheet-backdrop.is-legacy-stack.open .c-sheet,
+  .c-sheet-backdrop.is-legacy-stack.closing .c-sheet { transform: none; }
+
+  /* Popover and toast: fade only. */
+  .c-popover:not(.c-popover--inline) {
+    animation: c-fade-in var(--dur-fast) linear;
+    transform: none;
+  }
+  .c-toast { animation: c-fade-in var(--dur-fast) linear; }
+  .c-toast.is-leaving {
+    transform: none;
+    transition: opacity var(--dur-fast) linear;
+  }
   .c-button.is-busy::after { animation: none; }
+}
+
+/* ---------- reduced transparency ----------
+   Glass becomes a solid surface; the scrim keeps its tint, loses the blur. */
+@media (prefers-reduced-transparency: reduce) {
+  .c-popover,
+  .c-menu,
+  .c-sheet,
+  .c-modal,
+  .c-toast,
+  .c-drag-ghost {
+    background: var(--surface-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .c-modal-backdrop,
+  .c-sheet-backdrop {
+    background: var(--modal-backdrop);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .c-popover--inline {
+    background: transparent;
+  }
 }

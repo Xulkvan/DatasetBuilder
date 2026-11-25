@@ -403,6 +403,7 @@ html[data-instant="1"][data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-
   html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .brand,
   html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .sidebar-body {
     animation-name: rail-panel-in-fade;
+    animation-duration: var(--dur-instant);
   }
 }
 
@@ -839,4 +840,37 @@ html[data-focus-mode="1"] .c-toolbar.toolbar {
 }
 html[data-focus-mode="1"] .c-content.main {
   min-height: 0;
+}
+
+/* ---------- Phase 5: selected shell controls read as selected ----------
+   The sidebar and inspector toggles are pressed states, not commands: a tint
+   plus the accent icon, no fill, no travel (shell-spec §3.1). */
+#sidebarToggleBtn[aria-expanded="true"],
+#inspectorToggleBtn[aria-expanded="true"] {
+  background: var(--fill-1);
+  color: var(--accent);
+}
+#sidebarToggleBtn[aria-expanded="true"]:hover:not(:disabled),
+#inspectorToggleBtn[aria-expanded="true"]:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+
+/* ---------- Phase 5: reduced transparency ----------
+   The shell is solid by default (D17); this keeps it solid when the OS asks
+   for reduced transparency, including the More menu and the overlay scrim. */
+@media (prefers-reduced-transparency: reduce) {
+  .c-toolbar.toolbar,
+  .c-sidebar.sidebar,
+  .c-rail,
+  .c-inspector,
+  .c-toolbar__more-menu,
+  .c-inspector__scrim {
+    background: var(--surface-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .c-sidebar.sidebar,
+  .c-rail,
+  .c-inspector { background: var(--surface-2); }
+  .c-inspector__scrim { background: var(--modal-backdrop); }
 }

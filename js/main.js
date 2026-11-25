@@ -32,7 +32,6 @@ import {
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
 import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js';
-import { flip as flipRows } from './motion.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 /* ===========================================
    Dataset Builder — JavaScript
@@ -1553,7 +1552,6 @@ function _renderProjectsList(projects) {
       currentProjectId = p.id;
       _rememberProjectId(currentProjectId);   // V8.5.3
       selectedForDelete.clear(); activeTagIds.clear(); sessionSeen = new Set();
-      _lastDomIds = new Set();
       currentProjectMeta = {
         id: p.id, name: p.name,
         object_class: p.object_class || 'pig',
@@ -2070,7 +2068,6 @@ async function toggleTrash() {
   if (viewMode === 'trash') {
     viewMode = 'main';
     haptic('selection');
-    _lastDomIds = new Set();
     updateSectionUI();
     await loadProjects();
     return;
@@ -2078,7 +2075,6 @@ async function toggleTrash() {
   viewMode = 'trash';
   haptic('selection');
   selectedForDelete.clear();
-  _lastDomIds = new Set();
   State.currentImageId = null;
   State.boxes = []; State.selectedIndex = -1; multiSelected.clear();
   _clearDebugBoxes();
@@ -2688,7 +2684,7 @@ function applyFiltersAndRender() {
     const sortedImgs = sortImages(imgItems, sortMode);
     imagesList = [...projItems, ...sortedImgs];
     _recomputeCounters();
-    renderImageList({ flip: true });
+    renderImageList({ force: true });
     updateProgress(); updateSelectAllCheck(); updateHardBtn(); updateSimilarBtn();
     updateBulkTagBtn();
     return;
@@ -2703,7 +2699,7 @@ function applyFiltersAndRender() {
   }
   imagesList = _buildSectionList(_source);
   _recomputeCounters();
-  renderImageList({ flip: true });
+  renderImageList({ force: true });
   updateProgress(); updateSelectAllCheck(); updateHardBtn(); updateSimilarBtn();
   updateBulkTagBtn();
 }
@@ -3043,22 +3039,19 @@ function _listScrollInfo(container) {
   return { scroller, scrollTop, viewH };
 }
 
-/* ==== Virtual scroll + FLIP ==== */
+/* ==== Virtual scroll ==== */
 let renderRafPending = false;
-let _lastDomIds = new Set();
 let _lastRenderStart = -1;
 let _lastRenderEnd = -1;
 
 function renderImageList(opts = {}) {
   const container = document.getElementById('imageList');
   const inner = document.getElementById('imageListInner');
-  const flip = !!opts.flip;
-  const highlights = opts.highlightIds instanceof Set ? opts.highlightIds : null;
+  const force = !!opts.force;
 
   if (!imagesList.length) {
     inner.style.height = 'auto';
     inner.innerHTML = '';
-    _lastDomIds = new Set();
     _lastRenderStart = -1; _lastRenderEnd = -1;
     const e = document.createElement('div');
     e.style.cssText = 'padding:20px 8px;font-size:0.8125rem;color:var(--text-secondary);text-align:center;';
@@ -3084,7 +3077,7 @@ function renderImageList(opts = {}) {
   }
   endIdx = Math.min(imagesList.length, (endIdx || imagesList.length) + overscan);
 
-  if (!flip && startIdx === _lastRenderStart && endIdx === _lastRenderEnd) {
+  if (!force && startIdx === _lastRenderStart && endIdx === _lastRenderEnd) {
     const cur = String(currentImageId);
     inner.querySelectorAll('.img-row').forEach(r => {
       if (r.classList.contains('section-row')) return;
@@ -3095,33 +3088,14 @@ function renderImageList(opts = {}) {
   }
   _lastRenderStart = startIdx; _lastRenderEnd = endIdx;
 
-  // W3: the reflow is the shared FLIP (`js/motion.js`), reduced-motion aware and
-  // token-driven. Rows that are leaving are excluded by the map itself.
-  const beforeRects = new Map();
-  if (flip) {
-    inner.querySelectorAll('.img-row').forEach(r => {
-      if (r.dataset.imageId && !r.classList.contains('row-leaving')) {
-        beforeRects.set(r, r.getBoundingClientRect());
-      }
-    });
-  }
-
-  const prevDomIds = _lastDomIds;
   const newIds = new Set();
   for (let i = startIdx; i < endIdx; i++) newIds.add(_rowKeyOf(imagesList[i]));
 
-  const toRemove = [];
   inner.querySelectorAll('.img-row').forEach(r => {
     const id = r.dataset.imageId;
     if (!id) { r.remove(); return; }
-    if (!newIds.has(id)) {
-      if (flip) { r.classList.add('row-leaving'); toRemove.push(r); }
-      else r.remove();
-    }
+    if (!newIds.has(id)) r.remove();
   });
-  if (toRemove.length) setTimeout(() => {
-    toRemove.forEach(r => { try { r.remove(); } catch (_) {} });
-  }, 200);
 
   const existing = new Map();
   inner.querySelectorAll('.img-row').forEach(r => {
@@ -3149,13 +3123,6 @@ function renderImageList(opts = {}) {
       else if (viewMode === 'trash') row = makeTrashRow(it, i);
       else row = makeMainRow(it, i);
       row.style.top = targetTop + 'px';
-      if (flip && !prevDomIds.has(key) && !prefersReducedMotion()) {
-        row.classList.add('row-entering');
-        const visibleIndex = i - startIdx;
-        row.style.animationDelay = Math.min(visibleIndex * 10, 200) + 'ms';
-        setTimeout(() => { row.classList.remove('row-entering'); row.style.animationDelay = ''; }, 260);
-      }
-      if (highlights && highlights.has(it.id)) row.classList.add('just-highlighted');
       inner.appendChild(row);
     } else {
       row.dataset.index = i;
@@ -3166,11 +3133,6 @@ function renderImageList(opts = {}) {
       _updateRowContent(row, it);
     }
   }
-
-  // W3: rows that survived the rebuild slide from their old position. Only
-  // `transform` animates; the list itself has already been laid out.
-  flipRows(beforeRects, { duration: 'lift', ease: 'standard' });
-  _lastDomIds = newIds;
 }
 
 function makeSectionRow(item, index) {

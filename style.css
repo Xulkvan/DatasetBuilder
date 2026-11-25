@@ -418,15 +418,13 @@ button.model-del:active:not(:disabled),
 /* Primary — the only tier that presses with scale. */
 .btn-primary {
   background: var(--accent-fill); color: var(--text-on-accent);
-  transition: transform var(--dur-fast) var(--ease-out),
-              background-color var(--dur-fast) var(--ease-standard),
-              opacity var(--dur-fast) var(--ease-standard);
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard);
 }
 .btn-primary:hover:not(:disabled) { background: var(--accent-fill-hover); }
-.btn-primary:active:not(:disabled) {
-  transform: scale(0.98);
-  transition-duration: var(--dur-instant);
-}
+/* Press is a tint, never travel or scale (motion-spec §3). */
+.btn-primary:active:not(:disabled) { background: var(--accent-fill-hover); }
 .btn-primary kbd { background: rgba(255,255,255,0.24); color: #fff; }
 
 /* Full pipeline is a .c-button--primary like every other primary action.
@@ -486,15 +484,8 @@ button.model-del:active:not(:disabled),
 }
 .save-indicator svg { width: 9px; height: 9px; stroke: #fff; stroke-width: 3; fill: none; }
 .save-indicator.clean { background: var(--success); }
-.save-indicator.dirty {
-  background: var(--warning);
-  animation: indicatorPulse 2s ease-in-out infinite;
-}
-@keyframes indicatorPulse {
-  0%, 100% { box-shadow: 0 0 0 2px var(--bg-glass), 0 1px 3px rgba(0,0,0,0.2); }
-  50%      { box-shadow: 0 0 0 2px var(--bg-glass), 0 1px 3px rgba(0,0,0,0.2),
-                         0 0 0 6px rgba(255,149,0,0.18); }
-}
+/* Dirty is a colour, not a loop: the dot stays amber until the next save. */
+.save-indicator.dirty { background: var(--warning); }
 .save-indicator.saved { animation: indicatorSaved 400ms var(--ease-emphasized); }
 @keyframes indicatorSaved {
   0%   { transform: scale(1); }
@@ -561,10 +552,11 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   text-transform: none; letter-spacing: normal; font-weight: 500;
   transform-origin: top right; }
 .sort-menu.open { display: block;
-  animation: menuMaterialize var(--dur-normal) var(--ease-emphasized); }
+  animation: menuMaterialize var(--dur-fast) var(--ease-out); }
+/* Menus enter with a two-pixel fade. No scale, no stagger, no height change. */
 @keyframes menuMaterialize {
-  from { opacity: 0; transform: translateY(-4px) scale(0.97); }
-  to   { opacity: 1; transform: translateY(0) scale(1); } }
+  from { opacity: 0; transform: translateY(-2px); }
+  to   { opacity: 1; transform: translateY(0); } }
 .sort-menu button { display: flex; align-items: center; gap: 8px;
   width: 100%; padding: 8px 10px; background: transparent; border: none; border-radius: var(--radius-sm);
   font-size: 0.8125rem; font-weight: 500;
@@ -605,7 +597,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   font-size: 0.75rem; color: var(--text-secondary); font-weight: 500; letter-spacing: 0.04em; }
 .progress-header strong { color: var(--text-primary); font-variant-numeric: tabular-nums;
   display: inline-block;
-  transition: transform var(--dur-normal) var(--ease-spring),
+  transition: transform var(--dur-normal) var(--ease-emphasized),
               opacity var(--dur-fast) var(--ease-standard); }
 .progress-track { height: 4px; background: var(--bg-hover); border-radius: 2px; overflow: hidden; }
 .progress-fill { height: 100%; width: 0%; background: var(--accent); border-radius: 2px;
@@ -806,7 +798,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   padding: 6px 8px; background: var(--accent-soft);
   border-radius: 8px; font-size: 0.75rem;
   font-weight: 500; color: var(--accent); margin-top: 2px; }
-.bulk-bar.open { display: flex; animation: menuMaterialize var(--dur-normal) var(--ease-emphasized); }
+.bulk-bar.open { display: flex; animation: menuMaterialize var(--dur-fast) var(--ease-out); }
 .bulk-bar > span:first-child { flex: 1; }
 .link-btn { background: transparent; border: none; padding: 4px 8px; color: var(--accent);
   font-size: 0.75rem; cursor: pointer; border-radius: 6px; font-weight: 500; }
@@ -840,17 +832,6 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   user-select: none; }
 .img-row:hover { background: var(--bg-hover); }
 .img-row.active { background: var(--bg-active); color: var(--accent); font-weight: 500; }
-
-.img-row.just-updated { animation: rowUpdated 800ms var(--ease-emphasized); }
-@keyframes rowUpdated {
-  0%   { background: rgba(52,199,89,0.28); }
-  100% { background: transparent; }
-}
-.img-row.just-unflagged { animation: rowUnflagged 800ms var(--ease-emphasized); }
-@keyframes rowUnflagged {
-  0%   { background: rgba(255,149,0,0.22); }
-  100% { background: transparent; }
-}
 
 .img-check { appearance: none; -webkit-appearance: none;
   width: 16px; height: 16px; border-radius: 4px;
@@ -950,18 +931,8 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   background: linear-gradient(90deg,
     var(--bg-hover) 0%, var(--hairline-strong) 50%, var(--bg-hover) 100%);
   background-size: 200% 100%;
-  animation: shimmer 1.0s linear infinite;
   border-radius: 6px; }
-@keyframes shimmer {
-  from { background-position: 200% 0; }
-  to   { background-position: -200% 0; } }
 .img-row.skeleton-row { pointer-events: none; opacity: 0.7; }
-.img-row.batch-processed { animation: batchFlash 600ms var(--ease-emphasized); }
-@keyframes batchFlash {
-  0%   { background: transparent; }
-  20%  { background: var(--accent-soft); }
-  100% { background: transparent; }
-}
 
 .main { position: relative; overflow-y: auto; padding: 24px 32px 48px; }
 
@@ -1115,28 +1086,8 @@ html[data-hide-hints="1"] .hint { display: none; }
 .box.frozen.selected { box-shadow: 0 0 0 3px rgba(134,134,139,0.4); }
 .box.frozen .handle { display: none; }
 
-.box.settling { animation: boxSettle var(--dur-lift) var(--ease-emphasized); transform-origin: center; }
-@keyframes boxSettle {
-  0%   { transform: scale(1.04); }
-  60%  { transform: scale(0.99); }
-  100% { transform: scale(1); } }
-.box.box-enter { animation: boxEnter var(--dur-slow) var(--ease-emphasized) backwards; }
-@keyframes boxEnter {
-  0%   { opacity: 0; transform: scale(0.7); }
-  60%  { opacity: 1; transform: scale(1.02); }
-  100% { opacity: 1; transform: scale(1); } }
-
-.draw-dot {
-  position: absolute; width: 8px; height: 8px;
-  margin: -4px 0 0 -4px; border-radius: 50%;
-  background: var(--accent);
-  box-shadow: 0 0 0 3px rgba(10,132,255,0.25);
-  pointer-events: none; z-index: 20;
-  animation: drawDot 140ms var(--ease-emphasized) forwards; }
-@keyframes drawDot {
-  0%   { transform: scale(0.3); opacity: 0; }
-  40%  { transform: scale(1.2); opacity: 1; }
-  100% { transform: scale(1.0); opacity: 0; } }
+/* Annotation boxes are data: they appear, settle and leave without motion.
+   The legacy `.settling` / `.box-enter` classes stay inert for main.js. */
 
 .handle, .box-label, .box-delete, .box-freeze-badge { transform: scale(var(--inv-zoom, 1)); }
 .handle { transform-origin: center; }
@@ -1196,12 +1147,7 @@ html[data-hide-hints="1"] .hint { display: none; }
   box-sizing: border-box;
   pointer-events: none;
   background: transparent;
-  opacity: 0;
-  animation: debugBoxIn 260ms var(--ease-emphasized) forwards;
-}
-@keyframes debugBoxIn {
-  from { opacity: 0; transform: scale(0.96); }
-  to   { opacity: 1; transform: scale(1); }
+  opacity: 1;
 }
 [data-theme="dark"] .debug-box { border-color: rgba(180, 180, 190, 0.55); }
 .debug-box .debug-box-label {
@@ -1598,7 +1544,7 @@ fieldset.radio-group > legend {
   display: none; min-width: 232px; transform-origin: top right;
 }
 .color-picker-menu.open { display: block;
-  animation: menuMaterialize var(--dur-normal) var(--ease-emphasized); }
+  animation: menuMaterialize var(--dur-fast) var(--ease-out); }
 .color-picker-presets {
   display: grid; grid-template-columns: repeat(8, 1fr);
   gap: 6px; margin-bottom: 10px;
@@ -1875,23 +1821,8 @@ input[type="color"]:hover { border-color: var(--text-secondary); }
 #bulkTagMenu { position: fixed; min-width: 220px; max-width: 260px;
   z-index: 500; transform-origin: top left; padding-right: 20px; }
 
-.img-row.row-leaving {
-  pointer-events: none;
-  animation: rowLeave 200ms var(--ease-in) forwards; z-index: 1; }
-@keyframes rowLeave {
-  0%   { opacity: 1; transform: translateX(0); }
-  100% { opacity: 0; transform: translateX(-12px); } }
-.img-row.row-entering {
-  animation: rowEnter 240ms var(--ease-emphasized) backwards; }
-@keyframes rowEnter {
-  0%   { opacity: 0; transform: translateX(8px); }
-  100% { opacity: 1; transform: translateX(0); } }
-.img-row.just-highlighted {
-  animation: rowHighlight 520ms var(--ease-emphasized); }
-@keyframes rowHighlight {
-  0%   { background: var(--accent-soft); }
-  100% { background: transparent; }
-}
+/* Rows are data: no enter, leave or highlight animation. A removed row is
+   gone on the next frame; the legacy classes stay inert for main.js. */
 
 @media (pointer: coarse) {
   .handle { width: 16px; height: 16px; }
@@ -1966,7 +1897,7 @@ input[type="color"]:hover { border-color: var(--text-secondary); }
   transform-origin: top left; }
 .custom-select.open .custom-select-menu {
   display: block;
-  animation: menuMaterialize var(--dur-normal) var(--ease-emphasized); }
+  animation: menuMaterialize var(--dur-fast) var(--ease-out); }
 .custom-select-option { display: flex; align-items: flex-start; gap: 8px;
   padding: 8px 10px; border-radius: 8px;
   font-size: 0.8125rem; font-weight: 500; line-height: 1.35;
@@ -2036,39 +1967,10 @@ select:not(.custom-select > select):not(.c-select__control) {
 body.is-dragging { cursor: grabbing; user-select: none; }
 
 /* ============================================================
-   Reduce Motion — a complete mode, not a partial opt-out.
+   Reduced motion is defined per component at the end of this file,
+   after every rule it overrides. See the final section.
    ============================================================ */
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.001ms !important;
-  }
-  .modal-backdrop.open { animation: backdropIn var(--dur-instant) var(--ease-out) !important; }
-  .modal-backdrop.open .modal { animation: modalFadeIn var(--dur-instant) var(--ease-out) !important; }
-  .modal-backdrop.closing .modal { animation: modalFadeOut var(--dur-instant) var(--ease-in) forwards !important; }
-  @keyframes modalFadeIn  { from { opacity: 0; } to { opacity: 1; } }
-  @keyframes modalFadeOut { from { opacity: 1; } to { opacity: 0; } }
 
-  /* State still changes: tint, opacity and border remain, travel does not. */
-  .btn-primary:active:not(:disabled) { transform: none; }
-  .save-indicator.saved { animation: none !important; }
-  .save-indicator.dirty {
-    animation: none !important;
-    box-shadow: 0 0 0 2px var(--bg-glass), 0 0 0 4px rgba(255,149,0,0.3);
-  }
-  .img-row.batch-processed,
-  .img-row.just-updated,
-  .img-row.just-unflagged,
-  .img-row.row-leaving,
-  .img-row.row-entering,
-  .img-row.just-highlighted { animation: none !important; }
-  .box.settling, .box.box-enter, .draw-dot { animation: none !important; }
-  .debug-box { animation: none !important; opacity: 1; }
-  #status { transform: none !important; }
-  #status.visible { opacity: 1; }
-  #global-tooltip { transition: opacity var(--dur-fast) linear !important; transform: none !important; }
-}
 
 /* ============================================================
    V7.0.0: project-warn + class-search
@@ -2166,7 +2068,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   border-radius: var(--radius-lg);
   box-shadow: var(--elev-2);
   transform-origin: top center;
-  animation: menuMaterialize var(--dur-normal) var(--ease-emphasized);
+  animation: menuMaterialize var(--dur-fast) var(--ease-out);
 }
 .class-search-menu[hidden] { display: none; }
 
@@ -2501,11 +2403,6 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   box-shadow: 0 0 0 3px var(--accent-soft), 0 0 0 1px rgba(0,113,227,0.9) inset !important;
   pointer-events: none;
   z-index: 8;
-  animation: samPreviewIn 220ms var(--ease-emphasized);
-}
-@keyframes samPreviewIn {
-  from { opacity: 0; transform: scale(0.98); }
-  to   { opacity: 1; transform: scale(1); }
 }
 .box.sam-preview .sam-mask {
   position: absolute;
@@ -2547,19 +2444,11 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   color: var(--text-primary);
   font-size: 0.875rem;
   opacity: 0;
-  transform: translateY(-4px);
-  transition: opacity var(--dur-normal) var(--ease-out),
-              transform var(--dur-normal) var(--ease-emphasized);
+  transition: opacity var(--dur-fast) var(--ease-standard);
 }
 .active-learning-banner.visible {
   display: flex;
   opacity: 1;
-  transform: translateY(0);
-  animation: alIn 260ms var(--ease-emphasized);
-}
-@keyframes alIn {
-  0%   { opacity: 0; transform: translateY(-6px) scale(0.98); }
-  100% { opacity: 1; transform: translateY(0) scale(1); }
 }
 .al-icon {
   flex: none;
@@ -2752,7 +2641,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   font-size: 0.8125rem;
   color: var(--text-primary);
   border: 1px solid transparent;
-  animation: menuMaterialize 260ms var(--ease-emphasized);
+  animation: menuMaterialize var(--dur-fast) var(--ease-out);
 }
 .storage-migrate-status.migrate-running {
   background: var(--accent-soft);
@@ -3304,14 +3193,9 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .skeleton-point:hover { transform: scale(calc(var(--inv-zoom, 1) * 1.25)); }
 .skeleton-point.next {
   background: #ff3b30;
-  animation: skeletonPulse 1.4s ease-in-out infinite;
 }
 .skeleton-point.placed { background: #34c759; }
 .skeleton-point.hidden-pt { background: #8e8e93; opacity: 0.6; }
-@keyframes skeletonPulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255,59,48,0.55); }
-  50%      { box-shadow: 0 0 0 8px rgba(255,59,48,0); }
-}
 .skeleton-label {
   position: absolute;
   padding: 1px 6px;
@@ -3402,23 +3286,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   pointer-events: auto !important;
 }
 
-/* V11.9.1: Micro-interactions */
-@keyframes smoothFadeIn {
-  from { opacity: 0; transform: scale(0.98); }
-  to { opacity: 1; transform: scale(1); }
-}
-.img-fade-in {
-  animation: smoothFadeIn 300ms var(--ease-emphasized) forwards;
-}
-
-@keyframes skeletonPop {
-  0% { transform: scale(var(--inv-zoom, 1)) scale(0); opacity: 0; }
-  80% { transform: scale(var(--inv-zoom, 1)) scale(1.1); opacity: 1; }
-  100% { transform: scale(var(--inv-zoom, 1)) scale(1); opacity: 1; }
-}
-.skeleton-point.skeleton-pop {
-  animation: skeletonPop 300ms cubic-bezier(0.2, 0, 0, 1) backwards;
-}
+/* V11.9.1: image/thumbnails are data — the class is inert on purpose. */
 
 /* ============================================================
    V11.9.0: секции моделей (детекция / скелет)
@@ -3602,7 +3470,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   border-radius: 12px;
   border: 1px solid var(--hairline);
   font-size: 0.8125rem;
-  animation: menuMaterialize var(--dur-normal) var(--ease-emphasized);
+  animation: menuMaterialize var(--dur-fast) var(--ease-out);
 }
 .versions-diff.identical {
   background: rgba(52,199,89,0.10);
@@ -3764,7 +3632,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .model-actions-btn:hover { background: var(--bg-hover); color: var(--text-primary); }
 .model-actions-btn svg { width: 14px; height: 14px; }
 .model-actions-menu { position: absolute; right: 0; top: 100%; margin-top: 4px; background: var(--bg-surface); border: 1px solid var(--hairline); border-radius: var(--radius-sm); box-shadow: var(--elev-2); display: none; flex-direction: column; z-index: 100; padding: 4px; min-width: 160px; }
-.model-actions-menu.open { display: flex; animation: menuMaterialize var(--dur-normal) var(--ease-emphasized); }
+.model-actions-menu.open { display: flex; animation: menuMaterialize var(--dur-fast) var(--ease-out); }
 .model-actions-menu button { display: flex; align-items: center; gap: 8px; padding: 8px 12px; font-size: 0.8125rem; color: var(--text-primary); border-radius: 6px; background: transparent; border: none; text-align: left; width: 100%; cursor: pointer; font-weight: 500; }
 .model-actions-menu button:hover { background: var(--bg-hover); transform: none; box-shadow: none; }
 .model-actions-menu button svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
@@ -3788,7 +3656,7 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 }
 .model-actions-menu.open {
   display: flex;
-  animation: menuMaterialize 0.2s cubic-bezier(0.2, 0, 0, 1);
+  animation: menuMaterialize var(--dur-fast) var(--ease-out);
 }
 .model-actions-menu button {
   display: flex;
@@ -4176,3 +4044,120 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
   margin-top: var(--space-1);
 }
 .sidebar-actions .c-button { flex: 1; }
+
+/* ============================================================
+   Phase 5 — reduced motion, per component.
+   The global `0.001ms` override is gone: it killed every 80ms
+   opacity fade and could not be audited. Each surface below keeps
+   a complete, usable state change with no travel, scale or loop.
+   ============================================================ */
+@keyframes menuFadeIn  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalFadeIn  { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalFadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  /* Theme and skip-link land immediately (motion-spec §3: instant/short). */
+  body { transition-duration: var(--dur-fast); }
+  .skip-link { transition: none; }
+  .custom-select-chevron { transition: none; }
+  .switch input,
+  .switch input::after { transition: none; }
+  .progress-header strong { transition: none; }
+  .temp-pw { transition: none; }
+  .img-row.section-row .section-arrow,
+  .storage-details > summary::before { transition: none; }
+  .zoom-controls button:active { transform: none; }
+
+  /* Modals, sheets and alerts: opacity only. No scale, no bounce. */
+  .modal-backdrop.open { animation: backdropIn var(--dur-instant) var(--ease-out); }
+  .modal-backdrop.open .modal { animation: modalFadeIn var(--dur-instant) var(--ease-out); }
+  .modal-backdrop.closing .modal { animation: modalFadeOut var(--dur-instant) var(--ease-in) forwards; }
+
+  /* Legacy menus: fade, no 2px travel, no scale. */
+  .sort-menu.open,
+  .bulk-bar.open,
+  .color-picker-menu.open,
+  .class-search-menu,
+  .custom-select.open .custom-select-menu,
+  .model-actions-menu.open,
+  .storage-migrate-status,
+  .versions-diff {
+    animation-name: menuFadeIn;
+    animation-duration: var(--dur-instant);
+    animation-timing-function: linear;
+  }
+
+  /* Save feedback: the frozen saved pulse is off; dirty is a colour, not a loop. */
+  .save-indicator.saved { animation: none; }
+
+  /* Status/tooltip: opacity only, no transform. */
+  #status,
+  #status.visible { transition: opacity var(--dur-fast) linear; transform: none; }
+  #global-tooltip,
+  #global-tooltip.visible { transition: opacity var(--dur-fast) linear; transform: none; }
+
+  /* Drag/drop overlay: no scale. The trash ghost and lid keep their own rules. */
+  .drop-overlay { transition: opacity var(--dur-fast) linear; transform: none; }
+  .drop-overlay.visible { transform: none; }
+
+  /* Tour and banners: fade only. */
+  .tour-overlay.active { animation: menuFadeIn var(--dur-instant) linear; }
+  .tour-tooltip,
+  .tour-tooltip.active { transition: opacity var(--dur-fast) linear; transform: none; }
+  .active-learning-banner { transition: opacity var(--dur-fast) linear; }
+
+  /* Trash view change is instant; the trash module keeps its own freeze rules. */
+  ::view-transition-old(root),
+  ::view-transition-new(root) { animation: none; }
+  .is-view-switching { animation: none; }
+}
+
+/* ============================================================
+   Phase 5 — reduced transparency: chrome and menus go solid.
+   The shell is solid by default (D17); this is the safety net.
+   ============================================================ */
+@media (prefers-reduced-transparency: reduce) {
+  /* The tooltip is already near-opaque and inverts with the theme: remove the
+     blur, keep its own dark/light background so the text stays legible. */
+  #global-tooltip {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  #status,
+  .modal,
+  .sort-menu,
+  .color-picker-menu,
+  .custom-select-menu,
+  .class-search-menu,
+  .model-actions-menu,
+  .tour-tooltip,
+  .active-learning-banner,
+  .skeleton-hint,
+  .zoom-badge,
+  .zoom-controls button {
+    background: var(--surface-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  /* The scrim keeps its tint; only the blur is removed. */
+  .modal-backdrop {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* ============================================================
+   Phase 5 — increased contrast: token overrides only.
+   Decorative dividers get stronger in both themes; component
+   boundaries use --separator-strong, which clears 3:1.
+   ============================================================ */
+@media (prefers-contrast: more) {
+  :root {
+    --separator: rgba(0,0,0,0.28);
+    --separator-strong: rgba(0,0,0,0.42);
+  }
+  html[data-theme="dark"] {
+    --separator: rgba(255,255,255,0.32);
+    --separator-strong: rgba(255,255,255,0.48);
+  }
+}

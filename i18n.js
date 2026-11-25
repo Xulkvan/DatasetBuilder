@@ -359,6 +359,9 @@ const I18N_LOCALES = {
     'toolbar.export.title': 'Экспорт датасета',
     'toolbar.focus.title': 'Focus-режим (⌘\\)',
     'toolbar.focus.aria': 'Focus-режим',
+    'toolbar.leading.aria': 'Сайдбар и проект',
+    'toolbar.center.aria': 'Инструменты разметки',
+    'toolbar.trailing.aria': 'Действия и экспорт',
 
     /* ============ Inspector (Phase 4) ============ */
     'inspector.title': 'Инспектор',
@@ -2313,6 +2316,9 @@ const I18N_LOCALES = {
     'toolbar.export.title': 'Export dataset',
     'toolbar.focus.title': 'Focus mode (⌘\\)',
     'toolbar.focus.aria': 'Focus mode',
+    'toolbar.leading.aria': 'Sidebar and project',
+    'toolbar.center.aria': 'Annotation tools',
+    'toolbar.trailing.aria': 'Actions and export',
 
     /* ============ Inspector (Phase 4) ============ */
     'inspector.title': 'Inspector',

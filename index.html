@@ -130,7 +130,7 @@
 
 <div class="c-window app">
   <header class="c-toolbar toolbar" role="toolbar" aria-label="Панель инструментов разметки" data-i18n-aria-label="toolbar.aria">
-    <div class="c-toolbar__leading">
+    <div class="c-toolbar__leading" role="group" aria-label="Сайдбар и проект" data-i18n-aria-label="toolbar.leading.aria">
       <!-- Phase 3: expands/railed on wide screens, opens the home panel below 1100. -->
       <button type="button" class="c-button c-button--ghost c-button--sm c-icon-button" id="sidebarToggleBtn"
               data-i18n-aria-label="sidebar.aria" aria-label="Панель управления проектом"
@@ -141,7 +141,7 @@
       <span class="c-toolbar__title" id="toolbarTitle">Dataset Builder</span>
     </div>
 
-    <div class="c-toolbar__center" role="group">
+    <div class="c-toolbar__center" role="group" aria-label="Инструменты разметки" data-i18n-aria-label="toolbar.center.aria">
       <!-- 1. Frequent tools (D5). Tour targets (D19): never overflow. -->
       <button class="c-button c-button--secondary" data-action="autolabel" id="autolabelBtn" data-toolbar="permanent" data-tooltip="Авторазметка (A)" data-i18n-tooltip="toolbar.autolabel.title"><span data-i18n="toolbar.autolabel">Авторазметка</span></button>
 
@@ -172,7 +172,7 @@
       <button class="c-button c-button--ghost c-button--lg c-icon-button optional c-toolbar__more-item" data-action="toggleHardCurrent" id="hardBtn" data-toolbar="optional" data-tooltip="Пометить как сложный (F)" data-i18n-tooltip="toolbar.hard.title" aria-label="Пометить как сложный" data-i18n-aria-label="toolbar.hard.aria"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-flag"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.hard.aria">Пометить как сложный</span></button>
     </div>
 
-    <div class="c-toolbar__trailing" role="group">
+    <div class="c-toolbar__trailing" role="group" aria-label="Действия и экспорт" data-i18n-aria-label="toolbar.trailing.aria">
       <!-- 3. Contextual and primary actions (Phase 2 adds More after the primary) -->
       <button class="c-button c-button--ghost c-button--lg c-icon-button" id="bulkTagBtn" style="display:none;" data-action="toggleBulkTagMenu" data-tooltip="Назначить тег" aria-label="Назначить тег"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-tag"/></svg></button>
 

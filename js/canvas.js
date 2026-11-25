@@ -26,8 +26,6 @@ function _crop() {
 let preDragSnapshot = null;
 const _activePointers = new Map();
 let _pinchStart = null;
-let _drawDotEl = null;
-let _drawDotTimer = null;
 
 export function getRel(e) {
   const vp = viewport.getBoundingClientRect();
@@ -127,28 +125,6 @@ export function zoomToSelection() {
   clampPan();
   applyTransform();
   haptic('selection');
-}
-
-function flashDrawDot(x, y) {
-  if (window.prefersReducedMotion()) return;
-  const boxesEl = document.getElementById('boxes');
-  if (!boxesEl) return;
-  if (!_drawDotEl || !_drawDotEl.parentNode) {
-    _drawDotEl = document.createElement('div');
-    _drawDotEl.className = 'draw-dot';
-    _drawDotEl.setAttribute('aria-hidden', 'true');
-    boxesEl.appendChild(_drawDotEl);
-  }
-  _drawDotEl.style.left = (x * 640) + 'px';
-  _drawDotEl.style.top = (y * 640) + 'px';
-  _drawDotEl.style.animation = 'none';
-  void _drawDotEl.offsetWidth;
-  _drawDotEl.style.animation = '';
-  clearTimeout(_drawDotTimer);
-  _drawDotTimer = setTimeout(() => {
-    if (_drawDotEl && _drawDotEl.parentNode) _drawDotEl.parentNode.removeChild(_drawDotEl);
-    _drawDotEl = null;
-  }, 180);
 }
 
 function _distTwoPointers() {
@@ -379,7 +355,6 @@ export function installCanvasListeners() {
     prev.setAttribute('aria-hidden', 'true');
     document.getElementById('boxes').appendChild(prev);
     window.dragState.previewEl = prev;
-    flashDrawDot(p.x, p.y);
     try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
   });
 

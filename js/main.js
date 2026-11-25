@@ -31,7 +31,7 @@ import {
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
-import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js';
+import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/workspace-shell.js';
 import { flip as flipRows } from './motion.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 /* ===========================================

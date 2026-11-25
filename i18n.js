@@ -245,6 +245,10 @@ const I18N_LOCALES = {
 
     /* ============ Sidebar: projects ============ */
     'sidebar.projects': 'Проекты',
+    'sidebar.rail.aria': 'Боковая панель',
+    'sidebar.rail.home': 'Главная',
+    'sidebar.rail.expand': 'Развернуть панель',
+    'sidebar.rail.collapse': 'Свернуть панель',
     'sidebar.trash': 'Корзина',
     'sidebar.trash.title': 'Корзина (проекты и изображения)',
     'sidebar.trash.aria': 'Корзина',
@@ -2179,6 +2183,10 @@ const I18N_LOCALES = {
 
     /* ============ Sidebar: projects ============ */
     'sidebar.projects': 'Projects',
+    'sidebar.rail.aria': 'Sidebar rail',
+    'sidebar.rail.home': 'Home',
+    'sidebar.rail.expand': 'Expand sidebar',
+    'sidebar.rail.collapse': 'Collapse sidebar',
     'sidebar.trash': 'Trash',
     'sidebar.trash.title': 'Trash (projects and images)',
     'sidebar.trash.aria': 'Trash',

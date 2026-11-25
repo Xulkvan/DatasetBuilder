@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru" data-theme="light" data-theme-mode="auto">
+<html lang="ru" data-theme="light" data-theme-mode="auto" data-shell-mode="expanded" data-rail-panel="none">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -79,6 +79,8 @@
     <symbol id="i-bell" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M10.268 21a2 2 0 0 0 3.464 0m-10.47-5.674A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/></symbol>
     <symbol id="i-maximize" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3"/></symbol>
     <symbol id="i-sidebar" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></g></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22V12h6v10"/></g></symbol>
+    <symbol id="i-upload" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5M12 3v12"/></g></symbol>
     <symbol id="i-ellipsis" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></g></symbol>
     <symbol id="i-x-circle" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><circle cx="12" cy="12" r="10"/><path d="m15 9l-6 6m0-6l6 6"/></g></symbol>
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="m6 9l6 6l6-6"/></symbol>
@@ -128,11 +130,11 @@
 <div class="c-window app">
   <header class="c-toolbar toolbar" role="toolbar" aria-label="Панель инструментов разметки" data-i18n-aria-label="toolbar.aria">
     <div class="c-toolbar__leading">
-      <!-- Phase 3 wires the sidebar toggle; Phase 1 reserves the slot (D19/D20). -->
+      <!-- Phase 3: expands/railed on wide screens, opens the home panel below 1100. -->
       <button type="button" class="c-button c-button--ghost c-button--sm c-icon-button" id="sidebarToggleBtn"
               data-i18n-aria-label="sidebar.aria" aria-label="Панель управления проектом"
               data-i18n-tooltip="sidebar.aria" data-tooltip="Панель управления проектом"
-              aria-expanded="true" disabled>
+              aria-controls="projectSidebar" aria-expanded="true">
         <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-sidebar"/></svg>
       </button>
       <span class="c-toolbar__title" id="toolbarTitle">Dataset Builder</span>
@@ -219,10 +221,10 @@
   </header>
 
   <div class="c-workspace">
-  <aside class="c-sidebar sidebar" aria-label="Панель управления проектом" data-i18n-aria-label="sidebar.aria">
-    <div class="brand">
+  <aside class="c-sidebar sidebar" id="projectSidebar" aria-label="Панель управления проектом" data-i18n-aria-label="sidebar.aria">
+    <div class="brand" id="brandPanel">
       <div class="brand__meta">
-        <h1>Dataset</h1>
+        <h1 id="brandTitle">Dataset</h1>
         <p>
           Builder · <button class="version-badge auth-allowed" data-action="openVersions"
                   data-i18n-tooltip="versions.title"
@@ -281,9 +283,9 @@
       </div>
     </div>
 
-    <div class="sidebar-body">
+    <div class="sidebar-body" id="sidebarBodyPanel">
 
-    <section class="section" aria-labelledby="sectionProjects">
+    <section class="section" id="projectsSection" aria-labelledby="sectionProjects">
       <h2 class="section-label" id="sectionProjects">
         <span id="projectsSectionTitle" data-i18n="sidebar.projects">Проекты</span>
         <span class="sidebar-trash">
@@ -511,6 +513,39 @@
 
     </div>
   </aside>
+
+  <!-- Phase 3 rail: chrome, not commands. data-rail-target opens a panel;
+       #trashToggleBtn keeps its own data-action and is moved here by JS. -->
+  <nav class="c-rail" id="shellRail" aria-label="Боковая панель" data-i18n-aria-label="sidebar.rail.aria">
+    <button type="button" class="c-rail__button" data-rail-target="home" aria-controls="brandPanel" aria-expanded="false"
+            aria-label="Главная" data-i18n-aria-label="sidebar.rail.home"
+            data-tooltip="Главная" data-i18n-tooltip="sidebar.rail.home">
+      <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-home"/></svg>
+    </button>
+    <button type="button" class="c-rail__button" data-rail-target="projects" aria-controls="sidebarBodyPanel" aria-expanded="false"
+            aria-label="Проекты" data-i18n-aria-label="sidebar.projects"
+            data-tooltip="Проекты" data-i18n-tooltip="sidebar.projects">
+      <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-folder"/></svg>
+    </button>
+    <button type="button" class="c-rail__button" data-rail-target="upload" aria-controls="sidebarBodyPanel" aria-expanded="false"
+            aria-label="Загрузка" data-i18n-aria-label="sidebar.upload"
+            data-tooltip="Загрузка" data-i18n-tooltip="sidebar.upload">
+      <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-upload"/></svg>
+    </button>
+    <button type="button" class="c-rail__button" data-rail-target="images" aria-controls="sidebarBodyPanel" aria-expanded="false"
+            aria-label="Изображения" data-i18n-aria-label="sidebar.images"
+            data-tooltip="Изображения" data-i18n-tooltip="sidebar.images">
+      <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-image"/></svg>
+    </button>
+
+    <span class="c-rail__trash" data-rail-slot="trash"></span>
+
+    <button type="button" class="c-rail__button" id="railExpandBtn" aria-controls="projectSidebar"
+            aria-label="Развернуть панель" data-i18n-aria-label="sidebar.rail.expand"
+            data-tooltip="Развернуть панель" data-i18n-tooltip="sidebar.rail.expand">
+      <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-sidebar"/></svg>
+    </button>
+  </nav>
 
   <main class="c-content main" id="mainContent" tabindex="-1" aria-labelledby="mainTitle">
     <h2 id="mainTitle" class="sr-only" data-i18n="canvas.mainTitle">Область разметки</h2>

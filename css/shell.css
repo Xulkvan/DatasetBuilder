@@ -230,13 +230,24 @@
   }
 }
 
-/* ---------- workspace grid ---------- */
+/* ---------- workspace grid: sidebar | rail | content | inspector ---------- */
 .c-workspace {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr) 0;
+  grid-template-columns: 248px 0 minmax(0, 1fr) 0;
   min-height: 0;
   overflow: hidden;
+}
+
+/* Expanded (and the tour override) show the 248px sidebar; the rail keeps a
+   zero-width column so its panel can float over the content. */
+html:is([data-shell-mode="expanded"], [data-tour-expanded="1"]) .c-workspace {
+  grid-template-columns: 248px 0 minmax(0, 1fr) 0;
+}
+
+/* Rail: the sidebar collapses to 0, the rail takes 52px. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-workspace {
+  grid-template-columns: 0 52px minmax(0, 1fr) 0;
 }
 
 /* Solid sidebar (D17); the legacy rule is glass. */
@@ -247,11 +258,194 @@
   border-right: 1px solid var(--separator);
 }
 
+/* Rail mode: no width, no padding, no glass. This block must never gain
+   backdrop-filter/filter/transform/contain — each creates a containing block
+   for the fixed panel and would clip it (shell-spec 4.3). */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar.sidebar {
+  width: 0;
+  min-width: 0;
+  max-height: none;
+  padding: 0;
+  border-right: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+/* The live sidebar content is hidden until a panel asks for it. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar .brand,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar .sidebar-body {
+  display: none;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="home"] .c-sidebar .brand {
+  display: grid;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="projects"] .c-sidebar .sidebar-body,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="upload"] .c-sidebar .sidebar-body,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="images"] .c-sidebar .sidebar-body {
+  display: flex;
+}
+
+/* Only the requested section is visible inside the floating sidebar body.
+   #imagesSection carries an ID-specific legacy `display:flex` (style.css), so
+   the hide rule must name the ids to outrank it. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar .sidebar-body > .section {
+  display: none;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar #projectsSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar #uploadSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar #imagesSection {
+  display: none;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="projects"] .c-sidebar #projectsSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="upload"] .c-sidebar #uploadSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="images"] .c-sidebar #imagesSection {
+  display: flex;
+}
+
+/* The live .brand / .sidebar-body becomes a non-modal panel next to the rail.
+   Solid surface, no glass; elevation-2 and z-index 40 per shell-spec 4.3/8. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .brand,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .sidebar-body {
+  position: fixed;
+  left: 52px;
+  top: var(--rail-panel-top, 52px);
+  width: 288px;
+  max-height: min(70vh, 520px);
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  z-index: 40;
+  background: var(--surface-1);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: rail-panel-in var(--dur-fast) var(--ease-out);
+}
+
+/* Decorative arrow aligned to the rail trigger. It is painted by the sidebar
+   (not the panel) so the panel's own scroll box cannot clip it. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar::before {
+  content: "";
+  position: fixed;
+  left: 47px;
+  top: var(--rail-panel-arrow-y, 60px);
+  width: 9px;
+  height: 9px;
+  z-index: 41;
+  background: var(--surface-1);
+  border-left: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+@keyframes rail-panel-in {
+  from { opacity: 0; transform: translateX(-2px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes rail-panel-in-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The trash pre-hook opens Images with no panel animation: the existing trash
+   crossfade must be the only motion the user sees (motion-spec 4.3). The
+   selector must outrank the panel rule above, which sets the `animation`
+   shorthand. */
+html[data-instant="1"][data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-window .c-workspace .c-sidebar .brand,
+html[data-instant="1"][data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-window .c-workspace .c-sidebar .sidebar-body {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .brand,
+  html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .sidebar-body {
+    animation-name: rail-panel-in-fade;
+  }
+}
+
+/* ---------- rail (D2, shell-spec 4.2) ---------- */
+.c-rail {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 52px;
+  padding: var(--space-2) 0;
+  background: var(--surface-2);
+  border-right: 1px solid var(--separator);
+  z-index: 20;
+  overflow: visible;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
+  display: flex;
+}
+
+.c-rail__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard);
+}
+.c-rail__button:hover { background: var(--fill-1); color: var(--text-primary); }
+.c-rail__button:active { background: var(--fill-2); }
+.c-rail__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-rail__button[aria-expanded="true"] {
+  background: var(--fill-1);
+  color: var(--accent);
+}
+
+/* Trash stays a visible drag target; expand is pinned to the bottom. */
+.c-rail__trash {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-top: auto;
+}
+.c-rail__trash .sidebar-trash { position: relative; display: inline-flex; }
+.c-rail__trash #trashToggleBtn {
+  width: var(--control-sm);
+  min-width: var(--control-sm);
+  height: var(--control-sm);
+}
+#railExpandBtn { margin-top: var(--space-1); }
+
+/* At <=1099 the rail is forced by width and there is nothing to expand:
+   hide the control instead of leaving a visible no-op (decision recorded in
+   the Phase 3 evidence README). */
+@media (width < 1100px) {
+  #railExpandBtn { display: none; }
+}
+
+/* Legacy <=720 caps .sidebar at 40vh; in rail mode the panel is a fixed child
+   and must not inherit that cap or a scroll box. */
+@media (max-width: 720px) {
+  html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar.sidebar {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
 /* The 248px sidebar is narrower than the legacy 340px frame. Until the
-   Phase 3 rail panels re-lay out the sections, let these two rows wrap so
-   no existing command is clipped: the upload Source button gets its own
-   line, and the Images header puts its five icon actions on a second line
-   instead of truncating the section title. */
+   inspector lands, let these two rows wrap so no existing command is clipped:
+   the upload Source button gets its own line, and the Images header puts its
+   five icon actions on a second line instead of truncating the title. */
 .c-sidebar .upload-row { flex-wrap: wrap; }
 .c-sidebar .upload-row .upload-import-source {
   flex: 1 1 100%;
@@ -277,14 +471,19 @@
   border-left: 1px solid var(--separator);
 }
 
-/* Focus mode (D12): both rails gone, toolbar stays, content fills. */
+/* Focus mode (D12): sidebar and rail gone, toolbar stays, content fills.
+   Specificity is deliberate: this must beat the expanded/rail grid rules. */
+html[data-focus-mode="1"] .c-window .c-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-focus-mode="1"] .c-window .c-sidebar,
+html[data-focus-mode="1"] .c-window .c-rail {
+  display: none;
+}
 html[data-focus-mode="1"] .c-toolbar.toolbar {
   position: static;
   margin: 0;
   opacity: 1;
-}
-html[data-focus-mode="1"] .c-workspace {
-  grid-template-columns: minmax(0, 1fr);
 }
 html[data-focus-mode="1"] .c-content.main {
   min-height: 0;

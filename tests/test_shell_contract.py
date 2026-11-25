@@ -429,3 +429,257 @@ def test_more_closes_the_migrated_popovers():
     assert "closeMenuPopovers();" in overflow, (
         "opening More must close the migrated menus (no pointerdown on keyboard)"
     )
+
+
+# --------------------------------------------------------------------------
+# Phase 3 — rail and floating panels. Rail buttons are chrome (no data-action);
+# the panel nodes are the live .brand / .sidebar-body, and the single trash
+# wrapper moves between the Projects header and the rail slot.
+# --------------------------------------------------------------------------
+
+SHELL_RAIL = "shellRail"
+RAIL_PANEL_TARGETS = ("home", "projects", "upload", "images")
+# Nodes the rail/panel split must not duplicate or rebuild.
+PHASE3_UNIQUE_IDS = (
+    "shellRail",
+    "projectSidebar",
+    "brandPanel",
+    "brandTitle",
+    "sidebarBodyPanel",
+    "projectsSection",
+    "railExpandBtn",
+)
+FROZEN_MODULES = (
+    "js/features/view-transition.js",
+    "js/features/drag-trash.js",
+    "js/features/drag-geometry.js",
+    "js/features/w2a/save-indicator.js",
+    "js/features/w2a/attr-bar.js",
+    "js/features/w2a/sidebar-rows.js",
+    "js/features/w2a/list-keyboard.js",
+    "js/features/w2b/trash-view.js",
+)
+FROZEN_BASELINE = "3c76a31"
+SHELL_CSS = ROOT / "css" / "shell.css"
+
+
+def test_rail_holds_four_panels_trash_slot_and_expand():
+    markup = _markup()
+    rail = _innards(markup, SHELL_RAIL)
+
+    targets = re.findall(r'data-rail-target="([^"]+)"', rail)
+    assert targets == list(RAIL_PANEL_TARGETS), (
+        f"rail targets are {targets}, expected {list(RAIL_PANEL_TARGETS)} top to bottom"
+    )
+    assert 'data-rail-slot="trash"' in rail, (
+        "the rail needs a slot for the existing .sidebar-trash wrapper"
+    )
+    assert 'id="railExpandBtn"' in rail, "the rail must pin an expand control"
+
+    counts = Counter(_ID_ATTR_RE.findall(markup))
+    assert counts["trashToggleBtn"] == 1, (
+        "the trash button is moved into the rail slot at runtime, never copied: "
+        "the static document keeps it in the Projects header for the expanded default"
+    )
+
+
+def test_rail_buttons_are_chrome_not_commands():
+    rail = _innards(_markup(), SHELL_RAIL)
+    buttons = [
+        match for match in _TAG_RE.finditer(rail)
+        if not match.group(1) and "data-rail-target=" in match.group(3)
+    ]
+    assert len(buttons) == 4, f"rail has {len(buttons)} panel buttons, expected 4"
+
+    for match in buttons:
+        attrs = match.group(3)
+        label = re.search(r'data-rail-target="([^"]+)"', attrs)
+        name = label.group(1) if label else "?"
+        assert not re.search(r"\bdata-action\s*=", attrs), (
+            f"rail button {name} is chrome: it must not introduce a new data-action"
+        )
+        assert "aria-label=" in attrs or "data-i18n-aria-label=" in attrs, (
+            f"rail button {name} needs an accessible name"
+        )
+        assert "data-tooltip=" in attrs or "data-i18n-tooltip=" in attrs, (
+            f"rail button {name} needs a tooltip"
+        )
+        assert "aria-controls=" in attrs, f"rail button {name} needs aria-controls"
+        assert 'aria-expanded="false"' in attrs, (
+            f"rail button {name} starts collapsed"
+        )
+        assert "c-rail__button" in attrs
+
+
+def test_phase3_ids_exist_exactly_once():
+    counts = Counter(_ID_ATTR_RE.findall(_html()))
+    for node_id in PHASE3_UNIQUE_IDS:
+        assert counts[node_id] == 1, f"#{node_id} appears {counts[node_id]} times"
+
+
+def test_panel_nodes_are_the_live_sidebar_children():
+    markup = _markup()
+    aside = _innards(markup, "projectSidebar")
+    assert 'id="brandPanel"' in aside
+    assert 'id="sidebarBodyPanel"' in aside
+    brand = _innards(markup, "brandPanel")
+    assert 'id="brandTitle"' in brand, "the home panel is labelled by #brandTitle"
+    body = _innards(markup, "sidebarBodyPanel")
+    assert 'id="projectsSection"' in body, (
+        "the Projects section keeps its live id inside .sidebar-body"
+    )
+    assert 'id="uploadSection"' in body
+    assert 'id="imagesSection"' in body
+
+
+def test_trash_wrapper_is_a_single_node():
+    markup = _markup()
+    counts = Counter(_ID_ATTR_RE.findall(markup))
+    assert counts["trashToggleBtn"] == 1
+    assert counts["trashBadge"] == 1
+    assert len(re.findall(r'class="[^"]*\bsidebar-trash\b', markup)) == 1, (
+        "the .sidebar-trash wrapper must exist once: JS moves it, never clones it"
+    )
+
+
+def test_sidebar_toggle_is_wired_not_disabled():
+    attrs = _attrs(_markup(), "sidebarToggleBtn")
+    assert not re.search(r"(?<![\w-])disabled(?:[\s/>]|$)", attrs), (
+        "#sidebarToggleBtn must not be a dead control"
+    )
+    assert 'aria-controls="projectSidebar"' in attrs
+    assert 'aria-expanded="true"' in attrs
+    assert "data-tooltip=" in attrs or "data-i18n-tooltip=" in attrs
+
+
+def test_attr_bar_and_tags_stay_in_main_content_until_phase4():
+    markup = _markup()
+    main = _innards(markup, "mainContent")
+    assert 'id="attrBar"' in main, "#attrBar stays in .main until Phase 4"
+    assert 'id="tagChipsBar"' in main, "#tagChipsBar stays in .main until Phase 4"
+    assert not _innards(markup, "inspector").strip(), (
+        "#inspector stays an empty Phase 4 slot"
+    )
+
+
+def test_rail_icons_exist():
+    html = _html()
+    assert 'id="i-home"' in html, "the rail home button needs a real sprite symbol"
+    assert 'id="i-upload"' in html, "the rail upload button needs a real sprite symbol"
+
+
+def test_shell_css_has_rail_panel_states_and_no_new_debt():
+    raw = SHELL_CSS.read_text(encoding="utf-8")
+    css = re.sub(r"/\*.*?\*/", "", raw, flags=re.S)
+    assert ".c-rail" in css
+    assert 'html[data-shell-mode="rail"]' in css
+    assert 'data-rail-panel="home"' in css
+    assert 'data-tour-expanded="1"' in css
+    assert 'data-instant="1"' in css
+    assert "!important" not in css
+    assert "transition: all" not in css
+    assert not re.search(r"#[0-9a-fA-F]{3,8}\b", css), "shell.css must use tokens, not raw hex"
+
+
+WORKSPACE_SHELL_JS = ROOT / "js" / "features" / "workspace-shell.js"
+
+
+def test_workspace_shell_is_imported_and_installs():
+    """The rail must not become a dead control if the side-effect import is lost."""
+    main = _js(ROOT / "js" / "main.js")
+    assert "import './features/workspace-shell.js'" in main, (
+        "js/main.js must import the one side-effect module that owns the shell state"
+    )
+    source = _js(WORKSPACE_SHELL_JS)
+    assert "export function installWorkspaceShell" in source
+    assert "installWorkspaceShell();" in source, (
+        "the module must install itself at import time (or on DOMContentLoaded)"
+    )
+    assert "html.dataset.shellReady = '1'" in source, "install must be idempotent"
+
+
+def test_instant_open_disables_the_panel_animation():
+    """The trash pre-hook must not race the panel enter animation.
+
+    The panel rule sets the `animation` shorthand at a higher specificity than a
+    bare `html[data-instant="1"] .c-sidebar …` selector, so the instant rule
+    needs at least the same weight and must declare `animation: none`.
+    """
+    css = re.sub(r"/\*.*?\*/", "", SHELL_CSS.read_text(encoding="utf-8"), flags=re.S)
+    block = re.search(
+        r'html\[data-instant="1"\]\[data-shell-mode="rail"\][^{]*\{[^}]*animation:\s*none',
+        css,
+        re.S,
+    )
+    assert block, (
+        "the data-instant rule must outrank the rail-panel animation and set "
+        "animation: none"
+    )
+
+
+def test_escape_guard_does_not_stick_on_a_closed_class_menu():
+    """A hidden `.class-search-menu` node survives project modals; it must be gated."""
+    source = _js(WORKSPACE_SHELL_JS)
+    assert "'.class-search-menu:not([hidden])'" in source
+    assert "'.class-search-menu'," not in source, (
+        "a bare .class-search-menu guard matches a hidden survivor forever and "
+        "stops Escape from closing rail panels"
+    )
+
+
+def test_focus_first_skips_controls_hidden_by_the_panel_section():
+    """Projects comes first in DOM order but is hidden in the Images/Upload panel."""
+    source = _js(WORKSPACE_SHELL_JS)
+    assert "querySelectorAll(selector)" in source, (
+        "focusFirst must walk candidates, not trust the first DOM match"
+    )
+    assert "offsetParent !== null" in source
+
+
+def test_tour_expansion_moves_trash_and_updates_toggle_state():
+    source = _js(WORKSPACE_SHELL_JS)
+    assert "moveTrash('expanded')" in source, (
+        "the tour shows the expanded sidebar; the trash must be visible there"
+    )
+    assert "data-tour-expanded" in source
+    assert "syncAria();" in source
+
+
+def test_rail_panel_hides_the_other_sections_at_id_specificity():
+    """#imagesSection has a legacy ID rule (`display:flex`); a class hide loses."""
+    css = re.sub(r"/\*.*?\*/", "", SHELL_CSS.read_text(encoding="utf-8"), flags=re.S)
+    for node_id in ("#projectsSection", "#uploadSection", "#imagesSection"):
+        assert re.search(
+            rf'html\[data-shell-mode="rail"\][^{{}}]*{re.escape(node_id)}[^{{}}]*\{{\s*display:\s*none',
+            css,
+        ), f"the rail panel must hide {node_id} with an id-specific selector"
+
+
+
+
+@pytest.mark.parametrize("relative_path", FROZEN_MODULES)
+def test_frozen_modules_are_unchanged(relative_path: str):
+    """Frozen trash/save/attr/list modules must match the Phase 2 baseline."""
+    path = ROOT / relative_path
+    assert path.is_file(), f"{relative_path} is missing"
+    if not (ROOT / ".git").exists():
+        pytest.skip("not a git checkout: report the frozen-file check instead")
+
+    import subprocess
+
+    try:
+        result = subprocess.run(
+            ["git", "show", f"{FROZEN_BASELINE}:{relative_path}"],
+            cwd=ROOT,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+        )
+    except OSError:
+        pytest.skip("git is not available in this environment")
+    if result.returncode != 0:
+        pytest.skip(f"baseline {FROZEN_BASELINE} is not available")
+    assert (
+        path.read_text(encoding="utf-8").replace("\r\n", "\n")
+        == result.stdout.replace("\r\n", "\n")
+    ), f"{relative_path} is frozen and must not change in Phase 3"

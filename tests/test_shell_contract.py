@@ -1344,3 +1344,69 @@ def test_toolbar_zone_i18n_keys_exist_in_both_locales():
         assert source.count(f"'{key}'") >= 2, (
             f"{key} must exist in RU and EN"
         )
+
+
+# --------------------------------------------------------------------------
+# Phase 5 audit follow-up — the two P1 findings of
+# evidence/2026-11-26-phase5-audit/AUDIT.md must not come back.
+# --------------------------------------------------------------------------
+
+# Visible chip text of the inspector action grid; the tooltip was translated,
+# the label was not, so an EN session showed Russian chips.
+INSPECTOR_ACTION_LABELS = {
+    "attrTrackBtn": "attr.track.label",
+    "attrLinkPrevBtn": "attr.linkPrev.label",
+    "attrInterpolateBtn": "attr.interpolate.label",
+    "attrSmartCopyBtn": "attr.smartCopy.label",
+    "attrPredictBehBtn": "attr.auto.label",
+    "attrAuditBehBtn": "attr.audit.label",
+    "attrSkeletonPoseBtn": "attr.auto.label",
+    "attrDeleteSkelBtn": "attr.deleteSkeleton.label",
+    "attrVectorBtn": "attr.vector.label",
+    "attrClearBlurBtn": "attr.clearBlur.label",
+    "attrVersionsBtn": "attr.versions.label",
+    "attrValidateBehBtn": "attr.validate.label",
+    "attrApplyAllBtn": "attr.applyAll.label",
+}
+
+
+def _button_markup(markup: str, button_id: str) -> str:
+    """Opening tag + body of ``#button_id`` (buttons never nest)."""
+    match = re.search(
+        r'<button\b[^>]*\bid="' + re.escape(button_id) + r'"[^>]*>.*?</button>',
+        markup, re.S,
+    )
+    assert match, f"#{button_id} not found in index.html"
+    return match.group(0)
+
+
+def test_inspector_action_labels_are_translated():
+    """Every visible inspector chip carries data-i18n; both locales define it."""
+    markup = _markup()
+    source = _js(I18N_JS)
+    for button_id, key in INSPECTOR_ACTION_LABELS.items():
+        block = _button_markup(markup, button_id)
+        assert f'data-i18n="{key}"' in block, (
+            f"#{button_id} must carry data-i18n=\"{key}\": its chip text is "
+            "user-facing and used to stay Russian in the EN locale"
+        )
+        assert source.count(f"'{key}'") >= 2, f"{key} must exist in RU and EN"
+
+
+def test_more_menu_roving_covers_the_chrome_row():
+    """#inspectorMoreBtn lives outside #toolbarMoreGroup: roving must cover it."""
+    source = _js(TOOLBAR_OVERFLOW_JS)
+    assert "group.addEventListener('keydown'" not in source, (
+        "binding the roving handler to #toolbarMoreGroup leaves the Inspector "
+        "chrome row unreachable by the keyboard"
+    )
+    assert "menu.addEventListener('keydown'" in source, (
+        "Arrow/Home/End must be handled on the whole menu"
+    )
+    assert "menu.querySelectorAll(MENU_ITEM_SELECTOR)" in source, (
+        "menuItems() must enumerate the whole menu, chrome row included"
+    )
+    chrome = _button_markup(_markup(), "inspectorMoreBtn")
+    assert "c-toolbar__more-item" in chrome, (
+        "the chrome row must keep c-toolbar__more-item: that is what menuItems() matches"
+    )

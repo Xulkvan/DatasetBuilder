@@ -129,9 +129,14 @@ export function installToolbarOverflow() {
     group.querySelector(`${MENU_ITEM_SELECTOR}:not(.optional)`)
   );
 
-  /** @returns {HTMLButtonElement[]} */
+  /**
+   * Every rendered command in the menu — the optional-tool group **and** the
+   * chrome row (`#inspectorMoreBtn`) that sits after it. Roving focus and
+   * open-focus must cover both, or the chrome row is pointer-only.
+   * @returns {HTMLButtonElement[]}
+   */
   const menuItems = () =>
-    Array.from(group.querySelectorAll(MENU_ITEM_SELECTOR))
+    Array.from(menu.querySelectorAll(MENU_ITEM_SELECTOR))
       .filter((el) => el instanceof HTMLButtonElement)
       .filter((el) => !el.disabled && isRendered(el));
 
@@ -240,7 +245,9 @@ export function installToolbarOverflow() {
     if (!isOpen) openMenu();
   });
 
-  group.addEventListener('keydown', (event) => {
+  // Bound to the menu, not to `#toolbarMoreGroup`: the chrome row (Inspector)
+  // lives outside the group and must share the same roving order.
+  menu.addEventListener('keydown', (event) => {
     const items = menuItems();
     if (!items.length) return;
     const current = /** @type {Element | null} */ (document.activeElement);

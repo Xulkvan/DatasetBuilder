@@ -254,3 +254,25 @@ All D1–D18 recorded from the owner's answers and the design review.
 D19 and D20 added after the pre-implementation review of `js/main.js`. The
 overflow plan and the compatibility constraints are now part of the contract.
 
+### 2026-11-26 — Phase 7 reconciliation (owner decisions)
+
+1. **Save pulse is 400ms.** `style.css` ships `indicatorSaved` at 400ms; this
+   pack and `docs/design/motion-spec.md` said 420ms. The owner decided to bring
+   the **documents to the code**: `verification.md §5` and both motion specs now
+   say 400ms. The frozen `.save-indicator` stylesheet was not edited. 400ms is
+   the contract until a separate, owner-approved change updates the visual.
+2. **D13 boundary confirmed: strict `< 1100px`.** Exactly 1100px keeps the
+   expanded sidebar and the 260px inspector column. `implementation-plan §8` and
+   the old `shell-spec §10` said “≤1100”; they are corrected, and
+   `tests/test_shell_contract.py` locks the strict query.
+3. **F-01 stays deferred.** `#toolbarTitle` remains the static product title,
+   not the project name + count. B9 (truncation, no subtitle) is met; wiring a
+   project title is product behaviour, not Phase 7 cleanup.
+4. **Legacy aliases stay.** `.toolbar`, `.attr-bar`, `.tag-chips-bar`,
+   `.sidebar`, `.sidebar-body` and `.attr-actions` still have live
+   runtime/CSS/test consumers (`js/main.js`, frozen `drag-trash.js`), so they are
+   not removed.
+5. **Remaining P2 items are classified, not silently fixed.** The Phase 7 debt
+   register records each one as ACCEPTED/DEFERRED with its reason; the only code
+   cleanup authorised is the removal of dead animation hooks.
+

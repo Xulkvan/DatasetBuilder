@@ -34,7 +34,7 @@ The ADR is `../../adr/0021-apple-pro-shell.md`.
    `#trashToggleBtn`; never recreate it. The Images panel must be visible before
    the existing view-transition runs, via a document-capture pre-hook.
 4. **Do not replace the save indicator.** Keep `#saveIndicator`,
-   `#saveIndicatorText`, `.save-wrap`, `clean/dirty/saved`, the 420ms pulse.
+   `#saveIndicatorText`, `.save-wrap`, `clean/dirty/saved`, the 400ms pulse.
 5. **Do not add commands.** `More` is an overflow container. No `Сброс`, no
    second `Заморозить`, no new AI button.
 6. **Do not rewrite the annotation/export contract.** 640×640 letterbox,
@@ -83,7 +83,7 @@ The ADR is `../../adr/0021-apple-pro-shell.md`.
 
 ### Inspector
 
-- Trailing 300px, resizable 240–380, overlay ≤1100.
+- Trailing 300px, resizable 240–380, overlay below 1100px (strict).
 - Contains every attr control and tags at the bottom.
 - Solid surface; no glass.
 - Empty state when no box is selected.

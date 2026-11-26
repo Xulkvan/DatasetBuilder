@@ -169,7 +169,8 @@ Exit criteria:
 - 1280: one row; centered tools; primary trailing; More visible.
 - 1100: `SAM`/`freeze`/`hard` in More; centre still has autolabel, save,
   skeleton.
-- 980: autolabel, save, skeleton remain visible; title subtitle hidden.
+- 980: autolabel, save, skeleton remain visible; there is no subtitle node
+  (N/A — Phase 7 reconciliation).
 - Every command reachable at every width.
 - Toolbar has no second row at any tested width.
 - Tour steps 4, 5, 7 still highlight visible nodes at 1280 and 1024.
@@ -271,7 +272,7 @@ Exit criteria:
 - Empty state appears when no box is selected; attr bar hidden.
 - Tags toggle and bulk text work; adding a tag still opens the existing modal.
 - Resize 240–380 works by pointer and keyboard; width persists.
-- ≤1100 overlay opens/closes; focus trap; Escape.
+- Below 1100 the overlay opens/closes; focus trap; Escape.
 - No glass in the inspector.
 - Clicking inspector header/section title/divider does not clear the selection.
 - Manifest test green; tags are inside `#inspector`.
@@ -323,11 +324,15 @@ Exit criteria:
 Tasks:
 
 1. Implement the width table in `shell-spec.md` §10.
-2. Forced rail at ≤1100; close panels; restore the stored mode on widen.
-3. Inspector 260px at 1100–1280; overlay at ≤1100.
-4. Toolbar overflow at 1180/980/860.
-5. Hide the title subtitle at ≤980; truncate the project title.
-6. Test 1024/1280/1440/1920, RU and EN, light and dark.
+2. Forced rail below 1100px (strict `<1100`; exactly 1100 is wide); close
+   panels; restore the stored mode on widen.
+3. Inspector 260px in the 1100–1279px band; overlay below 1100px.
+4. Toolbar overflow: optional tools → More at ≤1180. The 980/860 rows of the
+   early plan were superseded by D19: `autolabel`, save and skeleton stay in the
+   centre at every width, and there is no subtitle element to hide.
+5. Truncate the project title; there is no subtitle node.
+6. Test 1024/1280/1440/1920, RU and EN, light and dark — plus the boundary
+   widths 1100/1099 and 1280/1279.
 
 Exit criteria:
 
@@ -355,6 +360,16 @@ Exit criteria:
 
 - Definition of Done in `verification.md` is fully checked.
 - No regression in trash, save, tags, export, i18n, or ML coordinates.
+
+**Status (2026-11-26): done.** Evidence:
+[`evidence/2026-11-26-phase7/README.md`](evidence/2026-11-26-phase7/README.md)
+(commits, debt register, docs reconciliation, gates, browser matrix, perf).
+
+Phase 7 did **not** remove the legacy aliases: `.toolbar`, `.attr-bar`,
+`.tag-chips-bar`, `.sidebar`, `.sidebar-body` and `.attr-actions` are still read
+by `js/main.js` and the frozen drag module, so deleting them would be a
+behaviour change, not a cleanup. The manifest was not changed: no command
+changed. The inventory/manifest therefore stay at their 2026-11-25 capture.
 
 ---
 

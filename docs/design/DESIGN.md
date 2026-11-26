@@ -7,8 +7,11 @@ This document is the contract for every visual decision in 16.x. If a value is
 not here or in `style.css` tokens, it does not exist yet — propose it first.
 
 Where a value describes a target the current build has not reached, the
-component says so explicitly (for example the 32px row). Everything else in
-this document was measured against the build on 2026-11-22 (M1).
+component says so explicitly (for example the 32px row). Typography, colour and
+the image pipeline were measured against the build on 2026-11-22 (M1) and are
+unchanged by the shell. **Layout §5 and the interaction states were reconciled
+with the shipped 16.0 shell on 2026-11-26 (Phase 7)**: the values there are the
+Phase 6 measurements, not the planned ones.
 
 ---
 
@@ -21,8 +24,10 @@ this document was measured against the build on 2026-11-22 (M1).
 3. **Direct manipulation.** If something can be dragged, it follows the pointer
    with real physics; if it can be toggled, it answers immediately.
 4. **One moving idea.** Each interaction has at most one motion story.
-5. **Materials mean hierarchy.** Glass and translucency belong to floating
-   chrome (sidebar, toolbar, sheets), never to content cards.
+5. **Materials mean hierarchy.** The shell is solid: toolbar, sidebar, rail,
+   inspector, rail panels and sheets use opaque surfaces with hairlines. Glass
+   and translucency belong only to transient overlays that float over content
+   (popovers, menus, the drag ghost), never to the shell or a content card.
 6. **Restraint over decoration.** No gradients for decoration, no glow, no
    shadow stacking, no animation on data that changes often.
 
@@ -134,7 +139,10 @@ Rules:
 `--space-9 36`, `--space-10 40`.
 
 **Control heights:** `--control-sm 28`, `--control-md 32`, `--control-lg 36`,
-`--toolbar 44`, `--statusbar 28`.
+`--toolbar 44`, `--statusbar 28`. The 16.0 **shell** (ADR-0021) sets its own
+measured heights: unified toolbar **52**, sidebar **248**, rail **52**,
+inspector **300** (240–380, capped to 260 in the 1100–1279 band). `--toolbar`
+remains the legacy single-row control token; it is not the shell bar height.
 
 **Radius:** `--radius-xs 4`, `--radius-sm 6` (rows, controls, inputs),
 `--radius-md 10` (popovers, menus), `--radius-lg 14` (cards, sheets, modals),
@@ -154,42 +162,76 @@ The six legacy shadow names remain as aliases:
 `--shadow-modal → elev-3`. No component declares a new shadow.
 
 Glass: `--glass-bg` + `--glass-border` + `backdrop-filter: blur(20px) saturate(180%)`.
-Glass only on chrome that floats over content. Never on a content card.
+Glass only on transient overlays that float over content — popover, menu, sheet,
+drag ghost. The shell chrome (toolbar, sidebar, rail, inspector, rail panels) is
+solid (D17), never glass, and never on a content card.
 
 ---
 
 ## 5. Layout
 
+The 16.0 shell (ADR-0021, `docs/design/apple-pro-shell/`) is a **window frame**,
+not a dashboard: one full-width toolbar row, a workspace grid, a trailing
+inspector.
+
 ```
-┌──────────────────────────────────────────────────────┐
-│ sidebar 340 │ toolbar 44 (one row; 62/104 wrapped)   │
-│             ├────────────────────────────────────────┤
-│             │ canvas / content, padding 16–24        │
-│             │                                        │
-│             ├────────────────────────────────────────┤
-│             │ status bar 28                          │
-└──────────────────────────────────────────────────────┘
+┌──────────────────────────────────────────────────────────────┐
+│ header.c-toolbar  52px   leading │ center │ trailing         │
+├───────────┬─────┬──────────────────────────────┬─────────────┤
+│ sidebar   │rail │ main.c-content               │ inspector   │
+│ 248 / 0   │52/0 │ canvas + list, the only      │ 300/260/0   │
+│           │     │ large scrolling area         │ attr + tags │
+└───────────┴─────┴──────────────────────────────┴─────────────┘
 ```
 
-- Sidebar: 340px (300 at ≤1100, 260 at ≤880, single column at ≤720).
-- The toolbar is `inline-flex` + `width: fit-content`, so it is content-sized, not
-  full-width: **882×94 at 1280** and **1042×94 at 1440** (two rows), **1159×54 at
-  1920** in RU and **1048×54** in EN (one row) — measured on HEAD 2026-11-23
-  (M5). Text buttons are the 32px `--sm` tier, icon buttons the 36px `--lg`
-  tier; `--toolbar` (44px) is the single-row control height, not the measured
-  bar. The 1px difference from the M4 figure at 1920 is the 11px kbd hint.
-- The attribute bar is pinned and capped at **1100px** (`#attrBar max-width`);
-  with an untagged image it measures **126px at 1280, 1440 and 1920** (M5
-  matrix). A tagged image whose chips row wraps measures **157px at 1280**
-  (M2). Both numbers are data-dependent by one 31px row.
-- **Vertical stack (16.0 W2a).** `.main` is a flex column with
-  `overflow: hidden`: toolbar and attribute bar are `flex: none` and always in
-  the viewport; `#canvasHost` is the only scroller (`flex: 1`, `overflow: auto`)
-  and holds the canvas plus the hint. `scrollbar-gutter: stable` on `.main` and
-  `#canvasHost` keeps chrome width constant. At 900px height the canvas scrolls
-  inside its area instead of pushing the attribute bar below the fold; at
-  1024/1080 the 640px canvas fits whole.
-- Content max width is not capped — the canvas uses available space.
+- **Toolbar.** `header.c-toolbar` is one row, 52px, three zones:
+  leading (sidebar toggle + project title), centre (Автометка, Сохранить with
+  the save dot, Скелет, SAM, Заморозка, Сложный), trailing (inspector toggle,
+  Экспорт, the single accent-fill «Полная разметка», `More`). It never wraps to
+  a second row and never scrolls horizontally. Items are borderless 28×28
+  symbols; hover/selected = tint; press = tint, **no scale** for any shell
+  control, primary included.
+- **Sidebar / rail.** Expanded sidebar **248px**; collapsed rail **52px** with
+  home, projects, upload, images, trash and expand. The rail panels are the live
+  `.brand` / `.sidebar-body` nodes floated next to the rail — no copies, one
+  panel at a time. Below **1100px** the shell forces the rail visual without
+  overwriting the stored mode.
+- **Inspector.** Trailing pane **300px**, resizable 240–380 by pointer and
+  keyboard, persisting `pdb_inspector_width`. In the **1100–1279px** band the
+  column is capped at **260px** (`min(stored, 260)`) with the resizer hidden and
+  a 1px divider; the stored width is never rewritten. Below **1100px** the
+  inspector is a modal overlay (300px + scrim, `role="dialog"`, trap, Escape,
+  focus return) and the column is 0.
+- **Attribute bar and tags.** `#attrBar` and `#tagChipsBar` live **inside the
+  inspector**, not in a bottom panel. Tags are the last section; both keep their
+  ids, display logic and the `.attr-actions` container.
+- **No bottom status bar.** The shell has no bottom bar. `#statusBar` remains a
+  floating status host inside `.c-content` (`position: sticky; top: 0`), empty
+  by default (`is-empty`); it is not a persistent panel. Marked progress
+  (`167 / 501`) lives in the Images section header and the Images rail panel.
+- **Focus mode** (`html[data-focus-mode="1"]`) hides sidebar, rail and inspector
+  and closes any open rail panel; the toolbar and content stay.
+
+Responsive width table (measured Phase 6):
+
+| Width | Sidebar | Rail | Inspector | Toolbar |
+|---|---|---|---|---|
+| ≥1280 | 248 | 0 | 300 (stored 240–380), resizer | centre tools; optional in centre while the bar is >1180 |
+| 1100–1279 | 248 | 0 | **260** (`min(stored, 260)`), no resizer, 1px divider | optional (SAM/Заморозка/Сложный) in `More` at ≤1180 |
+| <1100 | 0 | 52 | **overlay 300**, column 0 | optional in `More`; `More` and every command reachable |
+| 860 | 0 | 52 | overlay | one row; centre may sit ~11px off centre (documented tolerance) |
+
+`autolabel`, save and skeleton are permanent centre items at every width (D19);
+no command is ever lost, only moved into `More`.
+
+- **Content.** `.c-content` is the only large scrolling area; the toolbar and
+  rail never scroll away. The stage inside `#canvasHost` scrolls within the
+  content column instead of pushing chrome below the fold; `scrollbar-gutter:
+  stable` keeps chrome width constant.
+- **Surfaces.** Toolbar, sidebar, rail, inspector, rail panels and sheets are
+  **solid** (`surface-1`/`surface-2`), separated by 1px hairlines. No Liquid
+  Glass in the shell or the content layer; glass is limited to transient
+  overlays (popovers, menus, the drag ghost) where it floats over content.
 - **Photo proportions (16.0 W5).** The canvas viewport is the visible rectangle
   of the letterboxed model asset (`new_w × new_h` from
   `original_width/height`); the stage is shifted by `-pad` and pointer input
@@ -216,7 +258,6 @@ Glass only on chrome that floats over content. Never on a content card.
   palette is 600×666 at 1024 and 600×700 at 1080; preview is 760×503 with a
   726×391 image box (694×391 content for a 16:9 asset). All measured 2026-11-23
   (M5).
-- Focus mode hides both rails and keeps the canvas + attribute bar.
 
 ---
 
@@ -233,12 +274,12 @@ screens use the classes, W2b screens will call the factories.
 
 | Component | Class root | Sizes | Notes |
 |---|---|---|---|
-| Button | `.c-button` + `--primary/--secondary/--ghost/--danger` | `--sm 28`, `--md 32`, `--lg 36` | kbd hint in `.c-button__kbd`; primary is the only press-scale |
+| Button | `.c-button` + `--primary/--secondary/--ghost/--danger` | `--sm 28`, `--md 32`, `--lg 36` | kbd hint in `.c-button__kbd`; press is a tint for every tier, no scale |
 | IconButton | `.c-button.c-icon-button` | 28/32/36 square | `aria-label` mandatory, tooltip recommended, count badge `.c-icon-button__badge` |
 | Field | `.c-field` | 32 control | real `<label for>`, hint/error via `aria-describedby`, error is `role="alert"`; `control` = input / textarea / checkbox / radio / file |
 | Select | `.c-select` | 32 control | native `<select>`; the platform owns the menu; `upgradeSelect()` skips anything inside `.c-select` |
 | Segmented | `.c-segmented` | 28 item (22 in `--sm`); 34 outer box | radiogroup, one tab stop, arrows, matched-geometry thumb (transform 180ms) |
-| Switch | `.c-switch` | 32×18 | checkbox with `role="switch"` |
+| Switch | `.c-switch` | 32×18 | checkbox with `role="switch"`; thumb 180ms `--ease-emphasized`, no overshoot |
 | Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus, `--inline` for the command list. The inline variant resets `max-height`/`overflow`, so the command palette's screen block owns the 60vh scroll container |
 | Tooltip | declaration only | 12px | renders through `#global-tooltip` in `js/ui.js`; `title` is banned |
 | Sheet | `.c-sheet` | 400/560 | right slide, focus trap injected from `js/ui.js`; no 16.0 screen uses it after the owner decision to centre every dialog |
@@ -247,8 +288,9 @@ screens use the classes, W2b screens will call the factories.
 | EmptyState | `.c-empty-state` | — | icon 40 (20 compact), one sentence, one action |
 | Row | `.c-row` | 36 measured | `__title`, `__meta`, `__actions`; marker `::before` |
 - **Button** — primary (accent fill), secondary (accent outline), ghost (neutral
-  outline), danger. Height 28/32/36. Press = 98% scale for 80ms
-  (`--dur-instant`), no hover lift.
+  outline), danger. Height 28/32/36. Press = tint for every tier
+  (`background` shift, `brightness(.96)` for primary), no scale, no hover lift.
+  The shell toolbar additionally pins `transform: none` on press.
 - **IconButton** — 28/32 square, radius 6, hover fill-1, tooltip required.
 - **Segmented** — track `--segmented-track`, selected thumb surface-1 + elev-1,
   matched-geometry slide 180ms.
@@ -271,9 +313,10 @@ screens use the classes, W2b screens will call the factories.
   project settings/delete reveal on hover or `:focus-within`.
 - **Field** — 32px, surface-1, 1px separator, focus ring accent; error text 12px.
 - **Select / Menu** — popover, radius 10, elev-2, 28px rows, checkmark on right.
-- **Checkbox / Radio / Switch** — 16/18/32px; switch thumb spring 220ms.
-  Pointer targets are ≥24×24 (WCAG 2.2); the row checkbox draws a 16px box with
-  a 24px hit area.
+- **Checkbox / Radio / Switch** — 16/18/32px; switch thumb 180ms on
+  `--ease-emphasized`, **no overshoot or spring** (`--ease-spring` is the frozen
+  trash lid only). Pointer targets are ≥24×24 (WCAG 2.2); the row checkbox draws
+  a 16px box with a 24px hit area.
 - **Tooltip** — 12px, surface-1 inverse in dark, 400ms open delay, 0ms close,
   never for essential information.
 - **Sheet** — right side 400px, slides with `--ease-emphasized`, scrim 24%.
@@ -287,8 +330,9 @@ screens use the classes, W2b screens will call the factories.
   hover or while the row or one of its actions has focus. Kit
   `.c-row__actions` (trash) keep their 50px slot and only fade in
   (opacity/visibility), so hovering never reflows the title; the trash title
-  therefore measures 108px at 340px next to the 45px days meta (M5), with the
-  full name in its tooltip and `aria-label`. The selected row keeps its
+  therefore measured 108px in the pre-shell 340px sidebar (M5) next to the 45px
+  days meta — the 16.0 sidebar is 248px, so the truncation is unchanged in
+  behaviour and the full name stays in its tooltip and `aria-label`. The selected row keeps its
   filename.
 - **Progress** — 4px track, accent fill, no stripes, no shine.
 - **Drag ghost (W6)** — `.c-drag-ghost`: a floating row proxy, 28px thumb +
@@ -324,7 +368,7 @@ screens use the classes, W2b screens will call the factories.
 | State | Treatment |
 |---|---|
 | Hover | fill-1 tint, 120ms; no movement on dense controls |
-| Pressed | 98% scale 80ms (`--dur-instant`, primary only), or fill-2 tint |
+| Pressed | fill-2 tint (`brightness(.96)` for the primary); no scale anywhere in the shell or the 16.0 kit |
 | Focus | 2px accent ring, 2px offset; never `outline: none` |
 | Selected | accent tint (`--accent-soft`, 8% light / 16% dark) + 2px accent marker |
 | Disabled | 40% opacity, no hover/active response |
@@ -341,7 +385,7 @@ never colour alone). `.is-selected` is the row/segment selection state.
 
 | Tier | Hover | Press | Never |
 |---|---|---|---|
-| `.btn-primary` | accent-hover fill | `scale(.98)` for `--dur-instant` | lift, shadow growth |
+| `.btn-primary` | accent-fill-hover tint | `brightness(.96)` tint, no scale | lift, shadow growth |
 | `.btn-secondary` | accent-soft tint | `--bg-active` tint | lift |
 | `.btn-ghost` | fill-1 tint | fill-2 tint | lift |
 | `.btn-danger` | brightness +8% | brightness −6% | bounce |
@@ -364,11 +408,13 @@ so white text stays at 5.38:1 in both themes; the badges use the same fill.
    the 32px target moves only together with `ROW_H` in W4, one PR with a
    500-row scroll trace and a baseline refresh. Until then 36 is the contract.
 5. Emoji → sprite icons (see `icons.md`).
-6. Glass stays, but only in chrome.
+6. Glass is limited to transient overlays over content; the shell chrome is
+   solid.
 7. Motion gets tokens and a budget (see `motion-spec.md`).
 8. Light/dark checked together; no dark-only tokens.
-9. The attribute bar is pinned inside the viewport; the canvas scrolls in its
-   own area (ADR-0019).
+9. The shell is a fixed window frame: a full-width one-row toolbar, a workspace
+   grid with sidebar/rail, content and a trailing inspector. The attribute bar
+   and tags live in the inspector; no bottom bar (ADR-0021).
 10. The `c-*` kit is the only source for new controls; screens migrate by
     swapping classes, never by copying CSS.
 11. Selection feedback keeps accent ink on a **solid surface** (`--surface-1` +

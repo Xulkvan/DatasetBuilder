@@ -475,7 +475,6 @@ export function installCanvasListeners() {
     if (window.isPanning) { window.isPanning = false; viewport.classList.remove('panning'); return; }
     if (!window.dragState) return;
     let changed = false;
-    let settlingIdx = -1;
     if (window.dragState.mode === 'draw') {
       if (window.dragState.previewEl) { window.dragState.previewEl.remove(); window.dragState.previewEl = null; }
       const p = getRel(e);
@@ -488,13 +487,8 @@ export function installCanvasListeners() {
         window.State.selectedIndex = window.AppState.boxes.length - 1;
         window.State.multiSelected.clear();
         changed = true;
-        settlingIdx = window.AppState.boxes.length - 1;
         const layer = document.getElementById('boxes');
-        const newBoxEl = window._createBoxElement(window.AppState.boxes[settlingIdx], settlingIdx);
-        if (!window.prefersReducedMotion()) {
-          newBoxEl.classList.add('settling', 'box-enter');
-          setTimeout(() => newBoxEl.classList.remove('settling', 'box-enter'), 400);
-        }
+        const newBoxEl = window._createBoxElement(window.AppState.boxes[window.AppState.boxes.length - 1], window.AppState.boxes.length - 1);
         layer.appendChild(newBoxEl);
         window.updateSelectionClasses(); window.updateDelBoxBtn(); window.updateFreezeBtn();
       }

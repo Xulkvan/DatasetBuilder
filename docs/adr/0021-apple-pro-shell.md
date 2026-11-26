@@ -2,9 +2,30 @@
 
 ## Статус
 
-Accepted (post-16.0 shell work, owner decision 2026-11-25). Implementation
-follows `docs/design/apple-pro-shell/implementation-plan.md`; this ADR records
-the decision, not the code.
+Accepted (owner decision 2026-11-25). **Implemented in V16.0.0**: phases 0-6
+shipped on `V16-Beta`, phase 7 (verification and cleanup) closed on
+2026-11-26. Implementation follows
+`docs/design/apple-pro-shell/implementation-plan.md`; this ADR records the
+decision, not the code. Evidence, gates and the debt register live in
+`docs/design/apple-pro-shell/evidence/2026-11-26-phase7/README.md`.
+
+## Реализация
+
+| Phase | Commit | Evidence |
+|---|---|---|
+| 1 toolbar + zones | `9344ef8` | `evidence/2026-11-25-phase1` |
+| 2 More + overflow | `6544068`, `3c76a31` | `evidence/2026-11-25-phase2` |
+| 3 sidebar to rail | `b4cb865` | `evidence/2026-11-25-phase3` |
+| 4 inspector | `1e1df07` | `evidence/2026-11-25-phase4` |
+| 5 motion + a11y | `3cb9569`, `79cad44` | `evidence/2026-11-26-phase5` |
+| 6 responsive + overlay | `48d56c7`, `10e207a` | `evidence/2026-11-26-phase6` |
+| 7 verification + docs | `chore(shell): complete phase 7 verification and docs` | `evidence/2026-11-26-phase7` |
+
+The Phase 6 audit closed at P0 = 0 with its single P1 fixed in `10e207a`; the
+remaining P2 items are classified (ACCEPTED/DEFERRED) in the phase 7 debt
+register. The legacy aliases (`.toolbar`, `.attr-bar`, `.tag-chips-bar`,
+`.sidebar`, `.sidebar-body`, `.attr-actions`) are still required by
+`js/main.js` and the frozen drag module.
 
 ## Контекст
 
@@ -51,7 +72,9 @@ and Accessibility provide the rules used by the new pack
    never duplicated. A document-capture pre-hook opens the Images panel before
    the existing transition runs in rail mode.
 5. **Save indicator is frozen.** `#saveIndicator`, `#saveIndicatorText`,
-   `.save-wrap`, `clean/dirty/saved` and the 420ms pulse remain.
+   `.save-wrap`, `clean/dirty/saved` and the 400ms pulse remain (the
+   documents said 420ms until the phase 7 reconciliation; the CSS was
+   not changed).
 6. **No new commands.** `More` is an overflow container. The complete inventory
    is `docs/design/apple-pro-shell/action-manifest.json`.
 7. **Solid shell.** Toolbar, sidebar, rail, inspector, panels and sheets are

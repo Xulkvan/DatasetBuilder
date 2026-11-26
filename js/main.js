@@ -2524,7 +2524,7 @@ async function toggleTagChip(tagId) {
       if (hasOnAll) tag.count = Math.max(0, (tag.count || 0) - metas.length);
       else tag.count = (tag.count || 0) + metas.length;
     }
-    targetIds.forEach(iid => _refreshRowMeta(iid, { flash: true }));
+    targetIds.forEach(iid => _refreshRowMeta(iid));
     renderTagFilter();
     await renderTagChips();
     setStatus(hasOnAll ? t('toast.tagRemoved') : t('toast.tagApplied'));
@@ -2571,7 +2571,7 @@ async function createTagInline() {
         }
       });
     }
-    targetIds.forEach(iid => _refreshRowMeta(iid, { flash: true }));
+    targetIds.forEach(iid => _refreshRowMeta(iid));
     await renderTagChips();
     closeTagCreate();
     setStatus(t('toast.tagCreated', { name: newTag.name }));
@@ -2668,7 +2668,7 @@ async function bulkToggleTag(tagId) {
       const delta = metas.length;
       tag.count = hasOnAll ? Math.max(0, (tag.count || 0) - delta) : (tag.count || 0) + delta;
     }
-    ids.forEach(iid => _refreshRowMeta(iid, { flash: true }));
+    ids.forEach(iid => _refreshRowMeta(iid));
     renderTagFilter();
     renderBulkTagMenu();
     setStatus(hasOnAll ? t('toast.tagRemoved') : t('toast.tagApplied'));
@@ -2966,19 +2966,13 @@ function _updateImageMeta(imageId) {
   _recomputeCounters();
 }
 
-function _refreshRowMeta(imageId, opts = {}) {
+function _refreshRowMeta(imageId) {
   const id = String(imageId);
   const meta = allImages.find(i => i.id === imageId);
   if (!meta) return;
   const row = document.querySelector(`#imageListInner .img-row[data-image-id="${id}"]`);
   if (!row) return;
   _updateRowContent(row, meta);
-  if (opts.flash && !prefersReducedMotion()) {
-    row.classList.remove('just-updated', 'just-unflagged');
-    void row.offsetWidth;
-    row.classList.add('just-updated');
-    setTimeout(() => row.classList.remove('just-updated', 'just-unflagged'), 800);
-  }
 }
 function _updateRowContent(row, img) {
   if (!row || !img) return;
@@ -3728,7 +3722,7 @@ async function _autoDetectBehavior() {
     _refreshAttrBar();
     try {
       _updateImageMeta(currentImageId);
-      _refreshRowMeta(currentImageId, { flash: true });
+      _refreshRowMeta(currentImageId);
     } catch (e) {}
     setStatus(t('attr.predictBehavior.appliedAll', { n: applied, s: skipped }), 4000);
     haptic('success');
@@ -3784,7 +3778,7 @@ async function _autoSkeletonPose() {
     try {
       await _autoDetectBehavior();
       _updateImageMeta(currentImageId);
-      _refreshRowMeta(currentImageId, { flash: true });
+      _refreshRowMeta(currentImageId);
     } catch (e) { console.warn('auto behavior after pose failed:', e); }
   } catch (e) {
     setStatus(t('attr.skelPose.error') + ': ' + String(e.message || e).slice(0, 160), 6000);
@@ -4618,7 +4612,7 @@ async function _reloadAllAfterSmartCopy() {
   markDirty();
   _refreshAttrBar();
   _updateImageMeta(currentImageId);
-  _refreshRowMeta(currentImageId, { flash: true });
+  _refreshRowMeta(currentImageId);
 }
 
 function _showSmartCopyCaseCDialog(sourceName) {
@@ -5242,7 +5236,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
       if (skeletonMode) _syncKeypointsToBox();
       await saveAnnotations({ silent: true });
       _updateImageMeta(currentImageId);
-      _refreshRowMeta(currentImageId, { flash: true });
+      _refreshRowMeta(currentImageId);
     } catch (e) {
       console.warn("Auto-save before switch failed:", e);
       const ok = await showConfirm(
@@ -5315,11 +5309,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   };
   const [_, anns] = await Promise.all([imgLoadPromise, loadAnnotations()]);
   if (token !== _selectToken) return;
-  void img.offsetWidth;
   img.style.transition = 'none'; // Убираем старый transition
-  img.classList.remove('img-fade-in');
-  void img.offsetWidth; // Сброс анимации
-  img.classList.add('img-fade-in');
   img.style.opacity = '1';
 
   State.boxes = anns;
@@ -5446,7 +5436,7 @@ async function toggleHardCurrent() {
     const r = await api(`/api/images/${currentImageId}/toggle_hard`, { method: 'POST' });
     if (meta) meta.is_hard = !!r.is_hard;
     updateHardBtn();
-    _refreshRowMeta(currentImageId, { flash: true });
+    _refreshRowMeta(currentImageId);
     if (activeFilter === 'hard') applyFiltersAndRender();
     haptic('selection');
     setStatus(r.is_hard ? t('toast.hardSet') : t('toast.hardUnset'));
@@ -5833,11 +5823,7 @@ function _drawSkeletonForBox(layer, kps, isSelected) {
     const _hidden = (p.visibility != null && p.visibility < 0.5);
     const dot = document.createElement('div');
     dot.className = 'skeleton-point ' + (_hidden ? 'hidden-pt' : 'placed');
-
-      // V11.9.1: Stagger animation
-      dot.classList.add('skeleton-pop');
-      dot.style.animationDelay = `${i * 25}ms`;
-      if (isSelected) dot.dataset.kpIdx = String(i);
+    if (isSelected) dot.dataset.kpIdx = String(i);
     dot.style.left = (p.x * 640) + 'px';
     dot.style.top = (p.y * 640) + 'px';
     const meta = _schemaName(p.name);
@@ -7847,13 +7833,6 @@ function subscribeBatchEvents() {
     try {
       const s = JSON.parse(ev.data);
       renderBatchState(s);
-      if (s.current_id && !prefersReducedMotion()) {
-        const row = document.querySelector(`#imageListInner .img-row[data-image-id="${s.current_id}"]`);
-        if (row && !row.classList.contains('batch-processed')) {
-          row.classList.add('batch-processed');
-          setTimeout(() => row.classList.remove('batch-processed'), 620);
-        }
-      }
       if (s.status !== 'running') {
         es.close(); batchEventSource = null; batchRunning = false;
         endOperation();   // V10.4.1
@@ -7861,7 +7840,7 @@ function subscribeBatchEvents() {
           if (currentImageId) {
             api(`/api/images/${currentImageId}/annotations`).then(anns => {
               State.boxes = anns;
-              renderBoxes({ animateIndices: new Set(boxes.map((_, i) => i)) });
+              renderBoxes();
               resetHistory(); markClean();
             }).catch(() => {});
           }
@@ -8113,22 +8092,11 @@ function _createBoxElement(b, i) {
 
   return div;
 }
-function renderBoxes(opts = {}) {
+function renderBoxes() {
   const layer = document.getElementById('boxes');
   layer.innerHTML = '';
-  const animateIndices = opts.animateIndices || null;
-  const settlingIdx = (typeof opts.settlingIdx === 'number') ? opts.settlingIdx : -1;
-  const animList = animateIndices ? Array.from(animateIndices) : null;
   boxes.forEach((b, i) => {
     const div = _createBoxElement(b, i);
-    if (animList && animList.includes(i) && !prefersReducedMotion()) {
-      div.classList.add('box-enter');
-      const order = animList.indexOf(i);
-      const total = animList.length;
-      const step = total <= 10 ? 40 : (total <= 25 ? 20 : 8);
-      div.style.animationDelay = Math.min(order * step, 500) + 'ms';
-    }
-    if (i === settlingIdx && !prefersReducedMotion()) div.classList.add('settling');
     layer.appendChild(div);
   });
   updateDelBoxBtn();
@@ -8317,7 +8285,7 @@ async function saveAnnotations(opts = {}) {
     if (!opts.silent) {
       markSavedWithPulse();
       applyFiltersAndRender();
-      _refreshRowMeta(savedId, { flash: true });
+      _refreshRowMeta(savedId);
       setStatus(t('toast.savedN', { n: boxes.length }));
     }
   } catch (e) {
@@ -8381,15 +8349,14 @@ async function runAutolabel() {
       State.selectedIndex = -1; multiSelected.clear();
       const nonTarget = allDets.filter(d => !d.is_target);
       _renderDebugBoxes(nonTarget);
-      const animateIndices = new Set(boxes.map((_, i) => i));
-      renderBoxes({ animateIndices });
+      renderBoxes();
       // V8.2.1: НЕ POST'им — сервер уже сохранил всё сам.
       // V8.2.2: не resetHistory, а push в историю.
       _restoreHistoryAfterAutolabel(_prevAutoBoxes);
       markSavedWithPulse();
       _updateImageMeta(currentImageId);
       applyFiltersAndRender();
-      _refreshRowMeta(currentImageId, { flash: true });
+      _refreshRowMeta(currentImageId);
       let msg = t('autolabel.debug.summary', { total: r.total, target: r.target_count });
       if (mode === 'add') {
         msg += ' ' + t('autolabel.debug.added', { n: r.added || 0 }) + (r.skipped ? t('autolabel.debug.skipped', { n: r.skipped }) : '');
@@ -8411,7 +8378,6 @@ async function runAutolabel() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tta: getTta(), mode: _mode }),
     });
-    const _oldLen = boxes.length;
     const _prevAutoBoxes = snapshot();   // V8.2.2: before
 
         if (r.boxes) {
@@ -8424,18 +8390,13 @@ async function runAutolabel() {
         }
         State.boxes = r.boxes || [];
     State.selectedIndex = -1; multiSelected.clear();
-    const animateIndices = new Set(
-      _mode === 'add'
-        ? boxes.map((_, i) => i).filter(i => i >= _oldLen)
-        : boxes.map((_, i) => i)
-    );
-    renderBoxes({ animateIndices });
+    renderBoxes();
     // V8.2.2: не resetHistory, а push в историю (Ctrl+Z откатит).
     _restoreHistoryAfterAutolabel(_prevAutoBoxes);
     markSavedWithPulse();
     _updateImageMeta(currentImageId);
     applyFiltersAndRender();
-    _refreshRowMeta(currentImageId, { flash: true });
+    _refreshRowMeta(currentImageId);
     if (_mode === 'add') {
       const added = r.added || 0;
       const skipped = r.skipped || 0;

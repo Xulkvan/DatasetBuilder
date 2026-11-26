@@ -3,11 +3,11 @@
   "rules": {
     "cyrillic_html": 0,
     "emoji": 0,
-    "important_css": 78,
+    "important_css": 64,
     "inline_css": 300,
-    "main_js_lines": 12421,
+    "main_js_lines": 12306,
     "patch_tags": 267,
     "raw_hex_css": 79,
-    "window_globals": 517
+    "window_globals": 516
   }
 }

@@ -71,7 +71,7 @@ do not use it for the switch.
 | Alert | open | existing fade; no bounce | existing | fade |
 | Switch | toggle | thumb translate + track tint, no bounce | `--dur-normal` / `--ease-emphasized` | instant |
 | Tags | toggle | none | — | none |
-| Save indicator | save | existing 420ms scale pulse | existing | no pulse |
+| Save indicator | save | existing 400ms scale pulse (frozen; docs matched the code in Phase 7) | existing | no pulse |
 | Trash lid | drag over bin | existing −45° rotation | existing | existing 2px step |
 | Trash view | click | existing crossfade | existing | existing instant |
 | Drag ghost | drag | existing 1:1 rAF, no easing | — | existing no travel |
@@ -124,6 +124,12 @@ Do not use a `width` transition on the toolbar, buttons or rows.
   pattern; Apple’s switch communicates state, it does not play.
 - The track must not rely on colour alone: the thumb position and the
   `aria-checked` state carry the meaning.
+
+> **Implementation note (Phase 7, 2026-11-26).** The `c-switch` factory sets
+> `role="switch"` on a native checkbox; `aria-checked` is left to the platform
+> (`checked`) and was **not** added in Phase 7 — it is recorded as a deferred P2
+> in the Phase 7 debt register, because changing the ARIA contract of a control
+> is not a mechanical cleanup.
 
 ### 4.5. Data
 

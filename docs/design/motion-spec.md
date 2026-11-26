@@ -24,8 +24,8 @@ them is scenery (fade/opacity only) or they are choreographed as one gesture.
 | `--ease-out` | `cubic-bezier(0, 0, .2, 1)` | enter, release |
 | `--ease-in` | `cubic-bezier(.4, 0, 1, 1)` | exit |
 | `--ease-standard` | `cubic-bezier(.25, .1, .25, 1)` | colour, small state |
-| `--ease-emphasized` | `cubic-bezier(.2, 0, 0, 1)` | sheets, view changes |
-| `--ease-spring` | `cubic-bezier(.34, 1.56, .64, 1)` | drag settle, lid, thumb |
+| `--ease-emphasized` | `cubic-bezier(.2, 0, 0, 1)` | panes, sheets, view changes, switch |
+| `--ease-spring` | `cubic-bezier(.34, 1.56, .64, 1)` | frozen trash lid only (never a control, never the switch) |
 
 Springs that need overshoot use a generated `linear()` curve (Motion AI Kit),
 not a hand-tuned cubic-bezier. Store generated curves as tokens.
@@ -40,21 +40,43 @@ for interaction feedback. Use `transform`, `opacity`, `filter`.
 | Interaction | Motion | Duration / curve |
 |---|---|---|
 | Hover (dense control) | background tint only | 120ms standard (`--dur-fast`) |
-| Press | `scale(.98)` | 80ms out (`--dur-instant`), release 120ms (`--dur-fast`) |
+| Press | background tint only (`--fill-2`; `brightness(.96)` for primary). No scale, no travel | 80–120ms (`--dur-instant`/`--dur-fast`) |
 | Focus | 2px ring, 2px offset | instant; `outline-offset` is not reliably interpolable |
 | Tooltip open | fade + 2px rise | 120ms out (`--dur-fast`), 0ms close |
 | Popover / menu | fade + `scale(.98→1)` from origin | 180ms out (`--dur-normal`) |
 | Modal | scrim fade + `scale(.98→1)` | 180ms emphasized (`--dur-normal`) |
 | Sheet (right) | `translateX(100%→0)` + scrim | 240ms emphasized |
 | Toast | `translateY(6px→0)` + fade | `--dur-normal` / `--ease-emphasized` in; `--dur-fast` / `--ease-in` out |
-| List reflow | FLIP, `translate` only | `--dur-lift` / `--ease-standard` |
+| List reflow | **none** — rows appear, leave and reorder without travel (Phase 5) | — |
 | View change (list ↔ trash) | root crossfade (`startViewTransition`); opacity-only fallback | `--dur-lift` both layers; fallback fade `--dur-normal`; instant under reduced motion |
 | Segmented thumb | matched-geometry slide (W2 `segmented.js`; the legacy control swaps in place) | 180ms emphasized; width lands in one frame, only `transform` animates |
-| Switch | thumb slide + track tint (W2 `switch.js`; the legacy control only tints the track) | 220ms spring |
+| Switch | thumb slide + track tint, no overshoot (W2 `switch.js`) | 180ms `--ease-emphasized` |
 | Progress | width is data, not motion; value tween ≤ 200ms | 200ms linear |
-| Row delete (non-drag) | collapse via FLIP, 1 idea | `--dur-lift` / `--ease-standard` |
+| Row delete (non-drag) | **none** — the row is removed immediately; no FLIP | — |
 
-Loading skeletons pulse opacity only (no shimmer gradients in dark mode).
+Loading skeletons are static (no pulse, no shimmer): the opaque `--surface-3`
+block is the loading state.
+
+### 2.1. 16.0 shell (ADR-0021)
+
+The shell scope is fixed by
+`docs/design/apple-pro-shell/motion-spec.md`; these are the values it lands on:
+
+| Surface | Motion | Token |
+|---|---|---|
+| Sidebar ↔ rail | `grid-template-columns` 248 ↔ 52, one layout move | `--dur-normal` / `--ease-emphasized` |
+| Inspector open/close | grid column 300 ↔ 0 | `--dur-normal` / `--ease-emphasized` |
+| Rail panel | opacity + 2px translate, no scale/height/stagger | `--dur-fast` / `--ease-out` |
+| `More` menu | opacity + 2px | `--dur-fast` / `--ease-out` |
+| Shell press / hover | tint only; `transform: none` | `--dur-fast` |
+| Switch | 180ms `--ease-emphasized`, no spring | `--dur-normal` |
+| Rows, boxes, tags, badges, skeleton points | **none** | — |
+
+Panels and menus **fade** (120ms); panes may move (180ms) because the grid is a
+structural change, not feedback. A resize that crosses a breakpoint lands in one
+frame (`data-pane-instant`); only a user toggle animates. Exceptions that stay:
+real spinners/progress, the frozen save `saved` pulse (400ms one-shot) and the
+frozen trash lid/crossfade.
 
 Toast, list reflow and non-drag row delete now exist and read their tokens
 (`css/components.css`, `js/motion.js`); no hand-written duration is left in
@@ -110,8 +132,9 @@ reduced-motion emulation.
    ring is the drop zone, so the lid never promises a drop the release rejects.
    Under reduced motion the ghost stays on the pointer; no travel.
 7. **Drop:** ghost shrinks to 0.2 and fades into the bin (`--dur-normal`); the
-   row is removed with FLIP (`--dur-lift`); the counter increments with one
-   `--dur-fast` scale pulse (1 → 1.12 → 1), none under reduced motion.
+   row is removed immediately (no FLIP; Phase 5 removed row travel); the counter
+   increments with one `--dur-fast` scale pulse (1 → 1.12 → 1), none under
+   reduced motion.
 8. **Cancel:** Esc or drop outside → ghost returns to origin (`--dur-normal`,
    `--ease-out`).
 
@@ -137,10 +160,26 @@ restores the last move. Announce with `aria-live="polite"`.
 | Ghost follows pointer | ghost stays at pointer with no tilt/scale |
 | Lid opens | lid steps down 2px, no rotation |
 | Drop settle | ghost fades out in place (≤80ms), no shrink or travel |
-| Row FLIP collapse | row disappears, list reflows instantly |
+| Row delete / list reflow | row disappears, list reflows instantly (no FLIP) |
 | View crossfade | instant swap |
 | Counter pulse | no pulse; the number changes |
 | Segmented slide | selected state changes instantly |
+| Shell panes (sidebar ↔ rail, inspector) | instant |
+| Rail panel / `More` | opacity only, ≤80ms, no translate |
+| Switch | instant state change, no thumb travel |
+| Save `saved` pulse | none; the dot stays `saved` |
+| Rows, boxes, tags, badges, skeleton points | none (already none) |
+
+This is **per-component**: there is no global
+`* { animation-duration: 0.001ms !important }` override. Removing that rule was
+the point — a global kill switch also removed the 80ms fades and hid regressions
+from audits. Colour and opacity state changes remain: reduced motion is a
+complete alternative, not a dead UI.
+
+`prefers-reduced-transparency: reduce` makes every shell surface opaque and
+drops `backdrop-filter` (the shell is solid already; the rule is a safety net).
+`prefers-contrast: more` strengthens separators through token overrides, not
+per-component hex.
 
 No motion may be required to understand state. Test with the DevTools
 "Emulate CSS media feature prefers-reduced-motion".
@@ -186,9 +225,10 @@ opacity (`animate(..., {reduced: 'none'})` for anything that must not animate).
 
 Applied:
 
-- The list reflow in `renderImageList()` is `flip()`: capture rects, render,
-  slide the survivors with `--dur-lift` / `--ease-standard`. Rows that enter or
-  leave keep their 200–240ms CSS story and are excluded from the map.
+- The list reflow in `renderImageList()` **was** `flip()` in M4: capture rects,
+  render, slide the survivors with `--dur-lift` / `--ease-standard`. **Phase 5
+  removed it**: rows now appear, leave and reorder without travel; the FLIP
+  helper is no longer imported. The history below is kept as written.
 - Popover enters in `--dur-normal` (was `--dur-fast`, §2).
 - The command palette has no entrance animation (M5): it is present on open.
 - `transition: all` is gone from `style.css` and from the onboarding tour's
@@ -262,3 +302,20 @@ per-frame drag cost fell from p95 50.2ms to 17.0ms (4× CPU) after the bin rect
 was cached and hit-testing plus class writes became change-driven. The raw
 4× drag traces are `docs/design/baseline/2026-11-23-m4/trace-drag-4x.json` and
 `tests/e2e/perf-m4.mjs` (re-runnable).
+
+### 16.0 shell (Phases 5–7)
+
+**Phase 5 (2026-11-26)** removed the last data/motion debt: the global
+`0.001ms` reduced-motion override, the switch spring, box enter/settle, row
+enter/leave and tag transitions. The switch is 180ms `--ease-emphasized` with no
+overshoot; `--ease-spring` is the frozen trash lid only. Reduced motion is
+per-component.
+
+**Phase 6** added the responsive width table and the inspector band; it
+introduced no new motion (pane transition and rail-panel/More fades only, with
+`data-pane-instant` on resize crossings).
+
+**Phase 7 (2026-11-26)** accepted the pane toggle at p95 33.3–33.4ms on 4× CPU
+as the known cost of animating a structural grid change (Phase 5 P2-01) and left
+it unchanged. The save indicator's frozen pulse is **400ms**; earlier documents
+said 420ms — the documents now match the code.

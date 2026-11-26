@@ -1425,7 +1425,7 @@ MAIN_JS = ROOT / "js" / "main.js"
 # only.
 PHASE6_ID_COUNT = 527
 PHASE6_UNIQUE_ACTION_COUNT = 152
-PHASE6_MAIN_JS_MAX_LINES = 12345
+PHASE6_MAIN_JS_MAX_LINES = 12306
 
 
 def _media_block(css: str, header: str) -> str:

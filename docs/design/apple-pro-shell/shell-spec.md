@@ -57,9 +57,11 @@ Persistence (localStorage keys, validated on read):
 
 Responsive rule:
 
-- Below **1100px**, the shell forces the rail visual and closes any rail panel;
-  the stored `pdb_shell_mode` is not overwritten.
-- Above 1100px, the stored mode is restored.
+- Below **1100px** (strict `width < 1100px`), the shell forces the rail visual
+  and closes any rail panel; the stored `pdb_shell_mode` is not overwritten.
+  Exactly 1100px is still the wide layout: expanded sidebar plus the 260px
+  inspector column (D13).
+- At 1100px and above, the stored mode is restored.
 - Below 1100px the inspector becomes an overlay; the stored width is kept for
   the desktop layout.
 
@@ -114,12 +116,16 @@ button with the play icon. It sits on the trailing edge before `More`.
   there is room.
 - **Moves nodes, never clones them.** `id`, `data-action` and listeners stay.
 - Never allows a second toolbar row.
-- Breakpoints:
-  - ≤1180: `SAM`, `freeze`, `hard` → More.
-  - ≤980: title subtitle hidden; `autolabel`, `save` and `skeleton` stay in the
-    center; `SAM`, `freeze`, `hard` stay in More.
-  - ≤860: `autolabel`, `save` and `skeleton` stay; the rest of the center is in
-    More.
+- Breakpoints (measured Phase 6):
+  - `toolbar.clientWidth ≤ 1180`: `SAM`, `freeze`, `hard` → More. At 1181 and
+    above they stay in the centre.
+  - At every width, `autolabel`, save and skeleton stay in the centre; `More`
+    keeps its static commands.
+  - A viewport subtitle does not exist: the leading zone is the toggle plus one
+    truncating title. "Hide the subtitle at ≤980" was an early plan line and is
+    **N/A** (Phase 7 reconciliation).
+  - Below 1100 the shell is already in rail mode, so the centre never gains more
+    items when the viewport narrows further; the overflow manager only removes.
 - **Tour targets never overflow.** `autolabel`, `saveAnnotations` and
   `skeletonModeBtn` are not `button.optional`; they are permanent center items.
   Moving them breaks `TOUR_STEPS` in `js/main.js`.
@@ -354,6 +360,9 @@ before a sheet opens.
 - Icon-only controls: `aria-label` + tooltip.
 - Rows: existing roving tab stop; do not add 500 tab stops.
 - Switch: `role="switch"` + `aria-checked`.
+  > **Phase 7 note (2026-11-26):** the shipped `c-switch` sets `role="switch"` on
+  > a native checkbox and relies on `checked`; an explicit `aria-checked` mirror
+  > is **deferred** (see the Phase 7 debt register), not silently claimed.
 - Tags: `aria-pressed`.
 - Empty state: `role="status"`.
 - Focus ring: 2px solid accent, 2px offset; never remove it.
@@ -368,20 +377,22 @@ before a sheet opens.
 
 | Width | Layout |
 |---|---|
-| ≥1280 | expanded sidebar 248, inspector 300, full center toolbar |
-| 1100–1280 | inspector 260, optional toolbar items → More |
-| 980–1100 | forced rail, inspector overlay, optional items in More |
-| 860–980 | rail, save only in center, title subtitle hidden |
-| <860 | rail, trailing group only; inspector overlay |
+| ≥1280 | expanded sidebar 248, inspector 300 (stored 240–380), full center toolbar; optional tools in the centre while the bar is wider than 1180 |
+| 1100–1279 | expanded sidebar 248, inspector column `min(stored, 260)`, resizer hidden with a 1px divider; optional tools → More at ≤1180 |
+| <1100 | forced rail 52, inspector column 0 + overlay 300, optional tools in More |
+| 860 (tested floor) | rail + overlay, one row; the centre may sit ~11px off centre (accepted tolerance) |
 
 Rules:
 
 - Never wrap the toolbar to a second row.
+- `autolabel`, save and skeleton are permanent centre items at every width
+  (D19); no command is lost, only moved into `More`.
 - The rail is not persisted when it is forced by width; the user's wide mode is
   restored when there is room.
 - The inspector overlay has a scrim and a close button; it does not resize the
   content.
-- Test at 1280, 1440, 1920; 1024 is the narrow desktop floor.
+- Test at 1280, 1440, 1920; 1024 is the narrow desktop floor. Phase 6 measured
+  1920/1440/1280/1279/1180/1101/1100/1099/1024/980/860.
 
 ---
 

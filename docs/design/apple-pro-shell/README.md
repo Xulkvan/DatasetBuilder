@@ -1,10 +1,28 @@
 # Apple Pro shell — documentation pack
 
-**Status:** approved for implementation, 2026-11-25. No product code has been
-changed by this pack; it is documentation only.
+**Status:** approved for implementation, 2026-11-25. This pack was documentation
+only at that date; the implementation lives in `js/features/*`, `css/shell.css`
+and the DOM moves in `index.html`.
 
-**Implementation status:** not started. The first executable step is
-[`implementation-plan.md`](implementation-plan.md) Phase 0.
+**Implementation status: implemented in V16.0.0.** Phases 0–6 shipped on
+`V16-Beta`; Phase 7 (verification and cleanup) closed on 2026-11-26:
+
+| Phase | Commit / evidence |
+|---|---|
+| 1 toolbar + zones | `9344ef8`, evidence `2026-11-25-phase1` |
+| 2 More + overflow | `6544068`, `3c76a31` (fix), `2026-11-25-phase2` |
+| 3 sidebar → rail | `b4cb865`, `2026-11-25-phase3` |
+| 4 inspector | `1e1df07`…, `2026-11-25-phase4` |
+| 5 motion + a11y | `3cb9569`, `79cad44` (fix), `2026-11-26-phase5` |
+| 6 responsive + overlay | `48d56c7`, `10e207a` (fix), `2026-11-26-phase6` |
+| 7 verification + docs | see `evidence/2026-11-26-phase7/README.md` |
+
+Each phase has an `*-audit/AUDIT.md` with a verdict; the Phase 6 audit is
+**PASS WITH FINDINGS** (P0 = 0; the single P1 was fixed in `10e207a`). Open P2
+items are classified in the Phase 7 debt register — none is a P0/P1.
+
+`docs/design/DESIGN.md` and `docs/design/motion-spec.md` were reconciled with
+the shipped shell in Phase 7; see the Phase 7 evidence README.
 
 **Кратко:** тулбар — один ряд из трёх зон, по центру частые инструменты,
 справа единственная синяя кнопка «Полная разметка» и `More`. Сайдбар
@@ -64,9 +82,10 @@ For the **shell scope only**, this folder plus ADR-0021 is the contract.
   ADR-0021.
 - ADR-0015 remains in force for the motion token system. Its blanket reduced
   motion behaviour is refined by [`motion-spec.md`](motion-spec.md).
-- Do not rewrite DESIGN.md or motion-spec.md as part of the implementation
-  phases. Reconcile those documents in a separate documentation pass after the
-  shell ships.
+- `docs/design/DESIGN.md` and `docs/design/motion-spec.md` were reconciled with
+  this pack in the Phase 7 documentation pass (2026-11-26) and now describe the
+  shipped shell; where the two disagree, this folder plus ADR-0021 wins for the
+  shell scope.
 
 If a new fact contradicts a decision here, stop and write a short addendum in
 `decisions.md`; do not silently improvise.
@@ -139,3 +158,5 @@ are in [`hig-basis.md`](hig-basis.md).
 | Date | Change |
 |---|---|
 | 2026-11-25 | Pack created; owner decisions recorded; ADR-0021 written. |
+| 2026-11-26 | Implementation status set to V16.0.0 with commits/evidence. |
+| 2026-11-26 | Phase 7 reconciliation: DESIGN.md §5, motion-spec (global + shell), width table, 400ms save pulse, subtitle N/A, aliases kept. |

@@ -69,7 +69,7 @@ At **1024**:
 
 - forced rail;
 - inspector overlay;
-- toolbar save-only center;
+- centre keeps `autolabel`, save and skeleton (D19); `SAM`/freeze/hard are in More;
 - all commands still reachable.
 
 ---
@@ -105,7 +105,8 @@ Any change to these behaviours is a failure. Do not “fix” the trash module.
 ## 5. Save indicator (frozen)
 
 - The dot is 16px at the top-right of the save button.
-- `clean` = green check; `dirty` = warning; `saved` = one 420ms pulse.
+- `clean` = green check; `dirty` = warning; `saved` = one **400ms** pulse
+  (the CSS value; the earlier 420ms wording was corrected in Phase 7).
 - `aria-label` and `#saveIndicatorText` update in RU and EN.
 - On locale switch, the accessible text re-renders.
 - Saving marks clean; editing marks dirty.
@@ -185,6 +186,13 @@ Gate (same method as the existing motion work):
 - report next to the idle rAF cadence; an absolute number below the display
   cadence is not reachable.
 
+Known accepted exception (Phase 5 P2-01, re-measured in Phase 6 and Phase 7):
+the expanded ↔ rail toggle animates `grid-template-columns`, so on a 4× CPU
+throttle it measures p95 33.3–33.4ms with 1–4 frames over 33.4ms. That is the
+documented cost of the structural pane transition; the idle floor is 16.7ms and
+every other shell path (rail panel, inspector, More, drag, resize) stays at
+p95 16.7–16.8ms.
+
 If the rail panel (`position: fixed` + live section) causes layout thrash,
 measure before changing the design; do not “optimise” by cloning the lists.
 
@@ -222,7 +230,7 @@ A shell change is done only when all apply:
 - [ ] Trash works in expanded and rail; logic and animations unchanged.
 - [ ] Save indicator unchanged.
 - [ ] Inspector contains all attr controls and tags; empty state; resize;
-      overlay ≤1100.
+      overlay below 1100px (strict).
 - [ ] Clicking the inspector header/section title/divider does not clear the
       selection; `.attr-actions` still hosts the validate button.
 - [ ] The tour works at 1280 and 1024; from rail it expands the sidebar.

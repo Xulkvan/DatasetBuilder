@@ -275,6 +275,10 @@ overflow plan and the compatibility constraints are now part of the contract.
 5. **Remaining P2 items are classified, not silently fixed.** The Phase 7 debt
    register records each one as ACCEPTED/DEFERRED with its reason; the only code
    cleanup authorised is the removal of dead animation hooks.
+6. **Rail background click keeps the panel.** The rail is the popover host; a
+   pointerdown on its empty area (`workspace-shell.js:387`) keeps the open panel
+   and the trigger context, while a click outside the rail closes it. Recorded as
+   ACCEPTED, not FIXED.
 
 ### 2026-11-26 — P4-P1-02 acceptance and the canvas auto-fit follow-up
 
@@ -297,3 +301,31 @@ overflow plan and the compatibility constraints are now part of the contract.
    which drag-trash rightly ignores. The fix is confined to
    `tests/e2e/drag-trash.mjs` (start on the row thumbnail); `drag-trash.js` and
    the product are not changed.
+
+### 2026-11-26 — P2 register reconciled with the code (after the Phase 7 audit)
+
+The Phase 7 audit (`0c79139`) found that five register rows did not match the
+tree. The statuses were corrected; the code was fixed only where the fix is
+local and does not change a product decision:
+
+1. **F-02 is DEFERRED (cosmetic), not FIXED.** The base `.status-bar` rule is
+   still `top: 86px`; `top: 0` exists only in the `≤720px` query. The host has
+   height 0 and `#status` is absolute, so there is no layout impact. `DESIGN.md`
+   now matches the code.
+2. **Phase 2 P2-01…P2-05 are FIXED (re-verified).** The active tint is mirrored
+   at the group specificity, the runtime menu inset became
+   `--menu-x/--menu-y`, the mojibake is gone and guarded by a test, and the
+   state round-trip keeps its static guards.
+3. **The 860px centre offset is ACCEPTED as a tolerance**, not "not
+   reproduced": RU −11.1px, EN 0; no overlap, all commands visible.
+4. **The inspector open/close is the same accepted structural-grid exception as
+   the pane toggle** (p95 26.3/35.2 at a 17.8ms floor); `verification.md` now
+   records both exceptions instead of claiming 16.7–16.8 for the inspector.
+5. **Local code fixes shipped with this reconciliation:** the tour no longer
+   throws after `resize` when it has ended; `closeModal` falls back to
+   `#mainContent` when the captured trigger is hidden; `applyI18nToDOM` writes
+   `<html lang>` on boot; the resizer keeps its 9px hit area inside the clipped
+   pane and guards `setPointerCapture`; a `<1100px` first-frame CSS fallback
+   paints the forced rail before the shell module boots.
+6. **No golden contract, frozen module, command or layout decision changed.**
+   `js/main.js` did not grow (the tour guard replaced a line).

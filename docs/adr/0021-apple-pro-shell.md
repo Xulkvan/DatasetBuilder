@@ -21,9 +21,11 @@ decision, not the code. Evidence, gates and the debt register live in
 | 6 responsive + overlay | `48d56c7`, `10e207a` | `evidence/2026-11-26-phase6` |
 | 7 verification + docs | `312b3bf`, `79e1dda` (audit fix) | `evidence/2026-11-26-phase7` |
 
-The Phase 6 audit closed at P0 = 0 with its single P1 fixed in `10e207a`; the
-remaining P2 items are classified (ACCEPTED/DEFERRED) in the phase 7 debt
-register. The legacy aliases (`.toolbar`, `.attr-bar`, `.tag-chips-bar`,
+The Phase 6 audit closed at P0 = 0 with its single P1 fixed in `10e207a`. The
+remaining P2 items are classified in the phase 7 debt register; the local ones
+(tour resize guard, focus return, boot `lang`, resizer capture, More state tint,
+runtime menu positioning, first-frame rail fallback) were fixed in the
+2026-11-26 P2 reconciliation, and the rest are ACCEPTED/DEFERRED with a reason. The legacy aliases (`.toolbar`, `.attr-bar`, `.tag-chips-bar`,
 `.sidebar`, `.sidebar-body`, `.attr-actions`) are still required by
 `js/main.js` and the frozen drag module.
 

@@ -206,8 +206,11 @@ inspector.
   inspector**, not in a bottom panel. Tags are the last section; both keep their
   ids, display logic and the `.attr-actions` container.
 - **No bottom status bar.** The shell has no bottom bar. `#statusBar` remains a
-  floating status host inside `.c-content` (`position: sticky; top: 0`), empty
-  by default (`is-empty`); it is not a persistent panel. Marked progress
+  zero-height floating status host inside `.c-content`; its legacy base rule is
+  `position: sticky; top: 86px` (`style.css:955`), and the `top: 0` override
+  exists only in the `≤720px` media query (`style.css:1937`). `#status` is
+  absolutely positioned inside the host, so the box never occupies layout and
+  is not a persistent panel. Marked progress
   (`167 / 501`) lives in the Images section header and the Images rail panel.
 - **Focus mode** (`html[data-focus-mode="1"]`) hides sidebar, rail and inspector
   and closes any open rail panel; the toolbar and content stay.

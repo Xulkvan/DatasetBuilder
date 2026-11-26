@@ -78,10 +78,10 @@ frame (`data-pane-instant`); only a user toggle animates. Exceptions that stay:
 real spinners/progress, the frozen save `saved` pulse (400ms one-shot) and the
 frozen trash lid/crossfade.
 
-Toast, list reflow and non-drag row delete now exist and read their tokens
+Toast and non-drag row delete now exist and read their tokens
 (`css/components.css`, `js/motion.js`); no hand-written duration is left in
 them. The Sheet is the only component whose duration has no consumer: no 16.0
-screen uses it (DESIGN §6).
+screen uses it (DESIGN §6). List reflow has no motion at all (Phase 5).
 
 Known exception, kept in M4: the command palette entered with
 `commandPaletteIn` (`--dur-lift`, `--ease-emphasized`, `scale(.96→1)` + 8px
@@ -191,13 +191,16 @@ No motion may be required to understand state. Test with the DevTools
 - Animate only compositor-friendly properties; keep work off the main thread.
 - `will-change: transform` only while a drag is active; remove on drop.
 - Never animate `backdrop-filter`. Materials are static per surface.
-- Cap concurrent transforms: one ghost, one sheet, one list reflow.
+- Cap concurrent transforms: one ghost, one sheet.
 - Verify with a 4× CPU throttle performance trace on a 1080p viewport with 500
   rows. The gate is **p95 ≤ 16.7ms and no frame > 33.4ms**, reported next to the
   same-session idle rAF cadence: a p95 at the idle line means the path adds no
   measurable cost, and an absolute number below the display's own cadence
   cannot be reached. Max frame is the second half of the gate.
-- Long lists use the existing virtual scroller + FLIP; do not animate every row.
+- Structural grid paths (pane toggle, inspector open/close) are the documented
+  two-frame exception; the absolute 16.7ms number is a display budget, not a
+  code constant.
+- Long lists use the existing virtual scroller; rows never travel (no FLIP).
 
 ---
 

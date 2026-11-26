@@ -186,12 +186,17 @@ Gate (same method as the existing motion work):
 - report next to the idle rAF cadence; an absolute number below the display
   cadence is not reachable.
 
-Known accepted exception (Phase 5 P2-01, re-measured in Phase 6 and Phase 7):
+Known accepted exception 1 (Phase 5 P2-01, re-measured in Phase 6 and Phase 7):
 the expanded ↔ rail toggle animates `grid-template-columns`, so on a 4× CPU
-throttle it measures p95 33.3–33.4ms with 1–4 frames over 33.4ms. That is the
-documented cost of the structural pane transition; the idle floor is 16.7ms and
-every other shell path (rail panel, inspector, More, drag, resize) stays at
-p95 16.7–16.8ms.
+throttle it measures p95 33.3–33.9ms with 1–4 frames over 33.4ms. That is the
+documented cost of the structural pane transition; the idle floor is the
+display cadence (16.7–17.8ms depending on the session).
+
+Known accepted exception 2 (Phase 7 audit P2-05): the inspector opens and closes
+the same grid column, so it carries the same cost. At 4× CPU / 17.8ms floor it
+measures p95 26.3ms close and 35.2ms open with 2–8 frames over 33.4ms (Phase 6
+audit; the executor table reports 35.4/34.7). Register it with the pane. Every
+non-grid shell path (rail panel, More, drag, resize) stays at the session floor.
 
 If the rail panel (`position: fixed` + live section) causes layout thrash,
 measure before changing the design; do not “optimise” by cloning the lists.

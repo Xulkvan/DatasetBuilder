@@ -79,10 +79,10 @@ P0/P1 are closed or accepted by the owner; no hidden “cleanup” is claimed.
 | ID | Status | Note |
 |---|---|---|
 | F-01 project title/count static (`Dataset Builder`) | **DEFERRED (owner)** | Still static; B9 truncation/no subtitle satisfied. Wiring a project title is product behaviour. |
-| F-02 status bar legacy `top: 86px` | **FIXED** | `.status-bar { position: sticky; top: 0 }` (`style.css:1937`); it is a floating host inside content, not a bottom bar. |
+| F-02 status bar legacy `top: 86px` | **DEFERRED (cosmetic)** | Base rule is still `top: 86px` (`style.css:955`); `top: 0` exists only inside `@media (max-width: 720px)` (`style.css:1937`). The host has height 0 and `#status` is absolute, so there is no layout impact. `DESIGN.md` corrected to match the code. |
 | F-03 `role="toolbar"` absent on header | **FIXED** | `index.html:132` has `header.c-toolbar[role="toolbar"]`; zones are `role="group"` with labels. |
 | F-04 hairline separator < 3:1 | **ACCEPTED** | Decorative hairline, not an interactive boundary; `prefers-contrast: more` strengthens `--separator` to `rgba(0,0,0,0.28)` (measured). |
-| F-05 tour TypeError on resize after tour end | **OPEN (pre-existing)** | Reproduced: resize after finishing the tour logs `Cannot read properties of undefined (reading 'el')` in `_tourRender`. Not a Phase 7 change; fixing it edits `main.js` tour code. |
+| F-05 tour TypeError on resize after tour end | **FIXED** | `_tourRender` now guards an exhausted index (`js/main.js:9525`, `if (!step) return;` on the same line, so `main_js_lines` stays 12306). The `_tourEnd` listener and index are unchanged; `startTour` already resets the index. Guarded by `test_tour_render_guards_an_exhausted_step`. |
 | F-06 toolbar overlap ≤1180 | **FIXED** | More + overflow; measured `overlap=false` at every width; page scroll 0. |
 | F-07 EN labels of legacy icon buttons | **FIXED** | Phase 5 i18n pass + rail labels (`Home/Projects/Upload/Images/Expand sidebar` measured in EN). |
 | F-08 contract test coverage gaps | **FIXED (partially)** | Later phases added DOM/state tests; behavioural gaps remain under P6-P2-10. |
@@ -92,22 +92,23 @@ P0/P1 are closed or accepted by the owner; no hidden “cleanup” is claimed.
 
 | ID | Status | Note |
 |---|---|---|
-| P2-01…P2-05 Phase 2 | **FIXED** | Active tint, mojibake, evidence claims, inline `inset`, state round-trip test. |
+| P2-01…P2-05 Phase 2 | **FIXED (re-verified)** | Active tint now wins inside the group (`.c-toolbar__more-group … [aria-checked]`), mojibake is gone and guarded by a test, the evidence claims hold, runtime `inset` is replaced by `--menu-x/--menu-y`, and the state round-trip keeps its static guards (runtime toggle covered by the e2e follow-up). |
 | P2-01 Phase 3 unused `rail.collapse` key | **ACCEPTED** | Dead i18n key, zero runtime effect; removing keys is an i18n edit, not shell cleanup. |
 | P2-02 Phase 3 expand hidden <1100 | **ACCEPTED** | Expand is meaningless while the rail is forced; `D2` lists expand only in rail-capable widths. |
 | P2-03 Phase 3 toast Undo closes rail panel | **ACCEPTED** | Undo still applies (badge restored); the panel closing is cosmetic. Not mechanical to change (outside-pointerdown rules). |
 | P2-04 Phase 3 `<html lang>` after boot | **FIXED** | `setLang` sets `lang`; verified `lang="en"` after switch. |
-| P2-05 Phase 3 outside pointerdown on rail closes panel | **FIXED** | Panel closes only for triggers; rail click closes by design. |
+| P2-05 Phase 3 outside pointerdown on rail closes panel | **ACCEPTED** | The rail is the popover host: `workspace-shell.js:387` ignores `.c-rail` so a click on its empty area keeps the panel and the trigger context. Outside the rail closes it. Recorded in `decisions.md` (2026-11-26 addendum, item 6). Not a FIXED claim. |
 | P2-01 Phase 4 More row order | **FIXED** | Phase 5 roving fix. |
 | P2-02 Phase 4 EN attr labels | **FIXED** | Phase 5 (`data-i18n`). |
 | P2-03 Phase 4 `lang` | **FIXED** | Same as P3-P2-04. |
-| P2-05/P2-06 Phase 4 resizer hit area / trap flag | **DEFERRED** | 8 px hit area measured 9px wide at 1280 (not clipped); the stale `.sam-trapped`-style flag is not user-visible. Not verified deeply in this pass. |
-| P2-07 Phase 4 focus return from modal opened in overlay | **DEFERRED** | Same as P5-P2-03 (legacy `js/ui.js` path). |
+| P2-05 Phase 4 resizer hit area | **FIXED** | The 9px hit area is now inside the clipped pane (`left: 0`, line `::before` at 0) and `setPointerCapture` is guarded. Guarded by `test_inspector_resizer_hit_area_is_inside_the_pane`. |
+| P2-06 Phase 4 stale `__focusTrapped` flag | **DEFERRED** | The trap listener still stays attached after close; the column guard keeps it functional. Not user-visible; a teardown is a separate cleanup. |
+| P2-07 Phase 4 focus return from modal opened in overlay | **FIXED** | Same fix as P5-P2-03: `closeModal` falls back to `#mainContent` when the captured trigger is hidden. |
 | P2-08 Phase 4 invalid stored width remains | **ACCEPTED** | Clamped on read; storage is rewritten on the next user resize. |
 | P2-09 Phase 4 empty-state copy divergence | **ACCEPTED** | Documented divergence: the bar shows «Выберите рамку»; not a contract break. |
 | P2-01 Phase 5 pane toggle p95 33.3 | **ACCEPTED** | Structural grid animation; re-measured 35.9 on a 17.8 ms floor. See §7. |
 | P2-02 Phase 5 rail panel / More close is instant | **DEFERRED** | Needs close-state teardown in two modules; behaviour change, not mechanical. |
-| P2-03 Phase 5 legacy modal Escape → focus `body` | **DEFERRED** | `closeSettings()` legacy path; not in the shell modules. |
+| P2-03 Phase 5 legacy modal Escape → focus `body` | **FIXED** | `js/ui.js closeModal` now requires the trigger to be body-independent, visible and outside a closing backdrop; otherwise it focuses `#mainContent`. Covered by `test_close_modal_falls_back_to_main_content`. |
 | P2-04 Phase 5 focus ring alpha (0.5/0.7) | **DEFERRED (owner)** | Visible but below the 3:1 focus-appearance target; changing it affects the whole app. |
 | P2-05 Phase 5 400 vs 420 ms | **FIXED (owner)** | Documents → 400 ms; CSS untouched. Dated addendum in `decisions.md`. |
 | P2-06 Phase 5 dead animation hooks | **FIXED** | Removed in this pass; see §3. `row-leaving` retained (live consumers). |
@@ -120,16 +121,16 @@ P0/P1 are closed or accepted by the owner; no hidden “cleanup” is claimed.
 
 | ID | Status | Note |
 |---|---|---|
-| **P2-01** pre-paint flash <1100 | **DEFERRED** | `index.html` still hardcodes `data-shell-mode="expanded"`; rail applies on `DOMContentLoaded`. Requires a head/CSS prepaint change. |
+| **P2-01** pre-paint flash <1100 | **FIXED (below 1100)** | `index.html` still authors `data-shell-mode="expanded"`, but `css/shell.css` now paints the forced rail under `@media (width < 1100px)` for `:not([data-shell-ready])`; the flag is set at the end of install (`workspace-shell.js:525`). Residual: at ≥1100 with a stored rail mode the sidebar can still flash before boot. |
 | **P2-02** tour step 1 spotlight from rail | **OPEN (pre-existing)** | Reproduced: spotlight top 267 vs target 199 → **Δ69 px**, exactly as the Phase 6 audit measured. Needs a `transitionend` re-render; not mechanical. |
 | **P2-03** armed ghost parks below a short rail bin | **DEFERRED (frozen)** | `drag-trash.js` is frozen; owner decision required. |
-| **P2-04** reduced-motion lid still 180 ms when open | **DEFERRED** | Specificity fix in `components.css` — a behavioural reduced-motion change, not authorized for Phase 7. Not re-measured in the armed state here; Phase 6 evidence stands. |
-| **P2-05** 860 centre −11.1 px | **NOT REPRODUCED** | Measured `centerOffset = 0` at 860/980/1024/1100/1101/1180/1279/1280/1440/1920 in this pass. Kept in the register as a tolerance in case a locale/state reintroduces it. |
+| **P2-04** reduced-motion lid still 180 ms when open | **NOT REPRODUCED (static)** | `components.css:936` sets `transition: none` at equal specificity after the base rule, so `transition-property` resolves to `none`; the 0.18s value is a leftover longhand that Phase 6 read as an animation. Confirm once in the armed state before closing; the specificity fix is still two lines if a runtime check disagrees. |
+| **P2-05** 860 centre −11.1 px | **ACCEPTED (tolerance)** | Locale-dependent: RU −11.1px at 860 (leading 301.7 / trailing 323.9), EN 0; `centerOffset = 0` at 980–1920. The tolerance is already in `DESIGN.md` and `shell-spec.md`; no overlap and all commands stay visible. |
 | **P2-06** doc conflicts (1100/1180/1024/subtitle) | **FIXED** | Docs reconciled; the new contract test forbids the stale phrases. |
 | **P2-07** F-01 title | **DEFERRED (owner)** | Same as F-01. |
 | **P2-08** changelog | **FIXED** | See §5. |
 | **P2-09** Phase 6 evidence README accuracy | **FIXED (by replacement)** | History kept; this file carries measured numbers. Phase 6 G4's “inner scroll absent” measured the toolbar — the canvas host note is in §2.4 P1-02. |
-| **P2-10** behavioural test gaps (storage/pre-paint) | **DEFERRED** | Added release-contract tests; storage-resize and pre-paint behavioural tests still need a browser harness. Rail-Escape already has a regression test. |
+| **P2-10** behavioural test gaps (storage/pre-paint) | **PARTIALLY FIXED** | Added a pure `inspector-width` unit test and `tests/e2e/shell-behavior.mjs` (storage-resize, boot `lang`, rail-Escape); the e2e needs the isolated 8010 instance and has not been executed in this pass. Pre-paint is guarded statically by `test_prepaint_rail_fallback_uses_shell_ready`. |
 
 ### 2.5. Found in this pass
 
@@ -138,7 +139,7 @@ P0/P1 are closed or accepted by the owner; no hidden “cleanup” is claimed.
 | **P7-01** e2e `P1-8 touch survives the 220ms hold` fails (`touch delete=false`) | P1-class scenario | **FIXED (test-only, `79e1dda`)** | Root cause: on touch the row actions are always visible (`@media (hover: none)`); the e2e point (120px clamped to half a 197px row) landed on `.img-action.img-rename`, which `drag-trash.js` correctly ignores. `tests/e2e/drag-trash.mjs` now starts the touch scenario on the row thumbnail; the product and frozen `drag-trash.js` are unchanged. `npm run test:e2e` → **9/9**. |
 | **P7-02** `#canvasHost` inner horizontal scroll | P2 | **ACCEPTED (owner)** | 159 px at 1100, 112 px at 1147, 19 px at 1280; the 640 stage is not scaled. Page scroll is 0 and every command is reachable. Owner accepted as a known limitation; decision and auto-fit follow-up: `decisions.md` / `backlog/2026-11-26-canvas-autofit.md`. |
 | **P7-03** synthetic `setPointerCapture` TypeError | — | **NOT A FINDING** | Only when a synthetic `PointerEvent` is dispatched at the resizer without an active pointer (Phase 4 audit saw the same artifact). Real pointer drags are clean. |
-| **P7-04** F-05 tour resize error | P2 | **OPEN (pre-existing)** | Reproduced; see F-05. |
+| **P7-04** F-05 tour resize error | P2 | **FIXED** | Same guard as F-05 (`main.js:9525`); regression test added. |
 
 ---
 
@@ -306,8 +307,8 @@ Behaviour checks:
   `settling`/`box-enter` classes (cleanup effect verified).
 - **Console**: 1 informational `[video/capabilities]` log, 0 errors on a clean
   load. Network: 0 responses ≥400 across 114 requests. The only error seen in
-  the whole pass is the pre-existing F-05 (`_tourRender` on resize after the
-  tour ends), reproduced deliberately.
+  the whole pass was the pre-existing F-05 (`_tourRender` on resize after the
+  tour ends), reproduced deliberately and fixed after the pass (see §2).
 - **Light/dark, RU/EN**: rendered at 1024/1280/1440/1920; EN rail labels
   translated; `<html lang>` follows `setLang`.
 
@@ -362,16 +363,21 @@ it does not touch a measured path (perf-m4 scroll/drag unchanged).
 ## 9. Accepted / deferred and release readiness
 
 **Accepted:** P4-P1-02/P7-02 canvas inner scroll (owner; decision and auto-fit
-follow-up: `decisions.md`, `backlog/2026-11-26-canvas-autofit.md`), F-04
-hairline, P3-P2-01/02/03/05, P4-P2-08/09, P5-P2-01 pane cost, P5-P2-10
-Lighthouse note.
+follow-up: `decisions.md`, `backlog/2026-11-26-canvas-autofit.md`), F-02
+cosmetic status offset, F-04 hairline, P3-P2-01/02/03/05, P4-P2-08/09,
+P5-P2-01 pane cost, P5-P2-10 Lighthouse note, P6-P2-05/P7-P2-02 860 tolerance,
+P6-P2-04 reduced lid (not reproduced statically).
 
-**Deferred:** F-01/P6-P2-07 project title; P6-P2-01 pre-paint flash; P6-P2-02
-tour step-1 spotlight; P6-P2-03 ghost park (frozen); P6-P2-04 reduced lid;
-P6-P2-10 behavioural coverage; P5-P2-02 close animations; P5-P2-03 focus return
-in legacy modals; P5-P2-04 focus-ring alpha; P5-P2-07 `aria-checked`.
+**Deferred:** F-01/P6-P2-07 project title; P6-P2-02 tour step-1 spotlight;
+P6-P2-03 ghost park (frozen); P4-P2-06 stale trap flag; P5-P2-02 close
+animations; P5-P2-04 focus-ring alpha; P5-P2-07 `aria-checked`.
 
-**Open (pre-existing, not Phase 7):** F-05 tour resize TypeError.
+**Follow-up (test harness):** P6-P2-10 pre-paint/storage/rail-Escape e2e is
+written (`tests/e2e/shell-behavior.mjs`, `npm run test:e2e:shell`) and still
+needs a run on the isolated 8010 instance.
+
+**Open (pre-existing, not Phase 7):** none. F-05 was the only one and is fixed
+(§2).
 
 **Not verified:** real screen reader (NVDA/JAWS), Firefox/Safari/pywebview,
 MySQL/team mode/RBAC, the real `data/dataset.db`, Lighthouse
@@ -384,6 +390,5 @@ correction in `79e1dda` (`npm run test:e2e` 9/9), and P4-P1-02 is accepted by
 the owner with the decision and the auto-fit follow-up recorded in
 `decisions.md` and `backlog/2026-11-26-canvas-autofit.md`. Every gate is green
 (`npm run test:e2e` 9/9; §6 keeps the original 8/9 run as history); no golden
-contract, frozen module or command changed. The remaining open item is the
-pre-existing F-05 tour resize TypeError; every other item is ACCEPTED or
-DEFERRED with its reason in §2.
+contract, frozen module or command changed. F-05 is fixed after this pass; every
+remaining item is ACCEPTED or DEFERRED with its reason in §2 and §9.

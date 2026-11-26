@@ -169,6 +169,7 @@ def test_design_md_describes_the_shipped_shell():
         "Below **1100px** the inspector is a modal overlay",
         "**No bottom status bar.**",
         "`#statusBar` remains a",
+        "top: 86px",
     ):
         assert fact in flat, f"DESIGN.md no longer states: {fact}"
 
@@ -190,6 +191,7 @@ def test_motion_spec_matches_the_shell_motion():
         "prefers-reduced-transparency",
         "prefers-contrast",
         "frozen trash lid",
+        "rows never travel",
     ):
         assert fact in motion, f"motion-spec.md no longer states: {fact}"
 
@@ -208,6 +210,11 @@ def test_motion_spec_matches_the_shell_motion():
         ("docs/design/apple-pro-shell/README.md", "Implementation status:** not started"),
         ("docs/design/DESIGN.md", "882×94"),
         ("docs/design/DESIGN.md", "status bar 28"),
+        ("docs/design/DESIGN.md", "position: sticky; top: 0"),
+        ("docs/design/motion-spec.md", "virtual scroller + FLIP"),
+        ("docs/design/motion-spec.md", "one list reflow"),
+        ("docs/design/apple-pro-shell/verification.md",
+         "inspector, More, drag, resize) stays"),
     ],
 )
 def test_stale_pre_shell_wording_is_gone(relative: str, stale: str):
@@ -278,3 +285,13 @@ def test_changelog_names_the_shell_work_in_ru_and_en():
     ):
         for word in words:
             assert word in block, f"V16.0.0 changelog is missing {word!r}"
+
+
+def test_readme_mypy_baseline_matches_the_file():
+    """README quotes the baseline; it must be the real file, not a stale ~127."""
+    readme = _read(ROOT / "README.md")
+    baseline = _read(ROOT / "mypy-baseline.txt")
+    count = len([line for line in baseline.splitlines() if line.strip()])
+    assert count == 116, "mypy-baseline.txt changed; update the README with it"
+    assert f"{count} ошиб" in readme
+    assert "~127" not in readme

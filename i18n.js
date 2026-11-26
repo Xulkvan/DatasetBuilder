@@ -4006,6 +4006,9 @@ function setLang(lang) {
 }
 
 function applyI18nToDOM(root) {
+  // Boot with a stored locale must advertise that locale, not the authored
+  // `lang="ru"`; setLang() already writes it on a live switch.
+  document.documentElement.setAttribute('lang', getLang());
   const scope = root || document;
   if (scope.nodeType === 1 && scope.hasAttribute && scope.hasAttribute('data-i18n')) {
     scope.textContent = t(scope.getAttribute('data-i18n'));

@@ -28,6 +28,13 @@
  * the same module (already in the module map because `main.js` imports it)
  * without widening the typechecked surface.
  */
+import {
+  clampWidth,
+  DEFAULT_WIDTH,
+  MAX_WIDTH,
+  MIN_WIDTH,
+} from './inspector-width.js';
+
 const UI_MODULE = '../ui.js';
 
 /** @type {((el: HTMLElement) => void) | null} */
@@ -35,9 +42,6 @@ let trapFocusImpl = null;
 
 const WIDTH_KEY = 'pdb_inspector_width';
 const OPEN_KEY = 'pdb_inspector_open';
-const MIN_WIDTH = 240;
-const MAX_WIDTH = 380;
-const DEFAULT_WIDTH = 300;
 const STEP = 8;
 const NARROW_QUERY = '(width < 1100px)';
 
@@ -67,16 +71,6 @@ const MENU_SELECTOR = [
 
 /** Selectors that must not swallow the keyboard shortcut. */
 const EDITABLE_SELECTOR = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
-
-/**
- * @param {unknown} value
- * @returns {number} a width inside 240–380 (default 300).
- */
-function clampWidth(value) {
-  const parsed = typeof value === 'string' ? Number.parseInt(value, 10) : Number(value);
-  if (!Number.isFinite(parsed)) return DEFAULT_WIDTH;
-  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(parsed)));
-}
 
 /** @returns {number} */
 function readWidth() {
@@ -420,7 +414,7 @@ export function installInspectorShell() {
       dragStartX = event.clientX;
       dragStartWidth = width;
       html.setAttribute('data-resizing', '1');
-      resizerEl.setPointerCapture(event.pointerId);
+      try { resizerEl.setPointerCapture(event.pointerId); } catch (e) { /* no active pointer (synthetic event) */ }
       event.preventDefault();
     });
 

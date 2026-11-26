@@ -52,6 +52,10 @@ export const VERSION_HISTORY = [
     'Исправлено: после выхода из корзины фото снова показывается в своих пропорциях, без серых полей.',
     'Кнопка «Полная разметка» использует основной цвет действия: белый текст читается в обеих темах.',
     'Счётчик корзины и подсказки клавиш больше не меньше 11 px.',
+    'Исправлено: после закрытия модального окна фокус не теряется, даже если кнопка, открывшая его, скрыта.',
+    'На узких ширинах первый кадр сразу показывает рейл — без вспышки широкой панели.',
+    'Исправлено: активный переключатель в меню «Ещё» больше не выглядит выключенным.',
+    'Область захвата разделителя инспектора увеличена; перетаскивание мышью не пишет ошибок в консоль.',
   ], changesEn: [
     { category: 'Interface', icon: 'layers' },
     'A new look for the sidebar, toolbar and attribute panel — the start of the 16.0 interface update.',
@@ -88,6 +92,10 @@ export const VERSION_HISTORY = [
     'Fixed: after leaving the trash view, the photo is shown in its original proportions again, without grey bars.',
     'The "Full pipeline" button uses the primary action colour, so its white label is readable in both themes.',
     'The trash counter and keyboard hints are no longer smaller than 11 px.',
+    'Fixed: focus is not lost after a dialog closes when the trigger that opened it is hidden.',
+    'On narrow widths the first frame already shows the rail — no wide-sidebar flash.',
+    'Fixed: an active toggle inside the "More" menu no longer looks switched off.',
+    'The inspector divider has a wider grab area, and dragging it no longer logs a console error.',
   ]},
   { version: 'V15.8.0', current: false, changes: [
     'В настройках появился переключатель «Простой / Экспертный» режим интерфейса.',

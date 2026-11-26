@@ -111,8 +111,10 @@
    js/features/toolbar-overflow.js from the trigger rect. */
 .c-toolbar__more-menu {
   position: fixed;
-  top: 0;
-  left: 0;
+  top: var(--menu-y, 0);
+  left: var(--menu-x, 0);
+  right: auto;
+  bottom: auto;
   z-index: 50;
   min-width: 240px;
   max-width: min(320px, calc(100vw - 16px));
@@ -216,6 +218,14 @@
 .c-toolbar .c-toolbar__more-group .c-toolbar__more-item:hover:not(:disabled) {
   background: var(--fill-1);
   border-color: transparent;
+}
+/* The group rule above is 0,3,0 and sets `color: var(--text-primary)`, so the
+   generic state rule at :178 (0,2,0) never painted an active row inside More.
+   Mirror the state at the same specificity (Phase 2 P2-01). */
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item.active,
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item[aria-pressed="true"],
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item[aria-checked="true"] {
+  color: var(--accent);
 }
 /* The label exists on the node so the menu can read it; in the centre the
    control stays icon-only and 28px wide. */
@@ -432,6 +442,33 @@ html[data-instant="1"][data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-
 }
 html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
   display: flex;
+}
+
+/* Before workspace-shell.js boots, the authored attribute is still
+   data-shell-mode="expanded". At the widths where the shell will force the
+   rail, paint that layout from the first frame; html[data-shell-ready="1"]
+   (set at the end of install, workspace-shell.js:525) hands control back to
+   the mode rules. Phase 6 P2-01, CSP-safe (no inline script). */
+@media (width < 1100px) {
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-workspace {
+    grid-template-columns: 0 52px minmax(0, 1fr) var(--inspector-col);
+  }
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-sidebar.sidebar {
+    width: 0;
+    min-width: 0;
+    max-height: none;
+    padding: 0;
+    border-right: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-sidebar .brand,
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-sidebar .sidebar-body {
+    display: none;
+  }
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-rail {
+    display: flex;
+  }
 }
 
 .c-rail__button {
@@ -742,11 +779,13 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
   margin: 0;
 }
 
-/* Resize divider: 1px visible line + 8px invisible hit area (D13). */
+/* Resize divider: 1px visible line + 8px invisible hit area (D13).
+   The hit area lives inside the pane: `.c-inspector` clips overflow, so a
+   negative offset lost 4px of the 9px grab zone (Phase 4 P2-05). */
 .c-inspector__resizer {
   position: absolute;
   inset-block: 0;
-  left: -4px;
+  left: 0;
   display: none;
   width: 9px;
   z-index: 2;
@@ -758,7 +797,7 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
   content: "";
   position: absolute;
   inset-block: 0;
-  left: 4px;
+  left: 0;
   width: 1px;
   background: var(--separator);
 }

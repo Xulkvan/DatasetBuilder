@@ -9522,7 +9522,7 @@ function _tourInitDOM() {
 }
 
 function _tourRender(animate = true) {
-  const step = TOUR_STEPS[_tourIdx];
+  const step = TOUR_STEPS[_tourIdx]; if (!step) return;
   const el = document.querySelector(step.el);
   if (!el) { _tourIdx++; if (_tourIdx < TOUR_STEPS.length) _tourRender(); else _tourEnd(); return; }
   if (el.id === 'attrBar' && el.style.display === 'none') {

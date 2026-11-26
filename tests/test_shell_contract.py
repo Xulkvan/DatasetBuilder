@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 INDEX = ROOT / "index.html"
 MANIFEST = ROOT / "docs" / "design" / "apple-pro-shell" / "action-manifest.json"
 
-# Nodes that must survive every shell phase exactly once (inventory В§7).
+# Nodes that must survive every shell phase exactly once (inventory §7).
 FROZEN_NODES = (
     "trashToggleBtn",
     "saveIndicator",
@@ -219,7 +219,7 @@ def test_every_toolbar_command_is_in_index_html():
 
 
 # --------------------------------------------------------------------------
-# Phase 2 вЂ” toolbar composition: More is a container, the centre has
+# Phase 2 — toolbar composition: More is a container, the centre has
 # permanent and optional nodes, and no command is lost or duplicated.
 # --------------------------------------------------------------------------
 
@@ -1547,3 +1547,84 @@ def test_escape_during_a_drag_is_left_to_the_drag_module():
     assert block.index(guard) < block.index("closePanel"), (
         "the drag guard must return before closePanel"
     )
+
+
+def test_tour_render_guards_an_exhausted_step():
+    """After the tour ends, a resize must not read TOUR_STEPS[length].el."""
+    source = _js(MAIN_JS)
+    start = source.index("function _tourRender(")
+    block = source[start:source.index("\n}", start)]
+    assert "if (!step) return;" in block, (
+        "_tourRender must guard an exhausted index: _tourEnd leaves _tourIdx "
+        "past the end and the resize listener stays attached (F-05)"
+    )
+    assert block.index("if (!step) return;") < block.index("step.el")
+
+
+def test_close_modal_falls_back_to_main_content():
+    """A hidden trigger must not dump keyboard focus on <body>."""
+    source = _js(UI_JS)
+    start = source.index("export function closeModal(")
+    block = source[start:source.index("export function isModalOpen(", start)]
+    assert "returnFocus !== document.body" in block
+    assert "document.getElementById('mainContent')" in block
+    assert "offsetParent !== null" in block
+
+
+def test_apply_i18n_syncs_the_document_language():
+    """A stored EN locale must set <html lang> on boot, not only on setLang."""
+    source = _js(I18N_JS)
+    start = source.index("function applyI18nToDOM(")
+    block = source[start:start + 500]
+    assert "document.documentElement.setAttribute('lang', getLang())" in block
+
+
+def test_more_state_tint_beats_the_group_rule():
+    """The 0,3,0 group rule must not erase the active state inside More."""
+    css = SHELL_CSS.read_text(encoding="utf-8")
+    group = css.index(".c-toolbar .c-toolbar__more-group .c-toolbar__more-item {")
+    state = css.index(
+        '.c-toolbar .c-toolbar__more-group .c-toolbar__more-item[aria-checked="true"]'
+    )
+    assert state > group, "the state rule must come after the group rule"
+    assert "color: var(--accent)" in css[state:state + 400]
+
+
+def test_menu_position_uses_css_custom_properties():
+    """Runtime positioning must not write left/top; the fix sketch asks for vars."""
+    js = _js(TOOLBAR_OVERFLOW_JS)
+    assert "--menu-x" in js and "--menu-y" in js
+    assert "style.left" not in js and "style.top" not in js
+    css = SHELL_CSS.read_text(encoding="utf-8")
+    assert "top: var(--menu-y, 0)" in css
+    assert "left: var(--menu-x, 0)" in css
+
+
+def test_prepaint_rail_fallback_uses_shell_ready():
+    """The first frame below 1100 must already be the rail (Phase 6 P2-01)."""
+    css = SHELL_CSS.read_text(encoding="utf-8")
+    selector = 'html[data-shell-mode="expanded"]:not([data-shell-ready])'
+    assert selector in css
+    block = css[css.index(selector):css.index(selector) + 1800]
+    assert "grid-template-columns: 0 52px minmax(0, 1fr) var(--inspector-col)" in block
+    assert "display: flex" in block, "the rail must be visible before boot"
+    assert ':not([data-tour-expanded="1"])' in block, "the tour must still expand"
+
+
+def test_inspector_resizer_hit_area_is_inside_the_pane():
+    """The pane clips overflow, so the hole must not start at a negative offset."""
+    css = SHELL_CSS.read_text(encoding="utf-8")
+    start = css.index(".c-inspector__resizer {")
+    block = css[start:start + 300]
+    assert "left: 0;" in block
+    assert "width: 9px;" in block
+    assert "left: -4px" not in block
+
+
+def test_no_mojibake_in_test_sources():
+    """UTF-8 read as CP1251 has broken this file twice (Phase 2 P2-02)."""
+    # Escapes keep the needles out of this file's own text.
+    needles = ("\u0432\u0402", "\u0412\u00a7")
+    for path in (ROOT / "tests").rglob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        assert not any(needle in text for needle in needles), f"mojibake in {path}"

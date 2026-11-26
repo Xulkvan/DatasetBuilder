@@ -95,8 +95,18 @@ export function closeModal(id) {
     }
   } else {
     setTimeout(() => {
-      if (returnFocus && document.contains(returnFocus) && !returnFocus.closest('.modal-backdrop:not(.open)')) {
-        try { returnFocus.focus({ preventScroll: true }); } catch (e) {}
+      // The captured trigger can be hidden by the time the dialog closes (a rail
+      // panel or the inspector overlay closed first, or the dialog was opened
+      // from a shortcut with focus on body). A hidden element cannot take focus,
+      // so fall back to the workspace itself instead of dropping focus to body.
+      const visible = returnFocus
+        && returnFocus !== document.body
+        && document.contains(returnFocus)
+        && !returnFocus.closest('.modal-backdrop:not(.open)')
+        && (returnFocus.offsetParent !== null || returnFocus.getClientRects().length > 0);
+      const target = visible ? returnFocus : document.getElementById('mainContent');
+      if (target) {
+        try { target.focus({ preventScroll: true }); } catch (e) {}
       }
     }, 60);
   }

@@ -193,10 +193,8 @@ export function installToolbarOverflow() {
     const maxTop = viewportHeight - box.height - EDGE_MARGIN;
     top = Math.min(Math.max(top, EDGE_MARGIN), Math.max(EDGE_MARGIN, maxTop));
 
-    menu.style.left = `${Math.round(left)}px`;
-    menu.style.top = `${Math.round(top)}px`;
-    menu.style.right = 'auto';
-    menu.style.bottom = 'auto';
+    menu.style.setProperty('--menu-x', `${Math.round(left)}px`);
+    menu.style.setProperty('--menu-y', `${Math.round(top)}px`);
   };
 
   /**

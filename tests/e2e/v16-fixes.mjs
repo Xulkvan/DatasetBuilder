@@ -8,6 +8,14 @@
  *   4. deleting an image from the sidebar is undone by Ctrl+Z with focus in
  *      the image list (list scope, not annotation scope).
  *
+ * Covers W3 (items 7, 9, 15, 16 and the frame hit target):
+ *   5. a frame click selects and a Delete removes only the box;
+ *   6. an interior click draws a new box instead of selecting the existing one;
+ *   7. the behaviour menu keeps the box selected and applies the value;
+ *   8. the delete control removes the selected box at 100% and 150% zoom;
+ *   9. the Delete key removes a selected box and keeps the image; with no box
+ *      selected the image row keeps its own Delete.
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -109,6 +117,10 @@ const KEYS = {
   KeyZ: 90,
   KeyY: 89,
   KeyN: 78,
+  Delete: 46,
+  Enter: 13,
+  Space: 32,
+  Tab: 9,
 };
 
 /**
@@ -116,8 +128,10 @@ const KEYS = {
  * delegated keydown handler sees code, ctrlKey and shiftKey.
  */
 async function press(page, code, { ctrl = false, shift = false } = {}) {
-  const letter = code.replace('Key', '');
-  const key = shift ? letter : letter.toLowerCase();
+  const letter = code.startsWith('Key') ? code.slice(3) : code;
+  const key = code.startsWith('Key')
+    ? (shift ? letter : letter.toLowerCase())
+    : (code === 'Space' ? ' ' : code);
   const params = {
     modifiers: (ctrl ? 2 : 0) | (shift ? 8 : 0),
     key,
@@ -125,9 +139,93 @@ async function press(page, code, { ctrl = false, shift = false } = {}) {
     windowsVirtualKeyCode: KEYS[code],
     nativeVirtualKeyCode: KEYS[code],
   };
+  // Enter/Space activate a focused button only when the press carries text.
+  if (code === 'Enter') { params.text = '\r'; params.unmodifiedText = '\r'; }
+  if (code === 'Space') { params.text = ' '; params.unmodifiedText = ' '; }
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...params });
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
   await sleep(150);
+}
+
+/** Move keyboard focus one step forward (real browser focus traversal). */
+async function pressTab(page) {
+  const params = {
+    key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, nativeVirtualKeyCode: 9,
+  };
+  await page.send('Input.dispatchKeyEvent', { type: 'rawKeyDown', ...params });
+  await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
+  await sleep(150);
+}
+
+/** A real mouse click at viewport coordinates (pointer events included). */
+async function clickAt(page, x, y) {
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1,
+  });
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1,
+  });
+  await sleep(150);
+}
+
+/** A real drag from one viewport point to another. */
+async function dragAt(page, from, to) {
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x: from.x, y: from.y, button: 'left', buttons: 1, clickCount: 1,
+  });
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved', x: to.x, y: to.y, button: 'left', buttons: 1,
+  });
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x: to.x, y: to.y, button: 'left', buttons: 0, clickCount: 1,
+  });
+  await sleep(200);
+}
+
+/** Open the behaviour menu in the attribute bar and pick a value. */
+async function chooseBehavior(page, value) {
+  const trigger = await page.evaluate(`(() => {
+    const sel = document.getElementById('behaviorSelect');
+    const button = sel && sel.closest('.custom-select')?.querySelector('.custom-select-trigger');
+    if (!button) return null;
+    const r = button.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (!trigger) return false;
+  await clickAt(page, trigger.x, trigger.y);
+  await waitFor(page, `(() => {
+    const menu = Array.from(document.querySelectorAll('.custom-select-menu'))
+      .find((m) => getComputedStyle(m).display !== 'none');
+    return !!menu && menu.querySelectorAll('.custom-select-option').length > 0;
+  })()`, 5000, 'behaviour menu open');
+  const option = await page.evaluate(`(() => {
+    const menu = Array.from(document.querySelectorAll('.custom-select-menu'))
+      .find((m) => getComputedStyle(m).display !== 'none');
+    const item = menu && Array.from(menu.querySelectorAll('.custom-select-option'))
+      .find((o) => o.dataset.value === ${JSON.stringify(value)});
+    if (!item) return null;
+    const r = item.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (!option) return false;
+  await clickAt(page, option.x, option.y);
+  await sleep(150);
+  return true;
+}
+
+/** Seed exactly one 0.24 box on the open image and return its rect. */
+async function seedOneBox(page) {
+  return page.evaluate(`(() => {
+    document.getElementById('canvasViewport').scrollIntoView({ block: 'center' });
+    window.zoomReset();
+    window.State.boxes.length = 0;
+    window.State.multiSelected.clear();
+    window.State.selectedIndex = -1;
+    window.State.boxes.push({ x: 0.34, y: 0.34, w: 0.24, h: 0.24, label: 'pig', confidence: 0.9, frozen: false, behavior: 'eat', animal_id: null, keypoints: [] });
+    window.renderBoxes();
+    const r = document.querySelector('#boxes .box[data-idx="0"]').getBoundingClientRect();
+    return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height };
+  })()`);
 }
 
 const results = [];
@@ -188,7 +286,328 @@ async function main() {
     await press(page, 'KeyZ', { ctrl: true });
     await waitFor(page, `window.State.boxes.length === ${before}`, 5000, 'box removed again');
 
-    // 4. Blur: draw one region, undo it, redo it. The server list is the
+    // 4. W3.1: the frame line owns selection; the interior starts a new box.
+    let boxRect = await seedOneBox(page);
+    await clickAt(page, boxRect.left, boxRect.top + boxRect.h * 0.25);
+    let frameSel = await page.evaluate('window.State.selectedIndex');
+    check('a click on the frame line selects the box', frameSel === 0,
+      `selectedIndex=${frameSel}`);
+    const frameFocus = await page.evaluate(`({
+      active: document.activeElement && document.activeElement.id,
+      outline: getComputedStyle(document.getElementById('canvasViewport')).outlineStyle,
+      focusVisible: document.getElementById('canvasViewport').matches(':focus-visible'),
+    })`);
+    check('the frame click focuses the viewport without a pointer focus ring',
+      frameFocus.active === 'canvasViewport' && frameFocus.outline === 'none',
+      JSON.stringify(frameFocus));
+
+    await clickAt(page, boxRect.left + boxRect.w / 2, boxRect.top + boxRect.h / 2);
+    const interior = await page.evaluate(`({
+      sel: window.State.selectedIndex,
+      boxes: window.State.boxes.length,
+      selected: document.querySelectorAll('#boxes .box.selected').length,
+    })`);
+    check('a click inside the box does not select it',
+      interior.sel === -1 && interior.selected === 0 && interior.boxes === 1,
+      JSON.stringify(interior));
+
+    // 4b. W3.3: the behaviour chip is a tooltip target only.
+    const chipPoint = await page.evaluate(`(() => {
+      const el = document.querySelector('#boxes .box[data-idx="0"] .box-beh-badge');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    })()`);
+    if (!chipPoint) throw new Error('the seeded box has no behaviour chip');
+    await clickAt(page, chipPoint.x, chipPoint.y);
+    const afterChip = await page.evaluate(
+      '({ sel: window.State.selectedIndex, boxes: window.State.boxes.length })');
+    check('the behaviour chip does not select or move the box',
+      afterChip.sel === -1 && afterChip.boxes === 1, JSON.stringify(afterChip));
+
+    // 5. W3.1: drawing inside the selected box nests a second one.
+    await dragAt(page,
+      { x: boxRect.left + boxRect.w / 2, y: boxRect.top + boxRect.h / 2 },
+      { x: boxRect.left + boxRect.w / 2 + 60, y: boxRect.top + boxRect.h / 2 + 50 });
+    const nested = await page.evaluate(`(() => {
+      const a = document.querySelector('#boxes .box[data-idx="0"]');
+      const b = document.querySelector('#boxes .box[data-idx="1"]');
+      if (!a || !b) return { boxes: window.State.boxes.length, sel: window.State.selectedIndex };
+      const ra = a.getBoundingClientRect();
+      const rb = b.getBoundingClientRect();
+      const overlaps = rb.left >= ra.left && rb.right <= ra.right
+        && rb.top >= ra.top && rb.bottom <= ra.bottom;
+      return { boxes: window.State.boxes.length, sel: window.State.selectedIndex, overlaps };
+    })()`);
+    check('a drag inside the box draws a nested box', nested.boxes === 2 && nested.overlaps === true,
+      JSON.stringify(nested));
+
+    // 6. W3.2: choosing a behaviour from the portalled menu keeps the selection.
+    const picked = await chooseBehavior(page, 'walk');
+    if (!picked) throw new Error('the behaviour menu did not offer walk');
+    const behaviour = await page.evaluate(`({
+      sel: window.State.selectedIndex,
+      behavior: window.State.boxes[1] && window.State.boxes[1].behavior,
+      status: document.getElementById('status').textContent,
+      expected: window.t('attr.behavior') + ': ' + window.t('behavior.walk'),
+      selectValue: (document.getElementById('behaviorSelect') || {}).value,
+    })`);
+    check('choosing a behaviour keeps the box selected and applies it',
+      behaviour.sel === 1 && behaviour.behavior === 'walk' && behaviour.status === behaviour.expected,
+      JSON.stringify(behaviour));
+
+    // 6b. W3.2: with no box the menu still reports and the select snaps back.
+    await page.evaluate(`(() => {
+      window.State.selectedIndex = -1;
+      window.State.multiSelected.clear();
+      window.updateSelectionClasses();
+    })()`);
+    const orphan = await chooseBehavior(page, 'eat');
+    if (!orphan) throw new Error('the behaviour menu did not offer eat');
+    const noTarget = await page.evaluate(`({
+      status: document.getElementById('status').textContent,
+      expected: window.t('msg_dec384'),
+      selectValue: (document.getElementById('behaviorSelect') || {}).value,
+      boxBehavior: window.State.boxes[1] && window.State.boxes[1].behavior,
+      sel: window.State.selectedIndex,
+    })`);
+    check('choosing a behaviour with no box reports and resets the select',
+      noTarget.status === noTarget.expected && noTarget.selectValue === ''
+        && noTarget.boxBehavior === 'walk' && noTarget.sel === -1,
+      JSON.stringify(noTarget));
+
+    // 7. W3.1: the delete control removes the selected box, not the image.
+    const reselect = await page.evaluate(`(() => {
+      const r = document.querySelector('#boxes .box[data-idx="1"]').getBoundingClientRect();
+      return { left: r.left, top: r.top, h: r.height };
+    })()`);
+    await clickAt(page, reselect.left, reselect.top + reselect.h * 0.25);
+    const reselected = await page.evaluate('window.State.selectedIndex');
+    check('the frame click re-selects the nested box', reselected === 1, `selectedIndex=${reselected}`);
+    const imageBeforeDelete = await page.evaluate('window.State.currentImageId');
+    const rowsBeforeDelete = await page.evaluate(
+      "document.querySelectorAll('#imageListInner .img-row[data-image-id]').length");
+    const trashPoint = await page.evaluate(`(() => {
+      const el = document.querySelector('#boxes .box[data-idx="1"]');
+      const r = el.getBoundingClientRect();
+      return { x: r.right, y: r.top };
+    })()`);
+    await clickAt(page, trashPoint.x, trashPoint.y);
+    const afterDelete = await page.evaluate(`({
+      boxes: window.State.boxes.length,
+      image: window.State.currentImageId,
+      rows: document.querySelectorAll('#imageListInner .img-row[data-image-id]').length,
+    })`);
+    check('the delete control removes only the box',
+      afterDelete.boxes === 1 && afterDelete.image === imageBeforeDelete
+        && afterDelete.rows === rowsBeforeDelete,
+      JSON.stringify(afterDelete));
+
+    // 8. W3.1: the same control is reliable at 150% zoom.
+    boxRect = await seedOneBox(page);
+    await page.evaluate('window.zoomToCenter(1.5)');
+    await sleep(350);
+    const zoomed = await page.evaluate(`(() => {
+      const el = document.querySelector('#boxes .box[data-idx="0"]');
+      const r = el.getBoundingClientRect();
+      const vp = document.getElementById('canvasViewport').getBoundingClientRect();
+      return {
+        left: r.left, top: r.top, right: r.right, h: r.height,
+        visible: r.left >= vp.left && r.right <= vp.right && r.top >= vp.top && r.top <= vp.bottom,
+        zoom: window.AppState.zoom,
+      };
+    })()`);
+    await clickAt(page, zoomed.left, zoomed.top + zoomed.h * 0.25);
+    const zoomSel = await page.evaluate('window.State.selectedIndex');
+    await clickAt(page, zoomed.right, zoomed.top);
+    const zoomLeft = await page.evaluate('window.State.boxes.length');
+    check('the delete control works at 150% zoom',
+      zoomed.visible === true && zoomed.zoom === 1.5 && zoomSel === 0 && zoomLeft === 0,
+      JSON.stringify({ zoomed: { visible: zoomed.visible, zoom: zoomed.zoom }, zoomSel, zoomLeft }));
+    await page.evaluate('window.zoomReset()');
+    await sleep(250);
+
+    // 9. W3.1: the Delete key prefers the selected box over the image row.
+    boxRect = await seedOneBox(page);
+    await clickAt(page, boxRect.left, boxRect.top + boxRect.h * 0.25);
+    const rowsForKey = await page.evaluate(
+      "document.querySelectorAll('#imageListInner .img-row[data-image-id]').length");
+    const imageForKey = await page.evaluate('window.State.currentImageId');
+    await page.evaluate(`(() => {
+      const row = document.querySelector('#imageListInner .img-row[data-image-id]');
+      row.focus();
+      return document.activeElement === row;
+    })()`);
+    await press(page, 'Delete');
+    await waitFor(page, 'window.State.boxes.length === 0', 4000, 'Delete removed the box');
+    const afterKey = await page.evaluate(`({
+      rows: document.querySelectorAll('#imageListInner .img-row[data-image-id]').length,
+      image: window.State.currentImageId,
+    })`);
+    check('Delete with a selected box removes the box and keeps the image',
+      afterKey.rows === rowsForKey && afterKey.image === imageForKey,
+      JSON.stringify(afterKey));
+
+    // 10. W3.1: with no box selected the image row keeps its own Delete.
+    const victim = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'));
+      const row = rows.find((r) => Number(r.dataset.imageId) !== window.State.currentImageId);
+      if (!row) return null;
+      row.focus();
+      return { id: Number(row.dataset.imageId), focused: document.activeElement === row };
+    })()`);
+    if (!victim) throw new Error('no non-active image row for the Delete-key check');
+    await press(page, 'Delete');
+    await waitFor(page,
+      `!document.querySelector('#imageListInner .img-row[data-image-id="${victim.id}"]')`,
+      10000, 'image row moved to trash by Delete');
+    check('Delete with no box selected moves the image to trash', true, `image ${victim.id}`);
+
+    await page.evaluate(`(() => {
+      const row = document.querySelector('#imageListInner .img-row[data-image-id]');
+      if (row) row.focus();
+      return !!row;
+    })()`);
+    await press(page, 'KeyZ', { ctrl: true });
+    await waitFor(page,
+      `!!document.querySelector('#imageListInner .img-row[data-image-id="${victim.id}"]')`,
+      12000, 'image restored after the keyboard delete');
+    check('Ctrl+Z restores the image removed by the Delete key', true, `image ${victim.id} is back`);
+
+    // 11. W3.1: where two frames cross, the topmost frame wins.
+    const crossing = await page.evaluate(`(() => {
+      window.State.boxes.length = 0;
+      window.State.multiSelected.clear();
+      window.State.selectedIndex = -1;
+      window.State.boxes.push({ x: 0.30, y: 0.30, w: 0.20, h: 0.20, label: 'pig', confidence: 0.8, frozen: false, behavior: null, animal_id: null, keypoints: [] });
+      window.State.boxes.push({ x: 0.40, y: 0.40, w: 0.20, h: 0.20, label: 'pig', confidence: 0.8, frozen: false, behavior: null, animal_id: null, keypoints: [] });
+      window.renderBoxes();
+      const a = document.querySelector('#boxes .box[data-idx="0"]').getBoundingClientRect();
+      const b = document.querySelector('#boxes .box[data-idx="1"]').getBoundingClientRect();
+      return { x: a.right, y: b.top };
+    })()`);
+    await clickAt(page, crossing.x, crossing.y);
+    const crossSel = await page.evaluate('window.State.selectedIndex');
+    check('where two frames cross the topmost frame wins', crossSel === 1,
+      `selectedIndex=${crossSel}`);
+
+    // 12. W3.1: the frame line moves the box, the corner handle resizes it.
+    boxRect = await seedOneBox(page);
+    await clickAt(page, boxRect.left, boxRect.top + boxRect.h * 0.25);
+    const beforeMove = await page.evaluate(
+      '({ x: window.State.boxes[0].x, y: window.State.boxes[0].y, w: window.State.boxes[0].w, h: window.State.boxes[0].h })');
+    await dragAt(page,
+      { x: boxRect.left, y: boxRect.top + boxRect.h * 0.25 },
+      { x: boxRect.left + 24, y: boxRect.top + boxRect.h * 0.25 + 12 });
+    const afterMove = await page.evaluate(
+      '({ x: window.State.boxes[0].x, y: window.State.boxes[0].y, w: window.State.boxes[0].w, h: window.State.boxes[0].h })');
+    check('dragging the frame moves the box',
+      afterMove.x > beforeMove.x && afterMove.y > beforeMove.y
+        && afterMove.w === beforeMove.w && afterMove.h === beforeMove.h,
+      JSON.stringify({ beforeMove, afterMove }));
+
+    const beforeResize = afterMove;
+    await dragAt(page, { x: boxRect.right + 24, y: boxRect.bottom + 12 },
+      { x: boxRect.right + 44, y: boxRect.bottom + 32 });
+    const afterResize = await page.evaluate(
+      '({ x: window.State.boxes[0].x, y: window.State.boxes[0].y, w: window.State.boxes[0].w, h: window.State.boxes[0].h })');
+    check('dragging a corner handle resizes the box',
+      afterResize.w > beforeResize.w && afterResize.h > beforeResize.h,
+      JSON.stringify({ beforeResize, afterResize }));
+
+    // 13. W3.1 (owner decision 2026-11-27): the delete control is a real
+    //     button — i18n name/tooltip, keyboard activation, visible ring.
+    boxRect = await seedOneBox(page);
+    const deleteMeta = await page.evaluate(`(() => {
+      const d = document.querySelector('#boxes .box[data-idx="0"] .box-delete');
+      return {
+        tag: d.tagName,
+        type: d.getAttribute('type'),
+        role: d.getAttribute('role'),
+        tabindex: d.getAttribute('tabindex'),
+        label: d.getAttribute('aria-label'),
+        tip: d.getAttribute('data-tooltip'),
+        labelKey: d.getAttribute('data-i18n-aria-label'),
+        tipKey: d.getAttribute('data-i18n-tooltip'),
+        expectedLabel: window.t('boxes.delete.box'),
+        expectedTip: window.t('common.delete'),
+      };
+    })()`);
+    check('the delete control is a native button with an i18n name and tooltip',
+      deleteMeta.tag === 'BUTTON' && deleteMeta.type === 'button'
+        && deleteMeta.role === null && deleteMeta.tabindex === null
+        && deleteMeta.label === deleteMeta.expectedLabel
+        && deleteMeta.tip === deleteMeta.expectedTip
+        && deleteMeta.labelKey === 'boxes.delete.box'
+        && deleteMeta.tipKey === 'common.delete',
+      JSON.stringify(deleteMeta));
+
+    await page.evaluate("window.setLang('ru')");
+    const ruName = await page.evaluate(`(() => {
+      const d = document.querySelector('#boxes .box[data-idx="0"] .box-delete');
+      return { label: d.getAttribute('aria-label'), tip: d.getAttribute('data-tooltip') };
+    })()`);
+    await page.evaluate("window.setLang('en')");
+    const enName = await page.evaluate(`(() => {
+      const d = document.querySelector('#boxes .box[data-idx="0"] .box-delete');
+      return { label: d.getAttribute('aria-label'), tip: d.getAttribute('data-tooltip'),
+        expectedLabel: window.t('boxes.delete.box'), expectedTip: window.t('common.delete') };
+    })()`);
+    await page.evaluate("window.setLang('ru')");
+    check('the delete name and tooltip follow RU and EN',
+      ruName.label === 'Удалить рамку' && ruName.tip === 'Удалить'
+        && enName.label === 'Delete box' && enName.tip === 'Delete',
+      JSON.stringify({ ruName, enName: { label: enName.label, tip: enName.tip } }));
+
+    await page.evaluate(`document.querySelector('#boxes .box[data-idx="0"]').focus()`);
+    await pressTab(page);
+    const focusState = await page.evaluate(`(() => {
+      const el = document.activeElement;
+      const s = getComputedStyle(el);
+      return {
+        tag: el.tagName, cls: el.className,
+        focusVisible: el.matches(':focus-visible'),
+        outlineWidth: s.outlineWidth, outlineStyle: s.outlineStyle,
+        opacity: s.opacity, pointer: s.pointerEvents,
+      };
+    })()`);
+    check('Tab reaches the delete button, reveals it and paints the focus ring',
+      focusState.tag === 'BUTTON' && focusState.cls === 'box-delete'
+        && focusState.focusVisible === true && focusState.opacity === '1'
+        && focusState.outlineStyle !== 'none' && parseFloat(focusState.outlineWidth) > 0,
+      JSON.stringify(focusState));
+
+    const imageBeforeEnter = await page.evaluate('window.State.currentImageId');
+    await press(page, 'Enter');
+    await waitFor(page, 'window.State.boxes.length === 0', 4000, 'Enter activated the delete button');
+    const afterEnter = await page.evaluate(
+      '({ image: window.State.currentImageId, space: !!window.spacePressed })');
+    check('Enter activates only the delete button',
+      afterEnter.image === imageBeforeEnter && afterEnter.space === false,
+      JSON.stringify(afterEnter));
+
+    boxRect = await seedOneBox(page);
+    await page.evaluate(`document.querySelector('#boxes .box[data-idx="0"]').focus()`);
+    await pressTab(page);
+    const imageBeforeSpace = await page.evaluate('window.State.currentImageId');
+    await press(page, 'Space');
+    await waitFor(page, 'window.State.boxes.length === 0', 4000, 'Space activated the delete button');
+    const afterSpace = await page.evaluate(
+      '({ image: window.State.currentImageId, space: !!window.spacePressed })');
+    check('Space activates only the delete button (no pan, no navigation)',
+      afterSpace.image === imageBeforeSpace && afterSpace.space === false,
+      JSON.stringify(afterSpace));
+
+    // Back to an empty annotation state for the blur scenarios.
+    await page.evaluate(`(() => {
+      window.State.boxes.length = 0;
+      window.State.multiSelected.clear();
+      window.State.selectedIndex = -1;
+      window.renderBoxes();
+      document.activeElement && document.activeElement.blur();
+    })()`);
+
+    // 11. Blur: draw one region, undo it, redo it. The server list is the
     //    source of truth for the check because undo persists immediately.
     const blurCount = () => page.evaluate(`fetch('/api/images/' + window.State.currentImageId + '/blur_regions')
       .then((r) => r.json())

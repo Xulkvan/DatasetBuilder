@@ -35,6 +35,10 @@ import './features/w2b.js'; import './features/m4.js'; import './features/toolba
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
 import { createHistoryStore } from './features/annotation-history.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
+// V16 W3.3: one chrome row per box (label + behaviour icon + id) and the
+// monochrome sidebar behaviour indicator. See js/features/box-chrome.js.
+import { createBoxChrome, updateBoxChrome, chromeIsInside, visibleTopPx } from './features/box-chrome.js';
+import { syncBehaviorIndicator } from './features/behavior-icons.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -3002,23 +3006,8 @@ function _updateRowContent(row, img) {
     nameEl.setAttribute('aria-label', img.filename);
     nameEl.dataset.tooltip = img.filename;
   }
-  // V8.4.1: точка-индикатор behaviour в строке — обновляем/удаляем.
-  const oldBehDot = row.querySelector('.img-beh-dot');
-  const behList = img.behaviors || [];
-  if (oldBehDot) oldBehDot.remove();
-  if (behList.length) {
-    const dot = document.createElement('span');
-    dot.className = 'img-beh-dot' + (behList.length > 1 ? ' multi' : '');
-    if (behList.length === 1) dot.dataset.beh = behList[0];
-    const names = behList.map(b => t('behavior.' + b)).join(', ');
-    dot.setAttribute('aria-label', names);
-    dot.dataset.tooltip = names;
-    const nameEl2 = row.querySelector('.img-name');
-    const statusDot = row.querySelector('.img-status');
-    if (nameEl2) row.insertBefore(dot, nameEl2);
-    else if (statusDot) statusDot.after(dot);
-    else row.appendChild(dot);
-  }
+  // V8.4.1 / W3.3: monochrome behaviour icon in the row (tooltip lists all).
+  syncBehaviorIndicator(row, img.behaviors, t);
 
 }
 
@@ -3205,17 +3194,8 @@ function makeMainRow(img, index) {
   row.appendChild(thumb);
   row.appendChild(makeStatusDot(img));
   row.appendChild(makeHardIndicator(!!img.is_hard));
-  // V8.4.0: точка-индикатор behaviour.
-  const behList = img.behaviors || [];
-  if (behList.length) {
-    const dot = document.createElement('span');
-    dot.className = 'img-beh-dot' + (behList.length > 1 ? ' multi' : '');
-    if (behList.length === 1) dot.dataset.beh = behList[0];
-    const names = behList.map(b => t('behavior.' + b)).join(', ');
-    dot.setAttribute('aria-label', names);
-    dot.dataset.tooltip = names;
-    row.appendChild(dot);
-  }
+  // V8.4.0 / W3.3: monochrome behaviour icon before the name.
+  syncBehaviorIndicator(row, img.behaviors, t);
   const name = document.createElement('span');
   name.className = 'img-name';
   name.textContent = img.filename;
@@ -3590,6 +3570,7 @@ function _applyBehaviorToTargets(beh) {
   if (!idx.length) {
     setStatus(t('msg_dec384'), 2500);
     haptic('warning');
+    _refreshAttrBar();   // W3.2: snap the select back to the real value
     return;
   }
   idx.forEach(i => { boxes[i].behavior = beh || null; });
@@ -3606,6 +3587,7 @@ function _applyAnimalIdToTargets(aid) {
   if (!idx.length) {
     setStatus(t('msg_dec384'), 2500);
     haptic('warning');
+    _refreshAttrBar();   // W3.2: snap the input back to the real value
     return;
   }
   idx.forEach(i => { boxes[i].animal_id = (aid != null) ? aid : null; });
@@ -8030,34 +8012,15 @@ function _createBoxElement(b, i) {
   if (b.frozen) div.classList.add('frozen');
   if (i === selectedIndex) div.classList.add('selected');
   if (multiSelected.has(i)) div.classList.add('multi-selected');
-  if (b.y * 640 < 26) div.classList.add('label-below');
+  if (chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom))) div.classList.add('chrome-inside');
   div.dataset.idx = i;
   div.style.setProperty('--box-color', confColor(b.confidence));
   div.style.left = (b.x * 640) + 'px';
   div.style.top = (b.y * 640) + 'px';
   div.style.width = (b.w * 640) + 'px';
   div.style.height = (b.h * 640) + 'px';
-  const label = document.createElement('span');
-  label.className = 'box-label';
-  label.setAttribute('aria-hidden', 'true');
-  label.textContent = confLabelText(b);
-  div.appendChild(label);
-  // V8.3.0: бейджи поведения и animal_id.
-  if (b.behavior) {
-    const bb = document.createElement('span');
-    bb.className = 'box-beh-badge';
-    bb.dataset.beh = b.behavior;
-    bb.setAttribute('aria-hidden', 'true');
-    bb.textContent = t('behavior.' + b.behavior);
-    div.appendChild(bb);
-  }
-  if (b.animal_id != null) {
-    const ab = document.createElement('span');
-    ab.className = 'box-aid-badge';
-    ab.setAttribute('aria-hidden', 'true');
-    ab.textContent = '#' + b.animal_id;
-    div.appendChild(ab);
-  }
+  // V8.3.0 / W3.3: label, behaviour icon and animal id share one chrome row.
+  div.appendChild(createBoxChrome({ labelText: confLabelText(b), behavior: b.behavior, animalId: b.animal_id, t }));
   if (!b.frozen) {
     ['n', 's', 'w', 'e'].forEach(edge => {
       const ed = document.createElement('div');
@@ -8065,17 +8028,21 @@ function _createBoxElement(b, i) {
       ed.setAttribute('aria-hidden', 'true');
       div.appendChild(ed);
     });
-    const del = document.createElement('div');
+    // W3.1 (owner decision 2026-11-27): a real button, not a div[role=button].
+    const del = document.createElement('button');
+    del.type = 'button';
     del.className = 'box-delete';
     setIcon(del, 'close');
-    del.setAttribute('role', 'button');
-    del.setAttribute('tabindex', '0');
     del.setAttribute('aria-label', t('boxes.delete.box'));
+    del.setAttribute('data-i18n-aria-label', 'boxes.delete.box');
     del.dataset.tooltip = t('common.delete');
+    del.setAttribute('data-i18n-tooltip', 'common.delete');
     del.addEventListener('mousedown', e => e.stopPropagation());
     del.addEventListener('click', e => { e.stopPropagation(); deleteBox(i); });
+    // Native activation (Enter/Space) owns the delete; only stop the event from
+    // reaching the document, where Space pans and Enter accepts the next image.
     del.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); deleteBox(i); }
+      if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') e.stopPropagation();
     });
     div.appendChild(del);
     ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(h => {
@@ -8122,29 +8089,10 @@ function updateBoxInPlace(idx) {
   el.style.height = (b.h * 640) + 'px';
   el.style.setProperty('--box-color', confColor(b.confidence));
   el.setAttribute('aria-label', _boxAriaLabel(b));
-  if (b.y * 640 < 26) el.classList.add('label-below'); else el.classList.remove('label-below');
-  const lbl = el.querySelector('.box-label');
-  if (lbl) lbl.textContent = confLabelText(b);
-  // V8.3.0: обновляем бейджи.
-  const oldBeh = el.querySelector('.box-beh-badge');
-  if (oldBeh) oldBeh.remove();
-  const oldAid = el.querySelector('.box-aid-badge');
-  if (oldAid) oldAid.remove();
-  if (b.behavior) {
-    const bb = document.createElement('span');
-    bb.className = 'box-beh-badge';
-    bb.dataset.beh = b.behavior;
-    bb.setAttribute('aria-hidden', 'true');
-    bb.textContent = t('behavior.' + b.behavior);
-    el.appendChild(bb);
-  }
-  if (b.animal_id != null) {
-    const ab = document.createElement('span');
-    ab.className = 'box-aid-badge';
-    ab.setAttribute('aria-hidden', 'true');
-    ab.textContent = '#' + b.animal_id;
-    el.appendChild(ab);
-  }
+  el.classList.toggle('chrome-inside', chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom)));
+  // V8.3.0 / W3.3: update the chrome row in place, never rebuild the box.
+  updateBoxChrome(/** @type {HTMLElement|null} */ (el.querySelector('.box-chrome')),
+    { labelText: confLabelText(b), behavior: b.behavior, animalId: b.animal_id, t });
 }
 function updateSelectionClasses() {
   document.querySelectorAll('#boxes .box').forEach((el, i) => {
@@ -10566,8 +10514,10 @@ document.addEventListener('pointerdown', (e) => {
 
   // Игнорируем клики внутри холста (canvas.js сам справится)
   if (el.closest('#canvasViewport')) return;
-  // Игнорируем панели, работающие с рамками
-  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar') || el.closest('#inspector') || el.closest('#inspectorScrim')) return;
+  // Игнорируем панели, работающие с рамками, и портальные меню, оторванные
+  // от своего триггера (иначе выбор поведения снимает выделение рамки — W3.2).
+  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar') || el.closest('#inspector') || el.closest('#inspectorScrim') ||
+      el.closest('.custom-select-menu') || el.closest('.c-popover') || el.closest('.color-picker-menu') || el.closest('.class-search-menu') || el.closest('.model-actions-menu')) return;
   // Игнорируем модалки и меню
   if (el.closest('.modal-backdrop.open, .sort-menu.open, .custom-select.open, .class-search-menu, .command-palette-backdrop, #global-tooltip, .tour-overlay')) return;
 

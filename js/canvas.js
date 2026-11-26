@@ -176,6 +176,11 @@ export function installCanvasListeners() {
     if (e.target.closest && e.target.closest('.zoom-controls')) return;
     if (e.target.closest && e.target.closest('.zoom-badge')) return;
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+    // W3.1: the delete control and the behaviour chip own their clicks. Bailing
+    // before preventDefault() lets the native click fire; the chip is a
+    // tooltip-only target and must not select or move the box.
+    const t = e.target;
+    if (t.closest && (t.closest('.box-delete') || t.closest('.box-beh-badge'))) return;
     e.preventDefault();
     _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (_activePointers.size === 2) {
@@ -186,10 +191,6 @@ export function installCanvasListeners() {
       return;
     }
     if (_activePointers.size > 2) return;
-
-    const t = e.target;
-    const isDelete = t.classList && t.classList.contains('box-delete');
-    if (isDelete) return;
 
     if (window.samMode) {
       const p = getRel(e);
@@ -244,35 +245,11 @@ export function installCanvasListeners() {
     const isEdge = t.classList && t.classList.contains('box-edge');
     const boxEl = t.closest ? t.closest('.box') : null;
     const isEmpty = !boxEl;
-
-    // V13.3.2: Клик ВНУТРЬ рамки (не по краю/ручке) — выделяет и двигает её
-    if (boxEl && !isHandle && !isEdge && !(t.classList && t.classList.contains('box-delete'))) {
-      const idx = +boxEl.dataset.idx;
-      if (e.ctrlKey || e.metaKey) {
-        if (window.State.selectedIndex >= 0 && window.State.selectedIndex !== idx) {
-          window.State.multiSelected.add(window.State.selectedIndex);
-        }
-        if (window.State.multiSelected.has(idx)) window.State.multiSelected.delete(idx);
-        else window.State.multiSelected.add(idx);
-        window.State.selectedIndex = idx;
-      } else {
-        window.State.selectedIndex = idx;
-        window.State.multiSelected.clear();
-      }
-      if (window.AppState.boxes[idx].frozen) {
-        window.updateSelectionClasses();
-        return;
-      }
-      const p = getRel(e);
-      const o = window.AppState.boxes[idx];
-      window.dragState = {
-        mode: 'move', idx, startX: p.x, startY: p.y,
-        orig: { x: o.x, y: o.y, w: o.w, h: o.h },
-        moveAll: window.State.multiSelected.size > 0
-      };
-      try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
-      window.updateSelectionClasses();
-      return;
+    // W3.1: a frame or handle click moves keyboard focus to the viewport, so
+    // the image row in the sidebar stops owning the key events. No visible
+    // ring: pointer focus on a scroll container is not a keyboard affordance.
+    if (isHandle || isEdge) {
+      try { viewport.focus({ preventScroll: true }); } catch (_) {}
     }
 
     const shouldPan = window.spacePressed || e.button === 1 || (window.AppState.zoom > 1 && isEmpty && !e.shiftKey);

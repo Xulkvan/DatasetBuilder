@@ -626,11 +626,27 @@ async function drop(drag, deps) {
 }
 
 /**
+ * W3.1: a selected, deletable annotation box owns the Delete key. `keyboard.js`
+ * removes that box; the image list must keep the image.
+ * @returns {boolean}
+ */
+function hasDeletableBoxSelected() {
+  const indices = /** @type {number[] | undefined} */ (app.getSelectedIndices?.());
+  const boxes = /** @type {Array<{ frozen?: boolean }> | undefined} */ (app.AppState?.boxes);
+  if (!indices || !boxes) return false;
+  return indices.some((i) => {
+    const box = boxes[i];
+    return !!box && !box.frozen;
+  });
+}
+
+/**
  * @param {HTMLElement | null} container
  * @param {(row: HTMLElement, event: KeyboardEvent) => void} handler
  * @param {string} [selector]
+ * @param {(() => boolean) | null} [guard]
  */
-function bindKeyboard(container, handler, selector = ROW_SELECTOR) {
+function bindKeyboard(container, handler, selector = ROW_SELECTOR, guard = null) {
   if (!container) return;
   container.addEventListener('keydown', (event) => {
     const target = event.target;
@@ -638,6 +654,7 @@ function bindKeyboard(container, handler, selector = ROW_SELECTOR) {
     const row = /** @type {HTMLElement | null} */ (target.closest(selector));
     if (!row || !container.contains(row)) return;
     if (event.key !== 'Delete' || event.altKey || event.ctrlKey || event.metaKey) return;
+    if (guard && guard()) return;
     event.preventDefault();
     event.stopPropagation();
     handler(row, event);
@@ -873,7 +890,7 @@ export function installDragTrash(rawDeps = {}) {
         next?.focus();
       });
     });
-  }, IMAGE_SELECTOR);
+  }, IMAGE_SELECTOR, hasDeletableBoxSelected);
 
   bindKeyboard(doc.getElementById('projects'), (row) => {
     if (row.dataset.projectId) deleteProjectWithConfirm(row, deps);

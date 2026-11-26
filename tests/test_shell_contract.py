@@ -451,7 +451,9 @@ PHASE3_UNIQUE_IDS = (
 )
 FROZEN_MODULES = (
     "js/features/view-transition.js",
-    "js/features/drag-trash.js",
+    # js/features/drag-trash.js was unfrozen by W3.1 (item 9): the list Delete
+    # handler now yields to a selected annotation box, so keyboard.js removes
+    # the box and the image stays in the list.
     "js/features/drag-geometry.js",
     "js/features/w2a/save-indicator.js",
     "js/features/w2a/attr-bar.js",
@@ -1425,7 +1427,8 @@ MAIN_JS = ROOT / "js" / "main.js"
 # js/main.js fails here; the phase is allowed to change CSS and breakpoint sync
 # only. The 2026-11-26 owner decision removed #railExpandBtn (the toolbar
 # toggle is the only expand control), so the id count drops by one.
-PHASE6_ID_COUNT = 526
+# W3.3 adds six behaviour sprite symbols (#i-behavior-*) to the W3 box chrome.
+PHASE6_ID_COUNT = 532
 PHASE6_UNIQUE_ACTION_COUNT = 152
 PHASE6_MAIN_JS_MAX_LINES = 12306
 

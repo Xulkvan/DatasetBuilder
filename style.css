@@ -966,8 +966,11 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   /* V8.4.2: wheel без Ctrl пробрасывается на страницу — auto,
      contain блокировал прокрутку за пределами холста. */
   overscroll-behavior: auto; }
-.canvas-viewport.can-pan { cursor: grab; }
-.canvas-viewport.can-pan.panning { cursor: grabbing; }
+/* W3.1: the viewport only takes programmatic focus (tabindex="-1") so a frame
+   click releases the sidebar row. It is not tabbable, so the UA focus ring on
+   a pointer click is noise; the frame itself shows the selection. */
+.canvas-viewport:focus { outline: none; }
+.canvas-viewport.can-pan { cursor: grab; }.canvas-viewport.can-pan.panning { cursor: grabbing; }
 .canvas-viewport.panning { cursor: grabbing; }
 .canvas-viewport.space-held { cursor: grab; }
 .canvas-stage { position: absolute; left: 0; top: 0;
@@ -1067,8 +1070,6 @@ html[data-hide-hints="1"] .hint { display: none; }
   background: #86868b; color: #fff;
   font-size: 0.6875rem; padding: 2px 5px; border-radius: 5px;
   pointer-events: none; line-height: 1; }
-.box.label-below .box-label { top: auto; bottom: -22px; }
-.box.label-below .box-freeze-badge { top: auto; bottom: -22px; }
 .box-label { position: absolute; top: -22px; left: -2px;
   background: var(--box-color, var(--box-manual));
   color: #fff; font-size: 0.6875rem; font-weight: 600;
@@ -1076,8 +1077,10 @@ html[data-hide-hints="1"] .hint { display: none; }
   white-space: nowrap; pointer-events: none;
   letter-spacing: 0.02em; font-variant-numeric: tabular-nums; }
 .box.frozen .box-label { background: #86868b; }
-.box-delete { position: absolute; top: -10px; right: -10px;
-  width: 22px; height: 22px; line-height: 20px;
+.box-delete { position: absolute; top: -12px; right: -12px;
+  width: 24px; height: 24px; line-height: 22px;
+  display: block; appearance: none; -webkit-appearance: none;
+  margin: 0; padding: 0; font-family: inherit;
   background: var(--bg-surface); color: var(--text-secondary);
   text-align: center; font-size: 0.875rem; font-weight: 600;
   border-radius: 50%; cursor: pointer; pointer-events: auto;
@@ -1144,7 +1147,7 @@ html[data-hide-hints="1"] .hint { display: none; }
   background: rgba(200, 200, 210, 0.92);
   color: #1d1d1f;
 }
-.debug-box.label-below .debug-box-label { top: auto; bottom: -18px; }
+.debug-box.label-below .debug-box-label { top: 2px; bottom: auto; }
 
 .tag-chips-bar { margin-top: 16px;
   display: flex; flex-wrap: wrap; gap: 6px; align-items: center; max-width: 680px; }
@@ -2930,12 +2933,8 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 }
 .beh-btn:active:not(:disabled) { background: var(--fill-2); }
 .beh-btn.active { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
-.beh-btn[data-beh="eat"].active    { background: rgba(52,199,89,0.14); color: #34c759; border-color: #34c759; }
-.beh-btn[data-beh="walk"].active   { background: rgba(10,132,255,0.14); color: #0a84ff; border-color: #0a84ff; }
-.beh-btn[data-beh="lie"].active    { background: rgba(142,142,147,0.18); color: #8e8e93; border-color: #8e8e93; }
-.beh-btn[data-beh="drink"].active  { background: rgba(90,200,250,0.18); color: #5ac8fa; border-color: #5ac8fa; }
-.beh-btn[data-beh="stand"].active  { background: rgba(255,204,0,0.18); color: #b58e00; border-color: #ffcc00; }
-.beh-btn[data-beh="active"].active { background: rgba(255,59,48,0.14); color: #ff3b30; border-color: #ff3b30; }
+/* W3.3: behaviour is never colour-coded (owner decision). The chip is a neutral
+   icon with a tooltip; the `.beh-btn[data-beh]` colour map is gone. */
 .beh-clear { min-width: 28px; padding: 4px 8px; font-size: 0.875rem; color: var(--text-secondary); }
 .attr-input {
   width: 80px; padding: 5px 8px; border-radius: var(--radius-sm);
@@ -2963,21 +2962,17 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   font-variant-numeric: tabular-nums;
   padding: 3px 8px; border-radius: 6px; background: var(--bg-hover);
 }
+/* W3.3: the behaviour chip is a neutral 18px icon, never a colour legend.
+   The confidence label keeps the confidence colour (that is data); the
+   behaviour is communicated by the symbol and its tooltip only. */
 .box-beh-badge {
-  position: absolute; top: -22px; left: 42%;
-  padding: 1px 6px; border-radius: 5px;
-  font-size: 0.6875rem; font-weight: 700; letter-spacing: 0.02em;
-  color: #fff; background: #8e8e93;
-  white-space: nowrap; pointer-events: none;
-  transform: scale(var(--inv-zoom, 1)); transform-origin: 0 100%;
-  text-transform: uppercase;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; padding: 0;
+  border-radius: var(--radius-xs);
+  background: var(--surface-1); border: 1px solid var(--separator);
+  color: var(--text-primary);
+  pointer-events: auto; /* tooltip only: the chip never selects a box */
 }
-.box-beh-badge[data-beh="eat"]    { background: #34c759; }
-.box-beh-badge[data-beh="walk"]   { background: #0a84ff; }
-.box-beh-badge[data-beh="lie"]    { background: #8e8e93; }
-.box-beh-badge[data-beh="drink"]  { background: #5ac8fa; }
-.box-beh-badge[data-beh="stand"]  { background: #ffcc00; color: #1d1d1f; }
-.box-beh-badge[data-beh="active"] { background: #ff3b30; }
 .box-aid-badge {
   position: absolute; top: -22px; right: -2px;
   padding: 1px 6px; border-radius: 5px;
@@ -2988,6 +2983,32 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   font-variant-numeric: tabular-nums;
 }
 [data-theme="dark"] .box-aid-badge { background: #f5f5f7; color: #1d1d1f; }
+
+/* W3.3: one chrome row per box — confidence label, behaviour icon, id.
+   It scales once from the box origin, sits above the frame, and moves inside
+   the top edge when the box is at the top of the image. */
+.box-chrome {
+  position: absolute;
+  top: -24px;
+  left: -2px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  transform: scale(var(--inv-zoom, 1));
+  transform-origin: 0 100%;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.box.chrome-inside .box-chrome { top: 2px; transform-origin: 0 0; }
+.box-chrome .box-label,
+.box-chrome .box-beh-badge,
+.box-chrome .box-aid-badge {
+  position: static;
+  transform: none;
+}
+/* Keep the row 18px tall so it ends 4px above the frame: the top resize
+   handle starts 6px above the border and must stay clear of the chrome. */
+.box-chrome .box-label { line-height: 1; }
 
 /* ============================================================
    V8.3.1: ручки ресайза и крестик — только при наведении
@@ -3004,6 +3025,12 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .box.selected .box-delete,
 .box.multi-selected .handle,
 .box.multi-selected .box-delete {
+  opacity: 1;
+  pointer-events: auto;
+}
+/* W3.1: the delete control is a real button, so keyboard focus can land on it
+   before the box is selected; reveal it together with the global focus ring. */
+.box-delete:focus-visible {
   opacity: 1;
   pointer-events: auto;
 }
@@ -3063,29 +3090,19 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   color: var(--accent);
   border-color: var(--accent);
 }
-.img-beh-dot {
-  flex: 0 0 8px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
+/* W3.3: behaviour in a sidebar row is a monochrome 14px icon; the tooltip and
+   accessible name list every behaviour. No colour coding, no dot legend. */
+.img-beh-icon {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
   align-self: center;
   margin-left: 2px;
-  box-shadow: 0 0 0 1.5px var(--bg-app);
+  color: var(--text-secondary);
 }
-.img-beh-dot[data-beh="eat"]    { background: #34c759; }
-.img-beh-dot[data-beh="walk"]   { background: #0a84ff; }
-.img-beh-dot[data-beh="lie"]    { background: #8e8e93; }
-.img-beh-dot[data-beh="drink"]  { background: #5ac8fa; }
-.img-beh-dot[data-beh="stand"]  { background: #ffcc00; }
-.img-beh-dot[data-beh="active"] { background: #ff3b30; }
-.img-beh-dot.multi {
-  background: conic-gradient(
-    #34c759 0deg 90deg,
-    #0a84ff 90deg 180deg,
-    #ff3b30 180deg 270deg,
-    #ffcc00 270deg 360deg
-  );
-}
+.img-beh-icon svg { width: 14px; height: 14px; }
 
 /* ============================================================
    V8.5.1: слой скелета поверх рамок

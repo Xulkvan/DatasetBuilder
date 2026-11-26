@@ -85,7 +85,7 @@ P0/P1 are closed or accepted by the owner; no hidden “cleanup” is claimed.
 | F-05 tour TypeError on resize after tour end | **FIXED** | `_tourRender` now guards an exhausted index (`js/main.js:9525`, `if (!step) return;` on the same line, so `main_js_lines` stays 12306). The `_tourEnd` listener and index are unchanged; `startTour` already resets the index. Guarded by `test_tour_render_guards_an_exhausted_step`. |
 | F-06 toolbar overlap ≤1180 | **FIXED** | More + overflow; measured `overlap=false` at every width; page scroll 0. |
 | F-07 EN labels of legacy icon buttons | **FIXED** | Phase 5 i18n pass + rail labels (`Home/Projects/Upload/Images/Expand sidebar` measured in EN). |
-| F-08 contract test coverage gaps | **FIXED (partially)** | Later phases added DOM/state tests; behavioural gaps remain under P6-P2-10. |
+| F-08 contract test coverage gaps | **FIXED** | Later phases added DOM/state tests; the storage, boot-locale and rail-Escape behaviours are now covered by `tests/e2e/shell-behavior.mjs` (9/9 on the isolated instance). |
 | F-09 pack said “not started”, evidence untracked | **FIXED** | Pack README now reports implemented V16.0.0 with commits. |
 
 ### 2.3. Phase 2–5 findings
@@ -130,7 +130,7 @@ P0/P1 are closed or accepted by the owner; no hidden “cleanup” is claimed.
 | **P2-07** F-01 title | **DEFERRED (owner)** | Same as F-01. |
 | **P2-08** changelog | **FIXED** | See §5. |
 | **P2-09** Phase 6 evidence README accuracy | **FIXED (by replacement)** | History kept; this file carries measured numbers. Phase 6 G4's “inner scroll absent” measured the toolbar — the canvas host note is in §2.4 P1-02. |
-| **P2-10** behavioural test gaps (storage/pre-paint) | **PARTIALLY FIXED** | Added a pure `inspector-width` unit test and `tests/e2e/shell-behavior.mjs` (storage-resize, boot `lang`, rail-Escape); the e2e needs the isolated 8010 instance and has not been executed in this pass. Pre-paint is guarded statically by `test_prepaint_rail_fallback_uses_shell_ready`. |
+| **P2-10** behavioural test gaps (storage/pre-paint) | **FIXED** | Added a pure `inspector-width` unit test and `tests/e2e/shell-behavior.mjs` (storage-resize, boot `lang`, rail-Escape, first frame at 1024, focus return, More tint). The e2e ran **9/9** on the isolated 8010 instance; pre-paint is also guarded statically by `test_prepaint_rail_fallback_uses_shell_ready`. |
 
 ### 2.5. Found in this pass
 
@@ -372,9 +372,9 @@ P6-P2-04 reduced lid (not reproduced statically).
 P6-P2-03 ghost park (frozen); P4-P2-06 stale trap flag; P5-P2-02 close
 animations; P5-P2-04 focus-ring alpha; P5-P2-07 `aria-checked`.
 
-**Follow-up (test harness):** P6-P2-10 pre-paint/storage/rail-Escape e2e is
-written (`tests/e2e/shell-behavior.mjs`, `npm run test:e2e:shell`) and still
-needs a run on the isolated 8010 instance.
+**Test harness:** P6-P2-10 pre-paint/storage/rail-Escape e2e lives in
+`tests/e2e/shell-behavior.mjs` (`npm run test:e2e:shell`) and ran **9/9** on the
+isolated 8010 instance.
 
 **Open (pre-existing, not Phase 7):** none. F-05 was the only one and is fixed
 (§2).

@@ -393,6 +393,10 @@ export function installWorkspaceShell() {
 
   document.addEventListener('keydown', (event) => {
     if (event.key !== 'Escape' || event.defaultPrevented || panel === 'none') return;
+    // A drag owns Escape: drag-trash.js cancels the gesture. Closing the panel
+    // here would swallow that cancel and a release over the bin could still
+    // delete (Phase 6 audit P1-01).
+    if (document.body.classList.contains('is-dragging')) return;
     if (document.querySelector(OVERLAY_SELECTOR)) return;
     if (document.querySelector(OWN_MENU_SELECTOR)) return;
     if (moreMenu && moreMenu.classList.contains('is-open')) return;

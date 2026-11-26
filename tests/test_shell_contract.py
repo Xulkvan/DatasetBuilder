@@ -1528,3 +1528,22 @@ def test_window_resize_crossing_a_breakpoint_does_not_animate_panes():
     assert "data-pane-instant" in workspace, (
         "workspace-shell.js must set the transition-off state on a breakpoint change"
     )
+
+
+def test_escape_during_a_drag_is_left_to_the_drag_module():
+    """A rail drag owns Escape: closing the panel here would swallow the cancel."""
+    workspace = _js(WORKSPACE_SHELL_JS)
+    start = workspace.index("document.addEventListener('keydown', (event) => {")
+    end = workspace.index("}, true);", start)
+    block = workspace[start:end]
+    guard = "document.body.classList.contains('is-dragging')"
+    assert guard in block, (
+        "Escape during a drag must not close the rail panel: drag-trash.js owns "
+        "the cancel, otherwise the drop can still delete after Escape"
+    )
+    assert block.index(guard) < block.index("stopPropagation"), (
+        "the drag guard must return before the panel stops propagation"
+    )
+    assert block.index(guard) < block.index("closePanel"), (
+        "the drag guard must return before closePanel"
+    )

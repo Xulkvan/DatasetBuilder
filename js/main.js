@@ -39,6 +39,9 @@ import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 // monochrome sidebar behaviour indicator. See js/features/box-chrome.js.
 import { createBoxChrome, updateBoxChrome, chromeIsInside, visibleTopPx } from './features/box-chrome.js';
 import { syncBehaviorIndicator } from './features/behavior-icons.js';
+// V16 W4.4 (item 29): the inspector is always visible, so its handlers ask a
+// guard first and report why nothing happened instead of hiding the control.
+import { requireBox, requireImage } from './features/inspector-guards.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -2322,6 +2325,7 @@ async function loadTags(force = false) {
   if (!force && (now - _tagsLastLoadedAt) < 1000 && projectTags.length) {
     try { renderTagFilter(); } catch (e) { console.warn('renderTagFilter failed', e); }
     try { renderTagsManager(); } catch (e) { console.warn('renderTagsManager failed', e); }
+    try { renderTagChips(); } catch (e) { console.warn('renderTagChips failed', e); }
     return;
   }
   try {
@@ -2333,6 +2337,9 @@ async function loadTags(force = false) {
   }
   try { renderTagFilter(); } catch (e) { console.warn('renderTagFilter failed', e); }
   try { renderTagsManager(); } catch (e) { console.warn('renderTagsManager failed', e); }
+  // W4.4 (item 29): the tag block is visible without an image, so the project
+  // chips must render as soon as the project's tags are known.
+  try { renderTagChips(); } catch (e) { console.warn('renderTagChips failed', e); }
 }
 function renderTagFilter() {
   const list = document.getElementById('tagFilterList');
@@ -2458,8 +2465,8 @@ async function renderTagChips() {
   const list = document.getElementById('tagChipsList');
   const bulk = document.getElementById('tagChipsBulk');
   if (!currentProjectId || viewMode === 'trash') { bar.style.display = 'none'; return; }
-  const hasContext = !!currentImageId || selectedForDelete.size > 0;
-  if (!hasContext) { bar.style.display = 'none'; return; }
+  // W4.4 (item 29): the tag block is visible with the project tags even when no
+  // image is open; a chip click without context is answered by the image guard.
   bar.style.display = 'flex';
   const n = selectedForDelete.size;
   if (n > 0) { bulk.style.display = ''; bulk.textContent = t('tags.chips.applyTo', { n }) + ' ' + pluralImages(n); }
@@ -2506,7 +2513,7 @@ async function renderTagChips() {
 }
 async function toggleTagChip(tagId) {
   const targetIds = selectedForDelete.size > 0 ? Array.from(selectedForDelete) : (currentImageId ? [currentImageId] : []);
-  if (!targetIds.length) return;
+  if (!targetIds.length) { requireImage(); return; }
   const metas = allImages.filter(i => targetIds.includes(i.id));
   if (!metas.length) return;
   const hasOnAll = metas.every(m => (m.tag_ids || []).includes(tagId));
@@ -3510,15 +3517,16 @@ function _getAttrTargets() {
 function _refreshAttrBar() {
   const bar = document.getElementById('attrBar');
   if (!bar) return;
-  if (!currentImageId) { bar.style.display = 'none'; return; }
+  // W4.4 (item 29): the bar is always visible. Without an image it is not
+  // hidden — the counter says what to do and every guarded action explains
+  // itself in the status host.
   bar.style.display = '';
   const sel = getSelectedIndices();
-  // V8.6.8: панель всегда активна — авто работает без выделения.
   const counter = document.getElementById('attrCounter');
   if (counter) {
-    counter.textContent = sel.length
-      ? t('attr.counter.selected', { n: sel.length })
-      : t('attr.counter.hint');
+    counter.textContent = !currentImageId
+      ? t('inspector.selectImage')
+      : (sel.length ? t('attr.counter.selected', { n: sel.length }) : t('attr.counter.hint'));
   }
   const targets = sel.length ? sel : [];
   // Значения — из выделенных (если одинаковые), иначе из первой рамки.
@@ -3548,8 +3556,8 @@ function _refreshAttrBar() {
   }
   const inp = document.getElementById('animalIdInput');
   if (inp) inp.value = (aid != null) ? String(aid) : '';
-  // Тайминг
-  const tmWrap = document.getElementById('attrTiming');
+  // Тайминг (W4 owner decision, 2026-11-27): the row is always present so the
+  // tag block never moves when a frame is selected; no frame -> placeholder.
   const tmVal = document.getElementById('attrTimingValue');
   const meta = allImages.find(i => i.id === currentImageId);
   if (meta && meta.timestamp_sec != null) {
@@ -3559,17 +3567,15 @@ function _refreshAttrBar() {
     const ms = String(Math.floor((sec % 1) * 10));
     tmVal.textContent = `${mm}:${ss}.${ms}`;
     if (meta.frame_index != null) tmVal.textContent += ' ' + t('attr.timing.frame', { n: meta.frame_index });
-    tmWrap.style.display = '';
   } else {
-    tmWrap.style.display = 'none';
+    tmVal.textContent = '—';
   }
 }
 
 function _applyBehaviorToTargets(beh) {
   const idx = _getAttrTargets();
   if (!idx.length) {
-    setStatus(t('msg_dec384'), 2500);
-    haptic('warning');
+    requireBox();
     _refreshAttrBar();   // W3.2: snap the select back to the real value
     return;
   }
@@ -3585,8 +3591,7 @@ function _applyBehaviorToTargets(beh) {
 function _applyAnimalIdToTargets(aid) {
   const idx = _getAttrTargets();
   if (!idx.length) {
-    setStatus(t('msg_dec384'), 2500);
-    haptic('warning');
+    requireBox();
     _refreshAttrBar();   // W3.2: snap the input back to the real value
     return;
   }
@@ -3604,8 +3609,7 @@ async function _assignNextAnimalId() {
   if (!currentProjectId) return;
   const idx = _getAttrTargets();
   if (!idx.length) {
-    setStatus(t('msg_dec384'), 2500);
-    haptic('warning');
+    requireBox();
     return;
   }
   try {
@@ -3616,7 +3620,7 @@ async function _assignNextAnimalId() {
 
 function _applyAllToPhoto() {
   // V8.4.0: применить текущие значения панели ко ВСЕМ рамкам фото.
-  if (!boxes.length) { setStatus(t('msg_57fabf'), 2500); return; }
+  if (!requireImage() || !requireBox()) return;
   const beh = _currentBehavior;
   const aid = _currentAnimalId;
   if (!beh && aid == null) {
@@ -3638,12 +3642,7 @@ function _applyAllToPhoto() {
 
 // V8.6.0 (M2.4): запросить у сервера предсказание поведения.
 async function _autoDetectBehavior() {
-  if (!currentImageId) return;
-  if (!boxes.length) {
-    setStatus(t('attr.predictBehavior.noBoxes'), 2500);
-    haptic('warning');
-    return;
-  }
+  if (!requireImage() || !requireBox()) return;
   // V8.8.6: параллельные запросы вместо последовательного цикла.
   const targets = [];
   for (let i = 0; i < boxes.length; i++) {
@@ -3725,12 +3724,7 @@ async function _autoDetectBehavior() {
 
 // V8.7.1: авто-разметка скелета через pose-модель.
 async function _autoSkeletonPose() {
-  if (!currentImageId) return;
-  if (!boxes.length) {
-    setStatus(t('attr.skelPose.noBoxes'), 2500);
-    haptic('warning');
-    return;
-  }
+  if (!requireImage() || !requireBox()) return;
   setStatus(t('attr.skelPose.running'), 60000);
   try {
     const r = await api(`/api/images/${currentImageId}/autolabel_pose`, {
@@ -3774,7 +3768,7 @@ async function _autoSkeletonPose() {
 let _trackEventSource = null;
 
 async function _startTracking() {
-  if (!currentImageId) return;
+  if (!requireImage() || !requireBox()) return;
   const meta = allImages.find(i => i.id === currentImageId);
   if (!meta || !meta.video_id) {
     setStatus(t('attr.track.noVideo'), 3000);
@@ -3844,7 +3838,7 @@ function _subscribeTrackEvents(videoId) {
 
 // V8.8.1: работа с треками.
 async function _linkFromPrev() {
-  if (!currentImageId) return;
+  if (!requireImage() || !requireBox()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/link_from_prev`, { method: 'POST' });
     if (!r || !r.linked) {
@@ -4249,9 +4243,9 @@ window.openVideoPlayerFromCurrent = openVideoPlayerFromCurrent;
 
 
 async function openInterpolateDialog() {
-  if (!currentProjectId || !currentImageId) { setStatus(t('toast.pickProject')); return; }
+  if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
+  if (!requireImage() || !requireBox()) return;
   const sel = getSelectedIndices();
-  if (!sel.length) { setStatus(t('msg_dec384')); return; }
   const box = boxes[sel[0]];
   if (box.animal_id == null) { setStatus(t('msg_209ba2')); return; }
   const annId = (currentImageId && window._currentAnnIds) ? window._currentAnnIds[sel[0]] : null;
@@ -4287,6 +4281,7 @@ function _applyMotionVectorBtnState() {
 }
 
 async function toggleMotionVector() {
+  if (!requireBox()) return;
   _motionVectorOn = !_motionVectorOn;
   try { localStorage.setItem('pdb_motion_vector', _motionVectorOn ? '1' : '0'); } catch (e) {}
   _applyMotionVectorBtnState();
@@ -4485,7 +4480,7 @@ function closeTrackPlayer() {
 
 // V10.5.0: умное копирование из похожего кадра.
 async function _handleSmartCopy() {
-  if (!currentImageId) return;
+  if (!requireImage() || !requireBox()) return;
 
   // V10.5.3: автосохранение, чтобы не потерять несохранённые скелеты
   if (isDirty) {
@@ -4737,6 +4732,7 @@ function _pickSmartCopySource(items) {
 }
 
 async function _deleteSkeleton() {
+  if (!requireBox()) return;
   const idx = _targetAnnotationId();
   if (idx < 0) {
     setStatus(t('attr.deleteSkeleton.selectFirst') || 'Сначала выдели рамку', 2500);
@@ -4772,22 +4768,6 @@ function _installAttrBar() {
   const bar = document.getElementById('attrBar');
   if (!bar || bar.__bound) return;
   bar.__bound = true;
-
-  (function _addValidateButton() {
-    const actions = bar.querySelector('.attr-actions');
-    if (!actions) return;
-    if (document.getElementById('attrValidateBehBtn')) return;
-    const vb = document.createElement('button');
-    vb.type = 'button';
-    vb.className = 'attr-btn attr-btn-wide';
-    vb.id = 'attrValidateBehBtn';
-    vb.title = t('attr.validate.title');
-    vb.textContent = t('attr.validate');
-    vb.addEventListener('click', function () {
-      if (typeof window._validateBehavior === 'function') window._validateBehavior();
-    });
-    actions.appendChild(vb);
-  })();
 
   // V8.3.2: не даём pointerdown уйти наружу и снять выделение.
   bar.addEventListener('pointerdown', (e) => {
@@ -9143,7 +9123,7 @@ window.subscribeBatchEvents = subscribeBatchEvents;
 window.subscribeBootstrapEvents = subscribeBootstrapEvents;
 window.subscribeTrainEvents = subscribeTrainEvents;
 async function auditBehaviorCurrent() {
-  if (!currentImageId) return;
+  if (!requireImage() || !requireBox()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/behavior_audit`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
@@ -10592,7 +10572,7 @@ window.blurSelectedRegions = async function() {
 };
 
 window.clearBlurRegions = async function() {
-  if (!window.currentImageId) return;
+  if (!requireImage()) return;
   try {
     await api(`/api/images/${window.currentImageId}/blur_regions`, { method: 'DELETE' });
     applyBlurState([], { persist: false });
@@ -10634,6 +10614,7 @@ window._blurDrawMode = false;
 window._blurDrawing = null;
 
 window.toggleBlurMode = function () {
+  if (!requireImage()) return;
   window._blurDrawMode = !window._blurDrawMode;
   const btn = document.getElementById('attrBlurBtn');
   if (btn) {
@@ -11409,6 +11390,7 @@ window._validateBehavior = async function () {
     if (window.setStatus) window.setStatus(t('msg_c9ceb0'));
     return;
   }
+  if (!requireBox()) return;
   const trueLabel = await window.showPrompt(
     t('attr.validate.prompt'),
     {

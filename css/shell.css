@@ -619,46 +619,31 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
   display: flex;
 }
 
-.c-inspector__header {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  height: 44px;
-  padding: 0 var(--space-2) 0 var(--space-3);
-  background: var(--surface-2);
-  border-bottom: 1px solid var(--separator);
+/* W4.1 (item 5): the pane has one scroll owner. The attribute sections and the
+   tag block live inside this wrapper and scroll together, so the wheel never
+   lands on a second inner scroller. */
+.c-inspector__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
 }
 
-.c-inspector__title {
-  min-width: 0;
-  margin: 0;
-  overflow: hidden;
-  color: var(--text-secondary);
-  font-size: var(--font-11);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-/* The attribute bar is the scrolling content of the pane. The legacy card
-   (glass, radius, shadow, 900px cap) is neutralised here, not in style.css. */
+/* The attribute bar keeps its node and its chrome neutralisation (the legacy
+   card's glass, radius, shadow and width cap), but it no longer scrolls: the
+   wrapper above is the only scroller and the bar is a plain block inside it. */
 .c-inspector .attr-bar,
 .c-inspector .c-inspector__content {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   width: auto;
   min-width: 0;
   max-width: none;
-  min-height: 0;
   margin: 0;
   padding: var(--space-3);
   gap: var(--space-4);
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  overflow: visible;
   background: var(--surface-2);
   border: 0;
   border-radius: 0;
@@ -735,7 +720,9 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
 .c-inspector .attr-actions > .attr-btn {
   min-width: 0;
   justify-content: flex-start;
-  gap: var(--space-2);
+  /* W4.5: the mandated RU quick-action label ("поведение") needs 3px more than
+     the 8px icon gap left at the 240px pane floor; 4px still reads as one unit. */
+  gap: var(--space-1);
   padding: 0 var(--space-2);
   overflow: hidden;
 }
@@ -768,21 +755,36 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
   white-space: normal;
 }
 
+/* W4 owner decision (2026-11-27): the timing row is reserved, not toggled.
+   Selecting a video frame used to add the row and push the tag block down; the
+   row now keeps one token height and shows a placeholder without a frame, so
+   the tags start at the same y for no image, a still and a frame. */
+.c-inspector .attr-timing {
+  min-height: var(--control-sm);
+}
+.c-inspector .attr-timing .attr-timing-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Tags: the last block of the pane, full width, chips wrap. The title lives
-   inside #tagChipsBar so it hides together with the bar (D8). */
+   inside #tagChipsBar so it hides together with the bar (D8). W4.1: the block
+   never scrolls on its own — the wrapper above carries the pane's only
+   scrollbar and the tags scroll with the sections. */
 .c-inspector .tag-chips-bar {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   flex-direction: column;
   flex-wrap: nowrap;
   align-items: stretch;
   gap: var(--space-2);
   width: auto;
   max-width: none;
-  max-height: 40%;
-  min-height: 0;
+  max-height: none;
   margin: 0;
   padding: var(--space-3);
-  overflow-y: auto;
+  overflow: visible;
   border-top: 1px solid var(--separator);
 }
 /* A column that wraps would put the chips in a second *column* and push the
@@ -805,25 +807,12 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
   margin-left: 0;
 }
 
-/* Calm empty state: a hint, not a card. #attrBar hides itself when no image
-   is open (main.js owns that decision); the module mirrors it. */
-.c-inspector__empty {
-  display: flex;
-  flex: 1 1 auto;
-  align-items: center;
-  justify-content: center;
-  min-height: 0;
-  padding: var(--space-6) var(--space-4);
-  color: var(--text-tertiary);
-  font-size: var(--font-13);
-  text-align: center;
-}
-.c-inspector__empty[hidden] {
-  display: none;
-}
-.c-inspector__empty-text {
-  max-width: 24ch;
-  margin: 0;
+/* W4.2: with no close button the overlay focuses the pane itself, and a
+   programmatic container focus is not a control focus (same decision as W1.4
+   for #mainContent). Every control inside keeps its own visible ring. */
+#inspector:focus,
+#inspector:focus-visible {
+  outline: none;
 }
 
 /* Resize divider: 1px visible line + 8px invisible hit area (D13).
@@ -871,13 +860,6 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
   background: var(--modal-backdrop);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
-}
-
-/* The More menu's inspector row is chrome, not a command. */
-.c-toolbar__more-chrome {
-  margin-top: var(--space-1);
-  border-top: 1px solid var(--separator);
-  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
 }
 
 /* ---------- inspector as an overlay (shell-spec 6.3, 10) ----------
@@ -940,7 +922,6 @@ html[data-focus-mode="1"] .c-window .c-workspace > .c-content.main {
   grid-column: 1;
 }
 html[data-focus-mode="1"] #inspectorToggleBtn,
-html[data-focus-mode="1"] #inspectorMoreBtn,
 html[data-focus-mode="1"] #sidebarToggleBtn {
   display: none;
 }

@@ -1,11 +1,11 @@
 // @ts-check
 /**
- * Inspector shell — Phase 4.
+ * Inspector shell — Phase 4, revised by W4.2 (items 14b, 30).
  *
- * The trailing inspector owns the live `#attrBar`, the live `#tagChipsBar` and
- * the empty state. This module is the only writer of the pane state (shell-spec
- * §2); it is imported for its side effects from `js/main.js` and adds no
- * globals:
+ * The trailing inspector owns the live `#attrBar` and the live `#tagChipsBar`
+ * inside one scroll wrapper. This module is the only writer of the pane state
+ * (shell-spec §2); it is imported for its side effects from `js/main.js` and
+ * adds no globals:
  *
  * - `html[data-inspector-open]` (`1` / `0`) — the wide column, persisted in
  *   `pdb_inspector_open`;
@@ -14,10 +14,13 @@
  * - `html[data-resizing]` — while the divider is dragged (transition off);
  * - `--inspector-w` — the persisted column width, 240–380px.
  *
- * The pane never changes the attribute bar's own display logic: `main.js` hides
- * `#attrBar` when no image is open, and this module only mirrors that into the
- * empty state and the review section. Below 1100px the pane becomes a modal
- * overlay with the shared `trapFocus` from `js/ui.js`.
+ * The owner decision of 2026-11-26 removed the pane's title bar, its close
+ * button and its empty state: the toolbar toggle is the only control, and the
+ * overlay closes with Escape or the scrim, returning focus to the toggle.
+ * `main.js` no longer hides `#attrBar` without an image, so the attribute
+ * sections are always visible; a guarded action reports why it did nothing.
+ * Below 1100px the pane becomes a modal overlay with the shared `trapFocus`
+ * from `js/ui.js`.
  */
 
 /**
@@ -126,30 +129,20 @@ export function installInspectorShell() {
   const inspector = document.getElementById('inspector');
   const scrim = document.getElementById('inspectorScrim');
   const resizer = document.getElementById('inspectorResizer');
-  const closeBtn = document.getElementById('inspectorCloseBtn');
   const toolbarToggle = document.getElementById('inspectorToggleBtn');
-  const attrBar = document.getElementById('attrBar');
-  const empty = document.getElementById('inspectorEmpty');
   const reviewGroup = document.getElementById('reviewActionsGroup');
   const reviewSection = document.getElementById('reviewSection');
 
   if (!(inspector instanceof HTMLElement)) return;
   if (!(scrim instanceof HTMLElement)) return;
-  if (!(attrBar instanceof HTMLElement)) return;
 
   // Non-null aliases: the guards above prove these, and closures keep the type.
   /** @type {HTMLElement} */
   const inspectorEl = inspector;
   /** @type {HTMLElement} */
   const scrimEl = scrim;
-  /** @type {HTMLElement} */
-  const attrBarEl = attrBar;
-  /** @type {HTMLElement | null} */
-  const emptyEl = empty instanceof HTMLElement ? empty : null;
   /** @type {HTMLElement | null} */
   const resizerEl = resizer instanceof HTMLElement ? resizer : null;
-  /** @type {HTMLElement | null} */
-  const closeBtnEl = closeBtn instanceof HTMLElement ? closeBtn : null;
   /** @type {HTMLElement | null} */
   const toolbarToggleEl = toolbarToggle instanceof HTMLElement ? toolbarToggle : null;
   /** @type {HTMLElement | null} */
@@ -284,7 +277,10 @@ export function installInspectorShell() {
     overlayTrigger = trigger;
     sync();
     ensureTrap();
-    if (closeBtnEl) closeBtnEl.focus({ preventScroll: true });
+    // No close button any more (W4.2): the pane itself takes focus, so the
+    // overlay is announced as a dialog before the first Tab reaches a control.
+    inspectorEl.tabIndex = -1;
+    inspectorEl.focus({ preventScroll: true });
   }
 
   /** Attach the shared `trapFocus` from `js/ui.js` to the modal overlay. */
@@ -351,19 +347,12 @@ export function installInspectorShell() {
   for (const toggle of toggles) {
     toggle.addEventListener('click', (event) => {
       event.preventDefault();
-      // A More-menu row is a menu item: close the menu first so the focus
-      // target is a visible control, not a row inside a hidden popup.
-      if (toggle.closest('#toolbarMoreMenu')) closeFloatingLayers();
       toggleInspector(toggle);
     });
   }
 
-  if (closeBtnEl) {
-    closeBtnEl.addEventListener('click', () => {
-      if (media.matches) closeOverlay({ returnFocus: true });
-      else setWideOpen(false, { persist: true, returnFocus: true });
-    });
-  }
+  /* The pane has no close button (W4.2): the toggle, Escape and the scrim are
+     the only close paths. */
 
   /* `trapFocus` (js/ui.js) attaches a permanent listener with no teardown. A
      modal trap must not follow the pane back into the wide column: that would
@@ -452,20 +441,7 @@ export function installInspectorShell() {
     });
   }
 
-  /* ---------------- empty state / review section ---------------- */
-
-  function syncEmpty() {
-    if (!emptyEl) return;
-    emptyEl.hidden = window.getComputedStyle(attrBarEl).display !== 'none';
-  }
-
-  if (emptyEl) {
-    new MutationObserver(syncEmpty).observe(attrBarEl, {
-      attributes: true,
-      attributeFilter: ['style', 'class', 'hidden'],
-    });
-    syncEmpty();
-  }
+  /* ---------------- review section ---------------- */
 
   function syncReview() {
     if (!reviewSectionEl) return;

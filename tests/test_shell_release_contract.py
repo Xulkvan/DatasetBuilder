@@ -142,10 +142,16 @@ def test_legacy_aliases_are_still_on_the_shell_nodes():
 
 
 def test_legacy_aliases_still_have_runtime_consumers():
-    """Deleting an alias is only safe when no handler queries it."""
+    """Deleting an alias is only safe when no handler queries it.
+
+    `.attr-actions` left this list in the W4 audit fix: the only reader was the
+    dead `_addValidateButton` insert factory in `_installAttrBar` (the static
+    button always existed), so nothing queries the class from JS any more. It
+    stays on the node for the stylesheet.
+    """
     main = _read(MAIN_JS)
     for selector in (".toolbar", ".attr-bar", ".tag-chips-bar", ".sidebar-body",
-                     ".sidebar", ".attr-actions"):
+                     ".sidebar"):
         assert selector in main, f"{selector} is gone but main.js still reads it"
     drag = _read(ROOT / "js" / "features" / "drag-trash.js")
     assert ".sidebar-body" in drag
@@ -167,6 +173,8 @@ def test_design_md_describes_the_shipped_shell():
         "Trailing pane **300px**",
         "capped at **260px**",
         "Below **1100px** the inspector is a modal overlay",
+        # W4.2 (owner decision 2026-11-26): the pane keeps no header and no X.
+        "no title bar and no close button",
         "**No bottom status bar.**",
         "status host lives at the end of the toolbar leading zone",
     ):

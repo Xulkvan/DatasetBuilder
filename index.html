@@ -188,15 +188,6 @@
 
       <button class="c-button c-button--ghost c-button--lg c-icon-button" id="fileOpsBtn" style="display:none;" data-action="toggleFileOpsMenu" data-tooltip="Файловые операции" data-i18n-tooltip="fileOps.aria" aria-label="Файловые операции" data-i18n-aria-label="fileOps.aria"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-folder-open"/></svg></button>
 
-      <!-- Phase 4: the inspector is chrome, not a command: no data-action. -->
-      <button type="button" class="c-button c-button--ghost c-button--lg c-icon-button" id="inspectorToggleBtn"
-              data-inspector-toggle="1"
-              aria-controls="inspector" aria-expanded="true" aria-keyshortcuts="Alt+Control+I Alt+Meta+I"
-              data-tooltip="Инспектор (⌘⌥I)" data-i18n-tooltip="inspector.toggle.title"
-              aria-label="Инспектор" data-i18n-aria-label="inspector.toggle.aria">
-        <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-panel-right"/></svg>
-      </button>
-
       <button class="c-button c-button--ghost c-button--lg" id="exportBtn" data-action="toggleExportMenu" data-requires="dataset.export" data-tooltip="Экспорт датасета" aria-haspopup="menu" aria-expanded="false"><span data-i18n="toolbar.export">Экспорт</span><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
 
       <button class="c-button c-button--primary" data-action="runFullPipeline" id="pipelineBtn" data-requires="pipeline.run" data-tooltip="Прогнать весь проект по всем этапам разметки"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-play"/></svg><span data-i18n="pipeline.btn">Полная разметка</span></button>
@@ -210,6 +201,17 @@
       </button>
 
       <button class="c-button c-button--ghost c-button--lg" id="cancelOpBtn" style="display:none;" data-action="cancelActiveOperation" data-tooltip="Отменить текущую операцию" aria-label="Отменить текущую операцию"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-x-circle"/></svg><span>Отменить</span></button>
+
+      <!-- Phase 4: the inspector is chrome, not a command: no data-action.
+           W4.3 (item 14a): it is the rightmost trailing control, so the eye
+           finds the pane toggle where the pane opens. -->
+      <button type="button" class="c-button c-button--ghost c-button--lg c-icon-button" id="inspectorToggleBtn"
+              data-inspector-toggle="1"
+              aria-controls="inspector" aria-expanded="true" aria-keyshortcuts="Alt+Control+I Alt+Meta+I"
+              data-tooltip="Инспектор (⌘⌥I)" data-i18n-tooltip="inspector.toggle.title"
+              aria-label="Инспектор" data-i18n-aria-label="inspector.toggle.aria">
+        <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-panel-right"/></svg>
+      </button>
     </div>
 
     <!-- 5. Toolbar More menu (D6). Lives inside header.c-toolbar: the global
@@ -237,14 +239,6 @@
 
         <button type="button" class="c-toolbar__more-item" role="menuitemcheckbox" id="focusModeBtn" data-action="toggleFocusMode" data-tooltip="Focus-режим (⌘\)" aria-pressed="false" aria-checked="false"><svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-maximize"/></svg><span class="c-toolbar__more-label" data-i18n="toolbar.focus.aria">Focus-режим</span><kbd class="c-toolbar__more-kbd">⌘\</kbd></button>
       </div>
-
-      <!-- Phase 4: inspector state is chrome, not a command. It sits outside
-              #toolbarMoreGroup so the overflow manager never counts it as one. -->
-      <button type="button" class="c-toolbar__more-item c-toolbar__more-chrome" role="menuitem"
-              id="inspectorMoreBtn" data-inspector-toggle="1" aria-controls="inspector" aria-expanded="true">
-        <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-panel-right"/></svg>
-        <span class="c-toolbar__more-label" data-i18n="inspector.more">Инспектор</span>
-      </button>
     </div>
   </header>
 
@@ -690,21 +684,17 @@
        the aside so the grid never has to place it. -->
   <div class="c-inspector__scrim" id="inspectorScrim" hidden aria-hidden="true"></div>
 
-  <aside class="c-inspector" id="inspector" aria-labelledby="inspectorTitle">
+  <aside class="c-inspector" id="inspector" aria-label="Инспектор" data-i18n-aria-label="inspector.title">
     <div class="c-inspector__resizer" id="inspectorResizer" role="separator" aria-orientation="vertical"
          aria-valuemin="240" aria-valuemax="380" aria-valuenow="300" tabindex="0"
          aria-label="Изменить ширину инспектора" data-i18n-aria-label="inspector.resize.aria"></div>
 
-    <header class="c-inspector__header">
-      <h2 class="c-inspector__title" id="inspectorTitle" data-i18n="inspector.title">Инспектор</h2>
-      <button type="button" class="c-button c-button--ghost c-button--sm c-icon-button" id="inspectorCloseBtn"
-              aria-label="Скрыть инспектор" data-i18n-aria-label="inspector.close.aria"
-              data-tooltip="Скрыть инспектор" data-i18n-tooltip="inspector.close.title">
-        <svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-close"/></svg>
-      </button>
-    </header>
+    <!-- W4.1 (item 5): the pane has one scroll owner. The attribute sections
+         and the tag block scroll together, so a wheel never lands on a second
+         inner scroller and the last tag is always reachable. -->
+    <div class="c-inspector__scroll" id="inspectorScroll">
 
-    <div class="attr-bar c-inspector__content" id="attrBar" style="display:none;">
+    <div class="attr-bar c-inspector__content" id="attrBar">
 
       <!-- Объект -->
       <section class="c-inspector__section" id="attrSectionObject">
@@ -743,10 +733,10 @@
       <section class="c-inspector__section" id="attrSectionQuick">
         <h3 class="c-inspector__section-title" data-i18n="inspector.sections.quick">Быстрые действия</h3>
         <div class="c-inspector__grid">
-          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrPredictBehBtn" data-tooltip="Определить поведение" data-i18n-tooltip="attr.predictBehavior"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-sparkles"/></svg><span data-i18n="attr.auto.label">авто</span></button>
+          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrPredictBehBtn" data-tooltip="Определить поведение" data-i18n-tooltip="attr.predictBehavior"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-sparkles"/></svg><span data-i18n="attr.predictBehavior.label">поведение</span></button>
           <button type="button" class="c-button c-button--ghost c-button--sm" id="attrAuditBehBtn" data-action="auditBehaviorCurrent" data-tooltip="Проверить согласие эвристики с ручной разметкой" data-expert-only="true"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-list-checks"/></svg><span data-i18n="attr.audit.label">аудит</span></button>
-          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrSkeletonPoseBtn" data-tooltip="Авто-скелет" data-i18n-tooltip="attr.skeletonPose"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-bone"/></svg><span data-i18n="attr.auto.label">авто</span></button>
-          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrDeleteSkelBtn" data-tooltip="Удалить скелет" data-i18n-tooltip="attr.deleteSkeleton"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="attr.deleteSkeleton.label">скелет</span></button>
+          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrSkeletonPoseBtn" data-tooltip="Авто-скелет" data-i18n-tooltip="attr.skeletonPose"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-bone"/></svg><span data-i18n="attr.skeletonPose.label">скелет</span></button>
+          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrDeleteSkelBtn" data-tooltip="Удалить скелет" data-i18n-tooltip="attr.deleteSkeleton"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-trash"/></svg><span data-i18n="attr.deleteSkeleton.label">удалить</span></button>
           <button type="button" class="c-button c-button--ghost c-button--sm" id="attrVectorBtn" data-tooltip="Вектор" data-i18n-tooltip="attr.vector"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-arrow-right"/></svg><span data-i18n="attr.vector.label">вектор</span></button>
         </div>
       </section>
@@ -766,7 +756,7 @@
         <div class="attr-actions">
           <button type="button" class="c-button c-button--ghost c-button--sm" id="attrSnapshotBtn" data-action="createVersionSnapshot" data-tooltip="Создать snapshot версии датасета"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-save"/></svg><span>snapshot</span></button>
           <button type="button" class="c-button c-button--ghost c-button--sm" id="attrVersionsBtn" data-action="openDatasetVersionsModal" data-tooltip="История версий датасета"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-clipboard-list"/></svg><span data-i18n="attr.versions.label">версии</span></button>
-          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrValidateBehBtn" data-tooltip="Валидировать поведение (Ground Truth)" data-expert-only="true"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-check-circle"/></svg><span data-i18n="attr.validate.label">валидация</span></button>
+          <button type="button" class="c-button c-button--ghost c-button--sm" id="attrValidateBehBtn" data-action="_validateBehavior" data-tooltip="Валидировать поведение (Ground Truth)" data-expert-only="true"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-check-circle"/></svg><span data-i18n="attr.validate.label">валидация</span></button>
           <button type="button" class="c-button c-button--ghost c-button--sm" id="attrApplyAllBtn" data-tooltip="Ко всем" data-i18n-tooltip="attr.applyAll"><svg class="c-icon c-icon--14" aria-hidden="true"><use href="#i-apply-all"/></svg><span data-i18n="attr.applyAll.label">ко всем</span></button>
         </div>
       </section>
@@ -787,23 +777,20 @@
         <div class="attr-group">
           <span class="attr-counter" id="attrCounter" data-i18n="attr.counter.hint">выдели рамку</span>
         </div>
-        <div class="attr-group attr-timing" id="attrTiming" style="display:none;">
+        <div class="attr-group attr-timing" id="attrTiming">
           <span class="attr-label" data-i18n="attr.timing">Тайминг</span>
           <span class="attr-timing-value" id="attrTimingValue">—</span>
         </div>
       </div>
     </div>
 
-    <div class="tag-chips-bar" id="tagChipsBar" style="display:none;">
+    <div class="tag-chips-bar" id="tagChipsBar">
       <div class="tag-chips-title" data-i18n="inspector.tags">Теги</div>
       <div id="tagChipsList" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;"></div>
       <button class="tag-chip tag-chip-add" data-action="openTagCreate" data-i18n="tags.add.chip">+ Тег</button>
       <span class="tag-chips-bulk" id="tagChipsBulk" style="display:none;"></span>
     </div>
-
-    <div class="c-inspector__empty" id="inspectorEmpty" role="status" hidden>
-      <p class="c-inspector__empty-text" data-i18n="inspector.empty">Нет открытого изображения</p>
-    </div>
+    </div><!-- /#inspectorScroll -->
   </aside>
   </div>
 </div>

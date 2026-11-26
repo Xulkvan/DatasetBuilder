@@ -364,13 +364,10 @@ const I18N_LOCALES = {
 
     /* ============ Inspector (Phase 4) ============ */
     'inspector.title': 'Инспектор',
-    'inspector.more': 'Инспектор',
+    'inspector.selectImage': 'Сначала выберите изображение',
     'inspector.tags': 'Теги',
-    'inspector.empty': 'Нет открытого изображения',
     'inspector.toggle.title': 'Инспектор (⌘⌥I)',
     'inspector.toggle.aria': 'Инспектор',
-    'inspector.close.title': 'Скрыть инспектор',
-    'inspector.close.aria': 'Скрыть инспектор',
     'inspector.resize.aria': 'Изменить ширину инспектора',
     'inspector.sections.object': 'Объект',
     'inspector.sections.quick': 'Быстрые действия',
@@ -390,9 +387,10 @@ const I18N_LOCALES = {
     'attr.linkPrev.label': 'с предыдущим',
     'attr.interpolate.label': 'интерполяция',
     'attr.smartCopy.label': 'из похожего',
-    'attr.auto.label': 'авто',
+    'attr.predictBehavior.label': 'поведение',
     'attr.audit.label': 'аудит',
-    'attr.deleteSkeleton.label': 'скелет',
+    'attr.skeletonPose.label': 'скелет',
+    'attr.deleteSkeleton.label': 'удалить',
     'attr.vector.label': 'вектор',
     'attr.clearBlur.label': 'размытие',
     'attr.versions.label': 'версии',
@@ -2335,13 +2333,10 @@ const I18N_LOCALES = {
 
     /* ============ Inspector (Phase 4) ============ */
     'inspector.title': 'Inspector',
-    'inspector.more': 'Inspector',
+    'inspector.selectImage': 'Select an image first',
     'inspector.tags': 'Tags',
-    'inspector.empty': 'No image open',
     'inspector.toggle.title': 'Inspector (⌘⌥I)',
     'inspector.toggle.aria': 'Inspector',
-    'inspector.close.title': 'Hide inspector',
-    'inspector.close.aria': 'Hide inspector',
     'inspector.resize.aria': 'Resize the inspector',
     'inspector.sections.object': 'Object',
     'inspector.sections.quick': 'Quick actions',
@@ -2361,9 +2356,10 @@ const I18N_LOCALES = {
     'attr.linkPrev.label': 'From previous',
     'attr.interpolate.label': 'Interpolate',
     'attr.smartCopy.label': 'From similar',
-    'attr.auto.label': 'Auto',
+    'attr.predictBehavior.label': 'Behavior',
     'attr.audit.label': 'Audit',
-    'attr.deleteSkeleton.label': 'Skeleton',
+    'attr.skeletonPose.label': 'Skeleton',
+    'attr.deleteSkeleton.label': 'Delete',
     'attr.vector.label': 'Vector',
     'attr.clearBlur.label': 'Blur',
     'attr.versions.label': 'Versions',
@@ -3992,6 +3988,9 @@ function setLang(lang) {
     if (typeof renderTagFilter === 'function') renderTagFilter();
     if (typeof renderTagsManager === 'function') renderTagsManager();
     if (typeof renderTagChips === 'function') renderTagChips();
+    // W4.4: the attribute counter is state text (no image / no box / n boxes),
+    // so it is rendered by main.js and must follow a live locale switch.
+    if (typeof _refreshAttrBar === 'function') _refreshAttrBar();
     if (typeof updateCurrentProjectInfo === 'function') updateCurrentProjectInfo();
     if (typeof isModalOpen === 'function') {
       if (isModalOpen('settingsModal')) {

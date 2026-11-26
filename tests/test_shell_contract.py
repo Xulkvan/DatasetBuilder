@@ -164,8 +164,8 @@ def test_frozen_shell_node_exists_once(node_id: str):
 def test_attr_bar_keeps_attr_actions_container():
     innards = _innards(_markup(), "attrBar")
     assert re.search(r'class="[^"]*\battr-actions\b', innards), (
-        "#attrBar must keep an .attr-actions container: main.js::_installAttrBar "
-        "inserts the validate button into it"
+        "#attrBar must keep an .attr-actions container: it is the action row "
+        "that carries the validate button"
     )
 
 
@@ -557,18 +557,29 @@ def test_sidebar_toggle_is_wired_not_disabled():
 
 
 def test_attr_bar_and_tags_moved_into_the_inspector():
-    """Phase 4: the live nodes live in #inspector, never copied into it."""
+    """Phase 4: the live nodes live in #inspector, never copied into it.
+
+    W4.1 (item 5): both sit inside the single scroll wrapper, in that order.
+    """
     markup = _markup()
     main = _innards(markup, "mainContent")
     assert 'id="attrBar"' not in main, "#attrBar moved out of .main in Phase 4"
     assert 'id="tagChipsBar"' not in main, "#tagChipsBar moved out of .main in Phase 4"
 
     inspector = _innards(markup, "inspector")
+    scroll = _innards(markup, "inspectorScroll")
     assert 'id="attrBar"' in inspector, "#attrBar must live inside #inspector"
     assert 'id="tagChipsBar"' in inspector, "#tagChipsBar must live inside #inspector"
-    assert inspector.find('id="attrBar"') < inspector.find('id="tagChipsBar"'), (
+    for node_id in ("attrBar", "tagChipsBar"):
+        assert f'id="{node_id}"' in scroll, (
+            f"#{node_id} must live inside #inspectorScroll: the wrapper is the "
+            "pane's only scroller"
+        )
+    assert scroll.find('id="attrBar"') < scroll.find('id="tagChipsBar"'), (
         "tags are the last block: #tagChipsBar comes after #attrBar"
     )
+    attrs = _attrs(markup, "inspectorScroll")
+    assert "c-inspector__scroll" in attrs
 
 
 
@@ -714,20 +725,21 @@ def test_frozen_modules_are_unchanged(relative_path: str):
 
 # --------------------------------------------------------------------------
 # Phase 4 — trailing inspector and tags. The pane moves the live #attrBar and
-# #tagChipsBar into the trailing column, splits the bar into sections, and adds
-# a resize divider, an empty state and two chrome toggles. No command is added.
+# #tagChipsBar into the trailing column, splits the bar into sections and adds a
+# resize divider and a chrome toggle. No command is added.
+# W4 (2026-11-26 owner decision, items 14b/30/19): the title bar, the close
+# button, the empty state and the More-menu chrome row are removed; the toolbar
+# toggle is the only control. W4.1 adds the one scroll wrapper.
 # --------------------------------------------------------------------------
 
 INSPECTOR_JS = ROOT / "js" / "features" / "inspector-shell.js"
+INSPECTOR_GUARDS_JS = ROOT / "js" / "features" / "inspector-guards.js"
 INSPECTOR_UID = (
     "inspector",
     "inspectorScrim",
     "inspectorResizer",
-    "inspectorTitle",
-    "inspectorCloseBtn",
-    "inspectorEmpty",
+    "inspectorScroll",
     "inspectorToggleBtn",
-    "inspectorMoreBtn",
 )
 ATTR_SECTION_IDS = (
     "attrSectionObject",
@@ -763,8 +775,16 @@ def test_inspector_pane_ids_exist_exactly_once():
 def test_inspector_is_labelled_and_open_by_default():
     html = _markup()
     attrs = _attrs(html, "inspector")
-    assert 'aria-labelledby="inspectorTitle"' in attrs, (
-        "#inspector must be labelled by its own header title"
+    assert 'aria-label="' in attrs and 'data-i18n-aria-label="inspector.title"' in attrs, (
+        "W4.2 removed the header title: the region keeps its accessible name "
+        "through aria-label and the translator re-renders it in RU and EN"
+    )
+    assert "aria-labelledby=" not in attrs, (
+        "#inspectorTitle is gone; a dangling aria-labelledby has no name at all"
+    )
+    source = _js(I18N_JS)
+    assert source.count("'inspector.title'") >= 2, (
+        "inspector.title must exist in RU and EN: it is the region's name now"
     )
     assert not re.search(r'aria-hidden="true"', attrs), (
         "the static aria-hidden is gone: the module owns the closed state"
@@ -815,11 +835,11 @@ def test_attr_bar_is_split_into_sections():
     )
 
     assert 'class="attr-actions"' in attr_bar, (
-        ".attr-actions must stay inside #attrBar: _installAttrBar inserts the "
-        "validate button into it"
+        ".attr-actions must stay inside #attrBar: it is the action row that "
+        "carries the validate button"
     )
     assert attr_bar.count('class="attr-actions"') == 1, (
-        "one action container only: a second one would swallow the validate insert"
+        "one action container only: a second one would split the action row"
     )
 
 
@@ -839,16 +859,17 @@ def test_review_section_wraps_the_review_group():
 
 def test_tag_bar_is_last_and_keeps_its_children():
     markup = _markup()
-    inspector = _innards(markup, "inspector")
+    scroll = _innards(markup, "inspectorScroll")
     bar = _innards(markup, "tagChipsBar")
 
-    tags_start = inspector.find('id="tagChipsBar"')
-    assert tags_start > inspector.find('id="attrBar"'), (
+    assert scroll.find('id="tagChipsBar"') > scroll.find('id="attrBar"'), (
         "#tagChipsBar is the last block, after #attrBar"
     )
-    assert tags_start < inspector.find('id="inspectorEmpty"'), (
-        "the empty state is the final sibling, not a section between bar and tags"
-    )
+    inspector = _innards(markup, "inspector")
+    for gone in ('id="inspectorEmpty"', "c-inspector__empty"):
+        assert gone not in inspector, (
+            "W4.2 removed the empty state: the attribute sections are always visible"
+        )
 
     first_child = _TAG_RE.search(bar)
     assert first_child is not None
@@ -874,28 +895,43 @@ def test_inspector_toggle_is_chrome_not_a_command():
     assert 'aria-label=' in attrs
     assert "data-tooltip=" in attrs or "data-i18n-tooltip=" in attrs
 
+    # W4.3 (item 14a, owner decision 2026-11-26): the toggle is the rightmost
+    # trailing control — the pane opens on the side where its toggle sits.
     trailing = _zone_innards("c-toolbar__trailing")
-    assert trailing.find('id="inspectorToggleBtn"') < trailing.find('id="exportBtn"'), (
-        "the inspector toggle sits before Export in the trailing zone"
+    controls = re.findall(r'id="([^"]+)"', trailing)
+    assert controls[-1] == "inspectorToggleBtn", (
+        f"the inspector toggle must be the last trailing control, found {controls}"
     )
+    assert trailing.find('id="toolbarMoreBtn"') < trailing.find(
+        'id="inspectorToggleBtn"'
+    ), "the toggle sits after More"
+    assert trailing.find('id="exportBtn"') < trailing.find(
+        'id="inspectorToggleBtn"'
+    ), "the toggle sits after Export"
 
 
-def test_more_menu_carries_the_inspector_chrome_outside_the_command_group():
+def test_more_menu_has_no_inspector_toggle():
+    """W4.3 (item 19): the inspector is toolbar chrome only."""
     markup = _markup()
     menu = _innards(markup, MORE_MENU)
-    assert 'id="inspectorMoreBtn"' in menu, "the More menu must expose the toggle too"
-
-    row = _attrs(markup, "inspectorMoreBtn")
-    assert 'data-inspector-toggle="1"' in row
-    assert not re.search(r"\bdata-action\s*=", row), (
-        "the More row is chrome: More is a container, not a command source"
+    assert "inspectorToggleBtn" not in menu, (
+        "the inspector toggle is a single trailing control, not a More row"
     )
-    assert 'aria-expanded="true"' in row
-
-    group = _innards(markup, MORE_GROUP)
-    assert 'id="inspectorMoreBtn"' not in group, (
-        "the chrome row must stay outside #toolbarMoreGroup: the overflow manager "
-        "counts every node in that group as a command"
+    assert "inspectorMoreBtn" not in menu and "inspectorMoreBtn" not in markup, (
+        "W4.3 removed the More-menu inspector row completely"
+    )
+    assert "c-toolbar__more-chrome" not in markup, (
+        "the removed chrome row must not leave a class behind"
+    )
+    menu_rows = [
+        match
+        for match in _TAG_RE.finditer(menu)
+        if not match.group(1)
+        and _CLASS_ATTR_RE.findall(match.group(3))
+        and "c-toolbar__more-item" in _CLASS_ATTR_RE.findall(match.group(3))[0].split()
+    ]
+    assert all('role="menuitem' in row.group(3) for row in menu_rows), (
+        "every remaining More row is a command"
     )
 
 
@@ -923,11 +959,39 @@ def test_resizer_exposes_the_keyboard_contract():
     assert 'tabindex="0"' in attrs, "the divider must be reachable from the keyboard"
 
 
-def test_empty_state_is_a_status_hidden_by_default():
-    attrs = _attrs(_markup(), "inspectorEmpty")
-    assert 'role="status"' in attrs
-    assert re.search(r"(?<![\w-])hidden(?:[\s/>]|$)", attrs), (
-        "#inspectorEmpty is hidden until #attrBar hides itself"
+def test_inspector_has_no_title_bar_close_button_or_empty_state():
+    """W4.2 (items 14b, 30): the toolbar toggle is the only pane control."""
+    markup = _markup()
+    inspector = _innards(markup, "inspector")
+    for gone in (
+        'id="inspectorTitle"',
+        'id="inspectorCloseBtn"',
+        'id="inspectorEmpty"',
+        "c-inspector__header",
+        "c-inspector__title",
+        "c-inspector__empty",
+    ):
+        assert gone not in inspector, f"{gone} must be removed from #inspector"
+
+    css = _css_source(SHELL_CSS)
+    for selector in (".c-inspector__header", ".c-inspector__title", ".c-inspector__empty"):
+        assert selector not in css, f"{selector} has no owner left: delete the rule"
+
+    source = _inspector_source()
+    assert "inspectorCloseBtn" not in source, "the close listener has no node"
+    assert "syncEmpty" not in source, "the empty state never existed without #inspectorEmpty"
+
+
+def test_open_overlay_focuses_the_pane_itself():
+    """No close button: the overlay takes focus so the dialog is announced."""
+    overlay = re.search(
+        r"function openOverlay\(trigger\) \{(.*?)\n  \}", _inspector_source(), re.S
+    )
+    assert overlay, "openOverlay moved; update this guard"
+    body = overlay.group(1)
+    assert "inspectorEl.tabIndex = -1" in body
+    assert "inspectorEl.focus({ preventScroll: true })" in body, (
+        "W4.2 removed #inspectorCloseBtn: the pane must take focus itself"
     )
 
 
@@ -976,7 +1040,7 @@ def test_shell_css_has_the_inspector_states_and_no_new_debt():
         'html[data-inspector-overlay="1"]',
         'html[data-resizing="1"]',
         ".c-inspector__resizer",
-        ".c-inspector__empty",
+        ".c-inspector__scroll",
         ".c-inspector__scrim",
         "var(--modal-backdrop)",
     ):
@@ -1060,14 +1124,41 @@ def test_focus_trap_is_released_when_the_pane_is_a_column():
 
 
 def test_tag_block_never_wraps_into_a_second_column():
-    css = re.sub(r"/\*.*?\*/", "", SHELL_CSS.read_text(encoding="utf-8"), flags=re.S)
+    """W4.1 (item 5): the tag block is not a scroller any more.
+
+    A wrapping column would put the chips in a second column and push the add
+    button out of the pane; the block still never wraps, but it also never owns a
+    scrollbar — #inspectorScroll is the pane's only scroll owner.
+    """
+    css = _css_source(SHELL_CSS)
     block = re.search(r"\.c-inspector \.tag-chips-bar \{(.*?)\}", css, re.S)
     assert block, "the inspector tag block rule moved"
-    assert "flex-wrap: nowrap" in block.group(1), (
+    body = block.group(1)
+    assert "flex-wrap: nowrap" in body, (
         "a wrapping column puts the chips in a second column and pushes the "
         "add button out of the 300px pane"
     )
-    assert "max-height" in block.group(1) and "overflow-y: auto" in block.group(1)
+    assert "max-height: none" in body, (
+        "the tag block no longer caps its height: the wrapper scrolls instead"
+    )
+    assert "overflow: visible" in body and "overflow-y: auto" not in body, (
+        "a second scrollbar inside the pane is exactly what W4.1 removed"
+    )
+
+    wrapper = re.search(r"\.c-inspector__scroll \{(.*?)\}", css, re.S)
+    assert wrapper, "the single scroll wrapper rule moved"
+    assert "overflow-y: auto" in wrapper.group(1)
+    assert "scrollbar-gutter: stable" in wrapper.group(1)
+
+    # Only one inspector rule may scroll: the wrapper.
+    owners = [
+        match.group(1).strip()
+        for match in re.finditer(r"([^{}]+)\{([^{}]*)\}", css, re.S)
+        if "overflow-y: auto" in match.group(2) and "c-inspector" in match.group(1)
+    ]
+    assert owners == [".c-inspector__scroll"], (
+        f"the inspector has more than one scroll owner: {owners}"
+    )
 
 
 UI_JS = ROOT / "js" / "ui.js"
@@ -1356,14 +1447,15 @@ def test_toolbar_zone_i18n_keys_exist_in_both_locales():
 
 # Visible chip text of the inspector action grid; the tooltip was translated,
 # the label was not, so an EN session showed Russian chips.
+# W4.5 (item 6): the two quick actions no longer share the "авто"/"Auto" label.
 INSPECTOR_ACTION_LABELS = {
     "attrTrackBtn": "attr.track.label",
     "attrLinkPrevBtn": "attr.linkPrev.label",
     "attrInterpolateBtn": "attr.interpolate.label",
     "attrSmartCopyBtn": "attr.smartCopy.label",
-    "attrPredictBehBtn": "attr.auto.label",
+    "attrPredictBehBtn": "attr.predictBehavior.label",
     "attrAuditBehBtn": "attr.audit.label",
-    "attrSkeletonPoseBtn": "attr.auto.label",
+    "attrSkeletonPoseBtn": "attr.skeletonPose.label",
     "attrDeleteSkelBtn": "attr.deleteSkeleton.label",
     "attrVectorBtn": "attr.vector.label",
     "attrClearBlurBtn": "attr.clearBlur.label",
@@ -1396,22 +1488,23 @@ def test_inspector_action_labels_are_translated():
         assert source.count(f"'{key}'") >= 2, f"{key} must exist in RU and EN"
 
 
-def test_more_menu_roving_covers_the_chrome_row():
-    """#inspectorMoreBtn lives outside #toolbarMoreGroup: roving must cover it."""
+def test_more_menu_roving_covers_the_whole_menu():
+    """Roving focus must enumerate the whole menu, not only #toolbarMoreGroup.
+
+    W4.3 removed the inspector chrome row; the handler stays on the menu so a
+    row added outside the group is still reachable.
+    """
     source = _js(TOOLBAR_OVERFLOW_JS)
     assert "group.addEventListener('keydown'" not in source, (
-        "binding the roving handler to #toolbarMoreGroup leaves the Inspector "
-        "chrome row unreachable by the keyboard"
+        "binding the roving handler to #toolbarMoreGroup leaves any row outside "
+        "the group unreachable by the keyboard"
     )
     assert "menu.addEventListener('keydown'" in source, (
         "Arrow/Home/End must be handled on the whole menu"
     )
     assert "menu.querySelectorAll(MENU_ITEM_SELECTOR)" in source, (
-        "menuItems() must enumerate the whole menu, chrome row included"
-    )
-    chrome = _button_markup(_markup(), "inspectorMoreBtn")
-    assert "c-toolbar__more-item" in chrome, (
-        "the chrome row must keep c-toolbar__more-item: that is what menuItems() matches"
+        "menuItems() must enumerate the whole menu, every row outside the group "
+        "included"
     )
 
 # --------------------------------------------------------------------------
@@ -1428,8 +1521,15 @@ MAIN_JS = ROOT / "js" / "main.js"
 # only. The 2026-11-26 owner decision removed #railExpandBtn (the toolbar
 # toggle is the only expand control), so the id count drops by one.
 # W3.3 adds six behaviour sprite symbols (#i-behavior-*) to the W3 box chrome.
-PHASE6_ID_COUNT = 532
-PHASE6_UNIQUE_ACTION_COUNT = 152
+# W4 (same owner decision) removes #inspectorTitle, #inspectorCloseBtn,
+# #inspectorEmpty and #inspectorMoreBtn, and adds the #inspectorScroll wrapper:
+# 532 - 4 + 1 = 529.
+# W4 audit follow-up: #attrValidateBehBtn (already in the markup, already in the
+# id list) gains data-action="_validateBehavior" so its existing handler and its
+# requireBox() guard run on click. No id, no command is added: 152 -> 153 is the
+# attribute that was missing, not a new control.
+PHASE6_ID_COUNT = 529
+PHASE6_UNIQUE_ACTION_COUNT = 153
 PHASE6_MAIN_JS_MAX_LINES = 12306
 
 
@@ -1633,3 +1733,167 @@ def test_no_mojibake_in_test_sources():
     for path in (ROOT / "tests").rglob("*.py"):
         text = path.read_text(encoding="utf-8")
         assert not any(needle in text for needle in needles), f"mojibake in {path}"
+
+# --------------------------------------------------------------------------
+# W4 — inspector (items 5, 6, 14a, 14b, 19, 29, 30). The pane keeps one
+# scroller, loses its header/close/empty state and its More row, moves its
+# toggle to the trailing edge, and stays visible without an image or a box:
+# guarded actions explain themselves in the toolbar status instead.
+# --------------------------------------------------------------------------
+
+
+def _function_block(source: str, header: str) -> str:
+    """Body of a top-level ``function``/``async function`` up to its own ``}``."""
+    start = source.index(header)
+    return source[start:source.index("\n}", start)]
+
+
+def test_attr_bar_is_always_visible_and_the_counter_names_the_state():
+    """W4.4 (item 29): no image no longer hides the bar."""
+    block = _function_block(_js(MAIN_JS), "function _refreshAttrBar()")
+    assert "bar.style.display = 'none'" not in block, (
+        "#attrBar must not be hidden without an image: the sections stay put"
+    )
+    assert "bar.style.display = ''" in block
+    for key in ("inspector.selectImage", "attr.counter.selected", "attr.counter.hint"):
+        assert key in block, f"the counter must render {key}"
+    assert "!currentImageId" in block, "the no-image state is the first branch"
+
+
+def test_tag_block_is_visible_without_an_image_but_not_in_trash():
+    block = _function_block(_js(MAIN_JS), "async function renderTagChips()")
+    assert "viewMode === 'trash'" in block, "the trash view still hides the tags"
+    assert "hasContext" not in block, (
+        "W4.4 removed the context hide: project tags and + Тег stay reachable"
+    )
+    assert "bar.style.display = 'flex'" in block
+    toggle = _function_block(_js(MAIN_JS), "async function toggleTagChip(tagId)")
+    assert "requireImage()" in toggle, (
+        "a chip click without an image reports the image guard"
+    )
+
+
+def test_inspector_guards_module_is_the_single_gate():
+    source = _js(INSPECTOR_GUARDS_JS)
+    for name in ("hasImage", "hasBox", "requireImage", "requireBox"):
+        assert f"export function {name}(" in source, f"{name} must be exported"
+    assert "'inspector.selectImage'" in source, "the image guard uses its own key"
+    assert "'msg_dec384'" in source, "the box guard reuses the existing message"
+    assert "'warning'" in source, "a failed guard warns through the haptic"
+    box_guard = _function_block(source, "export function requireBox()")
+    assert box_guard.index("hasImage()") < box_guard.index("hasBox()"), (
+        "no image must be answered with the image guard, not with 'select a box'"
+    )
+    assert not re.search(r"\bwindow\.[A-Za-z_$][\w$]*\s*=(?!=)", source), (
+        "the guards module must not add window globals"
+    )
+
+    main = _js(MAIN_JS)
+    assert "from './features/inspector-guards.js'" in main, (
+        "main.js must import the guards, not inline them"
+    )
+    guarded = {
+        "_applyBehaviorToTargets(beh)": "requireBox()",
+        "_applyAnimalIdToTargets(aid)": "requireBox()",
+        "_assignNextAnimalId()": "requireBox()",
+        "_applyAllToPhoto()": "requireImage()",
+        "_autoDetectBehavior()": "requireImage()",
+        "_autoSkeletonPose()": "requireImage()",
+        "_startTracking()": "requireImage()",
+        "_linkFromPrev()": "requireImage()",
+        "_handleSmartCopy()": "requireImage()",
+        "auditBehaviorCurrent()": "requireImage()",
+        "_deleteSkeleton()": "requireBox()",
+        "toggleMotionVector()": "requireBox()",
+    }
+    missing = [
+        header
+        for header, guard in guarded.items()
+        if guard not in _function_block(main, f"function {header}")
+        and guard not in _function_block(main, f"async function {header}")
+    ]
+    assert not missing, f"handlers without their inspector guard: {missing}"
+
+
+def test_quick_actions_have_distinct_labels_and_keep_their_tooltips():
+    """W4.5 (item 6): two different actions, two different words."""
+    markup = _markup()
+    source = _js(I18N_JS)
+    pairs = {
+        "attrPredictBehBtn": ("attr.predictBehavior.label", "attr.predictBehavior"),
+        "attrSkeletonPoseBtn": ("attr.skeletonPose.label", "attr.skeletonPose"),
+    }
+    for button_id, (label, tooltip) in pairs.items():
+        block = _button_markup(markup, button_id)
+        assert f'data-i18n="{label}"' in block, (
+            f"#{button_id} must carry its own label key, not a shared 'авто'"
+        )
+        assert f'data-i18n-tooltip="{tooltip}"' in block, (
+            f"#{button_id} keeps its tooltip: the label is now a short word"
+        )
+        assert source.count(f"'{label}'") >= 2, f"{label} must exist in RU and EN"
+    assert "'attr.auto.label'" not in source, (
+        "the shared 'авто' label has no consumer left; delete it from both locales"
+    )
+
+
+def _i18n_values(key: str) -> list[str]:
+    """Every locale value for ``key`` (RU first, then EN, in file order)."""
+    return re.findall(r"'" + re.escape(key) + r"':\s*'([^']*)'", _js(I18N_JS))
+
+
+def test_delete_skeleton_label_does_not_duplicate_the_auto_skeleton_label():
+    """W4 owner decision (2026-11-27): the quick grid had two "скелет" chips.
+
+    The delete action keeps its id, action, icon and the full `attr.deleteSkeleton`
+    tooltip; only the visible short label changed, in RU and EN.
+    """
+    delete = _i18n_values("attr.deleteSkeleton.label")
+    skeleton = _i18n_values("attr.skeletonPose.label")
+    assert len(delete) == 2 and len(skeleton) == 2, "both labels live in RU and EN"
+    for index, locale in enumerate(("RU", "EN")):
+        assert delete[index] != skeleton[index], (
+            f"{locale}: the delete action must not read like the auto-skeleton action"
+        )
+        assert delete[index], f"{locale}: the delete label may not be empty"
+
+    block = _button_markup(_markup(), "attrDeleteSkelBtn")
+    assert 'id="attrDeleteSkelBtn"' in block
+    assert 'data-i18n="attr.deleteSkeleton.label"' in block
+    assert 'data-i18n-tooltip="attr.deleteSkeleton"' in block, (
+        "the tooltip keeps the full meaning of the short label"
+    )
+    assert "#i-trash" in block, "the icon is unchanged"
+
+
+def test_timing_row_is_reserved_and_never_toggles_the_layout():
+    """W4 owner decision (2026-11-27): the meta strip keeps a stable height.
+
+    Selecting a video frame used to add the timing row and push the tag block
+    down by 27px. The row is reserved through a token height; `_refreshAttrBar`
+    writes a placeholder instead of toggling `display`.
+    """
+    attrs = _attrs(_markup(), "attrTiming")
+    assert "style=" not in attrs, (
+        "the reserved row is always in the flow: no inline display switch"
+    )
+
+    block = _function_block(_js(MAIN_JS), "function _refreshAttrBar()")
+    assert "document.getElementById('attrTimingValue')" in block
+    assert "document.getElementById('attrTiming')" not in block, (
+        "code must not reach for the wrapper to hide it"
+    )
+    assert "tmVal.textContent = '—'" in block, (
+        "without a frame the value is the placeholder, not a hidden row"
+    )
+
+    css = _css_source(SHELL_CSS)
+    rule = re.search(r"\.c-inspector \.attr-timing \{(.*?)\}", css, re.S)
+    assert rule, "the reserved timing row needs its own inspector rule"
+    assert "min-height: var(--control-sm)" in rule.group(1), (
+        "the height comes from a token, never from a measured pixel"
+    )
+    value = re.search(r"\.c-inspector \.attr-timing \.attr-timing-value \{(.*?)\}", css, re.S)
+    assert value and "white-space: nowrap" in value.group(1), (
+        "a long frame stamp must not wrap the row and move the tags"
+    )

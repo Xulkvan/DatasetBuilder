@@ -186,8 +186,9 @@ inspector.
 
 - **Toolbar.** `header.c-toolbar` is one row, 52px, three zones:
   leading (sidebar toggle + project title), centre (Автометка, Сохранить with
-  the save dot, Скелет, SAM, Заморозка, Сложный), trailing (inspector toggle,
-  Экспорт, the single accent-fill «Полная разметка», `More`). It never wraps to
+  the save dot, Скелет, SAM, Заморозка, Сложный), trailing (Экспорт, the single
+  accent-fill «Полная разметка», `More`, Отменить while an operation runs, and
+  the inspector toggle **rightmost** — W4.3). It never wraps to
   a second row and never scrolls horizontally. Items are borderless 28×28
   symbols; hover/selected = tint; press = tint, **no scale** for any shell
   control, primary included.
@@ -202,10 +203,20 @@ inspector.
   column is capped at **260px** (`min(stored, 260)`) with the resizer hidden and
   a 1px divider; the stored width is never rewritten. Below **1100px** the
   inspector is a modal overlay (300px + scrim, `role="dialog"`, trap, Escape,
-  focus return) and the column is 0.
+  focus return) and the column is 0. The pane has **no title bar and no close
+  button** (owner decision, 2026-11-26): the toolbar toggle is the only control,
+  the overlay closes with Escape or the scrim, and the region keeps its
+  accessible name through `aria-label`. The pane scrolls once — `#attrBar` and
+  `#tagChipsBar` share one scroll wrapper, so tags scroll with the sections and
+  never own a second scrollbar.
 - **Attribute bar and tags.** `#attrBar` and `#tagChipsBar` live **inside the
   inspector**, not in a bottom panel. Tags are the last section; both keep their
-  ids, display logic and the `.attr-actions` container.
+  ids, display logic and the `.attr-actions` container. Both are always visible
+  while a project is open: with no image or no selected box a guarded action
+  explains itself in the toolbar status instead of hiding the control. The meta
+  strip keeps a stable height — the timestamp row is reserved at `--control-sm`
+  and shows a placeholder without a frame — so the tag block never moves when an
+  image or a video frame is selected.
 - **No bottom status bar.** The status host lives at the end of the toolbar
   leading zone; it is static, collapses when empty, and never covers the canvas.
   Marked progress (`167 / 501`) lives in the Images section header and the

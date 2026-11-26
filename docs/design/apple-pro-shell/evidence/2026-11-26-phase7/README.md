@@ -135,8 +135,8 @@ P0/P1 are closed or accepted by the owner; no hidden “cleanup” is claimed.
 
 | ID | Sev | Status | Note |
 |---|---|---|---|
-| **P7-01** e2e `P1-8 touch survives the 220ms hold` fails (`touch delete=false`) | P1-class scenario | **OPEN (pre-existing)** | Reproduced with `main.js`/`canvas.js` reverted to baseline → not a Phase 7 regression. 8/9 other e2e scenarios pass. `drag-trash.js` is frozen; owner accepted as a non-blocker for V16.0.0 with a recommendation to fix separately. |
-| **P7-02** `#canvasHost` inner horizontal scroll | P2 | **ACCEPTED (owner)** | 159 px at 1100, 112 px at 1147, 19 px at 1280; the 640 stage is not scaled. Page scroll is 0 and every command is reachable. Owner accepted as a known limitation. |
+| **P7-01** e2e `P1-8 touch survives the 220ms hold` fails (`touch delete=false`) | P1-class scenario | **FIXED (test-only, `79e1dda`)** | Root cause: on touch the row actions are always visible (`@media (hover: none)`); the e2e point (120px clamped to half a 197px row) landed on `.img-action.img-rename`, which `drag-trash.js` correctly ignores. `tests/e2e/drag-trash.mjs` now starts the touch scenario on the row thumbnail; the product and frozen `drag-trash.js` are unchanged. `npm run test:e2e` → **9/9**. |
+| **P7-02** `#canvasHost` inner horizontal scroll | P2 | **ACCEPTED (owner)** | 159 px at 1100, 112 px at 1147, 19 px at 1280; the 640 stage is not scaled. Page scroll is 0 and every command is reachable. Owner accepted as a known limitation; decision and auto-fit follow-up: `decisions.md` / `backlog/2026-11-26-canvas-autofit.md`. |
 | **P7-03** synthetic `setPointerCapture` TypeError | — | **NOT A FINDING** | Only when a synthetic `PointerEvent` is dispatched at the resizer without an active pointer (Phase 4 audit saw the same artifact). Real pointer drags are clean. |
 | **P7-04** F-05 tour resize error | P2 | **OPEN (pre-existing)** | Reproduced; see F-05. |
 
@@ -188,7 +188,7 @@ No alias was removed; ids and handlers were not renamed.
 | shell `verification.md` §3/§5/§9/§11 | save-only 1024, 420 ms, overlay ≤1100 | D19 permanent centre, **400 ms**, below 1100, pane-perf exception |
 | `implementation-plan.md` | “forced rail at ≤1100”, subtitle hidden | strict `<1100`, 1100–1279 band, N/A subtitle, Phase 7 done |
 | `decisions.md` | no Phase 7 record | dated addendum: 400 ms → docs, D13 strict, F-01 deferred, aliases kept |
-| `ADR-0021` | “Accepted (post-16.0 shell work…)”, 420 ms | accepted + implemented V16.0.0, implementation table, 400 ms (owner approved the wording change) |
+| `ADR-0021` | “Accepted (post-16.0 shell work…)”, 420 ms | accepted + implemented V16.0.0, implementation table, 400 ms |
 | `docs/adr/README.md` | `Accepted (post-16.0)` | `Accepted (V16.0.0, implemented)` |
 
 `inventory.md`/`action-manifest.json`: **not changed** — no command changed.
@@ -228,7 +228,7 @@ python scripts/check_ui_rules.py                           no regression (see be
 python scripts/check_i18n.py                               OK, baseline 0
 npm run typecheck:features                                 exit 0
 npm run test:js                                            56 pass, 0 fail
-npm run test:e2e                                           8/9 (P7-01 touch, pre-existing)
+npm run test:e2e                                           8/9 in the original pass; 9/9 after `79e1dda` (P7-01 test-only fix)
 node tests/e2e/perf-m4.mjs                                 clean, see §7
 ```
 
@@ -361,26 +361,29 @@ it does not touch a measured path (perf-m4 scroll/drag unchanged).
 
 ## 9. Accepted / deferred and release readiness
 
-**Accepted:** P1-02 Phase 4 canvas inner scroll (owner), F-04 hairline,
-P3-P2-01/02/03/05, P4-P2-08/09, P5-P2-01 pane cost, P5-P2-10 Lighthouse note,
-P7-02 canvas scroll.
+**Accepted:** P4-P1-02/P7-02 canvas inner scroll (owner; decision and auto-fit
+follow-up: `decisions.md`, `backlog/2026-11-26-canvas-autofit.md`), F-04
+hairline, P3-P2-01/02/03/05, P4-P2-08/09, P5-P2-01 pane cost, P5-P2-10
+Lighthouse note.
 
 **Deferred:** F-01/P6-P2-07 project title; P6-P2-01 pre-paint flash; P6-P2-02
 tour step-1 spotlight; P6-P2-03 ghost park (frozen); P6-P2-04 reduced lid;
 P6-P2-10 behavioural coverage; P5-P2-02 close animations; P5-P2-03 focus return
 in legacy modals; P5-P2-04 focus-ring alpha; P5-P2-07 `aria-checked`.
 
-**Open (pre-existing, not Phase 7):** F-05 tour resize TypeError; P7-01 touch
-drag e2e.
+**Open (pre-existing, not Phase 7):** F-05 tour resize TypeError.
 
 **Not verified:** real screen reader (NVDA/JAWS), Firefox/Safari/pywebview,
 MySQL/team mode/RBAC, the real `data/dataset.db`, Lighthouse
 agentic/SEO/contrast recalculation, pointer drag at 1920/1440, tour steps
 2/3/6 content, `prefers-contrast` visual pass beyond the token value.
 
-**Release readiness (V16.0.0 shell):** ready for `chore(shell): complete phase 7
-verification and docs`. The Phase 6 exit criteria hold; all P0/P1 audit findings
-are fixed or owner-accepted; every gate is green; no golden contract, frozen
-module or command changed. Remaining items are P2 debt with a recorded owner
-decision or a deferral reason, plus two pre-existing defects reproduced on the
-baseline code.
+**Release readiness (V16.0.0 shell):** ready. The Phase 6 exit criteria hold;
+all P0/P1 audit findings are closed: P7-01 is fixed as a test-only geometry
+correction in `79e1dda` (`npm run test:e2e` 9/9), and P4-P1-02 is accepted by
+the owner with the decision and the auto-fit follow-up recorded in
+`decisions.md` and `backlog/2026-11-26-canvas-autofit.md`. Every gate is green
+(`npm run test:e2e` 9/9; §6 keeps the original 8/9 run as history); no golden
+contract, frozen module or command changed. The remaining open item is the
+pre-existing F-05 tour resize TypeError; every other item is ACCEPTED or
+DEFERRED with its reason in §2.

@@ -19,7 +19,7 @@ decision, not the code. Evidence, gates and the debt register live in
 | 4 inspector | `1e1df07` | `evidence/2026-11-25-phase4` |
 | 5 motion + a11y | `3cb9569`, `79cad44` | `evidence/2026-11-26-phase5` |
 | 6 responsive + overlay | `48d56c7`, `10e207a` | `evidence/2026-11-26-phase6` |
-| 7 verification + docs | `chore(shell): complete phase 7 verification and docs` | `evidence/2026-11-26-phase7` |
+| 7 verification + docs | `312b3bf`, `79e1dda` (audit fix) | `evidence/2026-11-26-phase7` |
 
 The Phase 6 audit closed at P0 = 0 with its single P1 fixed in `10e207a`; the
 remaining P2 items are classified (ACCEPTED/DEFERRED) in the phase 7 debt
@@ -64,7 +64,7 @@ and Accessibility provide the rules used by the new pack
    section. No DOM copies, no duplicate ids. One panel at a time, arrow,
    Escape, focus return.
 3. **Trailing inspector.** The existing `#attrBar` and `#tagChipsBar` move into
-   a trailing inspector (300px, resizable 240–380, overlay ≤1100). Solid
+   a trailing inspector (300px, resizable 240–380; overlay below 1100px, strict). Solid
    surface, no glass. Tags are the last section. The empty state is explicit.
 4. **Trash is frozen.** `#trashToggleBtn`, the lid rotation, drag-to-trash, the
    list ↔ trash crossfade, toast/undo and the keyboard path are unchanged. The

@@ -1814,6 +1814,14 @@ def test_inspector_guards_module_is_the_single_gate():
     ]
     assert not missing, f"handlers without their inspector guard: {missing}"
 
+    # Owner decision: tracking takes video_id only, so it needs an image, never a box.
+    tracking = _function_block(main, "async function _startTracking()")
+    assert "requireImage()" in tracking, "tracking still requires an open image"
+    assert "requireBox()" not in tracking, (
+        "_startTracking must not require a box: POST /api/videos/{id}/track "
+        "carries no annotation selection"
+    )
+
 
 def test_quick_actions_have_distinct_labels_and_keep_their_tooltips():
     """W4.5 (item 6): two different actions, two different words."""

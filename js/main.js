@@ -3768,7 +3768,7 @@ async function _autoSkeletonPose() {
 let _trackEventSource = null;
 
 async function _startTracking() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
   const meta = allImages.find(i => i.id === currentImageId);
   if (!meta || !meta.video_id) {
     setStatus(t('attr.track.noVideo'), 3000);

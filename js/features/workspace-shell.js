@@ -148,6 +148,28 @@ export function installWorkspaceShell() {
 
   const media = window.matchMedia(NARROW_QUERY);
 
+  /**
+   * A breakpoint change caused by a window resize must land instantly: the
+   * 180ms column transition exists for a user pane toggle, not for dragging the
+   * window edge (Phase 6 task 2.6). The attribute is dropped after two frames,
+   * when the new grid is committed, so the next user toggle animates again.
+   */
+  let instantFrames = 0;
+  function markBreakpointShift() {
+    html.setAttribute('data-pane-instant', '1');
+    if (instantFrames) window.cancelAnimationFrame(instantFrames);
+    instantFrames = window.requestAnimationFrame(() => {
+      instantFrames = window.requestAnimationFrame(() => {
+        instantFrames = 0;
+        html.removeAttribute('data-pane-instant');
+      });
+    });
+  }
+
+  // The 260px band boundary is CSS-only, so no other listener fires at 1280.
+  const bandMedia = window.matchMedia('(width < 1280px)');
+  bandMedia.addEventListener('change', markBreakpointShift);
+
   /** @type {ShellMode} */
   let storedMode = readStoredMode();
   /** @type {ShellMode} */
@@ -403,6 +425,7 @@ export function installWorkspaceShell() {
 
   /* ---------------- forced rail / stored mode ---------------- */
   media.addEventListener('change', () => {
+    markBreakpointShift();
     const active = document.activeElement;
     const hadPanelFocus = panelHasFocus();
     const activeIsTrash = active instanceof Element && trashWrapperEl.contains(active);

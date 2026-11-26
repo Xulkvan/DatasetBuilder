@@ -1410,3 +1410,121 @@ def test_more_menu_roving_covers_the_chrome_row():
     assert "c-toolbar__more-item" in chrome, (
         "the chrome row must keep c-toolbar__more-item: that is what menuItems() matches"
     )
+
+# --------------------------------------------------------------------------
+# Phase 6 — responsive width table, the 1100–1280 inspector band, the strict
+# overlay boundary below 1100 and a resize that never animates the grid.
+# --------------------------------------------------------------------------
+
+WORKSPACE_SHELL_JS = ROOT / "js" / "features" / "workspace-shell.js"
+INSPECTOR_SHELL_JS = ROOT / "js" / "features" / "inspector-shell.js"
+MAIN_JS = ROOT / "js" / "main.js"
+
+# Ratchets captured before Phase 6. A new id, a new data-action or a longer
+# js/main.js fails here; the phase is allowed to change CSS and breakpoint sync
+# only.
+PHASE6_ID_COUNT = 527
+PHASE6_UNIQUE_ACTION_COUNT = 152
+PHASE6_MAIN_JS_MAX_LINES = 12345
+
+
+def _media_block(css: str, header: str) -> str:
+    """Body of the first ``@media`` block whose prelude contains ``header``."""
+    start = css.find(header)
+    assert start != -1, f"missing media block: {header}"
+    open_brace = css.find("{", start)
+    depth = 0
+    for index in range(open_brace, len(css)):
+        if css[index] == "{":
+            depth += 1
+        elif css[index] == "}":
+            depth -= 1
+            if depth == 0:
+                return css[open_brace + 1:index]
+    raise AssertionError(f"unbalanced media block: {header}")
+
+
+def test_inspector_has_the_1100_1280_band_capped_to_260():
+    """1100 ≤ width < 1280 shows the inspector at min(stored, 260), no resizer."""
+    shell = _css_source(SHELL_CSS)
+    block = _media_block(shell, "@media (width >= 1100px) and (width < 1280px)")
+    assert "min(var(--inspector-w), 260px)" in block, (
+        "the band must cap the column at 260px without rewriting the stored width"
+    )
+    assert "--inspector-col" in block
+    assert ".c-inspector__resizer" in block and "display: none" in block, (
+        "the column is fixed in the band: the resizer must be hidden"
+    )
+
+
+def test_inspector_overlay_boundary_stays_below_1100():
+    """D13 and the Phase 3/4 code use a strict '< 1100', not '<= 1100'."""
+    shell = _css_source(SHELL_CSS)
+    assert "@media (width < 1100px)" in shell, (
+        "the overlay media query must stay strict: exactly 1100 keeps the column"
+    )
+    assert not re.search(r"@media\s*\(width\s*<=\s*1100px\)", shell), (
+        "changing the boundary to <= 1100 needs an owner decision"
+    )
+    assert not re.search(r"@media\s*\(max-width:\s*1100px\)", shell), (
+        "a max-width: 1100 query would include exactly 1100"
+    )
+
+
+def test_breakpoint_constants_are_unchanged():
+    workspace = _js(WORKSPACE_SHELL_JS)
+    inspector = _js(INSPECTOR_SHELL_JS)
+    overflow = _js(TOOLBAR_OVERFLOW_JS)
+    assert "const NARROW_QUERY = '(width < 1100px)'" in workspace
+    assert "const NARROW_QUERY = '(width < 1100px)'" in inspector
+    assert "const NARROW_WIDTH = 1180" in overflow, (
+        "1180 is the documented overflow breakpoint (shell-spec §3.4)"
+    )
+
+
+def test_permanent_toolbar_items_are_never_optional():
+    """Tour targets (D19) stay permanent at every width."""
+    markup = _markup()
+    for element_id in ("autolabelBtn", "skeletonModeBtn"):
+        attrs = _attrs(markup, element_id)
+        assert 'data-toolbar="permanent"' in attrs, (
+            f"#{element_id} targets a tour step and must stay permanent"
+        )
+        assert 'data-toolbar="optional"' not in attrs
+        classes = _CLASS_ATTR_RE.findall(attrs)[0].split()
+        assert "optional" not in classes, f"#{element_id} must not carry .optional"
+
+    save = _start_tag_with_class(markup, "save-wrap").group(3)
+    assert 'data-toolbar="permanent"' in save, "the save group is a tour target"
+    assert 'data-toolbar="optional"' not in save
+
+
+def test_no_new_ids_or_toolbar_actions_in_phase_6():
+    """Phase 6 is responsive-only: ids and data-actions are frozen."""
+    markup = _markup()
+    ids = re.findall(r'\bid="', markup)
+    assert len(ids) == PHASE6_ID_COUNT, (
+        f"index.html now has {len(ids)} ids, expected {PHASE6_ID_COUNT}"
+    )
+    actions = set(re.findall(r'\bdata-action="([^"]*)"', markup))
+    assert len(actions) == PHASE6_UNIQUE_ACTION_COUNT, (
+        f"index.html now has {len(actions)} unique data-actions, "
+        f"expected {PHASE6_UNIQUE_ACTION_COUNT}"
+    )
+
+
+def test_main_js_line_count_did_not_grow():
+    assert len(MAIN_JS.read_text(encoding="utf-8").splitlines()) <= PHASE6_MAIN_JS_MAX_LINES
+
+
+def test_window_resize_crossing_a_breakpoint_does_not_animate_panes():
+    """A user toggle may animate; a resize must land instantly (task 2.6)."""
+    shell = _css_source(SHELL_CSS)
+    block = _media_block(shell, "html[data-pane-instant=\"1\"] .c-workspace")
+    assert "transition: none" in block, (
+        "the resize path needs a transition-off state on .c-workspace"
+    )
+    workspace = _js(WORKSPACE_SHELL_JS)
+    assert "data-pane-instant" in workspace, (
+        "workspace-shell.js must set the transition-off state on a breakpoint change"
+    )

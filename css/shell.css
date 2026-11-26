@@ -28,7 +28,11 @@
   z-index: 30;
   flex: 0 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The trailing zone keeps its own content width: at 860px its buttons are
+     wider than an equal 1fr share, and a plain 1fr let them overlap the
+     centre. At roomy widths both sides still resolve to the same 1fr, so the
+     centre stays centred (D3). */
+  grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
   align-items: center;
   gap: var(--space-2);
   width: 100%;
@@ -254,6 +258,12 @@ html[data-inspector-open="0"] .c-workspace {
 }
 /* No transition while the divider is dragged: the pointer must lead. */
 html[data-resizing="1"] .c-workspace {
+  transition: none;
+}
+/* A window resize that crosses a breakpoint lands instantly: the 180ms column
+   animation exists for a user pane toggle, not for the window edge (task 2.6).
+   workspace-shell.js sets this for the two frames the new layout is committed. */
+html[data-pane-instant="1"] .c-workspace {
   transition: none;
 }
 
@@ -810,6 +820,20 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
     display: block;
   }
   .c-inspector__resizer {
+    display: none;
+  }
+}
+
+/* ---------- Phase 6: the 1100–1280 inspector band ----------
+   In this band the column is fixed by the spec at 260px: the stored width is
+   capped with min(), never rewritten, so `pdb_inspector_width` returns intact
+   at 1280 and above. The 1px divider line stays (it is the pane border); the
+   drag handle is hidden because the column cannot be resized here (D13). */
+@media (width >= 1100px) and (width < 1280px) {
+  .c-workspace {
+    --inspector-col: min(var(--inspector-w), 260px);
+  }
+  html[data-inspector-open="1"] .c-inspector__resizer {
     display: none;
   }
 }

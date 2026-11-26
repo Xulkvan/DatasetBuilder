@@ -75,9 +75,6 @@ export function installKeyboardListeners() {
     }
     if (window.isModalOpen('commandPaletteModal')) return;
 
-    if (isMod && e.shiftKey && e.code === 'KeyZ' && window.MODAL_STACK.length === 0) {
-      e.preventDefault(); window.redoListAction(); return;
-    }
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       if (e.code === 'ArrowRight') { e.preventDefault(); window._navigateWithAid('next'); return; }
       if (e.code === 'ArrowLeft')  { e.preventDefault(); window._navigateWithAid('prev'); return; }
@@ -89,17 +86,21 @@ export function installKeyboardListeners() {
     {
       const _t = (e.target && e.target.tagName || '').toLowerCase();
       const _inInput = (_t === 'input' || _t === 'textarea' || _t === 'select');
+      // V16 W2.2: undo/redo are scoped by where the focus is — the image and
+      // project lists own their delete stacks, the canvas owns annotation
+      // history. No shared redo branch may shadow the general one.
+      const _inList = !!(e.target && typeof e.target.closest === 'function'
+        && e.target.closest('#imageListInner, #projects'));
       if (isMod && !_inInput) {
         if (e.code === 'KeyZ' && !e.shiftKey) {
           e.preventDefault();
-          if (window.historyIndex > 0) window.undo();
-          else if (window._listUndoStack.length) window.undoListAction();
+          if (_inList && window._listUndoStack.length) window.undoListAction();
           else window.undo();
           return;
         }
         if (e.code === 'KeyY' || (e.shiftKey && e.code === 'KeyZ')) {
           e.preventDefault();
-          if (window._listRedoStack.length) window.redoListAction();
+          if (_inList && window._listRedoStack.length) window.redoListAction();
           else window.redo();
           return;
         }

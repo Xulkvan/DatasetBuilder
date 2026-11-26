@@ -32,6 +32,8 @@ import {
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
 import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
+// V16 W2.1: per-image boxes+blur history store (undo/redo).
+import { createHistoryStore } from './features/annotation-history.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 /* ===========================================
    Dataset Builder — JavaScript
@@ -1055,9 +1057,9 @@ let spacePressed = false;
 let isPanning = false;
 let panStart = null;
 
-let history = []; let historyIndex = -1;
-const _historyMap = new Map(); // V11.8.3: history per image
-const HISTORY_LIMIT = 50;
+// V16 W2.1: per-image history of boxes + blur lives in a pure store
+// (js/features/annotation-history.js). Limit 50 states per image.
+const historyStore = createHistoryStore();
 
 let sessionSeen = new Set();
 let trainEventSource = null;
@@ -5317,6 +5319,10 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   _clearDebugBoxes();
   currentImageTagIds = new Set(meta?.tag_ids || []);
   renderBoxes();
+  // V16 W2.1: the blur list must be known before the history seed, otherwise
+  // undoing a box edit would restore an empty list and delete the regions.
+  if (typeof window._loadBlurRegions === 'function') await window._loadBlurRegions();
+  if (token !== _selectToken) return;
   resetHistory();
   markClean();
   const dz = currentProjectMeta && currentProjectMeta.default_zoom;
@@ -8547,53 +8553,60 @@ function markSavedWithPulse() { markClean(); pulseSaveIndicator(); haptic('succe
 // V8.2.2: применяет результат авторазметки, НЕ стирая историю.
 // prevBoxes — состояние ДО авторазметки (snapshot() до State.boxes = ...).
 // Если состояние не изменилось — история не трогается.
+// V16 W2.1: store.replaceAndPush compares boxes only; blur rides along.
 function _restoreHistoryAfterAutolabel(prevBoxes) {
-  const after = JSON.parse(JSON.stringify(boxes));
-  if (JSON.stringify(prevBoxes) === JSON.stringify(after)) {
+  const after = stateSnapshot();
+  if (JSON.stringify(prevBoxes) === JSON.stringify(after.boxes)) {
     // Авторазметка не дала изменений — Ctrl+Z должен откатывать
     // предыдущее действие, а не авторазметку.
     return;
   }
-  // Обрезаем redo-ветку
-  if (historyIndex < history.length - 1) {
-    history = history.slice(0, historyIndex + 1);
-  }
-  // Инвариант: history[historyIndex] = prevBoxes. Если он нарушен
-  // (например, из-за resetHistory() где-то выше) — сохраним явно.
-  const cur = history[historyIndex];
-  if (!cur || JSON.stringify(cur) !== JSON.stringify(prevBoxes)) {
-    history.push(JSON.parse(JSON.stringify(prevBoxes)));
-  }
-  history.push(after);
-  while (history.length > HISTORY_LIMIT) history.shift();
-  historyIndex = history.length - 1;
+  historyStore.replaceAndPush(currentImageId, { boxes: prevBoxes, blur: after.blur }, after);
 }
 
 function snapshot() { return JSON.parse(JSON.stringify(boxes)); }
-function resetHistory() {
-  const imgId = currentImageId;
-  if (!imgId) { history = [snapshot()]; historyIndex = 0; return; }
-  let h = _historyMap.get(imgId);
-  if (!h || h.length === 0) {
-    h = [snapshot()];
-    _historyMap.set(imgId, h);
-  }
-  history = h;
-  historyIndex = history.length - 1;
-} // V11.8.3
-function pushHistory() {
-  const snap = snapshot();
-  if (historyIndex >= 0 && JSON.stringify(history[historyIndex]) === JSON.stringify(snap)) return;
-  if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
-  history.push(snap);
-  if (history.length > HISTORY_LIMIT) history.shift();
-  historyIndex = history.length - 1;
-  if (currentImageId) _historyMap.set(currentImageId, history); // V11.8.3
+function stateSnapshot() {
+  return {
+    boxes: snapshot(),
+    blur: JSON.parse(JSON.stringify(window._currentBlurRegions || [])),
+  };
 }
-function undo() {
-  if (historyIndex <= 0) return;
-  historyIndex--;
-  State.boxes = JSON.parse(JSON.stringify(history[historyIndex]));
+function resetHistory() { historyStore.enter(currentImageId, stateSnapshot()); }
+function pushHistory() { historyStore.push(currentImageId, stateSnapshot()); }
+
+// V16 W2.1: one writer for the blur list — live state, overlay, server, cache.
+// `persist` POSTs the whole restored list (DELETE when empty) and reloads the
+// server-rendered image only when the list actually changed.
+async function applyBlurState(regions, { persist = false } = {}) {
+  const list = Array.isArray(regions) ? JSON.parse(JSON.stringify(regions)) : [];
+  const changed = JSON.stringify(window._currentBlurRegions || []) !== JSON.stringify(list);
+  window._currentBlurRegions = list;
+  if (window._renderBlurOverlay) window._renderBlurOverlay();
+  if (!changed) return;
+  const imgId = window.currentImageId;
+  if (persist && imgId) {
+    try {
+      if (list.length) {
+        await api(`/api/images/${imgId}/blur_regions`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(list),
+        });
+      } else {
+        await api(`/api/images/${imgId}/blur_regions`, { method: 'DELETE' });
+      }
+    } catch (e) {
+      window.setError && window.setError(t('msg_9144e6') + String(e.message).slice(0, 160));
+      return;
+    }
+  }
+  const imgEl = document.getElementById('image');
+  if (imgEl && imgEl.src && imgId) imgEl.src = `/api/images/${imgId}/file?t=${Date.now()}`;
+}
+
+function _restoreHistoryState(s) {
+  const boxesChanged = JSON.stringify(State.boxes) !== JSON.stringify(s.boxes);
+  State.boxes = s.boxes;
   // V8.5.5: НЕ сбрасываем selectedIndex — иначе keypoints скелета
   // теряют привязку к рамке. Чистим только выходящие за пределы.
   if (selectedIndex >= boxes.length) State.selectedIndex = -1;
@@ -8605,24 +8618,20 @@ function undo() {
   _reloadKeypointsFromBox();
   renderBoxes();
   updateSelectionClasses();
-  markDirty();
+  // A blur-only step persists at once; it does not dirty the annotations.
+  if (boxesChanged) markDirty();
+  applyBlurState(s.blur, { persist: true });
+}
+function undo() {
+  const s = historyStore.undo(currentImageId);
+  if (!s) { setStatus(t('undo.nothing')); return; }
+  _restoreHistoryState(s);
   setStatus(t('toast.undone')); haptic('selection');
 }
 function redo() {
-  if (historyIndex >= history.length - 1) return;
-  historyIndex++;
-  State.boxes = JSON.parse(JSON.stringify(history[historyIndex]));
-  // V8.5.5: как в undo — не теряем выделение.
-  if (selectedIndex >= boxes.length) State.selectedIndex = -1;
-  if (multiSelected.size) {
-    const _keep = new Set();
-    multiSelected.forEach(_i => { if (_i < boxes.length) _keep.add(_i); });
-    State.multiSelected = _keep;
-  }
-  _reloadKeypointsFromBox();
-  renderBoxes();
-  updateSelectionClasses();
-  markDirty();
+  const s = historyStore.redo(currentImageId);
+  if (!s) { setStatus(t('redo.nothing')); return; }
+  _restoreHistoryState(s);
   setStatus(t('toast.redone')); haptic('selection');
 }
 window.addEventListener('beforeunload', (e) => {
@@ -9460,7 +9469,7 @@ window.setError = setError;
 // get/set замыкаются на локальные let-переменные — всегда в синхроне.
 (function () {
   const _defs = [
-    ['historyIndex',       () => historyIndex,       v => { historyIndex = v; }],
+    ['historyIndex',       () => historyStore.index(currentImageId), null],
     ['_listUndoStack',     () => _listUndoStack,     null],
     ['_listRedoStack',     () => _listRedoStack,     null],
     ['_cachedProjectsList',() => _cachedProjectsList,null],
@@ -10622,15 +10631,11 @@ window.blurSelectedRegions = async function() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(merged),
     });
-    await window._loadBlurRegions();
+    // V16 W2.1: blur is a history step, recorded only after the POST.
+    applyBlurState(merged, { persist: false });
+    pushHistory();
     window.setStatus && window.setStatus(t('msg.blurredRegions', { n: merged.length }));
     if (window.haptic) window.haptic('success');
-    // Force reload image to show blurred version
-    const imgEl = document.getElementById('image');
-    if (imgEl && imgEl.src) {
-      const t = Date.now();
-      imgEl.src = `/api/images/${window.currentImageId}/file?t=${t}`;
-    }
   } catch (e) {
     window.setError && window.setError(t('msg_9144e6') + String(e.message).slice(0, 160));
   }
@@ -10640,13 +10645,8 @@ window.clearBlurRegions = async function() {
   if (!window.currentImageId) return;
   try {
     await api(`/api/images/${window.currentImageId}/blur_regions`, { method: 'DELETE' });
-    window._currentBlurRegions = [];
-    window._renderBlurOverlay();
-    const imgEl = document.getElementById('image');
-    if (imgEl && imgEl.src) {
-      const t = Date.now();
-      imgEl.src = `/api/images/${window.currentImageId}/file?t=${t}`;
-    }
+    applyBlurState([], { persist: false });
+    pushHistory();   // V16 W2.1: undo restores the list on the server
     window.setStatus && window.setStatus(t('msg_b606cb'));
     if (window.haptic) window.haptic('selection');
   } catch (e) {
@@ -10672,20 +10672,6 @@ window.createVersionSnapshot = async function() {
     window.setError && window.setError(t('msg_04b249') + String(e.message).slice(0, 160));
   }
 };
-
-
-window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => {
-    if (typeof window.selectImage !== 'function' || window.selectImage.__stage3Hooked) return;
-    const orig = window.selectImage;
-    const wrapped = async function(...args) {
-      await orig.apply(this, args);
-      try { await window._loadBlurRegions(); } catch (e) {}
-    };
-    wrapped.__stage3Hooked = true;
-    window.selectImage = wrapped;
-  }, 200);
-});
 
 
 // ============================================================================
@@ -10792,10 +10778,9 @@ window.toggleBlurMode = function () {
           body: JSON.stringify(merged),
         }
       );
-      const imgEl = document.getElementById('image');
-      if (imgEl && imgEl.src) {
-        imgEl.src = '/api/images/' + window.currentImageId + '/file?t=' + Date.now();
-      }
+      // V16 W2.1: the drawn region becomes an undo step after the POST.
+      applyBlurState(merged, { persist: false });
+      pushHistory();
       window.setStatus && window.setStatus(t('msg_86e795'));
       window.haptic && window.haptic('success');
     } catch (err) {

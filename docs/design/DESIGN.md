@@ -140,7 +140,7 @@ Rules:
 
 **Control heights:** `--control-sm 28`, `--control-md 32`, `--control-lg 36`,
 `--toolbar 44`, `--statusbar 28`. The 16.0 **shell** (ADR-0021) sets its own
-measured heights: unified toolbar **52**, sidebar **248**, rail **52**,
+measured heights: unified toolbar **52**, sidebar **272**, rail **52**,
 inspector **300** (240–380, capped to 260 in the 1100–1279 band). `--toolbar`
 remains the legacy single-row control token; it is not the shell bar height.
 
@@ -179,7 +179,7 @@ inspector.
 │ header.c-toolbar  52px   leading │ center │ trailing         │
 ├───────────┬─────┬──────────────────────────────┬─────────────┤
 │ sidebar   │rail │ main.c-content               │ inspector   │
-│ 248 / 0   │52/0 │ canvas + list, the only      │ 300/260/0   │
+│ 272 / 0   │52/0 │ canvas + list, the only      │ 300/260/0   │
 │           │     │ large scrolling area         │ attr + tags │
 └───────────┴─────┴──────────────────────────────┴─────────────┘
 ```
@@ -191,8 +191,9 @@ inspector.
   a second row and never scrolls horizontally. Items are borderless 28×28
   symbols; hover/selected = tint; press = tint, **no scale** for any shell
   control, primary included.
-- **Sidebar / rail.** Expanded sidebar **248px**; collapsed rail **52px** with
-  home, projects, upload, images, trash and expand. The rail panels are the live
+- **Sidebar / rail.** Expanded sidebar **272px**; collapsed rail **52px** with
+  home, projects, upload, images and trash. The toolbar toggle is the only
+  expand control. The rail panels are the live
   `.brand` / `.sidebar-body` nodes floated next to the rail — no copies, one
   panel at a time. Below **1100px** the shell forces the rail visual without
   overwriting the stored mode.
@@ -205,22 +206,21 @@ inspector.
 - **Attribute bar and tags.** `#attrBar` and `#tagChipsBar` live **inside the
   inspector**, not in a bottom panel. Tags are the last section; both keep their
   ids, display logic and the `.attr-actions` container.
-- **No bottom status bar.** The shell has no bottom bar. `#statusBar` remains a
-  zero-height floating status host inside `.c-content`; its legacy base rule is
-  `position: sticky; top: 86px` (`style.css:955`), and the `top: 0` override
-  exists only in the `≤720px` media query (`style.css:1937`). `#status` is
-  absolutely positioned inside the host, so the box never occupies layout and
-  is not a persistent panel. Marked progress
-  (`167 / 501`) lives in the Images section header and the Images rail panel.
-- **Focus mode** (`html[data-focus-mode="1"]`) hides sidebar, rail and inspector
-  and closes any open rail panel; the toolbar and content stay.
+- **No bottom status bar.** The status host lives at the end of the toolbar
+  leading zone; it is static, collapses when empty, and never covers the canvas.
+  Marked progress (`167 / 501`) lives in the Images section header and the
+  Images rail panel.
+- **Focus mode** (`html[data-focus-mode="1"]`) hides sidebar, rail, inspector
+  and the workspace's sidebar toggle, and closes any open rail panel; the
+  toolbar and content stay. The photo card hugs the image and `#canvasHost` is
+  the only scroller.
 
 Responsive width table (measured Phase 6):
 
 | Width | Sidebar | Rail | Inspector | Toolbar |
 |---|---|---|---|---|
-| ≥1280 | 248 | 0 | 300 (stored 240–380), resizer | centre tools; optional in centre while the bar is >1180 |
-| 1100–1279 | 248 | 0 | **260** (`min(stored, 260)`), no resizer, 1px divider | optional (SAM/Заморозка/Сложный) in `More` at ≤1180 |
+| ≥1280 | 272 | 0 | 300 (stored 240–380), resizer | centre tools; optional in centre while the bar is >1180 |
+| 1100–1279 | 272 | 0 | **260** (`min(stored, 260)`), no resizer, 1px divider | optional (SAM/Заморозка/Сложный) in `More` at ≤1180 |
 | <1100 | 0 | 52 | **overlay 300**, column 0 | optional in `More`; `More` and every command reachable |
 | 860 | 0 | 52 | overlay | one row; centre may sit ~11px off centre (documented tolerance) |
 
@@ -334,7 +334,7 @@ screens use the classes, W2b screens will call the factories.
   `.c-row__actions` (trash) keep their 50px slot and only fade in
   (opacity/visibility), so hovering never reflows the title; the trash title
   therefore measured 108px in the pre-shell 340px sidebar (M5) next to the 45px
-  days meta — the 16.0 sidebar is 248px, so the truncation is unchanged in
+  days meta — the 16.0 sidebar is 272px, so the truncation is unchanged in
   behaviour and the full name stays in its tooltip and `aria-label`. The selected row keeps its
   filename.
 - **Progress** — 4px track, accent fill, no stripes, no shine.

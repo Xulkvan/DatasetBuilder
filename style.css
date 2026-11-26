@@ -952,38 +952,7 @@ button.icon-btn:hover:not(:disabled):not(:active) {
 .toolbar .btn { min-height: 36px; padding: 8px 14px; font-size: 0.875rem; }
 .toolbar-divider { width: 1px; align-self: stretch; background: var(--hairline); margin: 4px 4px; }
 
-.status-bar {
-  /* [STAGE7:status-fix] приклеен к тулбару */
-  position: sticky; top: 86px; z-index: 40;
-  display: flex; align-items: flex-start;
-  height: 0; min-height: 0; margin: 0; padding: 0;
-  pointer-events: none;
-}
-.status-bar.is-empty { }
-#status {
-  /* V8.5.5: absolute — не занимает место в потоке. */
-  position: absolute;
-  top: 0; left: 4px;
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 6px 12px; border-radius: 999px;
-  background: var(--bg-glass);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
-  border: 1px solid var(--glass-modal-border);
-  box-shadow: var(--shadow-soft);
-  font-size: 0.8125rem; font-weight: 500;
-  color: var(--accent);
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: calc(100% - 8px);
-  opacity: 0; transform: translateY(-4px);
-  pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-out),
-              transform var(--dur-lift) var(--ease-emphasized);
-}
-#status.visible { opacity: 1; transform: translateY(0); pointer-events: auto; }
-#status.error   { color: var(--danger); border-color: rgba(255,59,48,0.3); }
-#status.success { color: var(--success); border-color: rgba(52,199,89,0.3); }
+/* The status host moved into the toolbar; css/shell.css owns its box. */
 
 .canvas-card { background: var(--bg-surface); border-radius: var(--radius-card);
   box-shadow: var(--shadow-soft); padding: 20px; display: inline-block;
@@ -1934,7 +1903,6 @@ select:not(.custom-select > select):not(.c-select__control) {
   .sidebar { max-height: 40vh; overflow-y: auto; }
   .main { padding: 12px; }
   .toolbar { position: relative; top: 0; }
-  .status-bar { position: sticky; top: 0; padding: 8px; pointer-events: auto; }
 }
 
 /* ============================================================
@@ -2278,44 +2246,14 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   color: var(--text-secondary);
 }
 
-/* --- Focus mode (V7.7.0: фото по центру, тулбар сверху полупрозрачный) --- */
+/* --- Focus mode: css/shell.css owns the workspace layout (one column, the
+   #canvasHost scroller, the card hugging the image). Only legacy content
+   helpers stay here. --- */
 html[data-focus-mode="1"] .sidebar { display: none; }
-html[data-focus-mode="1"] .app { grid-template-columns: 1fr; }
-html[data-focus-mode="1"] .main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 24px;
-  min-height: 100vh;
-  overflow-y: auto;
-}
-html[data-focus-mode="1"] .toolbar {
-  position: static;
-  top: auto; right: auto; left: auto;
-  z-index: auto;
-  margin-bottom: 20px;
-  opacity: 0.45;
-  transition: opacity var(--dur-normal) var(--ease-standard);
-}
-html[data-focus-mode="1"] .toolbar:hover,
-html[data-focus-mode="1"] .toolbar:focus-within { opacity: 1; }
-html[data-focus-mode="1"] .status-bar {
-  position: static;
-  top: auto;
-  margin: 0 0 16px;
-}
-html[data-focus-mode="1"] #canvasHost {
-  margin: auto 0;
-  display: flex;
-  justify-content: center;
-  width: 100%;
-}
-html[data-focus-mode="1"] .canvas-card { display: block; margin: 0 auto; }
 html[data-focus-mode="1"] .tag-chips-bar,
 html[data-focus-mode="1"] .hint { max-width: 100%; }
 @media (max-width: 720px) {
   html[data-focus-mode="1"] .main { padding: 12px; }
-  html[data-focus-mode="1"] .toolbar { opacity: 1; }
 }
 
 /* --- Секции в списке --- */
@@ -3766,7 +3704,6 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
   padding: var(--space-4) var(--space-6) 0;
 }
 .main > .toolbar,
-.main > .status-bar,
 .main > .active-learning-banner,
 .main > .attr-bar,
 .main > .tag-chips-bar { flex: 0 0 auto; }

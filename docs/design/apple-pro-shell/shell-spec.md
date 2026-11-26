@@ -14,7 +14,7 @@ Target anatomy, state model and DOM contract for the Apple Pro shell. Read
 │  ├─ .c-toolbar__center                frequent tools
 │  └─ .c-toolbar__trailing              inspector, export, primary, More
 └─ .c-workspace                        grid
-   ├─ aside.c-sidebar                  248px (expanded) / 0 (rail)
+   ├─ aside.c-sidebar                  272px (expanded) / 0 (rail)
    │  ├─ .brand                       header; floats as "home" panel in rail
    │  └─ .sidebar-body                 sections; floats as a section panel in rail
    ├─ nav.c-rail                       52px (rail) / 0 (expanded)
@@ -138,7 +138,7 @@ button with the play icon. It sits on the trailing edge before `More`.
 
 ### 4.1. Expanded sidebar
 
-- Width 248px, solid `surface-2`, 1px right divider.
+- Width 272px, solid `surface-2`, 1px right divider.
 - `.brand` stays as today: `Dataset`, `Builder · V16.0.0`, `create by`, two rows
   of icon actions. Do not remove or reorder commands.
 - `.sidebar-body` scrolls; sections keep their current order: Projects, Upload,
@@ -148,11 +148,13 @@ button with the play icon. It sits on the trailing edge before `More`.
 ### 4.2. Rail
 
 - Width 52px, solid `surface-2`, 1px right divider.
-- Buttons, top to bottom: home, projects, upload, images, trash, expand.
+- Buttons, top to bottom: home, projects, upload, images, then trash at the
+  bottom.
 - 28×28, tooltip, `aria-label`, `aria-expanded` for panel buttons.
 - Trash is the existing `#trashToggleBtn`; it is a visible drag target. It is
   not inside a popover.
-- The expand button returns to `expanded` and restores `pdb_shell_mode`.
+- The toolbar sidebar toggle is the only expand control; it returns to
+  `expanded` and restores `pdb_shell_mode`.
 
 ### 4.3. Floating panels without DOM copies
 
@@ -377,8 +379,8 @@ before a sheet opens.
 
 | Width | Layout |
 |---|---|
-| ≥1280 | expanded sidebar 248, inspector 300 (stored 240–380), full center toolbar; optional tools in the centre while the bar is wider than 1180 |
-| 1100–1279 | expanded sidebar 248, inspector column `min(stored, 260)`, resizer hidden with a 1px divider; optional tools → More at ≤1180 |
+| ≥1280 | expanded sidebar 272, inspector 300 (stored 240–380), full center toolbar; optional tools in the centre while the bar is wider than 1180 |
+| 1100–1279 | expanded sidebar 272, inspector column `min(stored, 260)`, resizer hidden with a 1px divider; optional tools → More at ≤1180 |
 | <1100 | forced rail 52, inspector column 0 + overlay 300, optional tools in More |
 | 860 (tested floor) | rail + overlay, one row; the centre may sit ~11px off centre (accepted tolerance) |
 

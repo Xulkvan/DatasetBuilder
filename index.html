@@ -139,6 +139,9 @@
         <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-sidebar"/></svg>
       </button>
       <span class="c-toolbar__title" id="toolbarTitle">Dataset Builder</span>
+      <div class="c-toolbar__status status-bar is-empty" id="statusBar">
+        <span id="status" role="status" aria-live="polite" aria-atomic="true"></span>
+      </div>
     </div>
 
     <div class="c-toolbar__center" role="group" aria-label="Инструменты разметки" data-i18n-aria-label="toolbar.center.aria">
@@ -557,20 +560,10 @@
     </button>
 
     <span class="c-rail__trash" data-rail-slot="trash"></span>
-
-    <button type="button" class="c-rail__button" id="railExpandBtn" aria-controls="projectSidebar"
-            aria-label="Развернуть панель" data-i18n-aria-label="sidebar.rail.expand"
-            data-tooltip="Развернуть панель" data-i18n-tooltip="sidebar.rail.expand">
-      <svg class="c-icon c-icon--16" aria-hidden="true"><use href="#i-sidebar"/></svg>
-    </button>
   </nav>
 
   <main class="c-content main" id="mainContent" tabindex="-1" aria-labelledby="mainTitle">
     <h2 id="mainTitle" class="sr-only" data-i18n="canvas.mainTitle">Область разметки</h2>
-
-    <div class="status-bar is-empty" id="statusBar">
-      <span id="status" role="status" aria-live="polite" aria-atomic="true"></span>
-    </div>
 
     <div class="active-learning-banner" id="activeLearningBanner" role="status" style="display:none;"></div>
 

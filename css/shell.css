@@ -22,6 +22,11 @@
   background: var(--bg-app);
 }
 
+/* Focus returned to the workspace after a dialog is programmatic, not a
+   control focus. The skip-link still has its own visible focus ring. */
+#mainContent:focus,
+#mainContent:focus-visible { outline: none; }
+
 /* ---------- toolbar: one row, three zones (D3, D9) ---------- */
 .c-toolbar.toolbar {
   position: static;
@@ -71,6 +76,39 @@
   font-size: var(--font-13);
   font-weight: 500;
 }
+
+/* Status host: end of the toolbar leading zone. Static, collapses when empty
+   and never covers the canvas. */
+.c-toolbar .status-bar {
+  position: static;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: auto;
+  margin-left: auto;
+  padding: 0;
+}
+.c-toolbar .status-bar.is-empty { display: none; }
+.c-toolbar #status {
+  position: static;
+  display: block;
+  max-width: min(360px, 32vw);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: var(--font-13);
+  font-weight: 500;
+  transform: none;
+  opacity: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-toolbar #status.error { color: var(--danger); }
+.c-toolbar #status.success { color: var(--success); }
 
 /* Dense toolbar controls: 28px, no frames, tint on hover and
    selection, press is a tint only (no scale). */
@@ -256,7 +294,7 @@ html {
   --inspector-col: var(--inspector-w);
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: 248px 0 minmax(0, 1fr) var(--inspector-col);
+  grid-template-columns: 272px 0 minmax(0, 1fr) var(--inspector-col);
   min-height: 0;
   overflow: hidden;
   /* Structural change only (motion-spec 4.2); disabled while dragging the
@@ -277,10 +315,10 @@ html[data-pane-instant="1"] .c-workspace {
   transition: none;
 }
 
-/* Expanded (and the tour override) show the 248px sidebar; the rail keeps a
+/* Expanded (and the tour override) show the 272px sidebar; the rail keeps a
    zero-width column so its panel can float over the content. */
 html:is([data-shell-mode="expanded"], [data-tour-expanded="1"]) .c-workspace {
-  grid-template-columns: 248px 0 minmax(0, 1fr) var(--inspector-col);
+  grid-template-columns: 272px 0 minmax(0, 1fr) var(--inspector-col);
 }
 
 /* Rail: the sidebar collapses to 0, the rail takes 52px. */
@@ -497,7 +535,7 @@ html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
   color: var(--accent);
 }
 
-/* Trash stays a visible drag target; expand is pinned to the bottom. */
+/* Trash stays a visible drag target. */
 .c-rail__trash {
   display: flex;
   align-items: center;
@@ -512,15 +550,6 @@ html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
   min-width: var(--control-sm);
   height: var(--control-sm);
 }
-#railExpandBtn { margin-top: var(--space-1); }
-
-/* At <=1099 the rail is forced by width and there is nothing to expand:
-   hide the control instead of leaving a visible no-op (decision recorded in
-   the Phase 3 evidence README). */
-@media (width < 1100px) {
-  #railExpandBtn { display: none; }
-}
-
 /* Legacy <=720 caps .sidebar at 40vh; in rail mode the panel is a fixed child
    and must not inherit that cap or a scroll box. */
 @media (max-width: 720px) {
@@ -530,14 +559,8 @@ html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
   }
 }
 
-/* The 248px sidebar is narrower than the legacy 340px frame. Until the
-   inspector lands, let these two rows wrap so no existing command is clipped:
-   the upload Source button gets its own line, and the Images header puts its
-   five icon actions on a second line instead of truncating the title. */
-.c-sidebar .upload-row { flex-wrap: wrap; }
-.c-sidebar .upload-row .upload-import-source {
-  flex: 1 1 100%;
-}
+/* The 272px sidebar is narrower than the legacy 340px frame: the Images header
+   puts its five icon actions on a second line instead of truncating the title. */
 .c-sidebar #imagesSection > .section-label {
   flex-wrap: wrap;
   row-gap: var(--space-1);
@@ -545,6 +568,30 @@ html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
 .c-sidebar #imagesSection .section-actions {
   flex: 1 1 100%;
 }
+
+/* Upload: three equal tiles in one row, icon above the label. Labels may wrap
+   to two lines; they are never truncated. */
+.c-sidebar .upload-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.c-sidebar .upload-zone,
+.c-sidebar .upload-import-btn {
+  min-height: 64px;
+  padding: var(--space-2) var(--space-1);
+  gap: 4px;
+  font-size: var(--font-11);
+  line-height: 1.25;
+  border-radius: var(--radius-md);
+}
+.c-sidebar .upload-zone svg,
+.c-sidebar .upload-import-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.c-sidebar .upload-import-btn { flex: initial; }
+.c-sidebar .upload-import-source { flex: 1 1 auto; }
 
 .c-content.main {
   min-width: 0;
@@ -893,7 +940,8 @@ html[data-focus-mode="1"] .c-window .c-workspace > .c-content.main {
   grid-column: 1;
 }
 html[data-focus-mode="1"] #inspectorToggleBtn,
-html[data-focus-mode="1"] #inspectorMoreBtn {
+html[data-focus-mode="1"] #inspectorMoreBtn,
+html[data-focus-mode="1"] #sidebarToggleBtn {
   display: none;
 }
 html[data-focus-mode="1"] .c-toolbar.toolbar {
@@ -904,6 +952,16 @@ html[data-focus-mode="1"] .c-toolbar.toolbar {
 html[data-focus-mode="1"] .c-content.main {
   min-height: 0;
 }
+/* The card hugs the image: the content column is the only scroller and the
+   stage inside it centres the photo without a second scrollbar. */
+html[data-focus-mode="1"] #canvasHost {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  overflow: auto;
+}
+html[data-focus-mode="1"] .canvas-card { flex: 0 0 auto; }
 
 /* ---------- Phase 5: selected shell controls read as selected ----------
    The sidebar and inspector toggles are pressed states, not commands: a tint

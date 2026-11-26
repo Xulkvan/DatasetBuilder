@@ -162,14 +162,13 @@ def test_design_md_describes_the_shipped_shell():
     flat = _squash(design)
     for fact in (
         "one row, 52px",
-        "Expanded sidebar **248px**",
+        "Expanded sidebar **272px**",
         "collapsed rail **52px**",
         "Trailing pane **300px**",
         "capped at **260px**",
         "Below **1100px** the inspector is a modal overlay",
         "**No bottom status bar.**",
-        "`#statusBar` remains a",
-        "top: 86px",
+        "status host lives at the end of the toolbar leading zone",
     ):
         assert fact in flat, f"DESIGN.md no longer states: {fact}"
 

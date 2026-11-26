@@ -60,11 +60,13 @@ and Accessibility provide the rules used by the new pack
    (inspector, export, primary, More). One prominent action, trailing:
    «Полная разметка». Toolbar items are borderless 28×28 symbols. The centre
    collapses into the More overflow menu; it never wraps to a second row.
-2. **Sidebar and rail.** Expanded 248px. Collapsed 52px rail with home,
-   projects, upload, images, trash and expand. The home panel is the existing
-   `.brand`; section panels are the existing `.sidebar-body` showing one live
-   section. No DOM copies, no duplicate ids. One panel at a time, arrow,
-   Escape, focus return.
+2. **Sidebar and rail.** Expanded 272px. Collapsed 52px rail with home,
+   projects, upload, images, then trash at the bottom. The home panel is the
+   existing `.brand`; section panels are the existing `.sidebar-body` showing
+   one live section. No DOM copies, no duplicate ids. One panel at a time,
+   arrow, Escape, focus return. **Update 2026-11-26: expanded sidebar 272px**;
+   the rail's own expand button is removed, the toolbar toggle is the only
+   expand control.
 3. **Trailing inspector.** The existing `#attrBar` and `#tagChipsBar` move into
    a trailing inspector (300px, resizable 240–380; overlay below 1100px, strict). Solid
    surface, no glass. Tags are the last section. The empty state is explicit.

@@ -448,7 +448,6 @@ PHASE3_UNIQUE_IDS = (
     "brandTitle",
     "sidebarBodyPanel",
     "projectsSection",
-    "railExpandBtn",
 )
 FROZEN_MODULES = (
     "js/features/view-transition.js",
@@ -464,7 +463,7 @@ FROZEN_BASELINE = "3c76a31"
 SHELL_CSS = ROOT / "css" / "shell.css"
 
 
-def test_rail_holds_four_panels_trash_slot_and_expand():
+def test_rail_holds_four_panels_and_the_trash_slot():
     markup = _markup()
     rail = _innards(markup, SHELL_RAIL)
 
@@ -475,7 +474,9 @@ def test_rail_holds_four_panels_trash_slot_and_expand():
     assert 'data-rail-slot="trash"' in rail, (
         "the rail needs a slot for the existing .sidebar-trash wrapper"
     )
-    assert 'id="railExpandBtn"' in rail, "the rail must pin an expand control"
+    assert "railExpandBtn" not in rail, (
+        "the toolbar toggle is the only expand control: the rail has no expand button"
+    )
 
     counts = Counter(_ID_ATTR_RE.findall(markup))
     assert counts["trashToggleBtn"] == 1, (
@@ -1422,8 +1423,9 @@ MAIN_JS = ROOT / "js" / "main.js"
 
 # Ratchets captured before Phase 6. A new id, a new data-action or a longer
 # js/main.js fails here; the phase is allowed to change CSS and breakpoint sync
-# only.
-PHASE6_ID_COUNT = 527
+# only. The 2026-11-26 owner decision removed #railExpandBtn (the toolbar
+# toggle is the only expand control), so the id count drops by one.
+PHASE6_ID_COUNT = 526
 PHASE6_UNIQUE_ACTION_COUNT = 152
 PHASE6_MAIN_JS_MAX_LINES = 12306
 

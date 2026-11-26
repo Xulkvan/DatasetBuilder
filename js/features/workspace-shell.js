@@ -104,7 +104,6 @@ export function installWorkspaceShell() {
   const trashSlot = rail instanceof HTMLElement ? rail.querySelector('[data-rail-slot="trash"]') : null;
   const trashWrapper = document.querySelector('.sidebar-trash');
   const toggle = document.getElementById('sidebarToggleBtn');
-  const expand = document.getElementById('railExpandBtn');
   const moreMenu = document.getElementById('toolbarMoreMenu');
 
   if (
@@ -369,15 +368,6 @@ export function installWorkspaceShell() {
     applyMode(mode === 'expanded' ? 'rail' : 'expanded', { persist: true });
   });
 
-  if (expand instanceof HTMLButtonElement) {
-    expand.addEventListener('click', () => {
-      if (media.matches) return; // hidden by CSS below 1100
-      applyMode('expanded', { persist: true });
-      // The expand button disappears with the rail; do not lose focus.
-      toggleEl.focus({ preventScroll: true });
-    });
-  }
-
   /* ---------------- closing rules ---------------- */
   document.addEventListener('pointerdown', (event) => {
     if (panel === 'none') return;
@@ -489,7 +479,7 @@ export function installWorkspaceShell() {
     if (tourOverlay.classList.contains('active')) {
       if (mode !== 'rail') return;
       html.setAttribute('data-tour-expanded', '1');
-      // The tour shows the 248px sidebar; the trash is a visible target there.
+      // The tour shows the 272px sidebar; the trash is a visible target there.
       moveTrash('expanded');
       if (panel !== 'none') closePanel({ returnFocus: false });
       syncAria();

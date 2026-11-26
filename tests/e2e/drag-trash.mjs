@@ -122,14 +122,28 @@ function count(page, needle) {
   ).length;
 }
 
-async function geometry(page) {
+/**
+ * Pick the start point. `rowBody` starts on the row thumbnail instead of the
+ * generic 120px point. Touch has no hover, so the row actions are always
+ * visible (`@media (hover: none)`); at the 248px shell sidebar the action
+ * cluster starts ~97px into the 197px row. The old 120px point landed on the
+ * rename button, and drag-trash correctly ignores presses on buttons, so the
+ * touch scenario never started a drag (Phase 7 audit P7-01). The thumbnail is
+ * part of the row, not an interactive control.
+ */
+async function geometry(page, rowBody = false) {
   return page.evaluate(`(() => {
     const row = document.querySelector('.img-row[data-image-id]');
     const bin = document.getElementById('trashToggleBtn');
     const r = row.getBoundingClientRect();
     const b = bin.getBoundingClientRect();
+    const thumb = row.querySelector('.img-thumb');
+    const t = thumb ? thumb.getBoundingClientRect() : null;
+    const from = ${rowBody} && t
+      ? { x: t.left + t.width / 2, y: t.top + t.height / 2 }
+      : { x: r.left + Math.min(120, r.width / 2), y: r.top + Math.min(16, r.height / 2) };
     return {
-      from: { x: r.left + Math.min(120, r.width / 2), y: r.top + Math.min(16, r.height / 2) },
+      from,
       bin: { left: b.left, top: b.top, width: b.width, height: b.height,
              cx: b.left + b.width / 2, cy: b.top + b.height / 2 },
     };
@@ -359,7 +373,9 @@ const scenarios = [
     async run(page) {
       await page.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
       await sleep(250);
-      const g = await geometry(page);
+      // Row body, not the 120px point: on touch the actions are always visible
+      // and the old point lands on the rename button (P7-01).
+      const g = await geometry(page, true);
       const target = { x: g.bin.cx, y: g.bin.cy };
       const before = count(page, 'batch_delete');
       await page.send('Input.dispatchTouchEvent', {

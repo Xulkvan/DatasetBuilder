@@ -276,3 +276,24 @@ overflow plan and the compatibility constraints are now part of the contract.
    register records each one as ACCEPTED/DEFERRED with its reason; the only code
    cleanup authorised is the removal of dead animation hooks.
 
+### 2026-11-26 — P4-P1-02 acceptance and the canvas auto-fit follow-up
+
+1. **P4-P1-02 / P7-02 accepted for V16.0.0.** The 640px stage stays 1:1; the
+   682px card (640 + 2×20px padding + 2×1px border) is wider than the content
+   column below ~1258px, so `#canvasHost` keeps its horizontal inner scroll
+   (158px at 1100, 18px at 1280). This matches ADR-0019's single inner-scroller
+   model; page scroll stays 0 and every command stays reachable. The owner
+   accepted this for the release (2026-11-26).
+2. **Follow-up task recorded:** auto-fit the canvas below the threshold so the
+   whole 640 stage is visible without horizontal scrolling. The implementation
+   brief lives in
+   [`backlog/2026-11-26-canvas-autofit.md`](backlog/2026-11-26-canvas-autofit.md).
+   It is **not** part of V16.0.0 and **not Phase 8**; it starts only after a
+   separate owner approval and must keep the 640 storage space and export
+   metadata unchanged.
+3. **P7-01 is a test-geometry defect, not a drag defect.** On touch the row
+   actions are always visible (`@media (hover: none)`); the e2e start point
+   (120px, clamped to half a 197px row) landed on `.img-action.img-rename`,
+   which drag-trash rightly ignores. The fix is confined to
+   `tests/e2e/drag-trash.mjs` (start on the row thumbnail); `drag-trash.js` and
+   the product are not changed.

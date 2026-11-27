@@ -44,7 +44,8 @@ for interaction feedback. Use `transform`, `opacity`, `filter`.
 | Focus | 2px ring, 2px offset | instant; `outline-offset` is not reliably interpolable |
 | Tooltip open | fade + 2px rise | 120ms out (`--dur-fast`), 0ms close |
 | Popover / menu | fade + `scale(.98→1)` from origin | 180ms out (`--dur-normal`) |
-| Modal | scrim fade + `scale(.98→1)` | 180ms emphasized (`--dur-normal`) |
+| Modal / large dialog | scrim fade + top-drop (`translateY(-12px→0) scale(.995→1)`), starting from a rendered closed frame (`@starting-style`) for both the legacy `.modal` and the kit `.c-modal` | panel 180ms emphasized (`--dur-normal`); scrim 120ms (`--dur-fast`) |
+| Alert (`#dialogModal`) | scrim fade + `scale(.98→1)`, no travel, no bounce | 180ms emphasized (`--dur-normal`) |
 | Sheet (right) | `translateX(100%→0)` + scrim | 240ms emphasized |
 | Toast | `translateY(6px→0)` + fade | `--dur-normal` / `--ease-emphasized` in; `--dur-fast` / `--ease-in` out |
 | List reflow | **none** — rows appear, leave and reorder without travel (Phase 5) | — |
@@ -93,6 +94,32 @@ present the frame it opens, the scrim still fades, and
 keyframes. Radius moved to `--radius-lg` (14) and the glass to the DESIGN §4
 `blur(20px) saturate(180%)`, so the palette is the same material as the rest of
 the chrome instead of a heavier one-off.
+
+### 2.2. W6 — dialogs are sheets, alerts scale, glass leaves the dialog
+
+Owner decision 2026-11-26 (items 23 and 24), shipped in the 16.0.0 pre-release:
+
+- **Surface.** Every modal, sheet and the command palette are **solid**
+  `--surface-1` with a `--separator` hairline and `--elev-3`; no
+  `backdrop-filter` on the panel. Glass is now popover/menu/tooltip/drag ghost
+  only. The scrim is dim + **2px** blur — the settings-modal treatment — for
+  every legacy and kit dialog.
+- **Sheet.** A legacy `.modal` is a top-drop: `sheetDropIn` /
+  `sheetDropOut`, `translateY(-12px) scale(0.995)` → `translateY(0) scale(1)`,
+  `--dur-normal` / `--ease-emphasized` in, `--ease-in` out. The settings kit
+  `.c-modal` uses the same transform pair on its transition, so the open state
+  is identical whether the dialog is mounted on the legacy stack or the kit.
+  `js/ui.js` flips the backdrop from `display: none` to visible and adds the
+  open class in one task, so both shells declare their closed frame in
+  `@starting-style`; without it the browser only sees the final style and the
+  dialog snaps. The scrim fades in and out with the panel.
+- **Alert.** `#dialogModal` keeps the shorter decision motion: `alertPop` /
+  `alertDismiss`, `scale(0.98→1)`, no travel, no bounce.
+- **Palette.** Still no entrance animation (M5). It is a keyboard surface and
+  now a solid one.
+- **Reduced motion.** Both stacks fade only — `modalFadeIn/Out` at
+  `--dur-instant` for legacy, `.c-modal { transform: none; transition: opacity
+  ... }` for the kit. No translate, no scale, complete state change.
 
 W5 (M3) changed only the canvas transform maths: the viewport is the crop
 rectangle and the stage is translated by `-pad × zoom`, with the same single
@@ -162,7 +189,7 @@ restores the last move. Announce with `aria-live="polite"`.
 | Normal | Reduced |
 |---|---|
 | Sheet slides | appears instantly, scrim fades 80ms |
-| Modal scales | fades 80ms |
+| Modal / sheet enter (top-drop, scale, slide) | panel and scrim fade 80ms (`--dur-instant`), no travel |
 | Ghost follows pointer | ghost stays at pointer with no tilt/scale |
 | Lid opens | lid steps down 2px, no rotation |
 | Drop settle | ghost fades out in place (≤80ms), no shrink or travel |

@@ -499,7 +499,10 @@
 .c-popover .menu-sep { margin: var(--space-1) var(--space-1); }
 .c-popover .bulk-tag-item { width: 100%; }
 
-/* ---------- modal ---------- */
+/* ---------- modal ----------
+   W6.1 (owner decision 2026-11-26, item 23): dialogs are solid
+   `--surface-1` + hairline + `--elev-3`; glass stays on popovers, menus,
+   tooltips and the drag ghost only. The scrim is dim + 2px blur. */
 .c-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -511,6 +514,10 @@
   background: var(--modal-backdrop);
   -webkit-backdrop-filter: blur(2px);
   backdrop-filter: blur(2px);
+  /* W6.2: the scrim fades with the panel; the closed value is the resting one,
+     so a close mirrors the enter (the legacy stack fades its scrim too). */
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
 }
 .c-modal-backdrop[hidden] { display: none; }
 .c-modal {
@@ -518,21 +525,21 @@
   max-height: calc(100vh - 48px);
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--glass-modal-border);
+  border: 1px solid var(--separator);
   border-radius: var(--radius-lg);
-  background: var(--glass-modal-bg);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
+  background: var(--surface-1);
   box-shadow: var(--elev-3);
-  transform: scale(0.98);
+  /* W6.2 (item 24): a large dialog is a macOS-style top-drop sheet. */
+  transform: translateY(-12px) scale(0.995);
   opacity: 0;
   transition:
     transform var(--dur-normal) var(--ease-emphasized),
     opacity var(--dur-normal) var(--ease-out);
 }
+.c-modal-backdrop.is-open { opacity: 1; }
 .c-modal--sm { width: min(400px, 100%); }
 .c-modal--lg { width: min(720px, 100%); }
-.c-modal-backdrop.is-open .c-modal { transform: scale(1); opacity: 1; }
+.c-modal-backdrop.is-open .c-modal { transform: translateY(0) scale(1); opacity: 1; }
 .c-modal__header {
   display: flex;
   align-items: center;
@@ -564,6 +571,8 @@
   display: flex;
   justify-content: flex-end;
   background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
 }
 .c-sheet-backdrop[hidden] { display: none; }
 .c-sheet {
@@ -571,10 +580,8 @@
   height: 100%;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--glass-modal-border);
-  background: var(--glass-modal-bg);
-  -webkit-backdrop-filter: blur(30px) saturate(180%);
-  backdrop-filter: blur(30px) saturate(180%);
+  border-left: 1px solid var(--separator);
+  background: var(--surface-1);
   box-shadow: var(--elev-3);
   transform: translateX(16px);
   opacity: 0;
@@ -614,10 +621,24 @@
 .c-sheet-backdrop.is-legacy-stack.closing .c-sheet { transform: translateX(16px); opacity: 0; }
 
 .c-modal-backdrop.is-legacy-stack { display: none; padding: var(--space-6); }
-.c-modal-backdrop.is-legacy-stack.open { display: flex; }
+.c-modal-backdrop.is-legacy-stack.open { display: flex; opacity: 1; }
 .c-modal-backdrop.is-legacy-stack.closing { display: flex; }
-.c-modal-backdrop.is-legacy-stack.open .c-modal { transform: scale(1); opacity: 1; }
-.c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: scale(0.98); opacity: 0; }
+.c-modal-backdrop.is-legacy-stack.open .c-modal { transform: translateY(0) scale(1); opacity: 1; }
+.c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: translateY(-12px) scale(0.995); opacity: 0; }
+
+/* The start state needs one rendered frame of its own. `js/ui.js` flips the
+   backdrop from `display: none` to visible and adds the open class in the same
+   task, so without `@starting-style` the browser only ever sees the final
+   style and the enter transition never runs (the panel snapped open). */
+@starting-style {
+  .c-modal-backdrop.is-open { opacity: 0; }
+  .c-modal-backdrop.is-legacy-stack.open { opacity: 0; }
+  .c-modal-backdrop.is-open .c-modal,
+  .c-modal-backdrop.is-legacy-stack.open .c-modal {
+    transform: translateY(-12px) scale(0.995);
+    opacity: 0;
+  }
+}
 
 /* Settings modal: the screen block itself. Density lives on the existing
    `.settings-group` rows; this only removes the clipped first line and gives
@@ -629,15 +650,19 @@
 .settings-modal__footer-actions { display: flex; gap: var(--space-2); margin-left: auto; }
 .settings-modal__ttl { display: flex; align-items: center; gap: var(--space-2); }
 .settings-modal__ttl-suffix { color: var(--text-secondary); font-size: var(--font-13); }
+/* W6.3 (owner decision 2026-11-26, item 21): every download select carries a
+   visible kit label above its control, so the row is a 2-column grid whose
+   items align at the top (the labels add height) and the Download button spans
+   both columns. */
 .settings-modal__selects {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  align-items: end;
+  align-items: start;
   gap: var(--space-2);
 }
 .settings-modal__select { min-width: 0; }
 .settings-modal__select .c-select__control { width: 100%; }
-.settings-modal__selects > .btn { grid-column: 1 / -1; justify-self: start; }
+.settings-modal__download-btn { grid-column: 1 / -1; justify-self: start; }
 .profile-fullname { font-weight: 600; font-size: var(--font-15); color: var(--text-primary); }
 /* Training rows keep the two-column rhythm with kit controls. */
 .training-field { display: flex; width: 100%; margin-bottom: var(--space-2); }
@@ -960,11 +985,17 @@
   .c-switch__input:checked + .c-switch__track .c-switch__thumb { transform: translateX(14px); }
 
   /* Modal/sheet: opacity only, no scale and no slide. */
-  .c-modal { transform: none; transition: opacity var(--dur-fast) linear; }
+  .c-modal { transform: none; transition: opacity var(--dur-instant) linear; }
+  .c-modal-backdrop { transition: opacity var(--dur-instant) linear; }
   .c-sheet { transform: none; transition: opacity var(--dur-fast) linear; }
   .c-modal-backdrop.is-open .c-modal,
   .c-modal-backdrop.is-legacy-stack.open .c-modal,
   .c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: none; }
+  /* The start frame carries no top-drop either: reduced motion fades only. */
+  @starting-style {
+    .c-modal-backdrop.is-open .c-modal,
+    .c-modal-backdrop.is-legacy-stack.open .c-modal { transform: none; }
+  }
   .c-sheet-backdrop.is-open .c-sheet,
   .c-sheet-backdrop.is-legacy-stack.open .c-sheet,
   .c-sheet-backdrop.is-legacy-stack.closing .c-sheet { transform: none; }

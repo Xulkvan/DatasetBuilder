@@ -23,6 +23,16 @@
  *      tour refuses to start there, and leaving Trash restores the rows and the
  *      active selection.
  *
+ * Covers W6 (items 21, 23, 24):
+ *  13. every dialog and the command palette are solid over a dim + 2px scrim
+ *      (computed style, light and dark both pass because the check is neutral);
+ *  14. a large dialog drops in as a sheet and mirrors on close (the kit
+ *      dialogs included: the first rendered frame is the closed state, so they
+ *      no longer snap open), the alert pops at 0.98, and the palette has no
+ *      entrance;
+ *  15. the settings download block carries a visible kit label per select and
+ *      the Download/Train buttons are kit buttons on the modal grid.
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -834,6 +844,216 @@ async function main() {
       backView.rowsDisplay !== 'none' && backView.rows === projectRowsBefore.rows
         && backView.active === projectRowsBefore.active,
       JSON.stringify({ before: projectRowsBefore, after: backView }));
+
+    // 15. W6 (items 21, 23, 24): every dialog is opaque in both themes, the
+    //     scrim is dim + 2px, a large dialog drops in from the top, the alert
+    //     pops, and the download block carries visible labels.
+    const opaqueRgb = '^rgb\\(\\d+, \\d+, \\d+\\)$';
+    await page.evaluate('void window.openSettings()');
+    await waitFor(page,
+      "document.getElementById('settingsModal').classList.contains('open')",
+      8000, 'settings modal open');
+    const settings = await page.evaluate(`(() => {
+      const backdrop = document.getElementById('settingsModal');
+      const panel = backdrop.querySelector('.c-modal');
+      const cs = getComputedStyle(panel);
+      const download = document.getElementById('downloadBtn');
+      const train = panel.querySelector('[data-action="openTrainModal"]');
+      const selects = Array.from(panel.querySelectorAll('.settings-modal__select'));
+      return {
+        background: cs.backgroundColor,
+        image: cs.backgroundImage,
+        filter: cs.backdropFilter || cs.webkitBackdropFilter || 'none',
+        shadow: cs.boxShadow !== 'none',
+        animation: cs.animationName,
+        duration: cs.transitionDuration,
+        scrim: getComputedStyle(backdrop).backdropFilter,
+        labels: selects.map((root) => {
+          const label = root.querySelector('.c-select__label');
+          const select = root.querySelector('select');
+          return {
+            id: select ? select.id : '',
+            visible: label ? label.textContent.trim() : '',
+            name: select && select.labels && select.labels.length
+              ? select.labels[0].textContent.trim() : '',
+            aria: select ? (select.getAttribute('aria-label') || '') : '',
+          };
+        }),
+        downloadClass: download.className,
+        downloadHeight: Math.round(download.getBoundingClientRect().height),
+        downloadSpan: [
+          getComputedStyle(download).gridColumnStart,
+          getComputedStyle(download).gridColumnEnd,
+        ].join(' / '),
+        trainClass: train ? train.className : '',
+      };
+    })()`);
+    const labelsOk = settings.labels.length === 4 && settings.labels.every(
+      (item) => item.id && item.visible && item.visible === item.name && item.aria === '');
+    check('settings modal is a solid surface with a 2px scrim',
+      new RegExp(opaqueRgb).test(settings.background) && settings.image === 'none'
+        && settings.filter === 'none' && settings.shadow === true
+        && settings.animation === 'none' && settings.duration.includes('0.18s')
+        && settings.scrim === 'blur(2px)',
+      JSON.stringify({ bg: settings.background, image: settings.image,
+        filter: settings.filter, shadow: settings.shadow,
+        animation: settings.animation, duration: settings.duration,
+        scrim: settings.scrim }));
+    check('every download select has a visible kit label as its accessible name',
+      labelsOk, JSON.stringify(settings.labels));
+    check('the download row is a kit grid: Download spans both columns, Train is a block button',
+      settings.downloadClass.includes('c-button--secondary')
+        && settings.downloadClass.includes('c-button--sm')
+        && settings.downloadClass.includes('settings-modal__download-btn')
+        && settings.downloadHeight === 28 && settings.downloadSpan === '1 / -1'
+        && settings.trainClass.includes('c-button--primary')
+        && settings.trainClass.includes('c-button--block'),
+      JSON.stringify({ download: settings.downloadClass, height: settings.downloadHeight,
+        span: settings.downloadSpan, train: settings.trainClass }));
+
+    // 15a. The kit dialog has to animate its entrance. `js/ui.js` flips the
+    //      backdrop from `display: none` to visible and adds `.open` in the
+    //      same task, so a bare transition never runs: the closed frame only
+    //      exists because of `@starting-style`. Read the computed style
+    //      synchronously after the open (a transition that started sits at its
+    //      start value) and list the running transitions. Before the fix this
+    //      read `matrix(1, 0, 0, 1, 0, 0)` / `1` with no transition at all.
+    const kitEnter = await page.evaluate(`(async () => {
+      const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+      const backdrop = document.getElementById('settingsModal');
+      const panel = backdrop.querySelector('.c-modal');
+      window.closeSettings();
+      await sleep(400);                       // the closing class is dropped at 220ms
+      const closed = getComputedStyle(backdrop).display;
+      window.openSettings();
+      const first = (() => {
+        const cs = getComputedStyle(panel);
+        return { tr: cs.transform, op: cs.opacity };
+      })();
+      const animations = panel.getAnimations()
+        .map((a) => a.transitionProperty).sort();
+      const scrimStart = getComputedStyle(backdrop).opacity;
+      await sleep(400);
+      const settled = (() => {
+        const cs = getComputedStyle(panel);
+        return { tr: cs.transform, op: cs.opacity };
+      })();
+      const scrimEnd = getComputedStyle(backdrop).opacity;
+      return { closed, first, animations, scrimStart, settled, scrimEnd,
+        open: backdrop.className };
+    })()`);
+    check('the kit dialog starts from a rendered closed frame and drops in',
+      kitEnter.closed === 'none'
+        && kitEnter.first.op === '0'
+        && kitEnter.first.tr === 'matrix(0.995, 0, 0, 0.995, 0, -12)'
+        && kitEnter.animations.join(',') === 'opacity,transform'
+        && kitEnter.scrimStart === '0'
+        && kitEnter.settled.op === '1'
+        && kitEnter.settled.tr === 'matrix(1, 0, 0, 1, 0, 0)'
+        && kitEnter.scrimEnd === '1',
+      JSON.stringify(kitEnter));
+
+    await page.evaluate('void window.closeSettings()');
+    await waitFor(page,
+      "!document.getElementById('settingsModal').classList.contains('open')",
+      8000, 'settings modal closed');
+    await page.evaluate('void window.openShortcuts()');
+    await waitFor(page, "document.getElementById('shortcutsModal').classList.contains('open')",
+      8000, 'legacy sheet open');
+    const sheetIn = await page.evaluate(`(() => {
+      const backdrop = document.getElementById('shortcutsModal');
+      const panel = backdrop.querySelector('.modal');
+      const cs = getComputedStyle(panel);
+      return {
+        background: cs.backgroundColor,
+        image: cs.backgroundImage,
+        filter: cs.backdropFilter || cs.webkitBackdropFilter || 'none',
+        shadow: cs.boxShadow !== 'none',
+        animation: cs.animationName,
+        duration: cs.animationDuration,
+        scrim: getComputedStyle(backdrop).backdropFilter,
+      };
+    })()`);
+    check('a legacy large dialog is a solid top-drop sheet over a 2px scrim',
+      new RegExp(opaqueRgb).test(sheetIn.background) && sheetIn.image === 'none'
+        && sheetIn.filter === 'none' && sheetIn.shadow === true
+        && sheetIn.animation === 'sheetDropIn' && sheetIn.duration === '0.18s'
+        && sheetIn.scrim === 'blur(2px)',
+      JSON.stringify(sheetIn));
+    const sheetOut = await page.evaluate(`(() => {
+      const backdrop = document.getElementById('shortcutsModal');
+      window.closeModal('shortcutsModal');
+      const cs = getComputedStyle(backdrop.querySelector('.modal'));
+      return {
+        animation: cs.animationName,
+        fill: cs.animationFillMode,
+        closing: backdrop.classList.contains('closing'),
+      };
+    })()`);
+    check('closing the sheet mirrors the enter instead of freezing a visible panel',
+      sheetOut.animation === 'sheetDropOut' && sheetOut.fill === 'forwards'
+        && sheetOut.closing === true,
+      JSON.stringify(sheetOut));
+    await waitFor(page, "!document.getElementById('shortcutsModal').classList.contains('closing')",
+      8000, 'legacy sheet removed');
+
+    await page.evaluate("void window.showConfirm('W6 check', 'alert motion')");
+    await waitFor(page, "document.getElementById('dialogModal').classList.contains('open')",
+      8000, 'alert open');
+    const alert = await page.evaluate(`(() => {
+      const backdrop = document.getElementById('dialogModal');
+      const panel = backdrop.querySelector('.modal');
+      const cs = getComputedStyle(panel);
+      const open = {
+        background: cs.backgroundColor,
+        image: cs.backgroundImage,
+        filter: cs.backdropFilter || 'none',
+        animation: cs.animationName,
+        duration: cs.animationDuration,
+      };
+      window._closeDialog(false);
+      const closing = getComputedStyle(panel);
+      return {
+        ...open,
+        closingAnimation: closing.animationName,
+        closing: backdrop.classList.contains('closing'),
+      };
+    })()`);
+    check('the confirmation dialog scales subtly (0.98) and animates out',
+      new RegExp(opaqueRgb).test(alert.background) && alert.image === 'none'
+        && alert.filter === 'none' && alert.animation === 'alertPop'
+        && alert.duration === '0.18s' && alert.closingAnimation === 'alertDismiss'
+        && alert.closing === true,
+      JSON.stringify(alert));
+    await waitFor(page, "!document.getElementById('dialogModal').classList.contains('closing')",
+      8000, 'alert removed');
+
+    await page.evaluate('void window.openCommandPalette()');
+    await waitFor(page,
+      "document.getElementById('commandPaletteModal').classList.contains('open')",
+      8000, 'palette open');
+    const paletteLook = await page.evaluate(`(() => {
+      const backdrop = document.getElementById('commandPaletteModal');
+      const panel = backdrop.querySelector('.command-palette');
+      const cs = getComputedStyle(panel);
+      return {
+        background: cs.backgroundColor,
+        image: cs.backgroundImage,
+        filter: cs.backdropFilter || 'none',
+        shadow: cs.boxShadow !== 'none',
+        animation: cs.animationName,
+        scrim: getComputedStyle(backdrop).backdropFilter,
+      };
+    })()`);
+    check('the command palette is solid with no entrance animation',
+      new RegExp(opaqueRgb).test(paletteLook.background) && paletteLook.image === 'none'
+        && paletteLook.filter === 'none' && paletteLook.shadow === true
+        && paletteLook.animation === 'none' && paletteLook.scrim === 'blur(2px)',
+      JSON.stringify(paletteLook));
+    await page.evaluate("window.closeModal('commandPaletteModal')");
+    await waitFor(page,
+      "!document.getElementById('commandPaletteModal').classList.contains('closing')",
+      8000, 'palette removed');
 
     // Put the disposable instance back the way it was.
     await page.evaluate(`window.api('/api/images/batch_restore', {

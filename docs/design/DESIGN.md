@@ -162,9 +162,16 @@ The six legacy shadow names remain as aliases:
 `--shadow-modal → elev-3`. No component declares a new shadow.
 
 Glass: `--glass-bg` + `--glass-border` + `backdrop-filter: blur(20px) saturate(180%)`.
-Glass only on transient overlays that float over content — popover, menu, sheet,
-drag ghost. The shell chrome (toolbar, sidebar, rail, inspector, rail panels) is
-solid (D17), never glass, and never on a content card.
+Glass only on transient overlays that float over content — **popover, menu,
+tooltip, drag ghost** (W6.1, owner decision 2026-11-26). Modals, sheets and the
+command palette are **solid** `--surface-1` with a `--separator` hairline and
+`--elev-3`; the scrim behind them is dim + **2px** blur (`--modal-backdrop`),
+the settings-modal treatment, at every width. The full-viewport file-drop
+shield (`.drop-overlay`) is a scrim, not a panel: `--bg-glass` fill, the same
+**2px** blur, and the accent dashed frame carries the affordance — a large
+surface never carries the 20px glass filter. The shell chrome (toolbar,
+sidebar, rail, inspector, rail panels) is solid (D17), never glass, and never on
+a content card.
 
 ---
 
@@ -269,7 +276,7 @@ no command is ever lost, only moved into `More`.
   centre for decisions. 38 legacy modals — migrate the top 10 only.
   Measured widths on the migrated set: settings and export 520, import 400,
   login 360, confirm dialog 460, training 640, metrics 760, preview 760,
-  command palette 600 (radius 14, glass `blur(20px) saturate(180%)`, no entrance
+  command palette 600 (radius 14, solid `--surface-1` — W6.1, no entrance
   animation — motion-spec §2).
   The centre dialogs cap at `calc(100vh - 48px)`: settings measures 520×976 at
   1024 height and 520×1032 at 1080; export is 520×576 at every width; the
@@ -301,7 +308,7 @@ screens use the classes, W2b screens will call the factories.
 | Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus, `--inline` for the command list. The inline variant resets `max-height`/`overflow`, so the command palette's screen block owns the 60vh scroll container |
 | Tooltip | declaration only | 12px | renders through `#global-tooltip` in `js/ui.js`; `title` is banned |
 | Sheet | `.c-sheet` | 400/560 | right slide, focus trap injected from `js/ui.js`; no 16.0 screen uses it after the owner decision to centre every dialog |
-| Modal | `.c-modal` | 400/520/720 | centre, scale .98→1, focus trap injected |
+| Modal | `.c-modal` | 400/520/720 | centre, top-drop 12px + 0.995 scale (W6.2), focus trap injected |
 | Toast | `.c-toast` + `.c-toaster` | — | one `role="status"` host, undo action |
 | EmptyState | `.c-empty-state` | — | icon 40 (20 compact), one sentence, one action |
 | Row | `.c-row` | 36 measured | `__title`, `__meta`, `__actions`; marker `::before` |
@@ -338,7 +345,8 @@ screens use the classes, W2b screens will call the factories.
 - **Tooltip** — 12px, surface-1 inverse in dark, 400ms open delay, 0ms close,
   never for essential information.
 - **Sheet** — right side 400px, slides with `--ease-emphasized`, scrim 24%.
-- **Modal** — centre, scale 0.98→1 + fade 180ms, focus trap, Esc closes.
+- **Modal** — centre, top-drop 12px + 0.995 scale + fade 180ms (W6.2); the
+  `#dialogModal` alert scale 0.98→1 instead; focus trap, Esc closes.
 - **Toast** — bottom-left above status bar, elev-2, 4s + undo action.
 - **EmptyState** — icon 40px at 60% opacity, one sentence, one action.
 - **Row** — 36px measured (32 is the target): the virtual scroller computes

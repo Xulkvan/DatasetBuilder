@@ -117,6 +117,20 @@ function upgradeTrashField() {
 }
 
 /**
+ * Visible label for every download select (W6.3, owner decision 2026-11-26,
+ * item 21). The kit renders it above the control, which is the accessible
+ * name as well; the redundant `aria-label` is dropped where a label exists.
+ * The static markup keeps its `aria-label` for the pre-upgrade state.
+ * @type {Record<string, string>}
+ */
+const DOWNLOAD_LABEL_KEYS = {
+  downloadFamily: 'models.family',
+  downloadTask: 'train.task',
+  downloadPretrain: 'train.pretrain',
+  downloadSize: 'train.modelSize',
+};
+
+/**
  * Native selects for the model download row. `upgradeSelect()` deliberately
  * skips anything inside `.c-select`, so the platform menu (keyboard, type-ahead,
  * screen reader) is the one the user gets.
@@ -128,11 +142,12 @@ function upgradeDownloadSelects() {
     const old = /** @type {HTMLSelectElement | null} */ (document.getElementById(id));
     if (!old) continue;
     const ariaLabel = old.getAttribute('aria-label');
+    const labelKey = DOWNLOAD_LABEL_KEYS[id];
     const value = old.value;
     const options = Array.from(old.options).map((option) => {
-      const labelKey = option.getAttribute('data-i18n');
-      return labelKey
-        ? { value: option.value, labelKey }
+      const optionLabelKey = option.getAttribute('data-i18n');
+      return optionLabelKey
+        ? { value: option.value, labelKey: optionLabelKey }
         : { value: option.value, label: option.textContent || option.value };
     });
     const select = createSelect(
@@ -140,7 +155,8 @@ function upgradeDownloadSelects() {
         id,
         options,
         value,
-        ...(ariaLabel ? { ariaLabel } : {}),
+        ...(labelKey !== undefined ? { labelKey } : {}),
+        ...(labelKey === undefined && ariaLabel ? { ariaLabel } : {}),
       },
       deps,
     );

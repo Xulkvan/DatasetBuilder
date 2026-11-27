@@ -1181,14 +1181,17 @@ html[data-hide-hints="1"] .hint { display: none; }
 .empty svg { width: 48px; height: 48px; stroke: var(--text-secondary); fill: none;
   opacity: 0.5; margin-bottom: 8px; }
 
-/* ===== Drop-overlay ===== */
+/* Full-viewport file-drop shield. W6.1 (item 23): a transient scrim, not a
+   glass panel. It covers the whole app, so it takes the scrim treatment
+   (dim + 2px) and the accent dashed frame carries the affordance, instead of a
+   40px frosted wash over every pixel. */
 .drop-overlay {
   position: fixed; inset: 16px; z-index: 2000;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 12px;
   background: var(--bg-glass);
-  -webkit-backdrop-filter: blur(40px) saturate(200%);
-  backdrop-filter: blur(40px) saturate(200%);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
   border: 2px dashed var(--accent); border-radius: 24px;
   color: var(--accent);
   pointer-events: none; opacity: 0; transform: scale(0.98);
@@ -1202,11 +1205,14 @@ html[data-hide-hints="1"] .hint { display: none; }
 .drop-overlay-text { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.2px; }
 .drop-overlay-hint { font-size: 0.8125rem; color: var(--text-secondary); font-weight: 500; }
 
-/* ===== Modals ===== */
+/* ===== Modals =====
+   W6.1 (owner decision 2026-11-26, item 23): the panel is a solid
+   `--surface-1` surface with a hairline and `--elev-3`; the scrim is the
+   settings-modal treatment — dim + 2px blur, not a 16px wash over the app. */
 .modal-backdrop { position: fixed; inset: 0; z-index: 1000;
   background: var(--modal-backdrop);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
   display: none; align-items: center; justify-content: center; }
 .modal-backdrop.open { display: flex; animation: backdropIn var(--dur-normal) var(--ease-out); }
 .modal-backdrop.closing { display: flex; animation: backdropOut var(--dur-fast) var(--ease-in) forwards; }
@@ -1215,12 +1221,10 @@ html[data-hide-hints="1"] .hint { display: none; }
 
 .modal {
   --modal-pad: 24px;
-  background: var(--glass-modal-bg);
-  -webkit-backdrop-filter: blur(40px) saturate(200%);
-  backdrop-filter: blur(40px) saturate(200%);
+  background: var(--surface-1);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--glass-modal-border);
-  box-shadow: var(--shadow-modal), inset 0 1px 0 var(--glass-modal-inner);
+  border: 1px solid var(--separator);
+  box-shadow: var(--elev-3);
   padding: var(--modal-pad) 0;
   max-width: 460px; width: 90%;
   max-height: 90vh; display: flex; flex-direction: column;
@@ -1237,13 +1241,27 @@ html[data-hide-hints="1"] .hint { display: none; }
   scrollbar-gutter: auto;
 }
 .logs-body { padding-top: 6px; padding-bottom: 6px; }
-.modal-backdrop.open .modal { animation: modalMaterialize var(--dur-normal) var(--ease-emphasized); }
+/* W6.2 (owner decision 2026-11-26, item 24): a legacy `.modal` is a top-drop
+   sheet — 12px rise + 0.995 scale, one moving idea. `#dialogModal` (a short
+   decision) keeps a subtle pop instead (below). Reduced motion fades only
+   (motion-spec §4). */
+.modal-backdrop.open .modal { animation: sheetDropIn var(--dur-normal) var(--ease-emphasized); }
 .modal-backdrop.closing .modal {
-  animation: modalDematerialize var(--dur-normal) var(--ease-in) forwards; }
-@keyframes modalMaterialize {
+  animation: sheetDropOut var(--dur-normal) var(--ease-in) forwards; }
+@keyframes sheetDropIn {
+  from { opacity: 0; transform: translateY(-12px) scale(0.995); }
+  to   { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes sheetDropOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to   { opacity: 0; transform: translateY(-12px) scale(0.995); } }
+/* Alerts are short decisions, not sheets: 0.98 -> 1, no travel, no bounce. */
+#dialogModal .modal { animation: alertPop var(--dur-normal) var(--ease-emphasized); }
+@keyframes alertPop {
   from { opacity: 0; transform: scale(0.98); }
   to   { opacity: 1; transform: scale(1); } }
-@keyframes modalDematerialize {
+#dialogModal.closing .modal {
+  animation: alertDismiss var(--dur-normal) var(--ease-in) forwards; }
+@keyframes alertDismiss {
   from { opacity: 1; transform: scale(1); }
   to   { opacity: 0; transform: scale(0.98); } }
 
@@ -2134,12 +2152,10 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 .command-palette-backdrop .command-palette {
   width: 92%;
   max-width: 600px;
-  background: var(--glass-modal-bg);
-  -webkit-backdrop-filter: blur(20px) saturate(180%);
-  backdrop-filter: blur(20px) saturate(180%);
+  background: var(--surface-1);
   border-radius: var(--radius-lg);
-  border: 1px solid var(--glass-modal-border);
-  box-shadow: var(--shadow-modal), inset 0 1px 0 var(--glass-modal-inner);
+  border: 1px solid var(--separator);
+  box-shadow: var(--elev-3);
   overflow: hidden;
   display: flex; flex-direction: column;
 }
@@ -4026,6 +4042,10 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
   .modal-backdrop.open { animation: backdropIn var(--dur-instant) var(--ease-out); }
   .modal-backdrop.open .modal { animation: modalFadeIn var(--dur-instant) var(--ease-out); }
   .modal-backdrop.closing .modal { animation: modalFadeOut var(--dur-instant) var(--ease-in) forwards; }
+  /* W6.2: the alert rules are id-specific and would otherwise keep the
+     0.98 scale under reduced motion; it fades like every other dialog. */
+  #dialogModal .modal { animation: modalFadeIn var(--dur-instant) var(--ease-out); }
+  #dialogModal.closing .modal { animation: modalFadeOut var(--dur-instant) var(--ease-in) forwards; }
 
   /* Legacy menus: fade, no 2px travel, no scale. */
   .sort-menu.open,

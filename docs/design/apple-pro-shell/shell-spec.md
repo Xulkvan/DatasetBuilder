@@ -76,8 +76,8 @@ other module toggles them directly.
 
 | Zone | Contents | Behaviour |
 |---|---|---|
-| Leading | sidebar toggle, project title + count | always visible; title truncates; not customisable |
-| Center | `autolabelBtn`, save group, divider, `skeletonModeBtn`, `samBtn`, `freezeBtn`, `hardBtn` | common tools; only `SAM`/`freeze`/`hard` may collapse to overflow; `autolabel`/save/skeleton stay (tour) |
+| Leading | sidebar toggle, project title, status host | always visible; title truncates; not customisable; the status host collapses when empty |
+| Center | `autolabelBtn`, save group, divider, `skeletonModeBtn`, `samBtn`, `freezeBtn`, `hardBtn` | common tools; only `SAM`/`freeze`/`hard` may collapse to overflow; `autolabel`/save/skeleton are permanent items (`data-toolbar="permanent"`) |
 | Trailing | inspector toggle, `exportBtn`, primary `pipelineBtn`, `More` | always visible; primary is the only accent fill |
 
 - The center is truly centered: `.c-toolbar` is
@@ -104,6 +104,9 @@ button with the play icon. It sits on the trailing edge before `More`.
 - Holds existing commands only (see inventory §1).
 - One menu at a time; Escape closes; focus returns to the trigger.
 - Menu items are 26–28px rows, label left, shortcut right.
+- Since W4.2 the menu carries **no inspector row**: the panel has no header and
+  no close button, and the trailing toolbar toggle (plus Escape and the scrim on
+  the overlay) is the only control.
 
 ### 3.4. Overflow manager
 
@@ -126,9 +129,12 @@ button with the play icon. It sits on the trailing edge before `More`.
     **N/A** (Phase 7 reconciliation).
   - Below 1100 the shell is already in rail mode, so the centre never gains more
     items when the viewport narrows further; the overflow manager only removes.
-- **Tour targets never overflow.** `autolabel`, `saveAnnotations` and
-  `skeletonModeBtn` are not `button.optional`; they are permanent center items.
-  Moving them breaks `TOUR_STEPS` in `js/main.js`.
+- **Tour targets never overflow.** `autolabel` and `saveAnnotations` are tour
+  targets and are not `button.optional`; they stay in the centre at every width.
+  `skeletonModeBtn` is not a tour target but is a permanent centre item
+  (`data-toolbar="permanent"`), so it stays for the same reason. The trailing
+  tour targets (`#exportBtn` and the sidebar command palette button) must never
+  move into `More`. Moving a tour target breaks `TOUR_STEPS` in `js/main.js`.
 - The manager must not run while the More menu is open; queue the reflow until
   it closes, or close the menu first.
 
@@ -200,11 +206,24 @@ this in the UI copy/tooltip if needed; do not invent a second panel.
 
 ### 4.5. Onboarding tour from rail
 
-`TOUR_STEPS` in `js/main.js` targets `#projectsSectionTitle`, `#uploadSection`,
-`#sectionTitle`, `[data-action="autolabel"]`, `#skeletonModeBtn`, `#canvasHost`
-and `[data-action="saveAnnotations"]`.
+`TOUR_STEPS` in `js/main.js` targets nine elements, in order:
 
-- `autolabel`, save and skeleton are permanent toolbar items (D19).
+1. `#projectsSectionTitle`
+2. `#uploadSection`
+3. `#sectionTitle`
+4. `[data-action="autolabel"]`
+5. `#canvasHost`
+6. `#inspector`, or `#inspectorToggleBtn` when the pane is closed
+   (`_tourInspectorTarget`)
+7. `[data-action="saveAnnotations"]`
+8. `#exportBtn`
+9. `[data-action="openCommandPalette"]`
+
+- `autolabel`, save and skeleton are permanent toolbar items (D19);
+  `#skeletonModeBtn` is not a tour target and stays in the centre because it is
+  `data-toolbar="permanent"`, not because of the tour.
+- `#exportBtn` and the palette button are trailing/sidebar commands: they must
+  never move into `More` (D19).
 - If the tour starts while the shell is in rail mode, the shell expands the
   sidebar first (document-capture on `#tourBtn`, then close the rail panel).
   The first three tour steps need the live sections visible.
@@ -436,7 +455,7 @@ Rules:
     (`_installAttrBar` inserts the validate button into it).
 - When the inspector is introduced, add `#inspector` (or `.c-inspector`) to the
   global deselect ignore list in `js/main.js:10631–10645`. Otherwise clicking
-  the inspector header, a section title or the divider clears the box
+  a section title, the tags bar or the divider clears the box
   selection. This is a one-selector edit; `main.js` must not grow.
 - If a legacy rule must be neutralised, do it with a scoped selector in
   `shell.css`, not by deleting the rule in `style.css` in the same phase.
@@ -445,7 +464,9 @@ Rules:
 
 ## 12. Edge cases to handle
 
-- No image selected: inspector empty state; tags hidden; attr bar hidden.
+- No image selected: the inspector keeps its sections and tags (no header, no
+  empty state since W4.2); a guarded action explains itself in the toolbar
+  status, and the meta strip reserves its height.
 - Trash view: tags hidden (`renderTagChips` already hides); inspector shows
   trash selection if any; no drag-to-project in rail.
 - Multi-selection: tags bulk text; inspector shows common attributes; apply to

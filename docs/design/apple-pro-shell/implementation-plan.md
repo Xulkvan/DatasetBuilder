@@ -107,7 +107,8 @@ Tasks:
    - `.c-window`, `.c-toolbar`, `.c-toolbar__leading/center/trailing`,
      `.c-workspace`, `.c-sidebar`, `.c-content`, `.c-inspector`.
    - Tokens only; no raw hex; no `!important`.
-   - Toolbar 52px; sidebar 248; inspector 300; solid surfaces.
+   - Toolbar 52px; sidebar 272 (update 2026-11-26); inspector 300; solid
+     surfaces.
 2. Restructure `index.html`:
    - `.app` becomes `.c-window > .c-toolbar + .c-workspace`.
    - Move the existing toolbar buttons into the three zones. Do not delete any.

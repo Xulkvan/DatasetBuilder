@@ -200,7 +200,9 @@ inspector.
   symbols; hover/selected = tint; press = tint, **no scale** for any shell
   control, primary included.
 - **Sidebar / rail.** Expanded sidebar **272px**; collapsed rail **52px** with
-  home, projects, upload, images and trash. The toolbar toggle is the only
+  home, projects, upload, images and trash. Upload is **one row of three compact
+  tiles** — Add photos, Import (ZIP) and Source — each icon over a label that may
+  wrap to two lines and is never truncated (W1.1). The toolbar toggle is the only
   expand control. The rail panels are the live
   `.brand` / `.sidebar-body` nodes floated next to the rail — no copies, one
   panel at a time. Below **1100px** the shell forces the rail visual without
@@ -209,6 +211,9 @@ inspector.
   is the way out of Trash; the pane then shows only `#imagesSection` with its
   trash title, actions bar and the deleted projects/images. Leaving Trash
   restores the rows and the active selection, since only `display` is toggled.
+  The bin itself stays in the **Projects header** (owner reversal, 2026-11-27)
+  and scrolls with the project list; the open lid paints outside the 16px icon
+  box (W5.3) and the drag park is clamped to the viewport on both axes (W5.2).
 - **Inspector.** Trailing pane **300px**, resizable 240–380 by pointer and
   keyboard, persisting `pdb_inspector_width`. In the **1100–1279px** band the
   column is capped at **260px** (`min(stored, 260)`) with the resizer hidden and
@@ -342,6 +347,16 @@ screens use the classes, W2b screens will call the factories.
 - **Row actions (W2b)** — row actions are real `<button>`s, not
   `span[role=button]`. Image and trash actions reveal on hover or row focus;
   project settings/delete reveal on hover or `:focus-within`.
+- **Behaviour and box chrome (W3.3)** — behaviour is one monochrome sprite symbol
+  per value (`#i-behavior-eat` … `#i-behavior-active`) with the translated name
+  in the tooltip and the accessible name; colour is never the signal. Each box
+  carries one `.box-chrome` row — confidence label, behaviour icon, animal ID —
+  drawn at inverse-zoom scale (`transform: scale(var(--inv-zoom, 1))`) with its
+  `transform-origin` at the frame corner, and moves inside the frame near the top
+  edge. The row is `pointer-events: none` except the tooltip-only behaviour chip,
+  so the box interior stays free for drawing. Neither the icon nor the row
+  animates: the row is never transitioned (its scale is a static compensation for
+  canvas zoom), the icon swaps its `href`, the row is written with the box frame.
 - **Field** — 32px, surface-1, 1px separator, focus ring accent; error text 12px.
 - **Select / Menu** — popover, radius 10, elev-2, 28px rows, checkmark on right.
 - **Checkbox / Radio / Switch** — 16/18/32px; switch thumb 180ms on
@@ -389,7 +404,7 @@ screens use the classes, W2b screens will call the factories.
   0, visibility hidden), so a long name keeps the normal truncation while it is
   the source (M4 D2, closed in M5). Project drop target: `.is-drop-target` accent
   tint + 1px ring.
-- **Trash target (W6)** — `.c-trash-target`: the bin in the sidebar header (the
+- **Trash target (W6)** — `.c-trash-target`: the bin in the Projects header (the
   rail slot in rail mode). Its
   outline (`#i-trash-lid`) is a separate SVG group (`transform-box: fill-box`,
   hinge at 11% / 100%) that rotates −45° when the magnet is armed —
@@ -479,6 +494,24 @@ so white text stays at 5.38:1 in both themes; the badges use the same fill.
     background. It is now a plain `.c-button--primary` (`--accent-fill`, 4.91:1
     in dark), and `tests/test_design_tokens.py` keeps gradients off the primary
     tier.
+15. A per-project **confidence threshold** (5–95%, step 1%; empty or reset =
+    the global 25%) filters autolabel saves — single, batch, pipeline and debug
+    alike. Existing boxes are never deleted by a threshold change (W8).
+16. **Behaviour is an icon, not a colour** (W3.3), and every box has one chrome
+    row instead of three floating chips. The sidebar row indicator uses the same
+    symbols.
+17. **Undo/redo is per image** for boxes and blur (⌘Z / ⌘Y or ⇧⌘Z); the list
+    delete keeps its own undo in the toast, and tags are not undoable in this
+    pass (W2).
+18. **Dialogs are solid and move like macOS.** Modals, sheets and the command
+    palette are `--surface-1` with a `--separator` hairline; the scrim is dim +
+    **2px** blur; large dialogs top-drop and `#dialogModal` scales 0.98→1 (W6).
+19. **The command palette searches the whole app** — commands, images,
+    projects, tags, settings sections, guide steps and shortcut rows — with
+    fuzzy ranking and a `<mark>` on the matched characters (W9).
+20. **Drag-to-trash is viewport-safe:** the ghost's park is clamped on both axes,
+    and the open lid paints outside its 16px icon box instead of being clipped
+    (W5.2, W5.3). Starting the tour from Trash is refused with a toast (W5.4).
 
 Migration is incremental: tokens → primitives → screens. No big-bang rewrite of
 `style.css`, no framework, no build step.

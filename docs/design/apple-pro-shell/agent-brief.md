@@ -70,8 +70,10 @@ The ADR is `../../adr/0021-apple-pro-shell.md`.
 
 ### Sidebar / rail
 
-- Expanded: 248px, current brand and sections.
-- Rail: 52px; home, projects, upload, images, trash, expand.
+- Expanded: 272px (update 2026-11-26), current brand and sections, one row of
+  three upload tiles.
+- Rail: 52px; home, projects, upload, images, trash. The toolbar toggle is the
+  only expand control.
 - Home panel = the live `.brand`; section panels = the live `.sidebar-body`
   showing one section. One panel at a time.
 - Starting the onboarding tour from rail expands the sidebar and closes the

@@ -28,6 +28,7 @@
  */
 import { formatNumber } from '../i18n-format.js';
 import { isSubsequence, normalizeQuery } from './command-search.js';
+import { openGuideStep } from './guide.js';
 
 /** @typedef {import('../types.js').ImageData} ImageData */
 /** @typedef {import('./command-search.js').PaletteKind} PaletteKind */
@@ -446,10 +447,11 @@ function settingsEntries() {
 /* ============================== Guide ============================== */
 
 /**
- * One entry per guide step, read from the `[data-guide-step]` markers so W11
- * can rewrite the copy without touching this module. `data-guide-keywords`
+ * One entry per guide step, read from the `[data-guide-step]` markers so the
+ * copy can be rewritten without touching this module. `data-guide-keywords`
  * carries the English search words, which is how "skeleton" finds the pose step
- * while the UI is in Russian.
+ * while the UI is in Russian. Activation goes through `openGuideStep`, which
+ * owns both the open and the scroll (W11.2).
  * @returns {PaletteEntry[]}
  */
 function guideEntries() {
@@ -462,6 +464,7 @@ function guideEntries() {
     const title = heading && typeof heading.textContent === 'string' ? heading.textContent.trim() : '';
     if (!index || !title) return;
     const keywords = step.getAttribute('data-guide-keywords') || '';
+    const number = Number(index);
     entries.push({
       id: `guide-${index}`,
       title,
@@ -470,8 +473,7 @@ function guideEntries() {
       kind: 'doc',
       group: 'guide',
       action: () => {
-        fire(() => pdb()?.openGuide?.());
-        revealLater(step);
+        fire(() => openGuideStep(number));
       },
     });
   });

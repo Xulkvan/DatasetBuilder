@@ -60,7 +60,7 @@ do not use it for the switch.
 |---|---|---|---|---|
 | Toolbar press | pointer down | background tint only, no travel/scale | `--dur-fast` | tint remains |
 | Toolbar selected | toggle | tint + accent icon | `--dur-fast` | tint remains |
-| Sidebar ↔ rail | toggle | grid columns 248 ↔ 52 | `--dur-normal` / `--ease-emphasized` | instant |
+| Sidebar ↔ rail | toggle | grid columns 272 ↔ 52 | `--dur-normal` / `--ease-emphasized` | instant |
 | Inspector open/close | toggle | grid column 300 ↔ 0 | `--dur-normal` / `--ease-emphasized` | instant |
 | Rail panel open | button | opacity + 2px translate, no scale/height | `--dur-fast` / `--ease-out` | opacity only |
 | Rail panel close | close | opacity + 2px, 80–120ms | `--dur-fast` / `--ease-in` | opacity only |

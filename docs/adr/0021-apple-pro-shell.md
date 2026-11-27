@@ -95,6 +95,19 @@ and Accessibility provide the rules used by the new pack
    global deselect ignore list. These keep existing `main.js` handlers working
    without a rewrite.
 
+**Update 2026-11-26 (pre-release review, supersedes the affected clauses above).**
+The shipped shell measures **272px** for the expanded sidebar (see item 2) and
+one row of three upload tiles at that width. The **status host** lives at the end
+of the toolbar leading zone — there is no bottom status bar. The inspector keeps
+**no title bar, no close button and no empty state** (owner decision of
+2026-11-26): the toolbar toggle is the only control, the overlay closes with
+Escape or the scrim, and `aria-label` carries the accessible name. The bin stays
+in the **Projects header** (owner reversal, 2026-11-27 — the W5.1 move into
+`.brand` was reverted) and scrolls with the project list; Trash view hides the
+project rows while the header and the bin stay operable. The inspector scrolls
+once: `#attrBar` and `#tagChipsBar` share one scroll wrapper, so tags never own a
+second scrollbar.
+
 ## Последствия
 
 + The shell reads as a professional macOS-style tool rather than a web

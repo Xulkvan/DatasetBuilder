@@ -50,13 +50,26 @@ and i18n keys stay.
 | 18 | `focusModeBtn` | `toggleFocusMode` | focus mode | — | More |
 | 19 | `cancelOpBtn` | `cancelActiveOperation` | cancel operation | hidden until running | trailing, contextual |
 
+**Toolbar chrome is not a command.** `#sidebarToggleBtn`, `#inspectorToggleBtn`
+and the status host `#statusBar` carry no `data-action`: they are layout
+controls, so they are outside the manifest. Since W4.2 the inspector toggle is
+the pane's **only** control — no header, no close button, no empty state and no
+More row; Escape and the scrim close the overlay and return focus to the toggle.
+
 **Do not lose the keyboard hints.** The visible `kbd` chips may be removed from
 the dense toolbar, but the shortcut strings must remain in the tooltip, the
 command palette and the shortcut sheet.
 
-**Tour targets are permanent.** `autolabelBtn`, `saveAnnotations` and
-`skeletonModeBtn` are used by `TOUR_STEPS`; they must never move into `More`.
-See D19.
+**Tour targets are permanent.** `autolabelBtn` and `saveAnnotations` (§1 rows 1
+and 4) and `#exportBtn` (§1 row 17) are toolbar commands used by `TOUR_STEPS`;
+none of them may move into `More`, and the sidebar command-palette button
+(`[data-action="openCommandPalette"]`) stays in the header. The remaining tour
+targets are structural chrome, not commands: the canvas host and `#inspector`
+(or its toggle). See D19.
+
+**`skeletonModeBtn` stays in the centre** even though W11.1 dropped it from
+`TOUR_STEPS` (step 5 now spotlights `#canvasHost`): it is a permanent centre
+item, so the overflow manager must not move it into `More` (D19).
 
 ---
 
@@ -175,7 +188,11 @@ the validate button into it if the button is missing.
 | New tag input | `newTagNameInline` | lives in a modal, not the bar |
 
 Tags are image-level. In the inspector they go **last**, below the action
-sections. The bar keeps its ids; only its container and CSS change.
+sections. The bar keeps its ids; only its container and CSS change. Since W4.1
+`#attrBar` and `#tagChipsBar` share one scroll wrapper (`#inspectorScroll`), so
+the tags scroll with the sections and never own a second scrollbar; the meta
+strip reserves its height so the tag block does not move when a frame is
+selected.
 
 ---
 

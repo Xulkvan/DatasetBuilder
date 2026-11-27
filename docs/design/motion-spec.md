@@ -65,12 +65,13 @@ The shell scope is fixed by
 
 | Surface | Motion | Token |
 |---|---|---|
-| Sidebar ↔ rail | `grid-template-columns` 248 ↔ 52, one layout move | `--dur-normal` / `--ease-emphasized` |
+| Sidebar ↔ rail | `grid-template-columns` 272 ↔ 52, one layout move | `--dur-normal` / `--ease-emphasized` |
 | Inspector open/close | grid column 300 ↔ 0 | `--dur-normal` / `--ease-emphasized` |
 | Rail panel | opacity + 2px translate, no scale/height/stagger | `--dur-fast` / `--ease-out` |
 | `More` menu | opacity + 2px | `--dur-fast` / `--ease-out` |
 | Shell press / hover | tint only; `transform: none` | `--dur-fast` |
 | Switch | 180ms `--ease-emphasized`, no spring | `--dur-normal` |
+| Behaviour icon / box chrome (W3.3) | **none** — the icon swaps its sprite `href`, the row is written with the box frame | — |
 | Rows, boxes, tags, badges, skeleton points | **none** | — |
 
 Panels and menus **fade** (120ms); panes may move (180ms) because the grid is a
@@ -78,6 +79,11 @@ structural change, not feedback. A resize that crosses a breakpoint lands in one
 frame (`data-pane-instant`); only a user toggle animates. Exceptions that stay:
 real spinners/progress, the frozen save `saved` pulse (400ms one-shot) and the
 frozen trash lid/crossfade.
+
+W4.1 added **no motion**: a behaviour change swaps one monochrome sprite symbol
+(no crossfade, no colour tween) and the box's chrome row is geometry written with
+the frame, so a box never pops or slides its chips. Behaviour is a picture plus a
+name; motion has nothing to explain there.
 
 Toast and non-drag row delete now exist and read their tokens
 (`css/components.css`, `js/motion.js`); no hand-written duration is left in

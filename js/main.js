@@ -9430,19 +9430,27 @@ window.setError = setError;
 
 
 /* ==== V11.10.0: Onboarding Tour ==== */
+/** Step 6 targets the open inspector, else its toolbar toggle (W11.1). */
+const _tourInspectorTarget = () => {
+  const pane = document.getElementById('inspector');
+  const open = document.documentElement.dataset.inspectorOpen === '1';
+  return pane && open && pane.getClientRects().length ? pane : document.getElementById('inspectorToggleBtn');
+};
+/** A tooltip that only fades: no transform travel while reduced motion is on. */
+const _tourReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TOUR_STEPS = [
   { el: '#projectsSectionTitle', title: 'tour.step1.title', text: 'tour.step1.text', pos: 'right' },
   { el: '#uploadSection', title: 'tour.step2.title', text: 'tour.step2.text', pos: 'right' },
   { el: '#sectionTitle', title: 'tour.step3.title', text: 'tour.step3.text', pos: 'right' },
   { el: '[data-action="autolabel"]', title: 'tour.step4.title', text: 'tour.step4.text', pos: 'bottom' },
-  { el: '#skeletonModeBtn', title: 'tour.step5.title', text: 'tour.step5.text', pos: 'bottom' },
-  { el: '#canvasHost', title: 'tour.step6.title', text: 'tour.step6.text', pos: 'top' },
+  { el: '#canvasHost', title: 'tour.step5.title', text: 'tour.step5.text', pos: 'top' },
+  { el: _tourInspectorTarget, title: 'tour.step6.title', text: 'tour.step6.text', textClosed: 'tour.step6.textClosed', pos: 'left' },
   { el: '[data-action="saveAnnotations"]', title: 'tour.step7.title', text: 'tour.step7.text', pos: 'bottom' },
+  { el: '#exportBtn', title: 'tour.step8.title', text: 'tour.step8.text', pos: 'bottom' },
+  { el: '[data-action="openCommandPalette"]', title: 'tour.step9.title', text: 'tour.step9.text', pos: 'right' },
 ];
 let _tourIdx = 0;
-let _tourOverlay = null;
-let _tourSpotlight = null;
-let _tourTooltip = null;
+let _tourOverlay = null, _tourSpotlight = null, _tourTooltip = null;
 
 function _tourInitDOM() {
   if (_tourOverlay) return;
@@ -9461,14 +9469,11 @@ function _tourInitDOM() {
 
 function _tourRender(animate = true) {
   const step = TOUR_STEPS[_tourIdx]; if (!step) return;
-  const el = document.querySelector(step.el);
+  const el = typeof step.el === 'function' ? step.el() : document.querySelector(step.el);
   if (!el) { _tourIdx++; if (_tourIdx < TOUR_STEPS.length) _tourRender(); else _tourEnd(); return; }
-  if (el.id === 'attrBar' && el.style.display === 'none') {
-    el.style.display = 'flex';
-    el.dataset.tourForced = '1';
-  }
+  const textKey = step.textClosed && !el.matches('#inspector') ? step.textClosed : step.text;
   const rect = el.getBoundingClientRect();
-  _tourTooltip.style.transition = animate ? 'opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-emphasized)' : 'none';
+  _tourTooltip.style.transition = !animate ? 'none' : _tourReducedMotion() ? 'opacity var(--dur-fast) linear' : 'opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-emphasized)';
   _tourSpotlight.style.left = (rect.left - 6) + 'px';
   _tourSpotlight.style.top = (rect.top - 6) + 'px';
   _tourSpotlight.style.width = (rect.width + 12) + 'px';
@@ -9477,6 +9482,7 @@ function _tourRender(animate = true) {
   let tx = rect.left, ty = rect.bottom + 16;
   if (step.pos === 'right') { tx = rect.right + 16; ty = rect.top; }
   if (step.pos === 'top') { tx = rect.left; ty = rect.top - 180; }
+  if (step.pos === 'left') { tx = rect.left - 336; ty = rect.top; }
   if (tx + 320 > window.innerWidth) tx = window.innerWidth - 336;
   if (tx < 16) tx = 16;
   if (ty + 160 > window.innerHeight) ty = window.innerHeight - 176;
@@ -9490,7 +9496,7 @@ function _tourRender(animate = true) {
 
   _tourTooltip.innerHTML = `
     <h3>${t(step.title)}</h3>
-    <p>${t(step.text)}</p>
+    <p>${t(textKey)}</p>
     <div class="tour-tooltip-actions">
       <div class="tour-tooltip-dots">${dots}</div>
       <div style="display:flex;gap:8px;">
@@ -9512,16 +9518,8 @@ function _tourRender(animate = true) {
   _tourTooltip.classList.add('active');
 }
 
-window._tourNext = () => {
-  _tourIdx++;
-  if (_tourIdx >= TOUR_STEPS.length) _tourEnd();
-  else _tourRender();
-};
-window._tourPrev = () => {
-  _tourIdx--;
-  if (_tourIdx < 0) _tourIdx = 0;
-  _tourRender();
-};
+window._tourNext = () => { _tourIdx++; if (_tourIdx >= TOUR_STEPS.length) _tourEnd(); else _tourRender(); };
+window._tourPrev = () => { _tourIdx = Math.max(0, _tourIdx - 1); _tourRender(); };
 window._tourEnd = () => {
   if (_tourOverlay) _tourOverlay.classList.remove('active');
   try { localStorage.setItem('pdb_tour_done', '1'); } catch (e) {}

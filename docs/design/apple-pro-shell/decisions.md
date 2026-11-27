@@ -93,7 +93,8 @@ macOS defaults:
 - controls **28×28**;
 - text fields **32px** high;
 - toolbar **52px**;
-- sidebar **248px**, rail **52px**, inspector **300px** (min 240, max 380).
+- sidebar **272px** (update 2026-11-26; the phase-1 brief said 248), rail **52px**,
+  inspector **300px** (min 240, max 380).
 
 Do not use 44×44 as the desktop control size; that is the general hit-region
 rule for touch/vision. Keep 28px hit targets and at least 24px pointer spacing.
@@ -173,18 +174,26 @@ like popovers: one at a time, arrow to the trigger, Escape, return focus.
 
 ## D19. Tour targets never overflow; tour expands from rail
 
-The onboarding tour (`TOUR_STEPS` in `js/main.js`) targets:
+The onboarding tour (`TOUR_STEPS` in `js/main.js`) has nine steps and targets:
 
-- `[data-action="autolabel"]` (`#autolabelBtn`);
-- `#skeletonModeBtn`;
-- `[data-action="saveAnnotations"]`;
-- `#uploadSection` and `#sectionTitle`.
+- `#projectsSectionTitle`, `#uploadSection`, `#sectionTitle` (sidebar sections);
+- `[data-action="autolabel"]` (`#autolabelBtn`) and
+  `[data-action="saveAnnotations"]` (centre toolbar);
+- `#canvasHost`;
+- `#inspector`, or `#inspectorToggleBtn` when the pane is closed
+  (`_tourInspectorTarget`);
+- `#exportBtn` and the sidebar command palette button
+  (`[data-action="openCommandPalette"]`).
 
 Therefore:
 
-- `autolabel`, `saveAnnotations` and `skeletonModeBtn` **must never move into
-  `More`** at any supported width. The overflow manager may move `SAM`,
-  `freeze`, `hard` and the explicitly listed data/integration commands only.
+- **No tour target may overflow.** `autolabel` and `saveAnnotations` are not
+  `button.optional`; `#exportBtn` and the palette button must never move into
+  `More`. The overflow manager may move `SAM`, `freeze`, `hard` and the
+  explicitly listed data/integration commands only.
+- `#skeletonModeBtn` **must never move into `More`** either, but not because of
+  the tour (W11.1 dropped it from `TOUR_STEPS`): it is a permanent centre item
+  (`data-toolbar="permanent"`).
 - If the shell is in rail mode when the tour starts, expand the sidebar first.
   The tour's first three steps target the Projects, Upload and Images sections,
   which are hidden inside the rail panel.

@@ -177,6 +177,10 @@ def test_design_md_describes_the_shipped_shell():
         "no title bar and no close button",
         "**No bottom status bar.**",
         "status host lives at the end of the toolbar leading zone",
+        # W11.3: the shipped sidebar, the tiles and the bin location.
+        "one row of three compact tiles",
+        "The bin itself stays in the **Projects header**",
+        "Behaviour is an icon, not a colour",
     ):
         assert fact in flat, f"DESIGN.md no longer states: {fact}"
 
@@ -199,6 +203,8 @@ def test_motion_spec_matches_the_shell_motion():
         "prefers-contrast",
         "frozen trash lid",
         "rows never travel",
+        "272 ↔ 52",
+        "Behaviour icon / box chrome (W3.3)",
     ):
         assert fact in motion, f"motion-spec.md no longer states: {fact}"
 

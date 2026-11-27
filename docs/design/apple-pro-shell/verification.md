@@ -152,7 +152,7 @@ Keyboard-only pass:
 - Switch: Space/Enter; `aria-checked`.
 - Resize divider: arrows/Home/End.
 - No focus loss when a panel closes while a child had focus.
-- Clicking the inspector header, a section title or the divider does **not**
+- Clicking a section title, the tags bar or the divider does **not**
   clear the box selection (`#inspector` in the global deselect ignore list).
 - Clicking `.toolbar`, `#attrBar` or `#tagChipsBar` does not clear the selection.
 
@@ -228,15 +228,15 @@ A shell change is done only when all apply:
 - [ ] All commands from the manifest are present exactly once.
 - [ ] Toolbar is one row at 1280; centre is centred; primary trailing; icons
       without borders.
-- [ ] Rail has home/projects/upload/images/trash/expand; one panel; Escape;
-      focus return.
+- [ ] Rail has home/projects/upload/images/trash; the toolbar toggle is the only
+      expand control; one panel; Escape; focus return.
 - [ ] Home panel is the live `.brand` with all header actions.
 - [ ] Projects/upload/images panels are the live sections; no clones.
 - [ ] Trash works in expanded and rail; logic and animations unchanged.
 - [ ] Save indicator unchanged.
-- [ ] Inspector contains all attr controls and tags; empty state; resize;
-      overlay below 1100px (strict).
-- [ ] Clicking the inspector header/section title/divider does not clear the
+- [ ] Inspector contains all attr controls and tags in one scroll, no header,
+      no close button, no empty state; resize; overlay below 1100px (strict).
+- [ ] Clicking a section title or the divider does not clear the
       selection; `.attr-actions` still hosts the validate button.
 - [ ] The tour works at 1280 and 1024; from rail it expands the sidebar.
 - [ ] No bottom status bar; progress in Images.

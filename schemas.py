@@ -104,6 +104,9 @@ class ProjectSettingsIn(BaseModel):
     data_retention_days: Optional[int] = None
     thumbnail_size: Optional[int] = None
     default_zoom: Optional[float] = None
+    # V16 W8: per-project autolabel confidence. None + clear_* = keep, clear = inherit.
+    min_confidence: Optional[float] = None
+    clear_min_confidence: bool = False
     clear_ttl_override: bool = False
     clear_thumbnail_size: bool = False
     clear_default_zoom: bool = False

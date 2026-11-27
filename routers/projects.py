@@ -30,7 +30,7 @@ from services.export_service import (
 
 import re
 from fastapi import HTTPException
-from config import MAX_OBJECT_CLASS_LEN
+from config import MAX_OBJECT_CLASS_LEN, MIN_CONFIDENCE, MAX_CONFIDENCE
 
 def _validate_object_class(name: str) -> str:
     n = (name or "").strip()
@@ -78,6 +78,7 @@ def list_projects(request: Request, db: Session = Depends(get_db),
         "annotations_count": int(ann_counts.get(p.id, 0)),
         "object_class": p.object_class or "pig", "object_class_source": p.object_class_source or "list",
         "trash_ttl_days_override": p.trash_ttl_days_override, "data_retention_days": p.data_retention_days, "thumbnail_size": p.thumbnail_size, "default_zoom": p.default_zoom,
+        "min_confidence": p.min_confidence,
     } for p in rows]
 
 @router.post("/api/projects")
@@ -130,7 +131,7 @@ def project_info(project_id: int, user: dict = Depends(get_current_user), db: Se
     images_count = (db.query(func.count(ImageModel.id)).filter(ImageModel.project_id == project_id, ImageModel.is_deleted.is_(False)).scalar() or 0)
     ann_count = (db.query(func.count(Annotation.id)).join(ImageModel, Annotation.image_id == ImageModel.id).filter(ImageModel.project_id == project_id, ImageModel.is_deleted.is_(False)).scalar() or 0)
     _ret = int(getattr(proj, "data_retention_days", 0) or 0)
-    return {"id": proj.id, "name": proj.name, "object_class": proj.object_class or "pig", "object_class_source": proj.object_class_source or "list", "images_count": int(images_count), "annotations_count": int(ann_count), "is_deleted": bool(proj.is_deleted), "trash_ttl_days_override": proj.trash_ttl_days_override, "data_retention_days": proj.data_retention_days, "retention_days_effective": (_ret if _ret > 0 else None), "thumbnail_size": proj.thumbnail_size, "default_zoom": proj.default_zoom, "global_trash_ttl": get_trash_ttl_days(db), "auto_blur_enabled": bool(getattr(proj, "auto_blur_enabled", False)), "auto_blur_classes": getattr(proj, "auto_blur_classes", None)}
+    return {"id": proj.id, "name": proj.name, "object_class": proj.object_class or "pig", "object_class_source": proj.object_class_source or "list", "images_count": int(images_count), "annotations_count": int(ann_count), "is_deleted": bool(proj.is_deleted), "trash_ttl_days_override": proj.trash_ttl_days_override, "data_retention_days": proj.data_retention_days, "retention_days_effective": (_ret if _ret > 0 else None), "thumbnail_size": proj.thumbnail_size, "default_zoom": proj.default_zoom, "min_confidence": proj.min_confidence, "global_trash_ttl": get_trash_ttl_days(db), "auto_blur_enabled": bool(getattr(proj, "auto_blur_enabled", False)), "auto_blur_classes": getattr(proj, "auto_blur_classes", None)}
 
 @router.patch("/api/projects/{project_id}/settings")
 def update_project_settings(project_id: int, payload: ProjectSettingsIn, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -173,6 +174,18 @@ def update_project_settings(project_id: int, payload: ProjectSettingsIn, user: d
         v = float(payload.default_zoom)
         if v not in (None, 1.0, 1.5, 2.0, 3.0, 4.0): raise HTTPException(400, {"key": "error.invalidDefaultZoom", "fallback": "default_zoom некорректен"})
         if proj.default_zoom != v: proj.default_zoom = v; changed.append(f"zoom={v}")
+    # V16 W8: autolabel confidence, NULL = inherit CONF_THRESHOLD (0.25).
+    if payload.clear_min_confidence:
+        if proj.min_confidence is not None: proj.min_confidence = None; changed.append("conf=default")  # type: ignore[assignment]
+    elif payload.min_confidence is not None:
+        try:
+            raw_conf = float(payload.min_confidence)
+        except (TypeError, ValueError):
+            raise HTTPException(400, {"key": "error.invalidMinConfidence", "fallback": "min_confidence должен быть числом 0.05..0.95"})
+        if not (MIN_CONFIDENCE <= raw_conf <= MAX_CONFIDENCE):
+            raise HTTPException(400, {"key": "error.invalidMinConfidence", "fallback": "min_confidence должен быть числом 0.05..0.95"})
+        conf = round(raw_conf, 2)
+        if proj.min_confidence != conf: proj.min_confidence = conf; changed.append(f"conf={conf}")  # type: ignore[assignment]
     # auto-blur settings
     if getattr(payload, "auto_blur_enabled", None) is not None:
         v = bool(payload.auto_blur_enabled)
@@ -191,7 +204,7 @@ def update_project_settings(project_id: int, payload: ProjectSettingsIn, user: d
     if not changed: return {"status": "noop"}
     db.commit()
     log_status("info", "project", f"Проект «{proj.name}»: изменения — {', '.join(changed)}")
-    return {"id": proj.id, "object_class": proj.object_class, "object_class_source": proj.object_class_source, "trash_ttl_days_override": proj.trash_ttl_days_override, "data_retention_days": proj.data_retention_days, "thumbnail_size": proj.thumbnail_size, "default_zoom": proj.default_zoom}
+    return {"id": proj.id, "object_class": proj.object_class, "object_class_source": proj.object_class_source, "trash_ttl_days_override": proj.trash_ttl_days_override, "data_retention_days": proj.data_retention_days, "thumbnail_size": proj.thumbnail_size, "default_zoom": proj.default_zoom, "min_confidence": proj.min_confidence}
 
 @router.post("/api/projects/{project_id}/clear_annotations")
 def clear_project_annotations(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):

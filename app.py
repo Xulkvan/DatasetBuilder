@@ -162,6 +162,7 @@ from services.ml_service import (
     _is_duplicate_box, _load_boxes_xywh, _load_annotations,
     _count_annotations_with_skeleton,
     _resolve_target_class_ids,
+    project_conf,
     _get_model_classes_cached, _invalidate_model_classes_cache,
     _is_pose_model_name, _is_single_model_mode,
 )
@@ -264,6 +265,7 @@ _MIGRATIONS = [
     ("projects", "trash_ttl_days_override", "INT NULL"),
     ("projects", "thumbnail_size", "INT NULL"),
     ("projects", "default_zoom", "FLOAT NULL"),
+    ("projects", "min_confidence", "FLOAT NULL"),
     ("images", "video_id", "INT NULL"),
     ("images", "frame_index", "INT NULL"),
     ("images", "created_at", "DATETIME NULL"),
@@ -1757,7 +1759,7 @@ def autolabel_debug(
     """
     Прогоняет YOLO без фильтра по классам, возвращает все детекции с именем класса.
     Клиент сам решает: отрисовать всё, сохранить только target-класс.
-    На сервере ничего не сохраняется.
+    На сервере сохраняются только target-детекции не ниже порога проекта.
     """
     _rate_limit(_limiter_autolabel, "local", "Слишком много авторазметок.")
 
@@ -1783,8 +1785,12 @@ def autolabel_debug(
 
     W = img.width or 640
     H = img.height or 640
+    # V16 W8: the project threshold decides what is saved; debug may display
+    # lower-confidence detections down to DEBUG_CONF_FLOOR, but never saves them.
+    threshold = project_conf(project)
+    debug_floor = min(threshold, DEBUG_CONF_FLOOR)
     try:
-        results = model(img.path, conf=CONF_THRESHOLD, verbose=False)
+        results = model(img.path, conf=debug_floor, verbose=False)
     except Exception as e:
         log.exception("autolabel_debug: model predict failed")
         raise HTTPException(500, f"Модель не смогла обработать: {_safe_error_message(e)}")
@@ -1792,6 +1798,7 @@ def autolabel_debug(
     names = getattr(model, "names", {}) or {}
     detections = []
     target_detections = []
+    below_threshold = 0
 
     for r in results:
         for box in r.boxes:
@@ -1809,6 +1816,10 @@ def autolabel_debug(
             except Exception:
                 bconf = None
 
+            is_target = bool(target_ids) and (cls_id in target_ids)
+            # A detection without a confidence cannot be compared; it is kept,
+            # like a manual box (confidence is null).
+            below = bool(is_target and bconf is not None and bconf < threshold)
             det = {
                 "x": max(0.0, min(1.0, x1 / W)),
                 "y": max(0.0, min(1.0, y1 / H)),
@@ -1817,10 +1828,13 @@ def autolabel_debug(
                 "label": cls_name,
                 "confidence": bconf,
                 "class_id": cls_id,
-                "is_target": bool(target_ids) and (cls_id in target_ids),
+                "is_target": is_target,
+                "below_threshold": below,
             }
             detections.append(det)
-            if det["is_target"]:
+            if below:
+                below_threshold += 1
+            elif is_target:
                 target_detections.append({
                     "x": det["x"], "y": det["y"], "w": det["w"], "h": det["h"],
                     "label": target_label,
@@ -1873,8 +1887,8 @@ def autolabel_debug(
         added = len(target_dedup)
         skipped = 0
 
-    log.info("[autolabel_debug] image=%s mode=%s existing=%d new=%d skipped=%d",
-             img.id, mode, len(existing_full), added, skipped)
+    log.info("[autolabel_debug] image=%s mode=%s existing=%d new=%d skipped=%d threshold=%.2f below=%d",
+             img.id, mode, len(existing_full), added, skipped, threshold, below_threshold)
 
     return {
         "target_class": target_label,
@@ -1885,6 +1899,9 @@ def autolabel_debug(
         "added": added,
         "skipped": skipped,
         "mode": mode,
+        "threshold": threshold,
+        "debug_floor": debug_floor,
+        "below_threshold": below_threshold,
     }
 
 # ---------------------------------------------------------------------------

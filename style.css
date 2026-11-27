@@ -1122,6 +1122,10 @@ html[data-hide-hints="1"] .hint { display: none; }
   opacity: 1;
 }
 [data-theme="dark"] .debug-box { border-color: rgba(180, 180, 190, 0.55); }
+/* W8: a target detection below the project threshold. It is never saved, so it
+   renders dimmer than a normal debug frame and keeps its confidence label. */
+.debug-box.is-below { border-color: rgba(120, 120, 128, 0.45); opacity: 0.6; }
+[data-theme="dark"] .debug-box.is-below { border-color: rgba(180, 180, 190, 0.35); }
 .debug-box .debug-box-label {
   position: absolute;
   top: -18px; left: -2px;

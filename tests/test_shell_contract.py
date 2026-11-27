@@ -1530,7 +1530,11 @@ MAIN_JS = ROOT / "js" / "main.js"
 # id list) gains data-action="_validateBehavior" so its existing handler and its
 # requireBox() guard run on click. No id, no command is added: 152 -> 153 is the
 # attribute that was missing, not a new control.
-PHASE6_ID_COUNT = 529
+# W8 (item 1, owner decision 2026-11-26) adds the project confidence slider:
+# #projectMinConfInput, #projectMinConfValue, #projectMinConfResetBtn and the
+# #projectMinConfHint described-by target: 529 + 4 = 533. No data-action and no
+# toolbar command is added, so PHASE6_UNIQUE_ACTION_COUNT stays 153.
+PHASE6_ID_COUNT = 533
 PHASE6_UNIQUE_ACTION_COUNT = 153
 PHASE6_MAIN_JS_MAX_LINES = 12306
 

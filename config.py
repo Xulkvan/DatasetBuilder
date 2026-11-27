@@ -98,6 +98,11 @@ ACTIVE_LEARNING_NEW_THRESHOLD = 30
 
 # === ML thresholds ===
 CONF_THRESHOLD = 0.25
+# V16 W8: the lowest confidence debug autolabel may display (and never save).
+DEBUG_CONF_FLOOR = 0.05
+# V16 W8: bounds of the per-project confidence setting (slider 5-95 %).
+MIN_CONFIDENCE = 0.05
+MAX_CONFIDENCE = 0.95
 DEDUP_IOU_THRESHOLD = 0.5
 PHASH_DUPLICATE_THRESHOLD = 6
 # было 14 (dead), теперь 12 — как в runtime app.py

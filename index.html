@@ -962,6 +962,16 @@
             <option value="3">300%</option><option value="4">400%</option>
           </select>
         </div>
+        <div class="project-adv-row project-adv-row--slider">
+          <label for="projectMinConfInput" data-i18n="projectModal.confidenceLabel">Порог уверенности</label>
+          <input type="range" id="projectMinConfInput" min="5" max="95" step="1"
+                 class="project-adv-range" aria-describedby="projectMinConfHint"
+                 data-i18n-aria-label="projectModal.confidenceAria">
+          <output id="projectMinConfValue" for="projectMinConfInput" class="project-adv-value">25%</output>
+          <button type="button" class="c-button c-button--ghost c-button--sm"
+                  id="projectMinConfResetBtn" data-i18n="projectModal.confidenceReset">Сбросить</button>
+        </div>
+        <p class="form-hint" id="projectMinConfHint" data-i18n="projectModal.confidenceHint">Применяется к новым результатам авторазметки и к сохранению: рамки ниже порога не записываются. Уже сохранённые рамки не удаляются.</p>
 
         <div id="autoBlurBlock" style="margin-top:12px; border-top:1px dashed var(--hairline); padding-top:12px;">
           <div class="project-adv-row">

@@ -20,6 +20,23 @@ from services.file_service import _safe_model_path
 
 log = logging.getLogger("db")
 
+
+def project_conf(project) -> float:
+    """V16 W8: the autolabel confidence of a project.
+
+    `Project.min_confidence` is NULL for "inherit the global default", so every
+    caller that runs inference (single, batch, pipeline, debug) asks here
+    instead of reading the column directly.
+    """
+    value = getattr(project, "min_confidence", None)
+    if value is None:
+        return float(CONF_THRESHOLD)
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return float(CONF_THRESHOLD)
+
+
 from services.model_cache import ModelCache  # noqa: F401
 
 _YOLO_CACHE = ModelCache(max_size=2, ttl_seconds=600)
@@ -240,6 +257,8 @@ def _autolabel_image_with_model(db, img, model, project, conf=None, tta=False, m
     target_ids = _resolve_target_class_ids(model, target_label)
     if not target_ids:
         raise ValueError(f"Класс «{target_label}» не поддерживается активной моделью.")
+    if conf is None:
+        conf = project_conf(project)
     raw_new = _autolabel_image_predict(img.path, model, img.width, img.height, target_ids, target_label, conf, tta)
 
     if (mode or "add") == "add":

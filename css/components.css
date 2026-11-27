@@ -284,6 +284,25 @@
   text-transform: uppercase;
 }
 
+/* ---------- range (W8) ----------
+   Project confidence slider: a real `<input type="range">` with its native
+   keyboard model (arrows/Home/End), accent tint and a tabular read-out. */
+.project-adv-row--slider {
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.project-adv-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.project-adv-value {
+  min-width: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
 /* ---------- select ----------
    Native control; the platform owns the menu and keyboard model. */
 .c-select {

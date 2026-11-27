@@ -32,6 +32,9 @@ import {
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
 import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
+// V16 W8: per-project autolabel confidence + the debug layer renderer.
+import { clearDebugLayer, renderDebugBoxes } from './features/debug-layer.js';
+import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider, selectForSave } from './features/confidence-threshold.js';
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
 import { createHistoryStore } from './features/annotation-history.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
@@ -1129,6 +1132,7 @@ let _projectModalTarget = null;
 let _projectClassSearch = null;
 let _projectThumbSize = null;
 let _projectDefaultZoom = null;
+let _projectMinConfidence = null;   // W8: null = inherit CONF_THRESHOLD (25%)
 let _projectTtlOverride = null;
 let _projectAutoBlurEnabled = false;
 let _projectAutoBlurClasses = ['person'];
@@ -1343,30 +1347,9 @@ function setDebugMode(v) {
   haptic('selection');
   setStatus(v ? t('settings.debug.on') : t('settings.debug.off'), 3000);
 }
-function _clearDebugBoxes() {
-  const layer = document.getElementById('debugBoxes');
-  if (layer) layer.innerHTML = '';
-}
-function _renderDebugBoxes(detections) {
-  const layer = document.getElementById('debugBoxes');
-  if (!layer) return;
-  layer.innerHTML = '';
-  (detections || []).forEach(d => {
-    const div = document.createElement('div');
-    div.className = 'debug-box';
-    div.style.left = (d.x * 640) + 'px';
-    div.style.top = (d.y * 640) + 'px';
-    div.style.width = (d.w * 640) + 'px';
-    div.style.height = (d.h * 640) + 'px';
-    if (d.y * 640 < 22) div.classList.add('label-below');
-    const lbl = document.createElement('span');
-    lbl.className = 'debug-box-label';
-    const conf = d.confidence != null ? ' ' + d.confidence.toFixed(2) : '';
-    lbl.textContent = (d.label || 'object') + conf;
-    div.appendChild(lbl);
-    layer.appendChild(div);
-  });
-}
+// W8: the layer renderer lives in js/features/debug-layer.js.
+function _clearDebugBoxes() { clearDebugLayer(document.getElementById('debugBoxes')); }
+function _renderDebugBoxes(detections) { renderDebugBoxes(document.getElementById('debugBoxes'), detections); }
 
 /* ==== SSE bootstrap ==== */
 function subscribeBootstrapEvents() {
@@ -1490,6 +1473,7 @@ function _syncCurrentProjectMeta(projects) {
       trash_ttl_days_override: p.trash_ttl_days_override ?? null,
       thumbnail_size: p.thumbnail_size ?? null,
       default_zoom: p.default_zoom ?? null,
+      min_confidence: p.min_confidence ?? null,
     };
     _applyProjectVisualSettings();
   } else {
@@ -1571,6 +1555,7 @@ function _renderProjectsList(projects) {
         trash_ttl_days_override: p.trash_ttl_days_override ?? null,
         thumbnail_size: p.thumbnail_size ?? null,
         default_zoom: p.default_zoom ?? null,
+        min_confidence: p.min_confidence ?? null,
       };
       _applyProjectVisualSettings();
       updateSectionUI();
@@ -1663,6 +1648,7 @@ async function openProjectCreate() {
   okBtn.disabled = true;
   _projectThumbSize = null;
   _projectDefaultZoom = null;
+  _projectMinConfidence = null;
   _projectTtlOverride = null;
   _projectAutoBlurEnabled = false;
   _projectAutoBlurClasses = ['person'];
@@ -1773,6 +1759,7 @@ function _fillProjectAdvancedSettings(info) {
   _projectTtlOverride = info.trash_ttl_days_override ?? null;
   _projectThumbSize = info.thumbnail_size ?? null;
   _projectDefaultZoom = info.default_zoom ?? null;
+  _projectMinConfidence = info.min_confidence != null ? Number(info.min_confidence) : null;
 
   // Auto-blur
   _projectAutoBlurEnabled = !!info.auto_blur_enabled;
@@ -1808,6 +1795,7 @@ function _fillProjectAdvancedSettings(info) {
 
   const zoomSel = document.getElementById('projectZoomSelect');
   if (zoomSel) zoomSel.value = _projectDefaultZoom != null ? String(_projectDefaultZoom) : '';
+  fillConfidenceSlider(document, _projectMinConfidence);
 }
 
 function _validateProjectForm() {
@@ -1828,6 +1816,7 @@ function _validateProjectForm() {
     const sameTtl = (target.trash_ttl_days_override ?? null) === _projectTtlOverride;
     const sameThumb = (target.thumbnail_size ?? null) === _projectThumbSize;
     const sameZoom = (target.default_zoom ?? null) === _projectDefaultZoom;
+    const sameConf = (target.min_confidence ?? null) === _projectMinConfidence;
     // auto-blur diff
     const _normAb = (v) => {
       try {
@@ -1838,7 +1827,7 @@ function _validateProjectForm() {
     const sameAutoBlur = (!!target.auto_blur_enabled === !!_projectAutoBlurEnabled)
       && JSON.stringify(_normAb(target.auto_blur_classes))
         === JSON.stringify(_normAb(_projectAutoBlurClasses));
-    const advancedChanged = !(sameTtl && sameThumb && sameZoom && sameAutoBlur);
+    const advancedChanged = !(sameTtl && sameThumb && sameZoom && sameAutoBlur && sameConf);
     if (sameClass && sameName && !advancedChanged) okBtn.disabled = true;
   }
 }
@@ -1909,6 +1898,10 @@ async function submitProjectModal() {
       if ((target.default_zoom ?? null) !== _projectDefaultZoom) {
         if (_projectDefaultZoom != null) body.default_zoom = _projectDefaultZoom;
         else body.clear_default_zoom = true;
+      }
+      if ((target.min_confidence ?? null) !== _projectMinConfidence) {
+        if (_projectMinConfidence != null) body.min_confidence = _projectMinConfidence;
+        else body.clear_min_confidence = true;
       }
       if ((target.trash_ttl_days_override ?? null) !== _projectTtlOverride) {
         if (_projectTtlOverride != null) body.trash_ttl_days_override = _projectTtlOverride;
@@ -8193,7 +8186,10 @@ async function saveAnnotations(opts = {}) {
   try {
     if (skeletonMode) _syncKeypointsToBox();
 
-    const payload = boxes.map(b => {
+    // W8: a new box below the project threshold is not persisted; a box that
+    // already exists on the server is always sent (the upsert deletes omissions).
+    const _confFilter = selectForSave(boxes);
+    const payload = _confFilter.boxes.map(b => {
       let safeKps = [];
       if (Array.isArray(b.keypoints)) {
         safeKps = b.keypoints.filter(k => k && typeof k.x === 'number' && typeof k.y === 'number').map(k => ({
@@ -8225,7 +8221,7 @@ async function saveAnnotations(opts = {}) {
       markSavedWithPulse();
       applyFiltersAndRender();
       _refreshRowMeta(savedId);
-      setStatus(t('toast.savedN', { n: boxes.length }));
+      setStatus(_confFilter.dropped > 0 ? droppedMessage(_confFilter.dropped) : t('toast.savedN', { n: boxes.length }));
     }
   } catch (e) {
     // 409 conflict → предложить перезагрузку
@@ -8286,8 +8282,8 @@ async function runAutolabel() {
       });
       State.boxes = targetBoxes;
       State.selectedIndex = -1; multiSelected.clear();
-      const nonTarget = allDets.filter(d => !d.is_target);
-      _renderDebugBoxes(nonTarget);
+      // W8: paint non-targets plus the target boxes the threshold dropped.
+      _renderDebugBoxes(debugDetections(allDets, r.threshold));
       renderBoxes();
       // V8.2.1: НЕ POST'им — сервер уже сохранил всё сам.
       // V8.2.2: не resetHistory, а push в историю.
@@ -10432,6 +10428,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     _projectDefaultZoom = v === '' ? null : parseFloat(v);
     _validateProjectForm();
   });
+  // W8: slider + reset live in js/features/confidence-threshold.js.
+  bindConfidenceSlider(document, (v) => { _projectMinConfidence = v; _validateProjectForm(); });
 
   document.getElementById('newTagNameInline').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); createTagInline(); }

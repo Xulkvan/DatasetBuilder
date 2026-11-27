@@ -17,7 +17,7 @@ import gc
 from models import Project, ImageModel, Annotation
 from services.ml_service import (
     _autolabel_batch_predict, _save_autolabel_no_commit,
-    _is_duplicate_box, _load_boxes_xywh
+    _is_duplicate_box, _load_boxes_xywh, project_conf
 )
 from services.image_service import _invalidate_stats_cache
 from services.errors import _db_commit_safe
@@ -138,7 +138,7 @@ def _batch_worker(image_ids, model_path, project_id, mode="add", tta=False):
             try:
                 W_list = [img.width or 640 for img in valid_imgs]
                 H_list = [img.height or 640 for img in valid_imgs]
-                batch_results = _autolabel_batch_predict(paths, model, W_list, H_list, target_ids, target_label, tta=tta)
+                batch_results = _autolabel_batch_predict(paths, model, W_list, H_list, target_ids, target_label, conf=project_conf(project), tta=tta)
 
                 chunk_added = 0
                 chunk_skipped = 0

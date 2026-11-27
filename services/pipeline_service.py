@@ -11,6 +11,7 @@ from services.ml_service import (
     _get_yolo_model, _autolabel_batch_predict,
     _is_duplicate_box, _load_annotations,
     _apply_pose_detection_to_anns, _resolve_target_class_ids,
+    project_conf,
 )
 from services.behavior_service import predict_behavior_from_keypoints
 from config import CONF_THRESHOLD
@@ -163,7 +164,7 @@ def _stage_autolabel(db, project_id, mode):
         if not paths:
             done += len(chunk); _progress(done, total); continue
         try:
-            batch_results = _autolabel_batch_predict(paths, model, wl, hl, target_ids, target_label)
+            batch_results = _autolabel_batch_predict(paths, model, wl, hl, target_ids, target_label, conf=project_conf(project))
         except Exception as e:
             _log("Batch predict error: %s" % e)
             db.rollback(); done += len(chunk); _progress(done, total); continue

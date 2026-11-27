@@ -79,3 +79,39 @@ def test_video_controls_are_named_icon_buttons():
         assert f'data-i18n-aria-label="{key}"' in button, f"{action} lost its i18n aria-label"
         assert 'aria-label=' in button, f"{action} has no literal fallback name"
         assert '#i-' in button, f"{action} still uses a text glyph"
+
+
+IMPORT_SOURCE_ICON = re.compile(
+    r'<span class="import-source-icon"(?P<attrs>[^>]*)>(?P<body>.*?)</span>', re.S)
+USE_REF_NAME = re.compile(r'<use href="#(i-[\w-]+)"')
+
+
+def test_import_source_rows_use_sprite_icons():
+    """Item 27 / W10: monochrome sprite icons instead of coloured letter tiles.
+
+    Each row in ``#importSourceModal`` must carry exactly one decorative tile
+    whose only content is a resolvable ``<use>``; no inline style may creep back
+    into a row (that was how the old brand colours were painted).
+    """
+    html = _index()
+    symbols = set(SPRITE_SYMBOL.findall(html))
+    block = re.search(
+        r'<div class="modal-backdrop" id="importSourceModal">(.*?)'
+        r'(?=<div class="modal-backdrop"|</body>)', html, re.S)
+    assert block, "importSourceModal missing"
+    modal = block.group(1)
+    rows = re.findall(r'<button class="import-source-item"[^>]*>(.*?)</button>',
+                      modal, re.S)
+    assert rows, "import-source rows missing"
+    tiles = IMPORT_SOURCE_ICON.findall(modal)
+    assert len(tiles) == len(rows), f"{len(rows)} rows but {len(tiles)} icon tiles"
+    for row in rows:
+        assert 'style="' not in row, "import-source rows must not carry inline styles"
+    for attrs, body in tiles:
+        assert 'aria-hidden="true"' in attrs, "the icon tile must be aria-hidden"
+        refs = USE_REF_NAME.findall(body)
+        assert refs, "the icon tile has no sprite <use>"
+        missing = [ref for ref in refs if ref not in symbols]
+        assert not missing, f"<use> points at missing symbols: {missing}"
+        leftover = re.sub(r"<[^>]+>", "", body).strip()
+        assert not leftover, f"letter tile left in the import-source icon: {leftover!r}"

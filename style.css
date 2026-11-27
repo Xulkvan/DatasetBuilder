@@ -2827,13 +2827,17 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .import-source-icon {
   flex: none;
   width: 34px; height: 34px;
-  border-radius: 8px;
   display: inline-flex; align-items: center; justify-content: center;
-  background: var(--accent-fill);
-  color: var(--text-on-accent);
-  font-weight: 700;
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
+  border-radius: var(--radius-sm);
+  background: var(--fill-1);
+  border: 1px solid var(--separator);
+  color: var(--text-secondary);
+}
+.import-source-icon svg { width: 18px; height: 18px; }
+.import-source-item:hover .import-source-icon {
+  color: var(--accent);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 .import-source-item > div { flex: 1; min-width: 0; }
 .import-source-title {
@@ -2858,9 +2862,6 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   letter-spacing: 0.08em;
   color: var(--text-secondary);
   padding: 4px 4px 4px;
-}
-.import-source-item .import-source-icon[style*="background"] {
-  border: 1px solid rgba(255,255,255,0.08);
 }
 
 .duplicates-group {

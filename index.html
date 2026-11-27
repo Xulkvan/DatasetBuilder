@@ -123,6 +123,10 @@
     <symbol id="i-layers" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></g></symbol>
     <symbol id="i-move" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M12 2v20m3-3l-3 3l-3-3M19 9l3 3l-3 3M2 12h20M5 9l-3 3l3 3M9 5l3-3l3 3"/></symbol>
     <symbol id="i-bug" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><path d="M12 20v-9m2-4a4 4 0 0 1 4 4v3a6 6 0 0 1-12 0v-3a4 4 0 0 1 4-4zm.12-3.12L16 2"/><path d="M21 21a4 4 0 0 0-3.81-4M21 5a4 4 0 0 1-3.55 3.97M22 13h-4M3 21a4 4 0 0 1 3.81-4M3 5a4 4 0 0 0 3.55 3.97M6 13H2M8 2l1.88 1.88M9 7.13V6a3 3 0 1 1 6 0v1.13"/></g></symbol>
+    <!-- Import-source icons (Lucide ISC, fetched through the Iconify MCP). -->
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8m-10 4h4"/></g></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75"><rect width="20" height="8" x="2" y="2" rx="2" ry="2"/><rect width="20" height="8" x="2" y="14" rx="2" ry="2"/><path d="M6 6h.01M6 18h.01"/></g></symbol>
     <!-- W3.3: behaviour icons (Lucide ISC, fetched through the Iconify MCP). -->
     <symbol id="i-behavior-eat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2M7 2v20m14-7V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2zm0 0v7"/></symbol>
     <symbol id="i-behavior-walk" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" d="M4 16v-2.38C4 11.5 2.97 10.5 3 8c.03-2.72 1.49-6 4.5-6C9.37 2 10 3.8 10 5.5c0 3.11-2 5.66-2 8.68V16a2 2 0 1 1-4 0m16 4v-2.38c0-2.12 1.03-3.12 1-5.62c-.03-2.72-1.49-6-4.5-6C14.63 6 14 7.8 14 9.5c0 3.11 2 5.66 2 8.68V20a2 2 0 1 0 4 0m-4-3h4M4 13h4"/></symbol>
@@ -1600,35 +1604,35 @@
     <p style="font-size:0.75rem;color:var(--text-secondary);margin:0 0 14px;" data-i18n="importSource.desc">Импорт данных из внешних сервисов или по прямой ссылке. Формат определяется автоматически (COCO / YOLO / CVAT / Label Studio).</p>
     <div class="modal-body"><div class="import-source-list">
       <button class="import-source-item" data-action="importFromRoboflow">
-        <span class="import-source-icon" aria-hidden="true">RF</span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cloud"/></svg></span>
         <div>
           <div class="import-source-title">Roboflow</div>
           <div class="import-source-sub">api_key + workspace/project/version → COCO</div>
         </div>
       </button>
       <button class="import-source-item" data-action="importFromSupervisely">
-        <span class="import-source-icon" aria-hidden="true">SV</span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-cloud"/></svg></span>
         <div>
           <div class="import-source-title">Supervisely</div>
           <div class="import-source-sub">api_token + project ID → COCO</div>
         </div>
       </button>
       <button class="import-source-item" data-action="importFromUrl">
-        <span class="import-source-icon" aria-hidden="true"></span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-link"/></svg></span>
         <div>
           <div class="import-source-title" data-i18n="importSource.url.title">По ссылке (URL)</div>
           <div class="import-source-sub" data-i18n="importSource.url.sub">S3 presigned, GCS signed, любой прямой линк на zip</div>
         </div>
       </button>
       <button class="import-source-item" data-action="importFromLocalFolder">
-        <span class="import-source-icon" aria-hidden="true"></span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg></span>
         <div>
           <div class="import-source-title" data-i18n="importSource.local.title">Локальная папка</div>
           <div class="import-source-sub" data-i18n="importSource.local.sub">Абсолютный путь к папке с изображениями на этой машине</div>
         </div>
       </button>
             <button class="import-source-item" data-action="pickFullBackupFile">
-        <span class="import-source-icon" aria-hidden="true" style="background:#30d158;"></span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-archive"/></svg></span>
         <div>
           <div class="import-source-title" data-i18n="importSource.fullBackup">Полный бэкап</div>
           <div class="import-source-sub" data-i18n="importSource.fullBackup.desc">Восстановление проекта из архива DatasetBuilder</div>
@@ -1637,21 +1641,21 @@
 <div class="menu-sep" style="margin:8px 0;"></div>
       <div class="menu-title" data-i18n="importSource.enterprise">Enterprise</div>
       <button class="import-source-item" data-action="importFromLabelbox">
-        <span class="import-source-icon" aria-hidden="true" style="background:#1e293b;">LB</span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg></span>
         <div>
           <div class="import-source-title">Labelbox</div>
           <div class="import-source-sub">api_key + project_id → COCO</div>
         </div>
       </button>
       <button class="import-source-item" data-action="importFromScale">
-        <span class="import-source-icon" aria-hidden="true" style="background:#4338ca;">SC</span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg></span>
         <div>
           <div class="import-source-title">Scale AI (Nucleus)</div>
           <div class="import-source-sub">api_key + dataset_id → COCO</div>
         </div>
       </button>
       <button class="import-source-item" data-action="importFromDarwin">
-        <span class="import-source-icon" aria-hidden="true" style="background:var(--accent-fill);">V7</span>
+        <span class="import-source-icon" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-server"/></svg></span>
         <div>
           <div class="import-source-title">V7 Darwin</div>
           <div class="import-source-sub">api_key + team + dataset → COCO</div>

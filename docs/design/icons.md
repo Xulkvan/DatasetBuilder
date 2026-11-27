@@ -156,3 +156,23 @@ path again. Canvas overlays (`box-delete`, keypoint-schema rows) use the same
 close path exists once, and the video controls keep their i18n accessible
 names.
 
+## Added in V16.0 / W10 (item 27)
+
+The import-source picker (`#importSourceModal`) no longer uses coloured letter
+tiles. Every row carries one monochrome 18px sprite icon inside a 34px tile;
+the tile is a tint surface (`--fill-1` + `--separator`, `--text-secondary`) and
+turns accent-coloured on row hover. The source name is the accessible name, the
+tile is `aria-hidden="true"`.
+
+| Row | Symbol | Why |
+|---|---|---|
+| Roboflow, Supervisely | `i-cloud` | generic hosted-API import |
+| URL | `i-link` | direct link / signed URL |
+| Local folder | `i-folder` | filesystem path |
+| Full backup | `i-archive` | DatasetBuilder archive restore |
+| Labelbox, Scale AI, V7 Darwin (the `Enterprise` group) | `i-server` | enterprise API integration, not a security claim and not a brand logo |
+
+New symbols in the sprite (Lucide ISC, fetched through the Iconify MCP, stroke
+1.75, `currentColor`): `i-cloud`, `i-archive`, `i-server`. `i-link`, `i-folder`
+and `i-shield` already existed and are reused; `i-shield` stays the security
+icon and is not used in this picker.

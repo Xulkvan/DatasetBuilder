@@ -1534,7 +1534,10 @@ MAIN_JS = ROOT / "js" / "main.js"
 # #projectMinConfInput, #projectMinConfValue, #projectMinConfResetBtn and the
 # #projectMinConfHint described-by target: 529 + 4 = 533. No data-action and no
 # toolbar command is added, so PHASE6_UNIQUE_ACTION_COUNT stays 153.
-PHASE6_ID_COUNT = 533
+# W10 (item 27) adds the import-source sprite symbols #i-cloud, #i-archive and
+# #i-server (the old coloured letter tiles were inline text, not ids):
+# 533 + 3 = 536. Still no new control and no new data-action.
+PHASE6_ID_COUNT = 536
 PHASE6_UNIQUE_ACTION_COUNT = 153
 PHASE6_MAIN_JS_MAX_LINES = 12306
 

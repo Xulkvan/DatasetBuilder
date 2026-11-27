@@ -283,6 +283,12 @@ no command is ever lost, only moved into `More`.
   palette is 600×666 at 1024 and 600×700 at 1080; preview is 760×503 with a
   726×391 image box (694×391 content for a 16:9 asset). All measured 2026-11-23
   (M5).
+- Command palette rows (W9, 2026-11-27) carry a 16px kind icon (an image row
+  shows its 24px thumbnail instead), a two-line body — title with `<mark>` on
+  the matched characters, subtitle — and the shortcut; a typed query adds a
+  small `--font-11` kind label. The list stays the only scroll owner (60vh) and
+  a `--font-11` footer repeats the keyboard hints (arrows, Enter, Esc). The
+  surface is unchanged: solid `--surface-1`, no entrance, no glass.
 
 ---
 

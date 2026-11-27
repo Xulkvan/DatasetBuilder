@@ -2239,9 +2239,63 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   background: var(--accent-soft);
   color: var(--accent);
 }
-.command-item-title {
-  flex: 1; min-width: 0;
-  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+/* W9: a row is icon (or thumbnail) | title + subtitle | kind label | shortcut. */
+.command-item__icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--text-secondary);
+}
+.command-item:hover .command-item__icon,
+.command-item.active .command-item__icon { color: var(--accent); }
+.command-item__thumb {
+  width: 24px;
+  height: 24px;
+  flex: none;
+  border-radius: var(--radius-xs);
+  object-fit: cover;
+  background: var(--bg-hover);
+}
+.command-item__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.command-item__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-item__sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-11);
+  color: var(--text-secondary);
+}
+.command-item.active .command-item__sub { color: var(--accent); }
+.command-item mark {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-radius: var(--radius-xs);
+  padding: 0 1px;
+  font-weight: 600;
+}
+.command-item.active mark {
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.command-item__kind {
+  flex: none;
+  font-size: var(--font-11);
+  color: var(--text-tertiary);
 }
 .command-item-shortcut {
   font-family: inherit;
@@ -2266,6 +2320,44 @@ body.is-dragging { cursor: grabbing; user-select: none; }
   padding: 32px 16px;
   text-align: center;
   font-size: 0.8125rem;
+  color: var(--text-secondary);
+}
+.command-empty__title { font-weight: 600; }
+.command-empty__hint {
+  margin-top: var(--space-1);
+  font-size: var(--font-11);
+  color: var(--text-tertiary);
+}
+/* W9: the keyboard hints are chrome, not content; they never scroll with the
+   list (the list keeps the scroll owner, `.command-footer` is `flex: none`). */
+.command-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: none;
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--hairline);
+  font-size: var(--font-11);
+  color: var(--text-secondary);
+}
+.command-footer__hint {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.command-footer__hint + .command-footer__hint::before {
+  content: '·';
+  margin-right: var(--space-2);
+  color: var(--text-tertiary);
+}
+.command-footer kbd {
+  font-family: inherit;
+  font-size: var(--font-11);
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--hairline);
+  background: var(--bg-hover);
   color: var(--text-secondary);
 }
 

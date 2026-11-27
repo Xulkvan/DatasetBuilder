@@ -883,20 +883,25 @@
 <!-- ===== Command Palette ===== -->
 <div class="modal-backdrop command-palette-backdrop" id="commandPaletteModal">
   <div class="command-palette" role="dialog" aria-modal="true"
-       data-i18n-aria-label="palette.aria" aria-label="Командная палитра">
+       data-i18n-aria-label="palette.aria" aria-label="Command palette">
     <div class="command-input-wrap">
       <svg class="command-input-icon" viewBox="0 0 24 24" aria-hidden="true">
         <circle cx="11" cy="11" r="7"/><path d="M21 21l-4.35-4.35"/>
       </svg>
       <input type="text" id="commandInput" class="command-input"
              data-i18n-placeholder="palette.placeholder"
-             data-i18n-aria-label="palette.aria.input"
-             placeholder="Команда, действие, проект…" data-i18n-placeholder="palette.placeholder" autocomplete="off" spellcheck="false"
-             aria-label="Команда" data-i18n-aria-label="palette.input.aria" aria-controls="commandList">
+             data-i18n-aria-label="palette.input.aria"
+             placeholder="Search commands, images, projects" autocomplete="off" spellcheck="false"
+             aria-label="Search the palette" aria-controls="commandList">
       <kbd class="command-input-hint">Esc</kbd>
     </div>
     <div class="c-popover c-popover--inline command-list" id="commandList" role="listbox"
-         data-i18n-aria-label="palette.aria.list" aria-label="Команды"></div>
+         data-i18n-aria-label="palette.aria.list" aria-label="Results"></div>
+    <div class="command-footer" aria-hidden="true">
+      <span class="command-footer__hint"><kbd>↑</kbd><kbd>↓</kbd><span data-i18n="palette.footer.navigate">navigate</span></span>
+      <span class="command-footer__hint"><kbd>Enter</kbd><span data-i18n="palette.footer.run">run</span></span>
+      <span class="command-footer__hint"><kbd>Esc</kbd><span data-i18n="palette.footer.close">close</span></span>
+    </div>
   </div>
 </div>
 
@@ -1439,23 +1444,23 @@
     </div>
     <p style="color:var(--text-secondary);font-size:0.875rem;margin:0 0 16px;" data-i18n="guide.intro">Пошаговая инструкция от загрузки фото до готового датасета.</p>
     <div class="modal-body guide-content">
-      <div class="guide-step"><h3 data-i18n="guide.step1.title">1. Создание проекта</h3><p data-i18n="guide.step1.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step2.title">2. Загрузка данных</h3><p data-i18n="guide.step2.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step3.title">3. Авторазметка</h3><p data-i18n="guide.step3.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step4.title">4. Скелет (Pose)</h3><p data-i18n="guide.step4.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step5.title">5. Атрибуты</h3><p data-i18n="guide.step5.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step6.title">6. Трекинг</h3><p data-i18n="guide.step6.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step7.title">7. Валидация</h3><p data-i18n="guide.step7.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step8.title">8. Обучение</h3><p data-i18n="guide.step8.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step9.title">9. Экспорт</h3><p data-i18n="guide.step9.text">...</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step10.title">10. Трекинг видео</h3><p data-i18n="guide.step10.text">Кнопка «трекинг» на панели атрибутов присваивает animal_id всем кадрам видео. Листай кадры трека через Alt+← / Alt+→, смотри плеер через меню «Треки».</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step11.title">11. RTSP-стримы</h3><p data-i18n="guide.step11.text">Кнопка «RTSP» в тулбаре открывает менеджер стримов. Укажи rtsp:// URL, fps — и кадры будут автоматически сохраняться и размечаться YOLO.</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step12.title">12. Полная разметка (Pipeline)</h3><p data-i18n="guide.step12.text">Зеленая кнопка «Полная разметка» запускает 4 этапа: рамки, скелеты, трекинг и поведение. Можно закрыть вкладку — процесс идет на сервере.</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step13.title">13. Версии датасета</h3><p data-i18n="guide.step13.text">Кнопка snapshot фиксирует состояние проекта. версии показывает историю; две версии можно сравнить таблицей +N / −N.</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step14.title">14. Webhooks</h3><p data-i18n="guide.step14.text">Кнопка в тулбаре — CRUD для webhook'ов с HMAC-SHA256 подписью (события: annotation.saved, training.completed, dataset.exported).</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step15.title">15. Качество датасета</h3><p data-i18n="guide.step15.text">Кнопка в сайдбаре анализирует проект: находит размытые кадры (motion blur) и окклюдированные точки скелета. Клик по кадру открывает его в редакторе.</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step16.title">16. Палитра команд</h3><p data-i18n="guide.step16.text">Ctrl+K / ⌘K — поиск по ВСЕМ возможностям приложения: проекты, фильтры, экспорт, импорт, обучение, экспорт-в-ONNX, Webhooks, версии и т.д.</p></div>
-      <div class="guide-step"><h3 data-i18n="guide.step17.title">17. ONNX и модели</h3><p data-i18n="guide.step17.text">В настройках моделей можно экспортировать модель в ONNX (кнопка в меню "..." у модели). ONNX-модели работают так же, как .pt, но не требуют PyTorch.</p></div>
+      <div class="guide-step" data-guide-step="1" data-guide-keywords="create project new start"><h3 data-i18n="guide.step1.title">1. Создание проекта</h3><p data-i18n="guide.step1.text">...</p></div>
+      <div class="guide-step" data-guide-step="2" data-guide-keywords="upload import photos files"><h3 data-i18n="guide.step2.title">2. Загрузка данных</h3><p data-i18n="guide.step2.text">...</p></div>
+      <div class="guide-step" data-guide-step="3" data-guide-keywords="autolabel detect yolo automatic"><h3 data-i18n="guide.step3.title">3. Авторазметка</h3><p data-i18n="guide.step3.text">...</p></div>
+      <div class="guide-step" data-guide-step="4" data-guide-keywords="skeleton pose keypoints"><h3 data-i18n="guide.step4.title">4. Скелет (Pose)</h3><p data-i18n="guide.step4.text">...</p></div>
+      <div class="guide-step" data-guide-step="5" data-guide-keywords="attributes behavior id"><h3 data-i18n="guide.step5.title">5. Атрибуты</h3><p data-i18n="guide.step5.text">...</p></div>
+      <div class="guide-step" data-guide-step="6" data-guide-keywords="tracking tracks animal"><h3 data-i18n="guide.step6.title">6. Трекинг</h3><p data-i18n="guide.step6.text">...</p></div>
+      <div class="guide-step" data-guide-step="7" data-guide-keywords="validation check issues"><h3 data-i18n="guide.step7.title">7. Валидация</h3><p data-i18n="guide.step7.text">...</p></div>
+      <div class="guide-step" data-guide-step="8" data-guide-keywords="training train model"><h3 data-i18n="guide.step8.title">8. Обучение</h3><p data-i18n="guide.step8.text">...</p></div>
+      <div class="guide-step" data-guide-step="9" data-guide-keywords="export dataset yolo coco"><h3 data-i18n="guide.step9.title">9. Экспорт</h3><p data-i18n="guide.step9.text">...</p></div>
+      <div class="guide-step" data-guide-step="10" data-guide-keywords="video tracking frames timeline"><h3 data-i18n="guide.step10.title">10. Трекинг видео</h3><p data-i18n="guide.step10.text">Кнопка «трекинг» на панели атрибутов присваивает animal_id всем кадрам видео. Листай кадры трека через Alt+← / Alt+→, смотри плеер через меню «Треки».</p></div>
+      <div class="guide-step" data-guide-step="11" data-guide-keywords="rtsp stream camera"><h3 data-i18n="guide.step11.title">11. RTSP-стримы</h3><p data-i18n="guide.step11.text">Кнопка «RTSP» в тулбаре открывает менеджер стримов. Укажи rtsp:// URL, fps — и кадры будут автоматически сохраняться и размечаться YOLO.</p></div>
+      <div class="guide-step" data-guide-step="12" data-guide-keywords="pipeline full autolabel"><h3 data-i18n="guide.step12.title">12. Полная разметка (Pipeline)</h3><p data-i18n="guide.step12.text">Зеленая кнопка «Полная разметка» запускает 4 этапа: рамки, скелеты, трекинг и поведение. Можно закрыть вкладку — процесс идет на сервере.</p></div>
+      <div class="guide-step" data-guide-step="13" data-guide-keywords="versions snapshot compare"><h3 data-i18n="guide.step13.title">13. Версии датасета</h3><p data-i18n="guide.step13.text">Кнопка snapshot фиксирует состояние проекта. версии показывает историю; две версии можно сравнить таблицей +N / −N.</p></div>
+      <div class="guide-step" data-guide-step="14" data-guide-keywords="webhooks notifications"><h3 data-i18n="guide.step14.title">14. Webhooks</h3><p data-i18n="guide.step14.text">Кнопка в тулбаре — CRUD для webhook'ов с HMAC-SHA256 подписью (события: annotation.saved, training.completed, dataset.exported).</p></div>
+      <div class="guide-step" data-guide-step="15" data-guide-keywords="quality blur occlusion"><h3 data-i18n="guide.step15.title">15. Качество датасета</h3><p data-i18n="guide.step15.text">Кнопка в сайдбаре анализирует проект: находит размытые кадры (motion blur) и окклюдированные точки скелета. Клик по кадру открывает его в редакторе.</p></div>
+      <div class="guide-step" data-guide-step="16" data-guide-keywords="palette command search shortcuts"><h3 data-i18n="guide.step16.title">16. Палитра команд</h3><p data-i18n="guide.step16.text">Ctrl+K / ⌘K — поиск по ВСЕМ возможностям приложения: проекты, фильтры, экспорт, импорт, обучение, экспорт-в-ONNX, Webhooks, версии и т.д.</p></div>
+      <div class="guide-step" data-guide-step="17" data-guide-keywords="onnx models export"><h3 data-i18n="guide.step17.title">17. ONNX и модели</h3><p data-i18n="guide.step17.text">В настройках моделей можно экспортировать модель в ONNX (кнопка в меню "..." у модели). ONNX-модели работают так же, как .pt, но не требуют PyTorch.</p></div>
       </div>
     <div class="modal-actions">
       <button class="btn btn-primary" data-action="closeGuide" data-i18n="common.ok">OK</button>

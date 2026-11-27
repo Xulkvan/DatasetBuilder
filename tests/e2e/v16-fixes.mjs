@@ -45,6 +45,15 @@
  *      through the later auth sweeps, which run *after* the permission pass,
  *      and local mode still hides them (settled state, real timers);
  *
+ * Covers W9 (item 28):
+ *  19. the palette searches the whole app: an empty palette is grouped and
+ *      deduped (no duplicate "Theme: dark", kind icons, footer hints), a typed
+ *      query is one flat marked list, an image from the current project is
+ *      found by name with a 48px thumbnail and Enter opens it, "threshold"
+ *      reaches the project confidence slider, "skeleton" reaches the command
+ *      and the pose guide step, dark theme renders, and no console error is
+ *      logged while searching.
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -1067,6 +1076,240 @@ async function main() {
       "!document.getElementById('commandPaletteModal').classList.contains('closing')",
       8000, 'palette removed');
 
+    // 15b. W9 (item 28): the palette searches the app, not only its commands.
+    const eventMark = page.events.length;
+    await page.evaluate('void window.openCommandPalette()');
+    await waitFor(page,
+      "document.getElementById('commandPaletteModal').classList.contains('open')",
+      8000, 'palette open for search');
+    await waitFor(page, "document.querySelectorAll('#commandList .command-item').length > 20",
+      8000, 'palette rows');
+
+    const emptyPalette = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#commandList .command-item'));
+      const ids = rows.map((row) => row.dataset.id);
+      const icons = rows.map((row) => row.querySelector('.command-item__icon use')?.getAttribute('href'));
+      const footer = document.querySelector('#commandPaletteModal .command-footer');
+      return {
+        rows: rows.length,
+        uniqueIds: new Set(ids).size,
+        groups: document.querySelectorAll('#commandList .command-group-title').length,
+        themeDark: ids.filter((id) => id === 'theme-dark').length,
+        iconless: icons.filter((href) => !href || !href.startsWith('#i-')).length,
+        footerHints: footer ? footer.querySelectorAll('.command-footer__hint').length : 0,
+        actives: document.querySelectorAll('#commandList .command-item.active').length,
+      };
+    })()`);
+    check('the empty palette shows deduped groups with kind icons and the footer hints',
+      emptyPalette.rows > 20 && emptyPalette.uniqueIds === emptyPalette.rows
+        && emptyPalette.groups >= 5 && emptyPalette.themeDark === 1
+        && emptyPalette.iconless === 0 && emptyPalette.footerHints === 3,
+      JSON.stringify(emptyPalette));
+
+    const typeInPalette = async (value) => {
+      await page.evaluate(`(() => {
+        const input = document.getElementById('commandInput');
+        input.focus();
+        input.value = ${JSON.stringify(value)};
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await sleep(150);
+    };
+
+    // "theme": one flat ranked list and no duplicated command (the empty
+    // palette used to show "Theme: dark" twice through the history copy).
+    await typeInPalette('theme');
+    const themeHits = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#commandList .command-item'));
+      const ids = rows.map((row) => row.dataset.id);
+      return {
+        rows: rows.length,
+        themeDark: ids.filter((id) => id === 'theme-dark').length,
+        groups: document.querySelectorAll('#commandList .command-group-title').length,
+        kinds: document.querySelectorAll('#commandList .command-item__kind').length,
+      };
+    })()`);
+    check('typing "theme" gives one flat ranked list and one Theme: dark',
+      themeHits.rows > 0 && themeHits.themeDark === 1
+        && themeHits.groups === 0 && themeHits.kinds === 0,
+      JSON.stringify(themeHits));
+
+    // "pose" is in the title in both locales, so the match is marked.
+    await typeInPalette('pose');
+    const marks = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#commandList .command-item'));
+      const marked = rows
+        .map((row) => row.querySelector('.command-item__title mark'))
+        .filter(Boolean)
+        .map((mark) => mark.textContent.toLowerCase());
+      return {
+        rows: rows.length,
+        marked: marked.length,
+        texts: Array.from(new Set(marked)),
+        skeleton: rows.some((row) => row.dataset.id === 'act-skeleton'),
+      };
+    })()`);
+    check('a typed query highlights the matched characters with <mark>',
+      marks.rows > 0 && marks.marked > 0 && marks.texts.includes('pose') && marks.skeleton,
+      JSON.stringify({ rows: marks.rows, marked: marks.marked, texts: marks.texts }));
+
+    // An image from the current project: thumbnail, then Enter opens it.
+    // The target is an image that is not open yet, so the open is observable.
+    const targetImage = await page.evaluate(`(() => {
+      const current = window.State.currentImageId;
+      const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'));
+      const row = rows.find((r) => Number(r.dataset.imageId) !== Number(current)) || rows[0];
+      if (!row) return null;
+      const name = row.querySelector('.img-name');
+      return { id: Number(row.dataset.imageId), name: name ? name.textContent : '' };
+    })()`);
+    if (!targetImage) throw new Error('the image list is empty');
+    // The image list is fetched when the palette opens; a slow or failed first
+    // fetch is retried by reopening, so the scenario never flakes on timing.
+    const imageRowExpr =
+      `!!document.querySelector('#commandList .command-item[data-id="img-${targetImage.id}"]')`;
+    let imageRowReady = false;
+    for (let attempt = 0; attempt < 3 && !imageRowReady; attempt += 1) {
+      const isOpen = await page.evaluate(
+        "document.getElementById('commandPaletteModal').classList.contains('open')");
+      if (!isOpen) {
+        await page.evaluate('void window.openCommandPalette()');
+        await waitFor(page,
+          "document.getElementById('commandPaletteModal').classList.contains('open')",
+          8000, 'palette reopened for images');
+      }
+      await typeInPalette(targetImage.name);
+      try {
+        await waitFor(page, imageRowExpr, 6000, 'image palette row');
+        imageRowReady = true;
+      } catch (error) {
+        await page.evaluate('window.closeCommandPalette()');
+        await sleep(400);
+      }
+    }
+    if (!imageRowReady) throw new Error('the palette never listed the current project image');
+    const imageRow = await page.evaluate(`(() => {
+      const row = document.querySelector('#commandList .command-item[data-id="img-${targetImage.id}"]');
+      const thumb = row.querySelector('.command-item__thumb');
+      const sub = row.querySelector('.command-item__sub');
+      const kind = row.querySelector('.command-item__kind');
+      return {
+        thumb: thumb ? thumb.getAttribute('src') : null,
+        thumbSize: thumb ? getComputedStyle(thumb).width : null,
+        sub: sub ? sub.textContent : '',
+        kind: kind ? kind.textContent : '',
+      };
+    })()`);
+    check('an image row carries a 48px-source thumbnail, a status subtitle and a kind label',
+      imageRow.thumb === `/api/images/${targetImage.id}/thumb?v=2&size=48`
+        && imageRow.thumbSize === '24px' && imageRow.sub.length > 0 && imageRow.kind.length > 0,
+      JSON.stringify(imageRow));
+    // Move the highlight with the real arrow-key path until the image row wins.
+    for (let i = 0; i < 40; i += 1) {
+      const current = await page.evaluate(
+        "document.querySelector('#commandList .command-item.active')?.dataset.id");
+      if (current === `img-${targetImage.id}`) break;
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyDown', key: 'ArrowDown', code: 'ArrowDown',
+        windowsVirtualKeyCode: 40, nativeVirtualKeyCode: 40,
+      });
+      await page.send('Input.dispatchKeyEvent', {
+        type: 'keyUp', key: 'ArrowDown', code: 'ArrowDown',
+        windowsVirtualKeyCode: 40, nativeVirtualKeyCode: 40,
+      });
+      await sleep(40);
+    }
+    const highlighted = await page.evaluate(
+      "document.querySelector('#commandList .command-item.active')?.dataset.id");
+    check('ArrowDown moves the palette highlight onto the image row',
+      highlighted === `img-${targetImage.id}`, `active=${highlighted}`);
+    await press(page, 'Enter');
+    await waitFor(page,
+      `window.State.currentImageId === ${targetImage.id}`,
+      10000, 'image opened from the palette');
+    check('Enter on an image row opens that image',
+      true, `currentImageId=${targetImage.id}`);
+
+    // "threshold": the project confidence slider is reachable.
+    await page.evaluate('void window.openCommandPalette()');
+    await waitFor(page,
+      "document.getElementById('commandPaletteModal').classList.contains('open')",
+      8000, 'palette reopened');
+    await typeInPalette('threshold');
+    const threshold = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#commandList .command-item'));
+      return {
+        ids: rows.map((row) => row.dataset.id),
+        titles: rows.map((row) => row.querySelector('.command-item__title')?.textContent || ''),
+      };
+    })()`);
+    check('typing "threshold" offers the project confidence entry',
+      threshold.ids.includes('proj-confidence') || threshold.titles.some((title) => /уверен|confidence/i.test(title)),
+      JSON.stringify(threshold.ids.slice(0, 6)));
+
+    // "skeleton": a command and the pose guide step.
+    await typeInPalette('skeleton');
+    const skeleton = await page.evaluate(`(() => {
+      const ids = Array.from(document.querySelectorAll('#commandList .command-item')).map((row) => row.dataset.id);
+      return {
+        ids,
+        command: ids.includes('act-skeleton'),
+        guide: ids.some((id) => id.startsWith('guide-')),
+      };
+    })()`);
+    check('typing "skeleton" finds the command and the pose guide step',
+      skeleton.command && skeleton.guide, JSON.stringify(skeleton.ids.slice(0, 8)));
+
+    // Dark theme: the same rows, the match tint follows the theme. The first
+    // row is the active one (accent fill in both themes), so compare a plain
+    // row's mark. The remembered theme is restored afterwards.
+    const originalTheme = await page.evaluate('window.getThemeMode()');
+    await page.evaluate("window.setThemeMode('light')");
+    await sleep(300);
+    await typeInPalette('pose');
+    const markSelector = '#commandList .command-item:not(.active) mark';
+    const lightMark = await page.evaluate(
+      `getComputedStyle(document.querySelector('${markSelector}')).backgroundColor`);
+    await page.evaluate("window.setThemeMode('dark')");
+    await sleep(250);
+    const darkMark = await page.evaluate(`(() => {
+      const mark = document.querySelector('${markSelector}');
+      return {
+        background: mark ? getComputedStyle(mark).backgroundColor : null,
+        rows: document.querySelectorAll('#commandList .command-item').length,
+      };
+    })()`);
+    check('the palette and its highlight render in the dark theme',
+      darkMark.rows > 0 && darkMark.background && darkMark.background !== 'rgba(0, 0, 0, 0)'
+        && darkMark.background !== lightMark,
+      `light=${lightMark} dark=${darkMark.background}`);
+    await page.evaluate(`window.setThemeMode(${JSON.stringify(originalTheme)})`);
+    await sleep(150);
+
+    // Palette code only: an unrelated background poll may log its own error,
+    // and a palette bug always carries a frame from one of its three modules.
+    const paletteSource = /\/js\/(command_palette\.js|features\/command-(search|providers)\.js)/;
+    const fromPalette = (frames) => Array.isArray(frames)
+      && frames.some((frame) => paletteSource.test(frame.url || ''));
+    const paletteProblems = page.events.slice(eventMark).filter((event) => {
+      // Every uncaught exception matters, wherever it came from.
+      if (event.method === 'Runtime.exceptionThrown') return true;
+      if (event.method === 'Runtime.consoleAPICalled') {
+        return ['error', 'assert'].includes(event.params?.type)
+          && fromPalette(event.params?.stackTrace?.callFrames);
+      }
+      return false;
+    });
+    check('the palette search throws nothing and logs no error from its modules',
+      paletteProblems.length === 0,
+      paletteProblems.map((event) => event.params?.exceptionDetails?.text
+        || event.params?.args?.map((a) => a.value || a.description).join(' ')).join(' | '));
+
+    await page.evaluate("window.closeCommandPalette && window.closeCommandPalette()");
+    await waitFor(page,
+      "!document.getElementById('commandPaletteModal').classList.contains('closing')",
+      8000, 'palette closed after search');
+
     // 16. W7.2 (item 26): assign is a team operation. In local mode the bulk
     //     bar keeps Reset and Trash and drops Assign; in team mode the button
     //     follows project.manage. `pdb-auth-loaded` is the real dispatch path
@@ -1252,6 +1495,17 @@ async function main() {
     //     `applyPermissionsToDOM`. For a team user without project.manage it may
     //     hide, never resurrect. The stubbed /api/auth/status keeps the real
     //     boot order, the real timers and the real listeners.
+    //
+    //     The witness is driven by the app's own entry points, not by a timer.
+    //     Chrome throttles setInterval to ~1 Hz in a backgrounded tab, and this
+    //     tab is backgrounded whenever another tab holds the focus, so a 20 ms
+    //     sampler collected 2 readings in 2 s instead of 100 and the check
+    //     flaked. Instead: the first AUTH_STATE assignment carrying mode team
+    //     runs the real permission pass and opens the window; every dispatch of
+    //     `pdb-auth-loaded` (both late passes listen to it), every style write to
+    //     an Assign control and the late insertion of the More-menu item are
+    //     witnessed sweeps, and each is read back in a microtask right after it,
+    //     with a timestamp.
     const stub = await page.send('Page.addScriptToEvaluateOnNewDocument', {
       source: `(() => {
         const real = window.fetch;
@@ -1266,55 +1520,143 @@ async function main() {
             needs_setup: false,
           }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
         };
-        // Witness for the un-hide: hide the Assign controls with the real
-        // permission pass as soon as AUTH_STATE is team/no-manage, then count
-        // every later sample that shows them again. The late auth sweeps run
-        // at ~450 ms and ~900 ms, so a 20 ms sampler cannot miss a resurrect.
-        window.__w7LateUnhide = { armed: false, samples: 0, visible: 0 };
-        const arm = setInterval(() => {
+        const now = () => Math.round(performance.now());
+        const W = window.__w7LateUnhide = {
+          armed: false, armedAt: null, armSource: null, hiddenAfterPass: null,
+          samples: 0, visible: 0, visibleAt: [], lastSampleAt: null,
+          sweeps: {}, firstAuthSweepAt: null, menuCreatedAt: null,
+        };
+        const controls = () => ({
+          bulk: document.querySelector('#bulkBar [data-action="openAssignModal"]'),
+          menu: document.querySelector('#fileOpsMenu [data-action="openAssignModal"]'),
+        });
+        const display = (el) => (el ? getComputedStyle(el).display : 'absent');
+        const sample = (kind) => {
+          if (!W.armed) return;
+          const { bulk, menu } = controls();
+          const visible = [];
+          if (bulk && display(bulk) !== 'none') visible.push('bulk');
+          if (menu && display(menu) !== 'none') visible.push('menu');
+          W.samples += 1;
+          W.lastSampleAt = now();
+          W.sweeps[kind] = (W.sweeps[kind] || 0) + 1;
+          if (kind === 'auth-loaded' && W.firstAuthSweepAt === null) {
+            W.firstAuthSweepAt = W.lastSampleAt;
+          }
+          if (visible.length) {
+            W.visible += 1;
+            W.visibleAt.push({ kind, at: W.lastSampleAt, controls: visible });
+          }
+        };
+        const sampleSoon = (kind) => queueMicrotask(() => sample(kind));
+        // The permission pass itself: every call through the window export is
+        // read back right after it ran.
+        let applyFn = null;
+        const applyWrapped = function () {
+          const result = applyFn.apply(this, arguments);
+          sampleSoon('apply-permissions');
+          return result;
+        };
+        Object.defineProperty(window, 'applyPermissionsToDOM', {
+          configurable: true,
+          get() { return applyFn ? applyWrapped : undefined; },
+          set(fn) { applyFn = fn; },
+        });
+        const arm = (source) => {
+          if (W.armed) return;
           const st = window.AUTH_STATE;
-          if (!st || st.mode !== 'team' || typeof window.applyPermissionsToDOM !== 'function') return;
-          clearInterval(arm);
+          if (!st || st.mode !== 'team' || !applyFn) return;
+          W.armed = true;
+          W.armedAt = now();
+          W.armSource = source;
           window.applyPermissionsToDOM();
-          window.__w7LateUnhide.armed = true;
-          const watch = setInterval(() => {
-            const el = document.querySelector('#bulkBar [data-action="openAssignModal"]');
-            if (!el) return;
-            window.__w7LateUnhide.samples += 1;
-            if (getComputedStyle(el).display !== 'none') window.__w7LateUnhide.visible += 1;
-          }, 20);
-          setTimeout(() => clearInterval(watch), 2000);
-        }, 20);
+          W.hiddenAfterPass = { bulk: display(controls().bulk), menu: display(controls().menu) };
+        };
+        // The boot gate and auth.js both assign the auth state; the first
+        // assignment that already carries mode team opens the window.
+        let authState;
+        Object.defineProperty(window, 'AUTH_STATE', {
+          configurable: true,
+          get() { return authState; },
+          set(value) { authState = value; arm('auth-state'); },
+        });
+        window.addEventListener('pdb-auth-loaded', () => {
+          arm('pdb-auth-loaded');
+          sampleSoon('auth-loaded');
+        }, true);
+        // Style writes and the late insertion of the More-menu item.
+        const styleWatched = new WeakSet();
+        const watchStyles = (root) => {
+          if (!root || styleWatched.has(root)) return;
+          styleWatched.add(root);
+          new MutationObserver((records) => {
+            if (records.some((r) => r.target && r.target.getAttribute
+              && r.target.getAttribute('data-action') === 'openAssignModal')) {
+              sampleSoon('assign-style');
+            }
+          }).observe(root, { subtree: true, attributes: true, attributeFilter: ['style'] });
+        };
+        new MutationObserver(() => {
+          watchStyles(document.getElementById('bulkBar'));
+          watchStyles(document.getElementById('fileOpsMenu'));
+          if (W.menuCreatedAt === null
+            && document.querySelector('#fileOpsMenu [data-action="openAssignModal"]')) {
+            W.menuCreatedAt = now();
+            sampleSoon('assign-created');
+          }
+        }).observe(document, { subtree: true, childList: true });
       })();`,
     });
     try {
       await reload(page);
+      // Waiting for the app's own sweeps to happen is not a retry: a
+      // resurrection would already be recorded in `visibleAt`, never retried
+      // away. In a backgrounded tab the app's 400/900 ms timers are throttled
+      // too, hence the generous ceiling.
       await waitFor(page,
-        "document.querySelector('#fileOpsMenu [data-action=\"openAssignModal\"]') !== null",
-        5000, 'More-menu Assign item');
-      await sleep(1200); // the item is built at ~900 ms, after the 400 ms pass
+        "(() => { const w = window.__w7LateUnhide; return !!w && w.armed === true"
+          + " && w.sweeps['auth-loaded'] >= 1 && w.menuCreatedAt !== null; })()",
+        12000, 'late auth sweeps witnessed');
+      await sleep(200); // settle the creation's own pass before the state read
       const settled = await page.evaluate(`(() => {
         const read = (sel) => {
           const el = document.querySelector(sel);
           return el ? { inline: el.style.display, computed: getComputedStyle(el).display } : null;
         };
         const item = document.querySelector('#fileOpsMenu [data-action="openAssignModal"]');
+        const w = window.__w7LateUnhide;
         return {
           mode: window.AUTH_STATE.mode,
           manage: window.can('project.manage'),
           bulk: read('#bulkBar [data-action="openAssignModal"]'),
           menu: read('#fileOpsMenu [data-action="openAssignModal"]'),
           menuRequires: item ? item.getAttribute('data-requires') : null,
-          lateUnhide: window.__w7LateUnhide,
+          lateUnhide: {
+            armed: w.armed, armedAt: w.armedAt, armSource: w.armSource,
+            hiddenAfterPass: w.hiddenAfterPass, sweeps: w.sweeps,
+            firstAuthSweepAt: w.firstAuthSweepAt, menuCreatedAt: w.menuCreatedAt,
+            samples: w.samples, visible: w.visible, visibleAt: w.visibleAt,
+            windowMs: w.lastSampleAt === null ? null : w.lastSampleAt - w.armedAt,
+          },
         };
       })()`);
+      const witness = settled.lateUnhide;
       check('a team user without project.manage keeps both Assign controls hidden after the late auth sweep',
         settled.mode === 'team' && settled.manage === false
           && settled.bulk && settled.bulk.computed === 'none'
           && settled.menu && settled.menu.computed === 'none'
           && settled.menuRequires === 'project.manage'
-          && settled.lateUnhide.armed === true && settled.lateUnhide.samples > 20
-          && settled.lateUnhide.visible === 0,
+          // The permission pass hid the bulk control first; the app's own auth
+          // sweep (~450 ms) and the More-menu build (~900 ms) were both read back
+          // inside the window afterwards, and no read taken right after a write
+          // saw either Assign control.
+          && witness.armed === true
+          && witness.hiddenAfterPass && witness.hiddenAfterPass.bulk === 'none'
+          && witness.sweeps && witness.sweeps['auth-loaded'] >= 1
+          && typeof witness.firstAuthSweepAt === 'number' && witness.firstAuthSweepAt > witness.armedAt
+          && typeof witness.menuCreatedAt === 'number' && witness.menuCreatedAt > witness.armedAt
+          && witness.sweeps['assign-created'] >= 1
+          && witness.samples >= 3 && witness.visible === 0,
         JSON.stringify(settled));
 
       // The same late sweep in local mode still hides both, and keeps Reset.

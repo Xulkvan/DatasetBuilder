@@ -3,16 +3,52 @@
 /**
  * @typedef {import('./types.js').BoxData} BoxData
  * @typedef {import('./types.js').ImageData} ImageData
+ * @typedef {import('./features/command-search.js').PaletteKind} PaletteKind
+ * @typedef {import('./features/command-providers.js').PaletteEntry} PaletteEntry
  */
 
 // V11.7.0: Extracted Command Palette
+//
+// W9 (owner item 28) turned the command list into an app-wide palette:
+// `js/features/command-search.js` ranks, `js/features/command-providers.js`
+// collects commands plus images, projects, tags, settings sections, guide steps
+// and shortcuts, and this module renders them. `_getCommands()` stays the
+// compatibility export and owns the `window.*` action table.
 import { haptic } from './utils.js';
 import { getFocusMode, toggleFocusMode, setThemeMode, getHideHints, setHideHints } from './theme.js';
+import { collectEntries, primeImageIndex } from './features/command-providers.js';
+import { highlightParts, rankEntries } from './features/command-search.js';
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/** Sprite symbol per provider group (docs/design/icons.md). */
+const GROUP_ICONS = {
+  command: '#i-command',
+  image: '#i-image',
+  project: '#i-folder',
+  tag: '#i-tag',
+  settings: '#i-settings',
+  guide: '#i-book',
+  shortcut: '#i-keyboard',
+};
+
+/** Kind label shown next to an entity row in the flat (typed) list. */
+const KIND_LABEL_KEYS = {
+  command: 'palette.kind.command',
+  image: 'palette.kind.image',
+  project: 'palette.kind.project',
+  tag: 'palette.kind.tag',
+  settings: 'palette.kind.settings',
+  guide: 'palette.kind.guide',
+  shortcut: 'palette.kind.shortcut',
+};
 
 let _paletteActiveIdx = 0;
+/** @type {PaletteEntry[]} */
 let _paletteItems = [];
 
 export const PALETTE_HISTORY_LIMIT = 5;
+/** @type {string[]} */
 export let _paletteHistory = [];
 try {
   const saved = JSON.parse(localStorage.getItem('pdb_palette_history') || '[]');
@@ -21,6 +57,24 @@ try {
 export function _pushPaletteHistory(id) {
   _paletteHistory = [id, ..._paletteHistory.filter(x => x !== id)].slice(0, PALETTE_HISTORY_LIMIT);
   try { localStorage.setItem('pdb_palette_history', JSON.stringify(_paletteHistory)); } catch (e) {}
+}
+
+/**
+ * Team-only palette actions: in local mode the account controls do not exist,
+ * and in team mode a permission decides whether the dialog is reachable.
+ * @param {string} permission
+ * @returns {boolean}
+ */
+function _allowed(permission) {
+  const can = /** @type {{ can?: (p: string) => boolean }} */ (window).can;
+  if (typeof can !== 'function') return false;
+  try { return !!can(permission); } catch (e) { return false; }
+}
+
+/** @returns {boolean} */
+function _isTeamMode() {
+  const auth = window.AUTH_STATE;
+  return !!auth && auth.mode === 'team';
 }
 
 export function _getCommands() {
@@ -42,21 +96,10 @@ export function _getCommands() {
     title: getHideHints() ? window.t('cmd.hints.show') : window.t('cmd.hints.hide'),
     keywords: 'hints tips toggle', action: () => setHideHints(!getHideHints()) });
 
+  // Projects are entity entries in `command-providers.js` (`proj-<id>`); the
+  // palette owns only the project *actions* below.
   cmds.push({ id: 'proj-new', category: window.t('cmd.cat.projects'), title: window.t('cmd.proj.new'),
     keywords: 'new project create add', action: () => window.openProjectCreate() });
-  (window._cachedProjectsList || []).forEach(p => {
-    if (p.id === window.currentProjectId) return;
-    cmds.push({
-      id: 'proj-switch-' + p.id,
-      category: window.t('cmd.cat.projects'),
-      title: window.t('cmd.proj.open', { name: p.name }),
-      keywords: 'switch open project ' + p.name + ' ' + (p.object_class || ''),
-      action: () => {
-        const el = document.querySelector(`#projects > div[data-project-id="${p.id}"]`);
-        if (el) el.click();
-      },
-    });
-  });
   if (window.currentProjectId) {
     cmds.push({ id: 'proj-settings', category: window.t('cmd.cat.projects'), title: window.t('cmd.proj.settings'),
       keywords: 'project settings class object', action: () => {
@@ -70,6 +113,25 @@ export function _getCommands() {
       if (!window.currentProjectMeta) return;
       window.confirmDeleteProject(window.currentProjectMeta.id, window.currentProjectMeta.name, window.currentProjectMeta.images_count || 0);
     }});
+    cmds.push({ id: 'proj-keypoint-schema', category: window.t('cmd.cat.projects'),
+      title: window.t('cmd.act.keypointSchema'), keywords: 'keypoint schema skeleton editor pose',
+      action: () => {
+        window.openProjectEdit(window.currentProjectId);
+        setTimeout(() => {
+          const el = document.getElementById('projectKeypointSchemaGroup');
+          if (el) el.scrollIntoView({ block: 'center' });
+        }, 220);
+      }});
+    cmds.push({ id: 'proj-confidence', category: window.t('cmd.cat.projects'),
+      title: window.t('cmd.act.confidence'),
+      keywords: 'threshold confidence min_conf percent autolabel',
+      action: () => {
+        window.openProjectEdit(window.currentProjectId);
+        setTimeout(() => {
+          const el = document.getElementById('projectMinConfInput');
+          if (el) el.scrollIntoView({ block: 'center' });
+        }, 220);
+      }});
   }
 
   cmds.push({ id: 'filter-none', category: window.t('cmd.cat.filters'), title: window.t('cmd.filter.reset'),
@@ -131,6 +193,63 @@ export function _getCommands() {
     cmds.push({ id: 'act-compare', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.compare'), keywords: 'compare models runs mAP diff', action: () => window.openModelCompare() });
   }
 
+  // W9: the user-facing actions the palette was missing (owner item 28).
+  cmds.push({ id: 'act-skeleton', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.skeleton'),
+    keywords: 'skeleton pose keypoints', shortcut: 'Shift+K',
+    action: () => window.toggleSkeletonMode && window.toggleSkeletonMode() });
+  cmds.push({ id: 'act-freeze', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.freeze'),
+    keywords: 'freeze lock boxes', shortcut: 'L',
+    action: () => window.toggleFreezeSelected && window.toggleFreezeSelected() });
+  cmds.push({ id: 'act-accept-next', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.acceptNext'),
+    keywords: 'accept next review approve', shortcut: 'Enter',
+    action: () => window.acceptAndNext && window.acceptAndNext() });
+  cmds.push({ id: 'act-box-center', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.boxCenter'),
+    keywords: 'create new box centre center', shortcut: 'Shift+N',
+    action: () => window.createBoxInCenter && window.createBoxInCenter() });
+  cmds.push({ id: 'act-box-delete', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.boxDelete'),
+    keywords: 'delete remove box', shortcut: 'Del',
+    action: () => window.deleteSelectedBox && window.deleteSelectedBox() });
+  cmds.push({ id: 'act-zoom-fit', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.zoomFit'),
+    keywords: 'zoom fit window canvas', action: () => window.zoomFit && window.zoomFit() });
+  cmds.push({ id: 'act-next-image', category: window.t('cmd.cat.nav'), title: window.t('cmd.act.nextImage'),
+    keywords: 'next image frame', action: () => window.navigateImage && window.navigateImage(1) });
+  cmds.push({ id: 'act-prev-image', category: window.t('cmd.cat.nav'), title: window.t('cmd.act.prevImage'),
+    keywords: 'previous image frame back', action: () => window.navigateImage && window.navigateImage(-1) });
+  cmds.push({ id: 'act-next-unlabeled', category: window.t('cmd.cat.nav'), title: window.t('cmd.act.nextUnlabeled'),
+    keywords: 'next unannotated unlabeled', shortcut: 'N',
+    action: () => window.navigateToNextUnlabeled && window.navigateToNextUnlabeled() });
+  cmds.push({ id: 'act-prev-unlabeled', category: window.t('cmd.cat.nav'), title: window.t('cmd.act.prevUnlabeled'),
+    keywords: 'previous unannotated unlabeled', shortcut: 'P',
+    action: () => window.navigateToPrevUnlabeled && window.navigateToPrevUnlabeled() });
+  cmds.push({ id: 'act-async-autolabel', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.asyncAutolabel'),
+    keywords: 'async background autolabel task', action: () => window.runAsyncAutolabel && window.runAsyncAutolabel() });
+  cmds.push({ id: 'act-calibration', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.calibration'),
+    keywords: 'calibration behavior accuracy', action: () => window.runCalibration && window.runCalibration() });
+  cmds.push({ id: 'import-source', category: window.t('cmd.cat.import'), title: window.t('cmd.imp.source'),
+    keywords: 'import source provider connector', action: () => window.openImportSourceModal && window.openImportSourceModal() });
+  cmds.push({ id: 'nav-tags-manager', category: window.t('cmd.cat.tags'), title: window.t('cmd.act.tags'),
+    keywords: 'tags manager edit create', action: () => window.openTagsManager && window.openTagsManager() });
+  cmds.push({ id: 'sys-full-backup', category: window.t('cmd.cat.system'), title: window.t('cmd.act.fullBackup'),
+    keywords: 'full backup database files archive', action: () => window.openFullBackupModal && window.openFullBackupModal() });
+  cmds.push({ id: 'sys-full-import', category: window.t('cmd.cat.system'), title: window.t('cmd.act.fullImport'),
+    keywords: 'full import restore backup archive', action: () => window.openFullImportModal && window.openFullImportModal() });
+  if (_isTeamMode()) {
+    cmds.push({ id: 'act-assign', category: window.t('cmd.cat.actions'), title: window.t('cmd.act.assign'),
+      keywords: 'assign user executor reviewer', action: () => window.openAssignModal && window.openAssignModal() });
+    if (_allowed('user.manage')) {
+      cmds.push({ id: 'act-users', category: window.t('cmd.cat.settings'), title: window.t('cmd.act.users'),
+        keywords: 'users accounts admin team', action: () => window.openUsersModal && window.openUsersModal() });
+    }
+    const auth = window.AUTH_STATE || {};
+    if (auth.is_authenticated) {
+      cmds.push({ id: 'act-profile', category: window.t('cmd.cat.settings'), title: window.t('cmd.act.profile'),
+        keywords: 'profile account password', action: () => window.openProfile && window.openProfile() });
+    } else {
+      cmds.push({ id: 'act-login', category: window.t('cmd.cat.settings'), title: window.t('cmd.act.login'),
+        keywords: 'login sign in account', action: () => window.openLogin && window.openLogin() });
+    }
+  }
+
   cmds.push({ id: 'sys-settings', category: window.t('cmd.cat.system'), title: window.t('cmd.act.settings'), keywords: 'settings preferences options', action: () => window.openSettings() });
   cmds.push({ id: 'sys-models', category: window.t('cmd.cat.system'), title: window.t('cmd.act.models'), keywords: 'download models yolo', action: () => { window.openSettings(); setTimeout(() => { const el = document.getElementById('modelsList'); if(el) el.scrollIntoView({behavior:'smooth'}); }, 200); } });
   cmds.push({ id: 'sys-video', category: window.t('cmd.cat.system'), title: window.t('cmd.act.video'), keywords: 'video player', action: () => window.openVideoPlayerFromCurrent() });
@@ -181,10 +300,10 @@ export function _getCommands() {
     title: 'Dataset Card (README.md)', keywords: 'dataset card readme',
     action: () => window.downloadDatasetCard && window.downloadDatasetCard() });
 
-  cmds.push({ id: 'tag-create', category: window.t('cmd.cat.actions'), title: 'Создать новый тег', keywords: 'тег tag создать', action: () => window.openTagCreate() });
+  cmds.push({ id: 'tag-create', category: window.t('cmd.cat.tags'), title: window.t('cmd.tag.create'), keywords: 'tag create new', action: () => window.openTagCreate() });
   if (window.currentProjectId) {
-    cmds.push({ id: 'proj-clear-ann', category: window.t('cmd.cat.projects'), title: 'Очистить всю разметку проекта', keywords: 'clear annotations очистить разметку', action: async () => {
-       const ok = await window.showConfirm(t('confirm.clearAnnotationsQuick.title'), 'Все рамки и скелеты текущего проекта будут удалены.', { okText: 'Очистить', danger: true });
+    cmds.push({ id: 'proj-clear-ann', category: window.t('cmd.cat.projects'), title: window.t('cmd.proj.clear_ann'), keywords: 'clear annotations reset', action: async () => {
+       const ok = await window.showConfirm(t('confirm.clearAnnotationsQuick.title'), t('confirm.clearAnnotationsQuick.text'), { okText: t('confirm.clearAnnotationsQuick.ok'), danger: true });
        if (ok) {
            try {
                await window.api(`/api/projects/${window.currentProjectId}/clear_annotations`, {method:'POST'});
@@ -193,7 +312,7 @@ export function _getCommands() {
            } catch(e) { window.setError(e.message); }
        }
     }});
-    cmds.push({ id: 'proj-rename', category: window.t('cmd.cat.projects'), title: 'Переименовать текущий проект', keywords: 'rename project переименовать проект', action: () => {
+    cmds.push({ id: 'proj-rename', category: window.t('cmd.cat.projects'), title: window.t('cmd.proj.rename'), keywords: 'rename project', action: () => {
         const el = document.querySelector(`#projects > div[data-project-id="${window.currentProjectId}"]`);
         if (el) { const b = el.querySelector('.proj-settings'); if (b) b.click(); }
     }});
@@ -249,19 +368,8 @@ export function _getCommands() {
   cmds.push({ id: 'nav-versions', category: window.t('cmd.cat.nav'), title: window.t('cmd.nav.versions'), keywords: 'versions changelog release', action: () => window.openVersions() });
 
   if (window.currentProjectId) {
-    (window.projectTags || []).forEach(tag => {
-      cmds.push({
-        id: 'tag-filter-' + tag.id,
-        category: window.t('cmd.cat.tags'),
-        title: window.t('palette.tagFilter.title', { name: tag.name, count: tag.count }),
-        keywords: window.t('palette.tagFilter.keywords') + ' ' + tag.name,
-        action: () => {
-          if (window.activeTagIds.has(tag.id)) window.activeTagIds.delete(tag.id);
-          else window.activeTagIds.add(tag.id);
-          window.updateFilterBadge(); window.loadImages();
-        },
-      });
-    });
+    // Tags are entity entries in `command-providers.js` (`tag-<id>`); classes
+    // stay here because they are a command on the project row.
     const cls = (window.currentProjectMeta && window.currentProjectMeta.object_class) || 'pig';
     cmds.push({
       id: 'class-show',
@@ -291,15 +399,31 @@ export function _getCommands() {
       });
     });
   }
-  if (_paletteHistory.length) {
-    const byId = new Map(cmds.map(c => [c.id, c]));
-    _paletteHistory.forEach(hid => {
-      const c = byId.get(hid);
-      if (!c) return;
-      cmds.unshift({ ...c, category: window.t('palette.recent') });
-    });
-  }
   return cmds;
+}
+
+/**
+ * Put the recent ids first and report which ids they are, so the grouped
+ * render can label them without repeating them in their category. Recent
+ * entries are deduped against the full list: the palette used to unshift a copy
+ * into `_getCommands()` and show "Theme: dark" twice.
+ * @param {PaletteEntry[]} entries
+ * @returns {{ ordered: PaletteEntry[], ids: Set<string> }}
+ */
+function _applyRecents(entries) {
+  const byId = new Map(entries.map((entry) => [entry.id, entry]));
+  /** @type {Set<string>} */
+  const ids = new Set();
+  /** @type {PaletteEntry[]} */
+  const recent = [];
+  for (const id of _paletteHistory) {
+    if (ids.has(id)) continue;
+    const entry = byId.get(id);
+    if (!entry) continue;
+    ids.add(id);
+    recent.push(entry);
+  }
+  return { ordered: [...recent, ...entries.filter((entry) => !ids.has(entry.id))], ids };
 }
 
 export function openCommandPalette() {
@@ -310,83 +434,223 @@ export function openCommandPalette() {
   renderCommandPalette('');
   window.openModal('commandPaletteModal');
   setTimeout(() => { try { input.focus(); } catch (e) {} }, 60);
+  _refreshEntityIndex();
 }
 
 export function closeCommandPalette() { window.closeModal('commandPaletteModal'); }
 
+/**
+ * Fetch the current project's image list in the background and repaint if the
+ * palette is still open. The fetch is per project (cached in the provider), so
+ * typing never triggers a request.
+ */
+function _refreshEntityIndex() {
+  const projectId = window.currentProjectId;
+  if (typeof projectId !== 'number') return;
+  primeImageIndex(projectId)
+    .then((items) => {
+      if (!items.length) return;
+      if (!window.isModalOpen('commandPaletteModal')) return;
+      const input = document.getElementById('commandInput');
+      if (!input) return;
+      renderCommandPalette(input.value || '');
+    })
+    .catch(() => {});
+}
+
 export function _filterCommands(cmds, query) {
-  if (!query) return cmds;
-  const q = query.toLowerCase().trim();
-  const scored = [];
-  for (const c of cmds) {
-    const title = (c.title || '').toLowerCase();
-    const kw = (c.keywords || '').toLowerCase();
-    const cat = (c.category || '').toLowerCase();
-    let score = 0;
-    if (title.startsWith(q)) score = 100;
-    else if (title.includes(q)) score = 60;
-    else if (kw.includes(q)) score = 40;
-    else if (cat.includes(q)) score = 20;
-    if (score > 0) scored.push({ c, score });
+  return rankEntries(cmds, query);
+}
+
+/**
+ * @param {PaletteEntry} entry
+ * @returns {SVGElement}
+ */
+function _makeIcon(entry) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('class', 'command-item__icon');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS(SVG_NS, 'use');
+  use.setAttribute('href', GROUP_ICONS[entry.group] || GROUP_ICONS.command);
+  svg.appendChild(use);
+  return svg;
+}
+
+/**
+ * 24px thumbnail of an image row. Built as a node; a failed load hides itself
+ * so the row keeps its text and stays readable.
+ * @param {string} src
+ * @returns {HTMLImageElement}
+ */
+function _makeThumb(src) {
+  const img = document.createElement('img');
+  img.className = 'command-item__thumb';
+  img.alt = '';
+  img.decoding = 'async';
+  img.loading = 'lazy';
+  img.width = 24;
+  img.height = 24;
+  img.src = src;
+  img.addEventListener('error', () => { img.hidden = true; }, { once: true });
+  return img;
+}
+
+/**
+ * Title with `<mark>` around the matched characters. `highlightParts` keeps the
+ * original text; nothing here ever becomes `innerHTML`.
+ * @param {string} title
+ * @param {string} query
+ * @returns {HTMLElement}
+ */
+function _makeTitle(title, query) {
+  const el = document.createElement('span');
+  el.className = 'command-item__title';
+  for (const part of highlightParts(title, query)) {
+    if (!part.text) continue;
+    if (part.match) {
+      const mark = document.createElement('mark');
+      mark.textContent = part.text;
+      el.appendChild(mark);
+    } else {
+      el.appendChild(document.createTextNode(part.text));
+    }
   }
-  scored.sort((a, b) => b.score - a.score);
-  return scored.slice(0, 100).map(x => x.c);
+  return el;
+}
+
+/**
+ * @param {PaletteEntry} entry
+ * @param {number} idx
+ * @param {{ query: string, subtitle: boolean, kind: boolean }} options
+ * @returns {HTMLElement}
+ */
+function _makeRow(entry, idx, options) {
+  const row = document.createElement('div');
+  row.className = 'command-item' + (idx === _paletteActiveIdx ? ' active' : '');
+  row.dataset.idx = String(idx);
+  row.dataset.id = entry.id;
+  row.setAttribute('role', 'option');
+  row.appendChild(_makeIcon(entry));
+  if (entry.thumb) row.appendChild(_makeThumb(entry.thumb));
+  const body = document.createElement('div');
+  body.className = 'command-item__body';
+  body.appendChild(_makeTitle(entry.title, options.query));
+  if (options.subtitle && entry.subtitle) {
+    const sub = document.createElement('span');
+    sub.className = 'command-item__sub';
+    sub.textContent = entry.subtitle;
+    body.appendChild(sub);
+  }
+  row.appendChild(body);
+  if (options.kind && entry.group !== 'command') {
+    const kind = document.createElement('span');
+    kind.className = 'command-item__kind';
+    kind.textContent = window.t(KIND_LABEL_KEYS[entry.group] || KIND_LABEL_KEYS.command);
+    row.appendChild(kind);
+  }
+  if (entry.shortcut) {
+    const kbd = document.createElement('kbd');
+    kbd.className = 'command-item-shortcut';
+    kbd.textContent = entry.shortcut;
+    row.appendChild(kbd);
+  }
+  return row;
+}
+
+/** @param {HTMLElement} list */
+function _renderEmpty(list) {
+  const wrap = document.createElement('div');
+  wrap.className = 'command-empty';
+  const title = document.createElement('div');
+  title.className = 'command-empty__title';
+  title.textContent = window.t('palette.empty');
+  const hint = document.createElement('div');
+  hint.className = 'command-empty__hint';
+  hint.textContent = window.t('palette.empty.hint');
+  wrap.appendChild(title);
+  wrap.appendChild(hint);
+  list.appendChild(wrap);
+}
+
+/**
+ * Empty query: recent ids first, then one group per category.
+ * @param {HTMLElement} list
+ * @param {PaletteEntry[]} ordered
+ * @param {Set<string>} recentIds
+ */
+function _renderGrouped(list, ordered, recentIds) {
+  /** @type {Map<string, PaletteEntry[]>} */
+  const groups = new Map();
+  for (const entry of ordered) {
+    const key = recentIds.has(entry.id)
+      ? window.t('palette.recent')
+      : (entry.category || window.t('palette.category.other'));
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(entry);
+    else groups.set(key, [entry]);
+  }
+  let idx = 0;
+  groups.forEach((entries, key) => {
+    const groupEl = document.createElement('div');
+    groupEl.className = 'command-group';
+    const title = document.createElement('div');
+    title.className = 'command-group-title';
+    title.textContent = key;
+    groupEl.appendChild(title);
+    for (const entry of entries) {
+      groupEl.appendChild(_makeRow(entry, idx, { query: '', subtitle: false, kind: false }));
+      idx += 1;
+    }
+    list.appendChild(groupEl);
+  });
+}
+
+/**
+ * Typed query: one flat ranked list with the kind label on entity and doc rows.
+ * @param {HTMLElement} list
+ * @param {PaletteEntry[]} ranked
+ * @param {string} query
+ */
+function _renderFlat(list, ranked, query) {
+  ranked.forEach((entry, idx) => {
+    list.appendChild(_makeRow(entry, idx, { query, subtitle: true, kind: true }));
+  });
 }
 
 export function renderCommandPalette(query) {
-  const all = _getCommands();
-  const filtered = _filterCommands(all, query);
-  _paletteItems = filtered;
-  if (_paletteActiveIdx >= filtered.length) _paletteActiveIdx = Math.max(0, filtered.length - 1);
   const list = document.getElementById('commandList');
-  list.innerHTML = '';
-  if (!filtered.length) {
-    const e = document.createElement('div');
-    e.className = 'command-empty';
-    e.textContent = window.t('palette.empty');
-    list.appendChild(e);
+  if (!list) return;
+  const rawQuery = typeof query === 'string' ? query : '';
+  const trimmed = rawQuery.trim();
+  const entries = collectEntries({
+    query: trimmed,
+    commands: _getCommands(),
+    pinnedImageIds: _paletteHistory,
+  });
+  const ranked = rankEntries(entries, trimmed);
+  const withRecent = trimmed ? { ordered: ranked, ids: new Set() } : _applyRecents(ranked);
+  const ordered = withRecent.ordered;
+  _paletteItems = ordered;
+  if (_paletteActiveIdx >= ordered.length) _paletteActiveIdx = Math.max(0, ordered.length - 1);
+  list.textContent = '';
+  if (!ordered.length) {
+    _renderEmpty(list);
     return;
   }
-  const groups = new Map();
-  filtered.forEach((c, idx) => {
-    const cat = c.category || window.t('palette.category.other');
-    if (!groups.has(cat)) groups.set(cat, []);
-    groups.get(cat).push({ c, idx });
-  });
-  groups.forEach((items, cat) => {
-    const groupEl = document.createElement('div');
-    groupEl.className = 'command-group';
-    const t = document.createElement('div');
-    t.className = 'command-group-title'; t.textContent = cat;
-    groupEl.appendChild(t);
-    items.forEach(({ c, idx }) => {
-      const row = document.createElement('div');
-      row.className = 'command-item' + (idx === _paletteActiveIdx ? ' active' : '');
-      row.dataset.idx = String(idx);
-      row.setAttribute('role', 'option');
-      const title = document.createElement('span');
-      title.className = 'command-item-title'; title.textContent = c.title;
-      row.appendChild(title);
-      if (c.shortcut) {
-        const s = document.createElement('kbd');
-        s.className = 'command-item-shortcut'; s.textContent = c.shortcut;
-        row.appendChild(s);
-      }
-      row.addEventListener('click', (e) => { e.stopPropagation(); _runCommand(idx); });
-      row.addEventListener('mousemove', () => {
-        if (_paletteActiveIdx !== idx) { _paletteActiveIdx = idx; _highlightPaletteItem(); }
-      });
-      groupEl.appendChild(row);
-    });
-    list.appendChild(groupEl);
-  });
-  _highlightPaletteItem();
+  if (trimmed) _renderFlat(list, ordered, trimmed);
+  else _renderGrouped(list, ordered, withRecent.ids);
+  // Rows carry `.active` from `_paletteActiveIdx` at build time, so only the
+  // restored (non-zero) highlight needs a sync + scroll. Skipping the pass on
+  // the common first-row case keeps the keystroke free of a forced layout.
+  if (_paletteActiveIdx > 0) _highlightPaletteItem();
 }
 
 export function _highlightPaletteItem() {
   const list = document.getElementById('commandList');
+  if (!list) return;
   list.querySelectorAll('.command-item').forEach(el => {
-    const idx = parseInt(el.dataset.idx, 10);
+    const idx = parseInt(/** @type {HTMLElement} */ (el).dataset.idx || '', 10);
     el.classList.toggle('active', idx === _paletteActiveIdx);
   });
   const active = list.querySelector('.command-item.active');
@@ -414,7 +678,28 @@ export function _installCommandPaletteListeners() {
     list.addEventListener('focusin', (e) => {
       const item = e.target instanceof Element ? e.target.closest('.command-item') : null;
       if (!item) return;
-      const idx = parseInt(item.dataset.idx, 10);
+      const idx = parseInt(/** @type {HTMLElement} */ (item).dataset.idx || '', 10);
+      if (!Number.isNaN(idx) && idx !== _paletteActiveIdx) {
+        _paletteActiveIdx = idx;
+        _highlightPaletteItem();
+      }
+    });
+  }
+  // One delegated handler instead of two listeners per row: a full palette is
+  // 100+ rows and the list is rebuilt on every keystroke.
+  if (list && !list.__paletteClickBound) {
+    list.__paletteClickBound = true;
+    list.addEventListener('click', (e) => {
+      const item = e.target instanceof Element ? e.target.closest('.command-item') : null;
+      if (!item) return;
+      e.stopPropagation();
+      const idx = parseInt(/** @type {HTMLElement} */ (item).dataset.idx || '', 10);
+      if (!Number.isNaN(idx)) _runCommand(idx);
+    });
+    list.addEventListener('mousemove', (e) => {
+      const item = e.target instanceof Element ? e.target.closest('.command-item') : null;
+      if (!item) return;
+      const idx = parseInt(/** @type {HTMLElement} */ (item).dataset.idx || '', 10);
       if (!Number.isNaN(idx) && idx !== _paletteActiveIdx) {
         _paletteActiveIdx = idx;
         _highlightPaletteItem();

@@ -33,6 +33,18 @@
  *  15. the settings download block carries a visible kit label per select and
  *      the Download/Train buttons are kit buttons on the modal grid.
  *
+ * Covers W7 (items 25, 26):
+ *  16. select all checks every rendered row and the header, a scroll repaint
+ *      keeps them checked, unchecking one row makes the header indeterminate,
+ *      and clearing leaves no stale marks even after a forced repaint (the list
+ *      early-returns while its visible window is unchanged);
+ *  17. local mode keeps Reset and Trash but hides Assign, while team mode shows
+ *      it only for a user holding project.manage — in the bulk bar and in the
+ *      More menu item that JavaScript creates after the visibility passes;
+ *  18. a team boot without project.manage keeps both Assign controls hidden
+ *      through the later auth sweeps, which run *after* the permission pass,
+ *      and local mode still hides them (settled state, real timers);
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -1054,6 +1066,281 @@ async function main() {
     await waitFor(page,
       "!document.getElementById('commandPaletteModal').classList.contains('closing')",
       8000, 'palette removed');
+
+    // 16. W7.2 (item 26): assign is a team operation. In local mode the bulk
+    //     bar keeps Reset and Trash and drops Assign; in team mode the button
+    //     follows project.manage. `pdb-auth-loaded` is the real dispatch path
+    //     for both visibility passes (main.js, then permissions.js).
+    const assignModes = await page.evaluate(`(() => {
+      const assign = document.querySelector('#bulkBar [data-action="openAssignModal"]');
+      const reset = document.querySelector('#bulkBar [data-action="clearListSelection"]');
+      const trash = document.querySelector('#bulkBar [data-action="confirmBatchDelete"]');
+      const st = window.AUTH_STATE;
+      const saved = { mode: st.mode, user: st.user, permissions: (st.permissions || []).slice() };
+      const display = (el) => getComputedStyle(el).display;
+      const fire = () => window.dispatchEvent(new Event('pdb-auth-loaded'));
+      const read = () => ({ assign: display(assign), reset: display(reset), trash: display(trash) });
+      const local = read();
+      st.mode = 'team';
+      st.user = { username: 'w7-check', role: 'annotator' };
+      st.permissions = ['project.manage'];
+      fire();
+      const teamManage = read();
+      st.permissions = [];
+      fire();
+      const teamNoManage = read();
+      st.mode = saved.mode; st.user = saved.user; st.permissions = saved.permissions;
+      fire();
+      // permissions.js hides a data-hide-in-local element without clearing the
+      // disabled flag: put that back by hand, the button is hidden, not gone.
+      assign.disabled = false;
+      const restored = read();
+      return { local, teamManage, teamNoManage, restored };
+    })()`);
+    check('local mode keeps Reset and Trash but hides Assign',
+      assignModes.local.assign === 'none' && assignModes.local.reset !== 'none'
+        && assignModes.local.trash !== 'none' && assignModes.restored.assign === 'none',
+      JSON.stringify(assignModes));
+    check('team mode shows Assign with project.manage and hides it without',
+      assignModes.teamManage.assign !== 'none' && assignModes.teamNoManage.assign === 'none',
+      JSON.stringify({ teamManage: assignModes.teamManage, teamNoManage: assignModes.teamNoManage }));
+
+    // 16b. The bulk bar is not the only Assign: the More menu builds its own
+    //      item 900 ms after DOM ready, i.e. after the visibility passes ran.
+    const moreAssign = await page.evaluate(`(() => {
+      const item = document.querySelector('#fileOpsMenu [data-action="openAssignModal"]');
+      const st = window.AUTH_STATE;
+      const saved = { mode: st.mode, user: st.user, permissions: (st.permissions || []).slice() };
+      const display = () => (item ? getComputedStyle(item).display : 'missing');
+      const fire = () => window.dispatchEvent(new Event('pdb-auth-loaded'));
+      const local = display();
+      st.mode = 'team';
+      st.user = { username: 'w7-check', role: 'annotator' };
+      st.permissions = ['project.manage'];
+      fire();
+      const teamManage = display();
+      st.mode = saved.mode; st.user = saved.user; st.permissions = saved.permissions;
+      fire();
+      return { created: !!item, hideAttr: item ? item.getAttribute('data-hide-in-local') : null,
+        local, teamManage, restored: display() };
+    })()`);
+    check('the More menu hides its Assign item in local mode and shows it with project.manage',
+      moreAssign.created === true && moreAssign.hideAttr === '1'
+        && moreAssign.local === 'none' && moreAssign.teamManage !== 'none'
+        && moreAssign.restored === 'none',
+      JSON.stringify(moreAssign));
+
+    // 17. W7.1 (item 25): select all must reach every rendered row. The list
+    //     repaints only when its visible window of rows moves; while it does
+    //     not, `renderImageList` returns early and used to sync the active class
+    //     only, so the header said "all selected" and the rows stayed unchecked.
+    const selectionStart = await page.evaluate(`(() => {
+      window.clearListSelection();
+      const list = document.getElementById('imageList');
+      const scroller = list.closest('.sidebar-body') || list;
+      scroller.scrollTop = 0;
+      list.scrollTop = 0;
+      window.renderImageList({ force: true });
+      const rows = () => Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+        .filter((row) => !row.classList.contains('section-row'));
+      return {
+        rows: rows().length,
+        checked: rows().filter((row) => row.querySelector('.img-check').checked).length,
+        header: document.getElementById('selectAllCheck').checked,
+      };
+    })()`);
+    check('the list starts with nothing selected',
+      selectionStart.rows >= 1 && selectionStart.checked === 0
+        && selectionStart.header === false,
+      JSON.stringify(selectionStart));
+
+    await page.evaluate("document.getElementById('selectAllCheck').click()");
+    const selectAll = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+        .filter((row) => !row.classList.contains('section-row'));
+      const header = document.getElementById('selectAllCheck');
+      return {
+        rows: rows.length,
+        unchecked: rows.filter((row) => !row.querySelector('.img-check').checked)
+          .map((row) => row.dataset.imageId),
+        header: header.checked,
+        indeterminate: header.indeterminate,
+        barOpen: document.getElementById('bulkBar').classList.contains('open'),
+        count: document.getElementById('bulkCount').textContent,
+      };
+    })()`);
+    check('select all checks every rendered row and the header',
+      selectAll.rows === selectionStart.rows && selectAll.unchecked.length === 0
+        && selectAll.header === true && selectAll.indeterminate === false
+        && selectAll.barOpen === true,
+      JSON.stringify(selectAll));
+
+    const partial = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+        .filter((row) => !row.classList.contains('section-row'));
+      const victim = rows[rows.length - 1];
+      victim.querySelector('.img-check').click();
+      const header = document.getElementById('selectAllCheck');
+      return {
+        rows: rows.length,
+        victim: victim.dataset.imageId,
+        checked: victim.querySelector('.img-check').checked,
+        header: header.checked,
+        indeterminate: header.indeterminate,
+        othersUnchecked: rows.filter((row) => row !== victim
+          && !row.querySelector('.img-check').checked).length,
+      };
+    })()`);
+    check('unchecking one row makes the header indeterminate',
+      partial.rows > 1 && partial.checked === false && partial.header === false
+        && partial.indeterminate === true && partial.othersUnchecked === 0,
+      JSON.stringify(partial));
+
+    // New rows are built from the same selection when the window moves.
+    const afterScroll = await page.evaluate(`(() => {
+      const list = document.getElementById('imageList');
+      const scroller = list.closest('.sidebar-body') || list;
+      const rows = () => Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+        .filter((row) => !row.classList.contains('section-row'));
+      const before = rows().map((row) => row.dataset.imageId);
+      scroller.scrollTop = scroller.scrollTop + 600;
+      window.renderImageList();
+      const painted = rows();
+      const after = painted.map((row) => row.dataset.imageId);
+      return {
+        scrollTop: Math.round(scroller.scrollTop),
+        arrived: after.filter((id) => !before.includes(id)),
+        rows: painted.length,
+        unchecked: painted.filter((row) => !row.querySelector('.img-check').checked)
+          .map((row) => row.dataset.imageId),
+      };
+    })()`);
+    check('rows painted after a scroll are checked',
+      afterScroll.scrollTop > 0 && afterScroll.arrived.length > 0 && afterScroll.rows >= 1
+        && afterScroll.unchecked.every((id) => id === partial.victim),
+      JSON.stringify(afterScroll));
+
+    // Indeterminate -> checked selects all again; checked -> unchecked clears.
+    await page.evaluate("document.getElementById('selectAllCheck').click()");
+    await sleep(150);
+    await page.evaluate("document.getElementById('selectAllCheck').click()");
+    const cleared = await page.evaluate(`(() => {
+      const rows = () => Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+        .filter((row) => !row.classList.contains('section-row'));
+      const header = document.getElementById('selectAllCheck');
+      const stale = rows().filter((row) => row.querySelector('.img-check').checked).length;
+      window.renderImageList({ force: true });
+      const rebuilt = rows().filter((row) => row.querySelector('.img-check').checked).length;
+      const result = {
+        stale, rebuilt, header: header.checked, indeterminate: header.indeterminate,
+        barOpen: document.getElementById('bulkBar').classList.contains('open'),
+      };
+      const list = document.getElementById('imageList');
+      const scroller = list.closest('.sidebar-body') || list;
+      scroller.scrollTop = 0;
+      window.renderImageList({ force: true });
+      return result;
+    })()`);
+    check('clearing select all leaves no stale marks, even after a repaint',
+      cleared.stale === 0 && cleared.rebuilt === 0 && cleared.header === false
+        && cleared.indeterminate === false && cleared.barOpen === false,
+      JSON.stringify(cleared));
+
+    // 18. W7.2 settled state: every later auth sweep must be harmless. The
+    //     permission pass runs at ~400 ms and the More-menu Assign item is built
+    //     at ~900 ms after it, so `_applyAuthVisibility` executes *after*
+    //     `applyPermissionsToDOM`. For a team user without project.manage it may
+    //     hide, never resurrect. The stubbed /api/auth/status keeps the real
+    //     boot order, the real timers and the real listeners.
+    const stub = await page.send('Page.addScriptToEvaluateOnNewDocument', {
+      source: `(() => {
+        const real = window.fetch;
+        window.fetch = function (input, init) {
+          const url = typeof input === 'string' ? input : (input && input.url) || '';
+          if (url.indexOf('/api/auth/status') === -1) return real.call(this, input, init);
+          return Promise.resolve(new Response(JSON.stringify({
+            mode: 'team',
+            user: { id: 1, username: 'w7-nomgmt', role: 'annotator', full_name: 'W7 no manage' },
+            permissions: [],
+            is_authenticated: true,
+            needs_setup: false,
+          }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+        };
+        // Witness for the un-hide: hide the Assign controls with the real
+        // permission pass as soon as AUTH_STATE is team/no-manage, then count
+        // every later sample that shows them again. The late auth sweeps run
+        // at ~450 ms and ~900 ms, so a 20 ms sampler cannot miss a resurrect.
+        window.__w7LateUnhide = { armed: false, samples: 0, visible: 0 };
+        const arm = setInterval(() => {
+          const st = window.AUTH_STATE;
+          if (!st || st.mode !== 'team' || typeof window.applyPermissionsToDOM !== 'function') return;
+          clearInterval(arm);
+          window.applyPermissionsToDOM();
+          window.__w7LateUnhide.armed = true;
+          const watch = setInterval(() => {
+            const el = document.querySelector('#bulkBar [data-action="openAssignModal"]');
+            if (!el) return;
+            window.__w7LateUnhide.samples += 1;
+            if (getComputedStyle(el).display !== 'none') window.__w7LateUnhide.visible += 1;
+          }, 20);
+          setTimeout(() => clearInterval(watch), 2000);
+        }, 20);
+      })();`,
+    });
+    try {
+      await reload(page);
+      await waitFor(page,
+        "document.querySelector('#fileOpsMenu [data-action=\"openAssignModal\"]') !== null",
+        5000, 'More-menu Assign item');
+      await sleep(1200); // the item is built at ~900 ms, after the 400 ms pass
+      const settled = await page.evaluate(`(() => {
+        const read = (sel) => {
+          const el = document.querySelector(sel);
+          return el ? { inline: el.style.display, computed: getComputedStyle(el).display } : null;
+        };
+        const item = document.querySelector('#fileOpsMenu [data-action="openAssignModal"]');
+        return {
+          mode: window.AUTH_STATE.mode,
+          manage: window.can('project.manage'),
+          bulk: read('#bulkBar [data-action="openAssignModal"]'),
+          menu: read('#fileOpsMenu [data-action="openAssignModal"]'),
+          menuRequires: item ? item.getAttribute('data-requires') : null,
+          lateUnhide: window.__w7LateUnhide,
+        };
+      })()`);
+      check('a team user without project.manage keeps both Assign controls hidden after the late auth sweep',
+        settled.mode === 'team' && settled.manage === false
+          && settled.bulk && settled.bulk.computed === 'none'
+          && settled.menu && settled.menu.computed === 'none'
+          && settled.menuRequires === 'project.manage'
+          && settled.lateUnhide.armed === true && settled.lateUnhide.samples > 20
+          && settled.lateUnhide.visible === 0,
+        JSON.stringify(settled));
+
+      // The same late sweep in local mode still hides both, and keeps Reset.
+      await page.evaluate(`(() => {
+        window.AUTH_STATE.mode = 'local';
+        window.dispatchEvent(new Event('pdb-auth-loaded'));
+      })()`);
+      const localSettled = await page.evaluate(`(() => {
+        const read = (sel) => {
+          const el = document.querySelector(sel);
+          return el ? getComputedStyle(el).display : 'missing';
+        };
+        return {
+          bulk: read('#bulkBar [data-action="openAssignModal"]'),
+          menu: read('#fileOpsMenu [data-action="openAssignModal"]'),
+          reset: read('#bulkBar [data-action="clearListSelection"]'),
+        };
+      })()`);
+      check('local mode still hides both Assign controls and keeps Reset after the late auth sweep',
+        localSettled.bulk === 'none' && localSettled.menu === 'none'
+          && localSettled.reset !== 'none',
+        JSON.stringify(localSettled));
+    } finally {
+      await page.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: stub.identifier });
+      await reload(page);
+    }
 
     // Put the disposable instance back the way it was.
     await page.evaluate(`window.api('/api/images/batch_restore', {

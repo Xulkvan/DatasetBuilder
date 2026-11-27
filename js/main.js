@@ -39,6 +39,7 @@ import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 // monochrome sidebar behaviour indicator. See js/features/box-chrome.js.
 import { createBoxChrome, updateBoxChrome, chromeIsInside, visibleTopPx } from './features/box-chrome.js';
 import { syncBehaviorIndicator } from './features/behavior-icons.js';
+import { syncVisibleRows } from './features/list-selection.js';
 // V16 W4.4 (item 29): the inspector is always visible, so its handlers ask a
 // guard first and report why nothing happened instead of hiding the control.
 import { requireBox, requireImage } from './features/inspector-guards.js';
@@ -3075,13 +3076,11 @@ function renderImageList(opts = {}) {
   }
   endIdx = Math.min(imagesList.length, (endIdx || imagesList.length) + overscan);
 
+  // V16 W7.1 (item 25): the window did not move, but the selection may have
+  // (select all, clear, batch delete/restore). Sync the rendered rows in place —
+  // checkboxes included — instead of repainting them.
   if (!force && startIdx === _lastRenderStart && endIdx === _lastRenderEnd) {
-    const cur = String(currentImageId);
-    inner.querySelectorAll('.img-row').forEach(r => {
-      if (r.classList.contains('section-row')) return;
-      const isActive = r.dataset.imageId === cur;
-      if (isActive !== r.classList.contains('active')) r.classList.toggle('active', isActive);
-    });
+    syncVisibleRows(inner, selectedForDelete, currentImageId);
     return;
   }
   _lastRenderStart = startIdx; _lastRenderEnd = endIdx;
@@ -10139,7 +10138,7 @@ function _applyAuthVisibility() {
   const isLocal = (mode === 'local');
   document.querySelectorAll('[data-hide-in-local]').forEach(el => {
     if (isLocal) el.style.display = 'none';
-    else el.style.display = '';
+    else if (!el.hasAttribute('data-requires')) el.style.display = ''; // RBAC-owned: applyPermissionsToDOM
   });
   const ub = document.getElementById('usersBtn');
   if (ub) {
@@ -11857,9 +11856,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!menu) return;
       if (menu.querySelector('[data-action="openAssignModal"]')) return;
       const btn = document.createElement('button');
-      btn.setAttribute('data-action', 'openAssignModal');
+      btn.setAttribute('data-action', 'openAssignModal'); btn.setAttribute('data-hide-in-local', '1'); btn.setAttribute('data-requires', 'project.manage');
       btn.innerHTML = '<span>' + t('assign.menuItem') + '</span>';
       menu.appendChild(btn);
+      _applyAuthVisibility(); if (typeof window.applyPermissionsToDOM === 'function') window.applyPermissionsToDOM(); // local: hide, team: RBAC (data-requires)
     }, 900);
   }
 })();

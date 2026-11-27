@@ -478,11 +478,29 @@ function startDrag(drag, deps) {
       // bottom-right, so the ghost's top-left corner cannot cover it (M4 D3).
       // The ease runs per frame, so it keeps moving while the pointer rests.
       // Reduced motion is not allowed to travel: the ghost stays on the pointer.
-      const park = { x: binRect.left, y: binRect.top + binRect.height + 16 };
-      const dx = park.x - drag.x;
-      const dy = park.y - drag.y;
-      drag.x = Math.abs(dx) < 0.5 ? park.x : drag.x + dx * 0.28;
-      drag.y = Math.abs(dy) < 0.5 ? park.y : drag.y + dy * 0.28;
+      //
+      // W5.2 (item 12, kept by the 2026-11-27 review): the bin sits at the top of
+      // the Projects header in the expanded shell and at the bottom of the rail
+      // when collapsed, so a short window or a tall ghost can leave no room below
+      // it. Flip the park above the bin and clamp both axes to the viewport; the
+      // ghost stays visible in rail and expanded modes alike. Clamping `y` too
+      // matters when there is no room below *and* the bin is near the top (an
+      // expanded shell in an extremely short viewport): the flipped park would
+      // otherwise sit above 0 and be cut off by the window edge.
+      // `ghostBox` was measured once in startDrag: reading the ghost every frame
+      // would re-run layout on the very element this frame just transformed.
+      const belowY = binRect.top + binRect.height + 16;
+      const aboveY = binRect.top - 16 - ghostBox.height;
+      const flipY = belowY + ghostBox.height <= window.innerHeight - 8 ? belowY : aboveY;
+      const parkY = clamp(flipY, 8, Math.max(8, window.innerHeight - ghostBox.height - 8));
+      const parkX = Math.min(
+        Math.max(8, binRect.left),
+        window.innerWidth - ghostBox.width - 8,
+      );
+      const dx = parkX - drag.x;
+      const dy = parkY - drag.y;
+      drag.x = Math.abs(dx) < 0.5 ? parkX : drag.x + dx * 0.28;
+      drag.y = Math.abs(dy) < 0.5 ? parkY : drag.y + dy * 0.28;
     } else {
       drag.x = drag.rawX - drag.anchorX;
       drag.y = drag.rawY - drag.anchorY;

@@ -31,7 +31,7 @@ import {
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
-import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
+import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
 import { createHistoryStore } from './features/annotation-history.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
@@ -2126,6 +2126,12 @@ function updateSectionUI() {
   const trashActionsBar = document.getElementById('trashActionsBar');
 
   const isTrash = viewMode === 'trash';
+  // W5.4 (owner request 2026-11-26, resolved 2026-11-27): Trash hides the project
+  // rows, never the Projects header — the bin in that header is the way out of
+  // Trash. Only `display` is toggled, so the rows and the active project come
+  // back untouched when the view closes.
+  const projectsList = document.getElementById('projects');
+  if (projectsList) projectsList.style.display = isTrash ? 'none' : '';
   if (trashBtn) {
     trashBtn.classList.toggle('active', isTrash);
     trashBtn.setAttribute('aria-pressed', isTrash ? 'true' : 'false');

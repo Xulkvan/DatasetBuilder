@@ -453,7 +453,9 @@ FROZEN_MODULES = (
     "js/features/view-transition.js",
     # js/features/drag-trash.js was unfrozen by W3.1 (item 9): the list Delete
     # handler now yields to a selected annotation box, so keyboard.js removes
-    # the box and the image stays in the list.
+    # the box and the image stays in the list. W5.2 (owner decision 2026-11-26,
+    # item 12) keeps it unfrozen: the park now flips above the bin and is
+    # clamped to the viewport. drag-geometry.js stays frozen.
     "js/features/drag-geometry.js",
     "js/features/w2a/save-indicator.js",
     "js/features/w2a/attr-bar.js",
@@ -1905,3 +1907,122 @@ def test_timing_row_is_reserved_and_never_toggles_the_layout():
     assert value and "white-space: nowrap" in value.group(1), (
         "a long frame stamp must not wrap the row and move the tags"
     )
+
+
+# --------------------------------------------------------------------------
+# W5 — trash and drag (items 12, 13 + the Trash-view request; owner decisions
+# 2026-11-26, placement review 2026-11-27). The bin stays in the Projects header,
+# the drag park is clamped to the viewport, the open lid is not clipped, the
+# Trash view hides the project rows but keeps the bin reachable, and the tour
+# refuses to start in Trash.
+# --------------------------------------------------------------------------
+
+DRAG_TRASH_JS = ROOT / "js" / "features" / "drag-trash.js"
+TOUR_GUARD_JS = ROOT / "js" / "features" / "tour-guard.js"
+
+
+def test_drag_park_flips_above_the_bin_and_is_clamped():
+    """W5.2 (item 12): no room below the bin must not push the ghost off-screen."""
+    source = _js(DRAG_TRASH_JS)
+    assert "const belowY = binRect.top + binRect.height + 16;" in source
+    assert "const aboveY = binRect.top - 16 - ghostBox.height;" in source
+    assert "window.innerHeight - 8" in source, "the below test needs the viewport height"
+    assert "window.innerWidth - ghostBox.width - 8" in source, (
+        "the park x is clamped into the viewport"
+    )
+    assert "const parkY = clamp(" in source and "ghostBox.height - 8" in source, (
+        "the park y is clamped too: with no room below and the bin near the top "
+        "(expanded shell, extremely short viewport) the flipped park is negative "
+        "and the ghost is cut off by the window edge (2026-11-27 audit P2)"
+    )
+    assert "ghostBox.getBoundingClientRect()" not in source.split("const frame")[1], (
+        "the ghost box is measured once in startDrag: a per-frame read would "
+        "re-run layout on the element the frame just transformed"
+    )
+    assert "isSnapTarget" in source, "the magnet zone stays the drop zone"
+
+
+def test_open_lid_is_not_clipped_by_the_svg_viewport():
+    """W5.3 (item 13): the rotated lid must paint outside the 16px icon box."""
+    css = _css_source(COMPONENTS_CSS)
+    block = re.search(
+        r"\.c-trash-target \.c-icon,\s*\.c-trash-target svg \{(.*?)\}", css, re.S
+    )
+    assert block and "overflow: visible" in block.group(1), (
+        "an SVG root clips its own viewport by default and cuts the open lid"
+    )
+
+    lid = re.search(r"\.c-trash-target__lid \{(.*?)\}", css, re.S)
+    assert lid, "the lid group rule moved"
+    assert "transform-box: fill-box" in lid.group(1), (
+        "the hinge geometry is unchanged: no clip fix may move the origin"
+    )
+    assert "transform-origin: 11% 100%" in lid.group(1)
+
+
+def test_trash_view_hides_the_rows_not_the_trash_toggle():
+    """W5.4 (reviewed 2026-11-27): hiding the whole section is a dead end.
+
+    The bin lives in the Projects header, so the header — title and bin — must
+    stay rendered and clickable; only the row list goes away.
+    """
+    block = _function_block(_js(MAIN_JS), "function updateSectionUI()")
+    assert "document.getElementById('projects')" in block, (
+        "updateSectionUI must hide the row list itself, not the section"
+    )
+    assert "projectsList.style.display = isTrash ? 'none' : ''" in block, (
+        "the rows are hidden in Trash and restored on exit"
+    )
+    assert "projectsSection.style.display" not in block, (
+        "hiding #projectsSection would hide the only in-sidebar bin, i.e. the "
+        "way out of the Trash view"
+    )
+    assert "projectsTitle.textContent" in block, (
+        "the header title keeps its own swap: the tour still targets it"
+    )
+
+    markup = _markup()
+    header = _innards(markup, "projectsSection")
+    assert 'id="trashToggleBtn"' in header, (
+        "the static bin lives inside the Projects header the Trash view keeps"
+    )
+
+
+def test_tour_refuses_to_start_in_the_trash_view():
+    """W5.4 follow-up (owner decision 2026-11-27): no zero-size tour target."""
+    source = _js(TOUR_GUARD_JS)
+    assert "export function installTourGuard" in source
+    assert "installTourGuard();" in source, "the module installs itself at import time"
+    assert "document.body.dataset.tourGuard = '1'" in source, "install must be idempotent"
+    assert "'#tourBtn'" in source, "the guard owns the single user entry point"
+    assert "trash-mode" in source, (
+        "the refusal reads the rendered Trash state that updateSectionUI owns"
+    )
+    assert "'toast.leaveTrash'" in source, (
+        "the message is the existing RU/EN key, not a new duplicate string"
+    )
+    assert "stopImmediatePropagation" in source, (
+        "capture alone is not enough: the element listener in main.js must not run"
+    )
+    assert re.search(r"addEventListener\('click', refuseTourInTrash, true\)", source), (
+        "the listener must be a document capture listener"
+    )
+    assert not re.search(r"\bwindow\.[A-Za-z_$][\w$]*\s*=(?!=)", source), (
+        "the guard must not add window globals"
+    )
+
+    main = _js(MAIN_JS)
+    import_lines = [line for line in main.splitlines() if "tour-guard.js" in line]
+    assert len(import_lines) == 1, "exactly one side-effect import of the guard"
+    assert "workspace-shell.js" in import_lines[0], (
+        "the import rides the existing side-effect line: main.js does not grow"
+    )
+    assert import_lines[0].index("tour-guard.js") < import_lines[0].index("workspace-shell.js"), (
+        "the guard must be imported before the shell: the shell's rail-mode tour "
+        "pre-hook is a document capture listener and runs first otherwise, "
+        "expanding the sidebar for a tour that never starts and leaving "
+        "html[data-tour-expanded] behind (2026-11-27 audit P2)"
+    )
+
+    i18n = _js(I18N_JS)
+    assert i18n.count("'toast.leaveTrash'") >= 2, "the message exists in RU and EN"

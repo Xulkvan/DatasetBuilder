@@ -16,6 +16,13 @@
  *   9. the Delete key removes a selected box and keeps the image; with no box
  *      selected the image row keeps its own Delete.
  *
+ * Covers W5 (items 12, 13 and the Trash-view request):
+ *  10. the bin stays in the Projects header (28px, visible);
+ *  11. the open lid paints outside the icon box (no clipped lid);
+ *  12. the Trash view hides the project rows but keeps the bin operable, the
+ *      tour refuses to start there, and leaving Trash restores the rows and the
+ *      active selection.
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -669,6 +676,172 @@ async function main() {
     await press(page, 'KeyZ', { ctrl: true });
     await waitFor(page, `!!document.querySelector('#imageListInner .img-row[data-image-id="${target.id}"]')`, 12000, 'image restored');
     check('Ctrl+Z in the sidebar list restores the deleted image', true, `image ${target.id} is back`);
+
+    // 14. W5 (items 12, 13 + the Trash-view request): the bin stays in the
+    //     Projects header, its open lid is not clipped, the Trash view hides the
+    //     rows but keeps the bin operable, and the tour refuses to start there.
+    const bin = await page.evaluate(`(() => {
+      const button = document.getElementById('trashToggleBtn');
+      const header = document.getElementById('sectionProjects');
+      const section = document.getElementById('projectsSection');
+      const brand = document.getElementById('brandPanel');
+      const svg = button.querySelector('svg');
+      const box = button.getBoundingClientRect();
+      return {
+        inProjectsHeader: !!header && header.contains(button) && section.contains(button),
+        keptOutOfBrand: !brand.contains(button),
+        staticAnchor: !!button.closest('.sidebar-trash'),
+        visible: box.width > 0 && box.height > 0 && button.offsetParent !== null,
+        size: [Math.round(box.width), Math.round(box.height)],
+        overflow: getComputedStyle(svg).overflow,
+      };
+    })()`);
+    check('the bin sits in the Projects header and is visible',
+      bin.inProjectsHeader && bin.keptOutOfBrand && bin.staticAnchor && bin.visible
+        && bin.size[0] === 28 && bin.size[1] === 28,
+      JSON.stringify(bin));
+
+    // Every read below is synchronous on purpose. This CDP target is opened in
+    // the background and never paints, so `requestAnimationFrame` never fires and
+    // an awaited rAF promise hung until `CALL_TIMEOUT_MS` (20s) aborted the run
+    // before the Trash-view assertions could execute. `getBoundingClientRect()`
+    // flushes style, and the transition is disabled while the class is toggled,
+    // so the open/closed rects are read directly with no frame wait.
+    const lid = await page.evaluate(`(() => {
+      const button = document.getElementById('trashToggleBtn');
+      const use = button.querySelector('.c-trash-target__lid');
+      const svg = button.querySelector('svg');
+      const badge = document.getElementById('trashBadge');
+      const badgeDisplay = badge ? badge.style.display : null;
+      const badgeText = badge ? badge.textContent : null;
+      if (badge) {
+        // The badge is normally hidden on an empty trash; show it with a wide
+        // count so the "the open lid does not cover it" check is a real
+        // measurement and not a vacuous one. Restored before returning.
+        badge.style.display = '';
+        badge.textContent = '99';
+      }
+      const before = svg.getBoundingClientRect();
+      const lidBefore = use.getBoundingClientRect();
+      use.style.transition = 'none';
+      button.classList.add('is-lid-open');
+      void svg.getBoundingClientRect();
+      const open = use.getBoundingClientRect();
+      button.classList.remove('is-lid-open');
+      void svg.getBoundingClientRect();
+      const closed = use.getBoundingClientRect();
+      use.style.transition = '';
+      const box = button.getBoundingClientRect();
+      const badgeBox = badge ? badge.getBoundingClientRect() : null;
+      if (badge) {
+        badge.style.display = badgeDisplay;
+        badge.textContent = badgeText;
+      }
+      const badgeCleared = !badgeBox || badgeBox.width === 0 || badgeBox.height === 0
+        || open.right <= badgeBox.left + 0.5 || open.left >= badgeBox.right + 0.5
+        || open.bottom <= badgeBox.top + 0.5 || open.top >= badgeBox.bottom + 0.5;
+      return {
+        overflow: getComputedStyle(svg).overflow,
+        outside: open.top < before.top - 0.5 || open.left < before.left - 0.5
+          || open.bottom > before.bottom + 0.5 || open.right > before.right + 0.5,
+        insideButton: open.left >= box.left - 0.5 && open.right <= box.right + 0.5
+          && open.top >= box.top - 0.5 && open.bottom <= box.bottom + 0.5,
+        badgeCleared,
+        closedRestored: Math.abs(closed.left - lidBefore.left) < 0.5
+          && Math.abs(closed.top - lidBefore.top) < 0.5,
+        closed: button.classList.contains('is-lid-open'),
+      };
+    })()`);
+    check('the open lid paints outside the icon box and is not clipped',
+      lid.overflow === 'visible' && lid.outside === true && lid.closed === false
+        && lid.insideButton === true && lid.badgeCleared === true
+        && lid.closedRestored === true,
+      JSON.stringify(lid));
+
+    // 14b. Move one image to the trash, then open the Trash view.
+    const projectRowsBefore = await page.evaluate(`(() => ({
+      rows: document.querySelectorAll('#projects [data-project-id]').length,
+      active: document.querySelectorAll('#projects .active-project').length,
+    }))()`);
+    const trashed = await page.evaluate(`(() => {
+      const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+        .filter((row) => row.offsetParent !== null);
+      const row = rows[rows.length - 1];
+      if (!row) return null;
+      const name = row.querySelector('.img-name');
+      return { id: Number(row.dataset.imageId), filename: name ? name.textContent : '' };
+    })()`);
+    if (!trashed) throw new Error('no image row to move to the trash');
+    await page.evaluate(`void window.deleteImage(${trashed.id}, ${JSON.stringify(trashed.filename)})`);
+    await waitFor(page, "document.getElementById('dialogModal').classList.contains('open')", 8000, 'delete confirm');
+    await page.evaluate("document.getElementById('dialogOk').click()");
+    await waitFor(page, `!document.querySelector('#imageListInner .img-row[data-image-id="${trashed.id}"]')`, 10000, 'row moved to trash');
+
+    await page.evaluate("document.getElementById('trashToggleBtn').click()");
+    await waitFor(page, "document.getElementById('imagesSection').classList.contains('trash-mode')", 10000, 'trash view');
+    await waitFor(page, "document.querySelectorAll('#imagesSection .trash-row').length > 0", 15000, 'trash rows');
+    const trashView = await page.evaluate(`(() => {
+      const list = document.getElementById('projects');
+      const header = document.getElementById('sectionProjects');
+      const button = document.getElementById('trashToggleBtn');
+      const box = button.getBoundingClientRect();
+      return {
+        rowsDisplay: getComputedStyle(list).display,
+        rowsOnScreen: Array.from(document.querySelectorAll('#projects [data-project-id]'))
+          .filter((row) => row.offsetParent !== null).length,
+        headerVisible: !!header && header.offsetParent !== null,
+        binVisible: box.width > 0 && box.height > 0 && button.offsetParent !== null,
+        binClickable: button.disabled !== true,
+        trashRows: document.querySelectorAll('#imagesSection .trash-row').length,
+        actions: getComputedStyle(document.getElementById('trashActionsBar')).display,
+      };
+    })()`);
+    check('the Trash view hides the project rows but keeps the bin operable',
+      trashView.rowsDisplay === 'none' && trashView.rowsOnScreen === 0
+        && trashView.headerVisible && trashView.binVisible && trashView.binClickable
+        && trashView.trashRows >= 1 && trashView.actions === 'flex',
+      JSON.stringify(trashView));
+
+    // 14c. The tour must refuse in Trash: step 0 targets the Projects header and
+    //      would spotlight a zero-size element.
+    await page.evaluate("document.getElementById('tourBtn').click()");
+    await sleep(500);
+    const tourGuard = await page.evaluate(`(() => {
+      const overlay = document.querySelector('.tour-overlay');
+      return {
+        active: !!overlay && overlay.classList.contains('active'),
+        status: document.getElementById('status').textContent,
+        expected: window.t('toast.leaveTrash'),
+      };
+    })()`);
+    check('the tour refuses to start in Trash and says why',
+      tourGuard.active === false && tourGuard.status === tourGuard.expected,
+      JSON.stringify(tourGuard));
+
+    await page.evaluate("document.getElementById('trashToggleBtn').click()");
+    await waitFor(page, "!document.getElementById('imagesSection').classList.contains('trash-mode')", 10000, 'back to the project list');
+    // Exiting Trash re-renders the project list asynchronously: wait for the rows
+    // themselves, not just the view class, before comparing counts.
+    await waitFor(page,
+      `document.querySelectorAll('#projects [data-project-id]').length === ${projectRowsBefore.rows}`,
+      10000, 'project rows restored');
+    const backView = await page.evaluate(`(() => ({
+      rowsDisplay: getComputedStyle(document.getElementById('projects')).display,
+      rows: document.querySelectorAll('#projects [data-project-id]').length,
+      active: document.querySelectorAll('#projects .active-project').length,
+    }))()`);
+    check('leaving Trash restores the project rows and its selection',
+      backView.rowsDisplay !== 'none' && backView.rows === projectRowsBefore.rows
+        && backView.active === projectRowsBefore.active,
+      JSON.stringify({ before: projectRowsBefore, after: backView }));
+
+    // Put the disposable instance back the way it was.
+    await page.evaluate(`window.api('/api/images/batch_restore', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify([${trashed.id}]),
+    }).then(() => window.loadImages())`);
+    await waitFor(page, `!!document.querySelector('#imageListInner .img-row[data-image-id="${trashed.id}"]')`, 12000, 'trashed image restored');
   } finally {
     await page.close();
   }

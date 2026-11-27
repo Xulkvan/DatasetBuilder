@@ -834,6 +834,13 @@
    the lid rotates around its hinge, the ghost follows the pointer with no
    transition, the row that leaves fades and the survivors slide with FLIP. */
 .c-trash-target { position: relative; }
+/* W5.3 (item 13): the lid rotates -45° around a hinge at the icon's bottom-left,
+   so its moving end leaves the 16px icon box. An SVG root clips its own viewport
+   by default, which cut the open lid in half; `overflow: visible` lets the lid
+   paint outside the icon box (still inside the 28px button) without touching the
+   keyframes or the hinge. */
+.c-trash-target .c-icon,
+.c-trash-target svg { overflow: visible; }
 .c-trash-target__lid {
   transform-box: fill-box;
   transform-origin: 11% 100%;

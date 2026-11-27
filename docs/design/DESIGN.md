@@ -197,7 +197,11 @@ inspector.
   expand control. The rail panels are the live
   `.brand` / `.sidebar-body` nodes floated next to the rail — no copies, one
   panel at a time. Below **1100px** the shell forces the rail visual without
-  overwriting the stored mode.
+  overwriting the stored mode. **Trash view** (W5.4, resolved 2026-11-27) hides
+  the project rows and keeps the Projects header, because the bin in that header
+  is the way out of Trash; the pane then shows only `#imagesSection` with its
+  trash title, actions bar and the deleted projects/images. Leaving Trash
+  restores the rows and the active selection, since only `display` is toggled.
 - **Inspector.** Trailing pane **300px**, resizable 240–380 by pointer and
   keyboard, persisting `pdb_inspector_width`. In the **1100–1279px** band the
   column is capped at **260px** (`min(stored, 260)`) with the resizer hidden and
@@ -358,18 +362,30 @@ screens use the classes, W2b screens will call the factories.
   `top = bin.bottom + 16` — so the bin, its lid, the accent ring and the 16px
   count badge stay visible. (M4 parked at `+6` and the badge overlapped the
   ghost's corner; M5 measured the badge at `bin.bottom + 12` and moved the park
-  down 10px, covered by the CDP e2e.) `will-change: transform` lives on this
+  down 10px, covered by the CDP e2e.) **W5.2 (item 12, kept by the 2026-11-27
+  review):** the park is clamped — the ghost parks under the bin when it fits
+  above `innerHeight - 8`, otherwise it flips above
+  (`bin.top - 16 - ghost.height`); `top` is clamped to
+  `8 … innerHeight - ghost.height - 8` and `left` to
+  `max(8, bin.left) … innerWidth - ghost.width - 8`. It stays visible with the
+  sidebar bin and the rail bin alike (the rail bin sits at the bottom, where the
+  park always flips). `will-change: transform` lives on this
   element only, which exists only for the duration of a drag. Source row:
   `.is-dragging-source` 40% opacity **and its actions hidden** (width 0, opacity
   0, visibility hidden), so a long name keeps the normal truncation while it is
   the source (M4 D2, closed in M5). Project drop target: `.is-drop-target` accent
   tint + 1px ring.
-- **Trash target (W6)** — `.c-trash-target`: the bin in the sidebar header. Its
+- **Trash target (W6)** — `.c-trash-target`: the bin in the sidebar header (the
+  rail slot in rail mode). Its
   outline (`#i-trash-lid`) is a separate SVG group (`transform-box: fill-box`,
   hinge at 11% / 100%) that rotates −45° when the magnet is armed —
   `--dur-normal` on `--ease-spring` — and closes with `--dur-lift` /
   `--ease-standard`. Under reduced motion it steps down 2px instead. Armed state
-  = accent tint + 1px inset ring. The 16px count badge sits at the bin's
+  = accent tint + 1px inset ring. W5.3: the
+  icon's SVG root is `overflow: visible` inside `.c-trash-target`, so the open
+  lid **paints outside the 16px icon box** instead of being clipped by the
+  viewport; it is a 28px button, so the lid ink stays inside the button box and
+  never covers the count badge. The 16px count badge sits at the bin's
   bottom-right (`bottom: -4px`), clear of the lid's moving end (e2e: no overlap
   with the open lid); it does overlap the bin's own bottom-right corner and the
   parked ghost's corner, which is the accepted icon-button badge position. The

@@ -128,9 +128,15 @@ reduced-motion emulation.
    frame, 28% of the remaining distance) to a park **just under** the bin —
    `left = bin.left`, `top = bin.bottom + 16` — and the lid opens. The extra
    10px over M4's `+6` clears the 16px count badge at the bin's bottom-right,
-   so the ghost's corner cannot cover it (M4 D3, e2e-covered). The same 24px
-   ring is the drop zone, so the lid never promises a drop the release rejects.
-   Under reduced motion the ghost stays on the pointer; no travel.
+   so the ghost's corner cannot cover it (M4 D3, e2e-covered). W5.2 (item 12,
+   kept by the 2026-11-27 review): the park is clamped — if the ghost does not
+   fit below the bin it flips **above** it (`top = bin.top - 16 - ghost.height`),
+   `top` is clamped to `8 … innerHeight - ghost.height - 8` and `left` to
+   `max(8, bin.left) … innerWidth - ghost.width - 8`.
+   The ghost stays visible with the sidebar bin and with the rail bin, which
+   sits at the bottom and therefore always flips. The same 24px ring is the drop
+   zone, so the lid never promises a drop the release rejects. Under reduced
+   motion the ghost stays on the pointer; no travel.
 7. **Drop:** ghost shrinks to 0.2 and fades into the bin (`--dur-normal`); the
    row is removed immediately (no FLIP; Phase 5 removed row travel); the counter
    increments with one `--dur-fast` scale pulse (1 → 1.12 → 1), none under
@@ -242,8 +248,12 @@ Applied:
 - Drag to trash (W6): pointer events, 6px threshold, ghost anchored to the grab
   point (relative position, not the corner), 1:1 in `requestAnimationFrame`,
   magnetic park at `bin.left` / `bin.bottom + 16` once the pointer is inside 24px
-  of the bin centre, and the same 24px ring is a **drop zone** — the lid never
-  promises a drop the release rejects. The lid rotates −45° around its hinge;
+  of the bin centre — W5.2 clamps it: no room below the bin flips the
+  park above and pulls `left` and `top` into the viewport — and the same 24px ring is a
+  **drop zone** — the lid never
+  promises a drop the release rejects. The lid rotates −45° around its hinge and
+  paints outside the 16px icon box (`overflow: visible`; W5.3 does not clip the
+  open lid);
   the count badge sits at the bin's bottom-right (4px below it) so the lid's
   moving end is visible; the counter gets one `--dur-fast` pulse; one
   announcement channel (toast **or** live region, never both); toast with Undo,

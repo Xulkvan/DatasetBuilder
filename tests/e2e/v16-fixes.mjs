@@ -59,6 +59,12 @@
  *      back leaves the server blur list equal to the last UI state, and the
  *      burst throws nothing and logs no console error.
  *
+ * Covers S2.1 (one blur writer, P2 from the S2 audit):
+ *  21. a drawn region undone at once, with the draw write held back, leaves
+ *      server == ui == 0 (no direct write overtakes the queue);
+ *  22. an undo and "clear all" at once leave server == ui == 0;
+ *  23. "blur selected" undone at once leaves server == ui == 0.
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -214,6 +220,91 @@ async function waitForBlurParity(page, timeout = 12000) {
     await sleep(60);
   }
   return last;
+}
+
+/**
+ * Hold the next blur writes in the page for the given delays (ms), so two user
+ * actions overlap. `delays` is consumed in order; a missing entry means no
+ * delay. Each write is recorded in `window.__blurWrites` (method, delay,
+ * issued time, body length, UI list length at issue time) and counted in
+ * `window.__blurPending` until it answers. The real `fetch` is kept in
+ * `window.__blurRealFetch` for `restoreBlurFetch`.
+ */
+async function delayBlurWrites(page, delays) {
+  await page.evaluate(`(() => {
+    const real = window.fetch;
+    window.__blurRealFetch = real;
+    const delays = ${JSON.stringify(delays)};
+    window.__blurWrites = [];
+    window.__blurPending = 0;
+    window.fetch = (input, init) => {
+      const url = typeof input === 'string' ? input : (input && input.url) || '';
+      const write = !!init && !!init.method && String(init.method).toUpperCase() !== 'GET';
+      if (!write || !/\\/blur_regions(\\?|$)/.test(url)) return real(input, init);
+      const delay = delays.length ? delays.shift() : 0;
+      window.__blurWrites.push({
+        method: init.method,
+        delay,
+        at: Math.round(performance.now()),
+        n: init.body ? JSON.parse(init.body).length : 0,
+        ui: (window._currentBlurRegions || []).length,
+      });
+      window.__blurPending += 1;
+      return new Promise((resolve, reject) => {
+        setTimeout(() => {
+          real(input, init).then(resolve, reject).finally(() => { window.__blurPending -= 1; });
+        }, delay);
+      });
+    };
+    return true;
+  })()`);
+}
+
+/** Put the page's real `fetch` back and drop the wrapper's counters. */
+async function restoreBlurFetch(page) {
+  await page.evaluate(`(() => {
+    if (window.__blurRealFetch) {
+      window.fetch = window.__blurRealFetch;
+      delete window.__blurRealFetch;
+    }
+    delete window.__blurWrites;
+    delete window.__blurPending;
+    return true;
+  })()`);
+}
+
+/** Clear the open image's blur list through the API and reload the overlay. */
+async function normaliseBlurList(page) {
+  return page.evaluate(`(async () => {
+    const id = window.State.currentImageId;
+    await window.api('/api/images/' + id + '/blur_regions', { method: 'DELETE' });
+    await window._loadBlurRegions();
+    return (window._currentBlurRegions || []).length;
+  })()`);
+}
+
+/** Toggle blur mode on (if off), drag one region inside the viewport, off. */
+async function drawBlurRegion(page, left = 0.3, top = 0.3, size = 0.12) {
+  const wasOn = await page.evaluate('!!window._blurDrawMode');
+  if (!wasOn) await page.evaluate('window.toggleBlurMode && window.toggleBlurMode()');
+  const rect = await page.evaluate(`(() => {
+    const vp = document.getElementById('canvasViewport');
+    const b = vp.getBoundingClientRect();
+    return {
+      x: b.left + b.width * ${left}, y: b.top + b.height * ${top},
+      dx: b.width * ${size}, dy: b.height * ${size},
+    };
+  })()`);
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mousePressed', x: rect.x, y: rect.y, button: 'left', buttons: 1, clickCount: 1,
+  });
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseMoved', x: rect.x + rect.dx, y: rect.y + rect.dy, button: 'left', buttons: 1,
+  });
+  await page.send('Input.dispatchMouseEvent', {
+    type: 'mouseReleased', x: rect.x + rect.dx, y: rect.y + rect.dy, button: 'left', buttons: 0, clickCount: 1,
+  });
+  if (!wasOn) await page.evaluate('window.toggleBlurMode && window.toggleBlurMode()');
 }
 
 /** Move keyboard focus one step forward (real browser focus traversal). */
@@ -630,6 +721,13 @@ async function main() {
 
     await page.evaluate(`document.querySelector('#boxes .box[data-idx="0"]').focus()`);
     await pressTab(page);
+    // The reveal is a 120 ms fade; under load the renderer can still be
+    // mid-transition at the 150 ms tail (measured 0.983–0.9997), so the check
+    // waits for the settled value instead of sampling it once.
+    try {
+      await waitFor(page, "getComputedStyle(document.activeElement).opacity === '1'",
+        2000, 'delete control revealed');
+    } catch (error) { /* the check below reports the failure */ }
     const focusState = await page.evaluate(`(() => {
       const el = document.activeElement;
       const s = getComputedStyle(el);
@@ -678,6 +776,11 @@ async function main() {
 
     // 11. Blur: draw one region, undo it, redo it. The server list is the
     //    source of truth for the check because undo persists immediately.
+    //    S2.1: start from 0 through the API DELETE, so the ordering scenarios
+    //    below have a known list on the open image.
+    const normalised = await normaliseBlurList(page);
+    check('the blur list of the open image starts at 0', normalised === 0,
+      `regions -> ${normalised}`);
     const blurCount = () => page.evaluate(`fetch('/api/images/' + window.State.currentImageId + '/blur_regions')
       .then((r) => r.json())
       .then((a) => Array.isArray(a) ? a.length : -1)`);
@@ -714,33 +817,7 @@ async function main() {
     //      state must still be the server's list, which also leaves this image
     //      on its original list for the next scenarios.
     const burstMark = page.events.length;
-    await page.evaluate(`(() => {
-      const real = window.fetch;
-      window.__blurRealFetch = real;
-      const delays = [0, 250, 0];
-      window.__blurWrites = [];
-      window.__blurPending = 0;
-      window.fetch = (input, init) => {
-        const url = typeof input === 'string' ? input : (input && input.url) || '';
-        const write = !!init && !!init.method && String(init.method).toUpperCase() !== 'GET';
-        if (!write || !/\\/blur_regions(\\?|$)/.test(url)) return real(input, init);
-        const delay = delays.length ? delays.shift() : 0;
-        window.__blurWrites.push({
-          method: init.method,
-          delay,
-          at: Math.round(performance.now()),
-          n: init.body ? JSON.parse(init.body).length : 0,
-          ui: (window._currentBlurRegions || []).length,
-        });
-        window.__blurPending += 1;
-        return new Promise((resolve, reject) => {
-          setTimeout(() => {
-            real(input, init).then(resolve, reject).finally(() => { window.__blurPending -= 1; });
-          }, delay);
-        });
-      };
-      return true;
-    })()`);
+    await delayBlurWrites(page, [0, 250, 0]);
     let burstParity = null;
     let burstWrites = [];
     let burstSettled = false;
@@ -761,15 +838,7 @@ async function main() {
       burstWrites = await page.evaluate('window.__blurWrites || []');
       burstParity = await waitForBlurParity(page, 12000);
     } finally {
-      await page.evaluate(`(() => {
-        if (window.__blurRealFetch) {
-          window.fetch = window.__blurRealFetch;
-          delete window.__blurRealFetch;
-        }
-        delete window.__blurWrites;
-        delete window.__blurPending;
-        return true;
-      })()`);
+      await restoreBlurFetch(page);
     }
     check('rapid undo/redo leaves the server blur list equal to the last UI state',
       burstSettled === true && burstParity !== null && burstParity.equal === true
@@ -793,6 +862,109 @@ async function main() {
       burstProblems.length === 0,
       burstProblems.map((event) => event.params?.exceptionDetails?.text
         || event.params?.args?.map((a) => a.value || a.description).join(' ')).join(' | '));
+
+    // 11c. S2.1: draw a region, then Ctrl+Z at once with the draw's write held
+    //      back 250 ms. While the draw wrote the endpoint directly, that POST
+    //      landed after the queued undo and the server kept the region the user
+    //      had already removed.
+    const writerMark = page.events.length;
+    await delayBlurWrites(page, [250]);
+    let drawUndoParity = null;
+    let drawUndoWrites = [];
+    try {
+      await drawBlurRegion(page);
+      await page.evaluate('document.activeElement && document.activeElement.blur()');
+      await press(page, 'KeyZ', { ctrl: true, settle: false });
+      try {
+        await waitFor(page, 'window.__blurWrites.length === 2 && window.__blurPending === 0',
+          8000, 'draw and undo writes settled');
+      } catch (error) { /* the parity check below reports the failure */ }
+      drawUndoWrites = await page.evaluate('window.__blurWrites || []');
+      drawUndoParity = await waitForBlurParity(page, 12000);
+    } finally {
+      await restoreBlurFetch(page);
+    }
+    check('draw then immediate Ctrl+Z leaves server == ui == 0',
+      drawUndoParity !== null && drawUndoParity.equal === true
+        && drawUndoParity.ui === 0 && drawUndoParity.server === 0,
+      JSON.stringify({ ...drawUndoParity, writes: drawUndoWrites }));
+
+    // 11d. S2.1: reach parity 1, then Ctrl+Z and "clear all" at once with the
+    //      next write held back. While clear wrote the endpoint directly, its
+    //      DELETE answered first and the delayed undo POST restored the region.
+    let clearUndoParity = null;
+    let clearUndoWrites = [];
+    try {
+      await drawBlurRegion(page, 0.5, 0.5, 0.1);
+      await waitForBlurParity(page, 8000);
+      await delayBlurWrites(page, [250]);
+      await page.evaluate('document.activeElement && document.activeElement.blur()');
+      await press(page, 'KeyZ', { ctrl: true, settle: false });
+      await page.evaluate("document.getElementById('attrClearBlurBtn').click()");
+      try {
+        await waitFor(page, 'window.__blurWrites.length >= 1 && window.__blurPending === 0',
+          8000, 'undo and clear writes settled');
+      } catch (error) { /* the parity check below reports the failure */ }
+      clearUndoWrites = await page.evaluate('window.__blurWrites || []');
+      clearUndoParity = await waitForBlurParity(page, 12000);
+    } finally {
+      await restoreBlurFetch(page);
+    }
+    check('undo then clear-all at once leaves server == ui == 0',
+      clearUndoParity !== null && clearUndoParity.equal === true
+        && clearUndoParity.ui === 0 && clearUndoParity.server === 0,
+      JSON.stringify({ ...clearUndoParity, writes: clearUndoWrites }));
+
+    // 11e. S2.1: "Blur selected" then Ctrl+Z at once. index.html carries no
+    //      data-action="blurSelectedRegions", so the global is called directly.
+    await seedOneBox(page);
+    await page.evaluate(`(() => {
+      window.State.selectedIndex = -1;
+      window.State.multiSelected.clear();
+      window.State.multiSelected.add(0);
+      window.blurSelectedRegions();
+      return true;
+    })()`);
+    const blurSelectedUi = await page.evaluate('(window._currentBlurRegions || []).length');
+    await page.evaluate('document.activeElement && document.activeElement.blur()');
+    await press(page, 'KeyZ', { ctrl: true, settle: false });
+    const selectUndoParity = await waitForBlurParity(page, 12000);
+    check('blur selected then immediate Ctrl+Z leaves server == ui == 0',
+      blurSelectedUi === 1 && selectUndoParity !== null && selectUndoParity.equal === true
+        && selectUndoParity.ui === 0 && selectUndoParity.server === 0,
+      JSON.stringify({ ...selectUndoParity, afterBlurSelected: blurSelectedUi }));
+
+    // At most one console error per burst, none for a successful sequence: the
+    // three S2.1 scenarios above log nothing from the blur modules.
+    const writerProblems = page.events.slice(writerMark).filter((event) => {
+      if (event.method === 'Runtime.exceptionThrown') return true;
+      if (event.method === 'Runtime.consoleAPICalled') {
+        return ['error', 'assert'].includes(event.params?.type)
+          && (event.params?.stackTrace?.callFrames || [])
+            .some((frame) => blurSource.test(frame.url || ''));
+      }
+      return false;
+    });
+    check('the S2.1 blur scenarios throw nothing and log no console error',
+      writerProblems.length === 0,
+      writerProblems.map((event) => event.params?.exceptionDetails?.text
+        || event.params?.args?.map((a) => a.value || a.description).join(' ')).join(' | '));
+
+    // Leave the open image at 0 regions and no boxes, as the block started.
+    const afterBlurBlock = await page.evaluate(`(async () => {
+      const id = window.State.currentImageId;
+      if ((window._currentBlurRegions || []).length) {
+        await window.api('/api/images/' + id + '/blur_regions', { method: 'DELETE' });
+        await window._loadBlurRegions();
+      }
+      window.State.boxes.length = 0;
+      window.State.multiSelected.clear();
+      window.State.selectedIndex = -1;
+      window.renderBoxes();
+      return (window._currentBlurRegions || []).length;
+    })()`);
+    check('the blur block leaves the open image at 0 regions',
+      afterBlurBlock === 0, `regions -> ${afterBlurBlock}`);
 
     // 5. List scope: delete an image, focus the sidebar list, Ctrl+Z restores.
     const target = await page.evaluate(`(() => {

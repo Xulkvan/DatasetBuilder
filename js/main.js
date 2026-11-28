@@ -38,7 +38,7 @@ import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSl
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
 import { createHistoryStore } from './features/annotation-history.js';
 // V16 S2/W2: blur-region writes are serialised so undo/redo cannot race.
-import { createBlurQueue } from './features/blur-persist.js';
+import { createBlurWriter } from './features/blur-persist.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 // V16 W3.3: one chrome row per box (label + behaviour icon + id) and the
 // monochrome sidebar behaviour indicator. See js/features/box-chrome.js.
@@ -8497,20 +8497,17 @@ function pushHistory() { historyStore.push(currentImageId, stateSnapshot()); }
 
 // V16 W2.1: one writer for the blur list — live state, overlay, server, cache.
 // V16 S2/W2: `persist` queues the write; state and overlay stay synchronous.
-const _blurQueue = createBlurQueue({
-  send: async (imgId, list) => {
-    const url = `/api/images/${imgId}/blur_regions`;
-    if (!list.length) return api(url, { method: 'DELETE' });
-    return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list) });
-  },
-});
+// V16 S2.1: every blur path (draw, blur selected, clear, undo, redo) is a
+// replace-all through this queue; the local list is the source of truth.
+const _blurQueue = createBlurWriter({ api });
+let _blurSeq = 0;
 function _reloadBlurImage(imgId) {
   const imgEl = document.getElementById('image');
   if (!imgEl || !imgEl.src || !imgId || imgId !== window.currentImageId) return;
   imgEl.src = `/api/images/${imgId}/file?t=${Date.now()}`;
 }
 // Reload the server-rendered image once its queued write lands (open image only).
-function applyBlurState(regions, { persist = false } = {}) {
+function applyBlurState(regions, { persist = false, errorKey = 'msg_9144e6' } = {}) {
   const list = Array.isArray(regions) ? JSON.parse(JSON.stringify(regions)) : [];
   const changed = JSON.stringify(window._currentBlurRegions || []) !== JSON.stringify(list);
   window._currentBlurRegions = list;
@@ -8518,8 +8515,14 @@ function applyBlurState(regions, { persist = false } = {}) {
   if (!changed) return;
   const imgId = window.currentImageId;
   if (!persist || !imgId) { _reloadBlurImage(imgId); return; }
-  _blurQueue.enqueue(imgId, list).then(() => _reloadBlurImage(imgId))
-    .catch((e) => window.setError && window.setError(t('msg_9144e6') + String(e.message).slice(0, 160)));
+  // One visible error per burst: only the newest write reports.
+  const seq = ++_blurSeq;
+  _blurQueue.enqueue(imgId, list)
+    .then(() => { if (seq === _blurSeq) _reloadBlurImage(imgId); })
+    .catch((e) => {
+      if (seq !== _blurSeq) return;
+      window.setError && window.setError(t(errorKey) + String(e.message).slice(0, 160));
+    });
 }
 
 function _restoreHistoryState(s) {
@@ -10503,11 +10506,18 @@ document.addEventListener('pointerdown', (e) => {
 window._currentBlurRegions = [];
 
 window._loadBlurRegions = async function() {
-  if (!window.currentImageId) return;
+  const imgId = window.currentImageId;
+  if (!imgId) return;
+  // A queued write is about to replace the list; read after it lands, so the
+  // overlay never paints a list the server is already abandoning.
+  await _blurQueue.idle();
+  if (imgId !== window.currentImageId) return;
   try {
-    const r = await api(`/api/images/${window.currentImageId}/blur_regions`);
+    const r = await api(`/api/images/${imgId}/blur_regions`);
+    if (imgId !== window.currentImageId) return;
     window._currentBlurRegions = Array.isArray(r) ? r : [];
   } catch (e) {
+    if (imgId !== window.currentImageId) return;
     window._currentBlurRegions = [];
   }
   window._renderBlurOverlay();
@@ -10531,7 +10541,9 @@ window._renderBlurOverlay = function() {
   });
 };
 
-window.blurSelectedRegions = async function() {
+// V16 S2.1: the local list is the source of truth; the write is queued, so it
+// cannot land after a later action (undo, redo, clear, draw).
+window.blurSelectedRegions = function() {
   if (!window.currentImageId) { window.setStatus && window.setStatus(t('msg_b08acd')); return; }
   const idx = (window.getSelectedIndices ? window.getSelectedIndices() : [])
               .filter(i => window.AppState.boxes[i]);
@@ -10543,35 +10555,20 @@ window.blurSelectedRegions = async function() {
     const b = window.AppState.boxes[i];
     return { x: b.x, y: b.y, w: b.w, h: b.h };
   });
-  try {
-    const cur = await api(`/api/images/${window.currentImageId}/blur_regions`);
-    const merged = (Array.isArray(cur) ? cur : []).concat(regions);
-    await api(`/api/images/${window.currentImageId}/blur_regions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(merged),
-    });
-    // V16 W2.1: blur is a history step, recorded only after the POST.
-    applyBlurState(merged, { persist: false });
-    pushHistory();
-    window.setStatus && window.setStatus(t('msg.blurredRegions', { n: merged.length }));
-    if (window.haptic) window.haptic('success');
-  } catch (e) {
-    window.setError && window.setError(t('msg_9144e6') + String(e.message).slice(0, 160));
-  }
+  const merged = (window._currentBlurRegions || []).concat(regions);
+  // V16 W2.1: blur is a history step; the queued write persists it.
+  applyBlurState(merged, { persist: true });
+  pushHistory();
+  window.setStatus && window.setStatus(t('msg.blurredRegions', { n: merged.length }));
+  if (window.haptic) window.haptic('success');
 };
 
-window.clearBlurRegions = async function() {
+window.clearBlurRegions = function() {
   if (!requireImage()) return;
-  try {
-    await api(`/api/images/${window.currentImageId}/blur_regions`, { method: 'DELETE' });
-    applyBlurState([], { persist: false });
-    pushHistory();   // V16 W2.1: undo restores the list on the server
-    window.setStatus && window.setStatus(t('msg_b606cb'));
-    if (window.haptic) window.haptic('selection');
-  } catch (e) {
-    window.setError && window.setError(t('msg_41ce88') + String(e.message).slice(0, 160));
-  }
+  applyBlurState([], { persist: true, errorKey: 'msg_41ce88' });
+  pushHistory();   // V16 W2.1: undo restores the list on the server
+  window.setStatus && window.setStatus(t('msg_b606cb'));
+  if (window.haptic) window.haptic('selection');
 };
 
 
@@ -10675,7 +10672,7 @@ window.toggleBlurMode = function () {
     }
   }, { capture: true });
 
-  vp.addEventListener('pointerup', async (e) => {
+  vp.addEventListener('pointerup', (e) => {
     if (!window._blurDrawing) return;
     const d = window._blurDrawing;
     window._blurDrawing = null;
@@ -10686,27 +10683,13 @@ window.toggleBlurMode = function () {
     const w = Math.abs(d.curX - d.startX);
     const h = Math.abs(d.curY - d.startY);
     if (w < 0.01 || h < 0.01) return;
-    try {
-      const cur = await api(
-        '/api/images/' + window.currentImageId + '/blur_regions'
-      );
-      const merged = (Array.isArray(cur) ? cur : []).concat([{ x: x1, y: y1, w: w, h: h }]);
-      await api(
-        '/api/images/' + window.currentImageId + '/blur_regions',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(merged),
-        }
-      );
-      // V16 W2.1: the drawn region becomes an undo step after the POST.
-      applyBlurState(merged, { persist: false });
-      pushHistory();
-      window.setStatus && window.setStatus(t('msg_86e795'));
-      window.haptic && window.haptic('success');
-    } catch (err) {
-      window.setError && window.setError('Blur: ' + String(err.message).slice(0, 140));
-    }
+    // V16 S2.1: same single writer as undo/redo; no server read-modify-write.
+    const merged = (window._currentBlurRegions || []).concat([{ x: x1, y: y1, w: w, h: h }]);
+    // V16 W2.1: the drawn region becomes an undo step.
+    applyBlurState(merged, { persist: true });
+    pushHistory();
+    window.setStatus && window.setStatus(t('msg_86e795'));
+    window.haptic && window.haptic('success');
   }, { capture: true });
 })();
 

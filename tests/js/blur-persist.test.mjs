@@ -1,10 +1,10 @@
-// W2 (S2) blur-persist contract (node --test).
+// W2 (S2) blur-persist contract (node --test), extended by S2.1.
 //
-// `applyBlurState` keeps the local list and the overlay synchronous, but the
-// `POST`/`DELETE /api/images/{id}/blur_regions` write goes through this queue.
-// Without it two quick undo/redo presses raced on the network and the slower
-// request could land last, leaving the server with the privacy state the user
-// had already left.
+// `applyBlurState` keeps the local list and the overlay synchronous, but every
+// blur write goes through this queue. Without it two quick actions raced on the
+// network and the slower request could land last, leaving the server with the
+// privacy state the user had already left. `idle()` lets a read wait for the
+// queue, and `createBlurWriter` is the only place that names the endpoint.
 //
 // package.json is CommonJS, so the browser ES module is loaded from a data URL
 // (the pattern of tests/js/debug-layer.test.mjs). `blur-persist.js` has no
@@ -15,7 +15,7 @@ import { readFile } from 'node:fs/promises';
 
 const source = await readFile(
   new URL('../../js/features/blur-persist.js', import.meta.url), 'utf8');
-const { createBlurQueue } = await import(
+const { createBlurQueue, createBlurWriter } = await import(
   `data:text/javascript,${encodeURIComponent(source)}`);
 
 /** A promise plus its settle handles, so a test can hold a write open. */
@@ -96,4 +96,80 @@ test('the last enqueue is the last write, with the last regions', async () => {
 
   assert.deepEqual(calls.at(-1), [7, [{ x: 0.4, y: 0.4, w: 0.2, h: 0.2 }]]);
   assert.deepEqual(calls.map(([, regions]) => regions.length), [1, 2, 1]);
+});
+
+// V16 S2.1: `_loadBlurRegions` waits for the queue, so the read never sees a
+// list the write in flight is about to replace.
+test('idle() resolves only after every queued write settled', async () => {
+  const gates = [];
+  let settled = 0;
+  const queue = createBlurQueue({
+    send: (imageId, regions) => {
+      const gate = deferred();
+      gates.push(gate);
+      return gate.promise.then(() => { settled += 1; });
+    },
+  });
+
+  queue.enqueue(1, [{ id: 'a' }]);
+  queue.enqueue(1, [{ id: 'b' }]);
+  let idleDone = false;
+  const idle = queue.idle().then(() => { idleDone = true; });
+
+  await flush();
+  assert.equal(settled, 0, 'nothing has settled while the first write is open');
+  assert.equal(idleDone, false, 'idle() waits for the first write');
+
+  gates[0].resolve();
+  await flush();
+  assert.equal(settled, 1, 'the second write started after the first');
+  assert.equal(idleDone, false, 'idle() still waits for the second write');
+
+  gates[1].resolve();
+  await idle;
+  assert.equal(settled, 2, 'idle() resolved after every write settled');
+});
+
+test('idle() resolves (does not reject) after a rejected write', async () => {
+  const queue = createBlurQueue({
+    send: async () => { throw new Error('blur write failed'); },
+  });
+
+  // The caller of `enqueue` owns the failure; `idle` only reports quiescence.
+  queue.enqueue(1, [{ id: 'a' }]).catch(() => {});
+  queue.enqueue(1, [{ id: 'b' }]).catch(() => {});
+
+  await assert.doesNotReject(queue.idle().then(() => undefined));
+});
+
+// V16 S2.1: the writer is the only place that names the endpoint, so these
+// assertions pin the replace-all contract.
+test('createBlurWriter POSTs a non-empty list as one replace-all body', async () => {
+  const calls = [];
+  const writer = createBlurWriter({
+    api: async (url, init) => { calls.push({ url, init }); return []; },
+  });
+  const regions = [{ x: 0.1, y: 0.1, w: 0.2, h: 0.2 }];
+
+  await writer.enqueue(42, regions);
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/images/42/blur_regions');
+  assert.equal(calls[0].init.method, 'POST');
+  assert.equal(calls[0].init.headers['Content-Type'], 'application/json');
+  assert.deepEqual(JSON.parse(calls[0].init.body), regions);
+});
+
+test('createBlurWriter DELETEs an empty list and carries the image id', async () => {
+  const calls = [];
+  const writer = createBlurWriter({
+    api: async (url, init) => { calls.push({ url, init }); return null; },
+  });
+
+  await writer.enqueue('7', []);
+
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, '/api/images/7/blur_regions');
+  assert.equal(calls[0].init.method, 'DELETE');
+  assert.equal(calls[0].init.body, undefined, 'a clear sends no body');
 });

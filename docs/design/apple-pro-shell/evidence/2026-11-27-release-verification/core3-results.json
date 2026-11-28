@@ -1,0 +1,116 @@
+[
+  {
+    "id": "setup.tempProject",
+    "name": "setup: temporary project created for empty/long-name/portrait checks",
+    "ok": true,
+    "detail": "id=2"
+  },
+  {
+    "id": "item3.long",
+    "name": "item 3: a long project name ellipsizes in the toolbar and the full name is the tooltip",
+    "ok": true,
+    "detail": "{\"project\":\"QA Release Check — очень длинное название проекта для проверки переполнения тулбара и сайдбара November\",\"title\":\"QA Release Check — очень длинное название проекта для проверки переполнения тулбара и сайдбара November\",\"ellipsis\":\"ellipsis\",\"overflow\":\"hidden\",\"whiteSpace\":\"nowrap\",\"titleTruncated\":true,\"titleW\":439,\"tooltip\":\"QA Release Check — очень длинное название проекта для проверки переполнения тулбара и сайдбара November\",\"rows\":0,\"cardDisplay\":\"none\",\"hint\":\"A — авторазметка, S / ⌘S — сохранить, Enter — принять и далее, D — удалить, C — \",\"attrBar\":\"flex\",\"attrCounter\":\"Сначала выберите изображение\",\"tagAdd\":true,\"tagAddDisplay\":\"flex\",\"rowText\":\"QA Release Check — очень длинное название проекта для проверки переполнения тулбара и сайдбара November0\"}"
+  },
+  {
+    "id": "empty.project",
+    "name": "extra: an empty project shows no rows, the canvas hint and no card",
+    "ok": true,
+    "detail": "{\"rows\":0,\"card\":\"none\",\"hint\":\"A — авторазметка, S / ⌘S — сохранить, Enter — принять и далее, D — удалить, C — \"}"
+  },
+  {
+    "id": "item29",
+    "name": "item 29: inspector is fully visible with no image and a box action reports \"select image\"",
+    "ok": true,
+    "detail": "{\"guard\":{\"status\":\"Сначала выберите изображение\",\"attrCounter\":\"Сначала выберите изображение\",\"bar\":\"flex\",\"tagAdd\":\"flex\"},\"guardKey\":\"Сначала выберите изображение\",\"before\":\"\"}"
+  },
+  {
+    "id": "extra.upload",
+    "name": "extra: two test photos (9:16 and 16:9) upload into the empty project",
+    "ok": true,
+    "detail": "{\"rows\":2,\"names\":[\"portrait-540x960.png\",\"landscape-960x540.png\"],\"status\":\"Загружено: 2\"}"
+  },
+  {
+    "id": "item17.916",
+    "name": "item 17: a 9:16 photo shows a 360x640 viewport in a 402x682 card",
+    "ok": true,
+    "detail": "{\"vp\":{\"w\":360,\"h\":640},\"card\":{\"w\":402,\"h\":682},\"zoom\":1,\"badge\":\"100%\",\"crop\":{\"padX\":140,\"padY\":0,\"width\":360,\"height\":640}}"
+  },
+  {
+    "id": "item17.916focus",
+    "name": "item 17: focus mode keeps the 9:16 card hugging the photo",
+    "ok": true,
+    "detail": "{\"vp\":{\"w\":360,\"h\":640},\"card\":{\"w\":402,\"h\":682},\"zoom\":1,\"badge\":\"100%\",\"crop\":{\"padX\":140,\"padY\":0,\"width\":360,\"height\":640}}"
+  },
+  {
+    "id": "item17.169",
+    "name": "item 17: a 16:9 photo shows a 640x360 viewport in a 682x402 card",
+    "ok": true,
+    "detail": "{\"vp\":{\"w\":640,\"h\":360},\"card\":{\"w\":682,\"h\":402},\"zoom\":1,\"badge\":\"100%\",\"crop\":{\"padX\":0,\"padY\":140,\"width\":640,\"height\":360}}"
+  },
+  {
+    "id": "item1.slider",
+    "name": "item 1: the project sheet shows a 5-95% / step-1 confidence slider with a label and reset",
+    "ok": true,
+    "detail": "{\"min\":\"5\",\"max\":\"95\",\"step\":\"1\",\"value\":\"25\",\"out\":\"25% (по умолчанию)\",\"label\":\"Порог уверенности\",\"hint\":\"Применяется к новым результатам авторазметки и к сохранению: рамки ниже порога н\",\"resetVisible\":true,\"blockVisible\":true}"
+  },
+  {
+    "id": "item1.save",
+    "name": "item 1: the slider accepts 60%, the sheet saves and closes, the status confirms (live /info exposes the field only on a current backend)",
+    "ok": true,
+    "detail": "{\"slider60\":{\"out\":\"60%\",\"resetDisabled\":false,\"okDisabled\":false},\"afterSave\":{\"open\":false,\"status\":\"Настройки проекта сохранены\",\"infoHasField\":false},\"liveSchema\":{\"hasField\":false}}"
+  },
+  {
+    "id": "item1.reset",
+    "name": "item 1: the slider reopens from the stored value and Reset returns the sheet to the 25% default",
+    "ok": true,
+    "detail": "{\"reopened\":{\"value\":\"25\",\"out\":\"25% (по умолчанию)\",\"resetDisabled\":true},\"reset\":{\"value\":\"25\",\"out\":\"25% (по умолчанию)\"},\"liveSchema\":{\"hasField\":false}}"
+  },
+  {
+    "id": "item23",
+    "name": "item 23: settings/export/import/training modals are solid over a 2px scrim",
+    "ok": true,
+    "detail": "{\"settings\":{\"open\":true,\"bg\":\"rgb(255, 255, 255)\",\"filter\":\"none\",\"anim\":\"none\",\"scrim\":\"blur(2px)\",\"shadow\":true},\"export\":{\"open\":true,\"bg\":\"rgb(255, 255, 255)\",\"filter\":\"none\",\"anim\":\"none\",\"scrim\":\"blur(2px)\",\"shadow\":true},\"import\":{\"open\":true,\"bg\":\"rgb(255, 255, 255)\",\"filter\":\"none\",\"anim\":\"none\",\"scrim\":\"blur(2px)\",\"shadow\":true},\"training\":{\"open\":true,\"bg\":\"rgb(255, 255, 255)\",\"filter\":\"none\",\"anim\":\"sheetDropIn\",\"scrim\":\"blur(2px)\",\"shadow\":true},\"dialog\":{\"open\":true,\"bg\":\"rgb(255, 255, 255)\",\"filter\":\"none\",\"anim\":\"alertPop\",\"scrim\":\"blur(2px)\",\"shadow\":true}}"
+  },
+  {
+    "id": "item24",
+    "name": "item 24: sheets use sheetDropIn and the confirmation uses alertPop",
+    "ok": false,
+    "detail": "{\"settings\":\"none\",\"export\":\"none\",\"import\":\"none\",\"training\":\"sheetDropIn\",\"dialog\":\"alertPop\"}"
+  },
+  {
+    "id": "item28.guideScroll",
+    "name": "item 28/W11.2: guide step reachable from the palette",
+    "ok": false,
+    "detail": "guide-14 row not found"
+  },
+  {
+    "id": "item12.clamp",
+    "name": "item 12: the drag ghost parks inside the viewport on a short window (both axes)",
+    "ok": false,
+    "detail": "{\"ghost900\":null,\"ghost300\":null}"
+  },
+  {
+    "id": "item12.cancel",
+    "name": "item 12: releasing outside the bin cancels the drag without deleting",
+    "ok": true,
+    "detail": "{\"afterCancel\":{\"rows\":2,\"ghost\":false},\"before\":2}"
+  },
+  {
+    "id": "cleanup.tempProject",
+    "name": "cleanup: the temporary project is removed and Baseline 500 remains",
+    "ok": true,
+    "detail": "[1]"
+  },
+  {
+    "id": "extra.console3",
+    "name": "extra: no console errors in the write session",
+    "ok": false,
+    "detail": "[{\"type\":\"log-error\",\"text\":\"network: Failed to load resource: the server responded with a status of 404 (Not Found)\"}]"
+  },
+  {
+    "id": "extra.network3",
+    "name": "extra: no 4xx/5xx in the write session",
+    "ok": false,
+    "detail": "[{\"status\":404,\"url\":\"http://127.0.0.1:8010/api/projects/2/pipeline/status\"}]"
+  }
+]

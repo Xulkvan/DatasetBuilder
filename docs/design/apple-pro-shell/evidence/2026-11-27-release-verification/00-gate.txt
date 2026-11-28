@@ -1,0 +1,44 @@
+﻿=== check_ui_rules ===
+rule                   now  baseline   delta
+--------------------------------------------
+emoji                    0         0       0
+inline_css             286       300     -14
+important_css           64        64       0
+patch_tags             266       267      -1
+raw_hex_css             48        79     -31
+cyrillic_html            0         0       0
+window_globals         515       516      -1
+main_js_lines        12225     12306     -81
+
+OK: no UI debt regression.
+=== check_i18n ===
+OK: no new untranslated strings (legacy baseline: 0).
+=== ruff ===
+All checks passed!
+=== typecheck:features ===
+
+> pig_dataset_builder@16.0.0 typecheck:features
+> tsc --noEmit -p tsconfig.features.json
+
+=== test:js ===
+тЬФ the no-project fallback is the product name (0.9304ms)
+тЬФ the project name is shown as text, trimmed (0.2484ms)
+тЬФ a project literally named like the brand keeps its own tooltip (0.3453ms)
+тЬФ long and non-Latin names pass through unchanged for CSS ellipsis (0.3451ms)
+тД╣ tests 117
+тД╣ suites 0
+тД╣ pass 117
+тД╣ fail 0
+тД╣ cancelled 0
+тД╣ skipped 0
+тД╣ todo 0
+тД╣ duration_ms 421.7796
+=== pytest fast ===
+..............................                                           [100%]
+=========================== short test summary info ===========================
+SKIPPED [1] tests\test_imports.py:76: symlink not supported
+677 passed, 1 skipped in 78.83s (0:01:18)
+=== contract suites ===
+........................................................................ [ 68%]
+...................................................................      [100%]
+211 passed in 11.37s

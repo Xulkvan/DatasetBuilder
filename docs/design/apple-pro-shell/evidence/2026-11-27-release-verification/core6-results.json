@@ -1,0 +1,20 @@
+[
+  {
+    "id": "item15",
+    "name": "item 15: a box at the top edge keeps confidence, behaviour and ID chips visible inside the frame",
+    "ok": false,
+    "detail": "{\"insideClass\":true,\"vpTop\":89,\"boxTop\":-51,\"chrome\":{\"top\":-48,\"bottom\":-30,\"left\":508},\"visibleInViewport\":false,\"chromeInsideBoxTop\":true,\"label\":{\"text\":\"pig 0.91\",\"w\":60,\"h\":15,\"color\":\"rgb(255, 255, 255)\"},\"beh\":{\"text\":\"\",\"w\":18,\"h\":18,\"color\":\"rgb(29, 29, 31)\"},\"aid\":{\"text\":\"#3\",\"w\":26,\"h\":18,\"color\":\"rgb(255, 255, 255)\"},\"behIcon\":\"#i-behavior-eat\",\"chipEdgeOverlapPx\":4,\"chipPointer\":\"auto\",\"chipBg\":\"rgb(255, 255, 255)\",\"labelBg\":\"rgb(52, 199, 89)\"}"
+  },
+  {
+    "id": "item16",
+    "name": "item 16: the sidebar shows a monochrome behaviour icon (no coloured dot, no [data-beh] colour rules)",
+    "ok": true,
+    "detail": "{\"hasIcon\":true,\"iconColor\":\"rgb(110, 110, 115)\",\"oldDot\":false,\"textColor\":\"#6e6e73\",\"tooltip\":\"Пьёт, Ест, Лежит, Стоит\",\"colorRules\":0}"
+  },
+  {
+    "id": "harness6",
+    "name": "core6 harness completed",
+    "ok": false,
+    "detail": "Error: Uncaught TypeError: Cannot read properties of null (reading 'click')\n    at <anonymous>:1:39\n    at Object.evaluate (file:///C:/Users/shsak/AppData/Local/Temp/relver/cdp.mjs:32:35)\n    at async file:///C:/Users/shsak/AppData/Local/Temp/relver/core6.mjs:88:18"
+  }
+]

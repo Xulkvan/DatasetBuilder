@@ -125,6 +125,7 @@ tsconfig.tsbuildinfo
 
 # ===== Agent tooling: generated output (never commit) =====
 graphify-out/
+.playwright-mcp/
 docs/design/baseline/
 .impeccable/config.local.json
 .impeccable/hook.cache.json

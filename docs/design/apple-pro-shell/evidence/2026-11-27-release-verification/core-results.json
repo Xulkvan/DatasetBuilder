@@ -1,0 +1,452 @@
+[
+  {
+    "id": "layout.ru1280.sidebar272",
+    "name": "RU 1280x1024: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "layout.ru1280.tiles",
+    "name": "RU 1280x1024: three upload tiles in one row",
+    "ok": true,
+    "detail": "[{\"top\":369,\"left\":20,\"w\":68,\"h\":67},{\"top\":369,\"left\":96,\"w\":68,\"h\":67},{\"top\":369,\"left\":173,\"w\":68,\"h\":67}]"
+  },
+  {
+    "id": "layout.ru1280.noclip",
+    "name": "RU 1280x1024: upload labels not truncated",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "layout.ru1280.rowoverflow",
+    "name": "RU 1280x1024: upload row does not overflow the sidebar",
+    "ok": true,
+    "detail": "221/221"
+  },
+  {
+    "id": "layout.ru1280.pagescroll",
+    "name": "RU 1280x1024: no horizontal page scroll",
+    "ok": true,
+    "detail": "1280/1280"
+  },
+  {
+    "id": "layout.ru1280.toolbar",
+    "name": "RU 1280x1024: toolbar stays one row",
+    "ok": false,
+    "detail": "rows=2 h=52"
+  },
+  {
+    "id": "layout.en1280.sidebar272",
+    "name": "EN 1280x1024: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "layout.en1280.tiles",
+    "name": "EN 1280x1024: three upload tiles in one row",
+    "ok": true,
+    "detail": "[{\"top\":369,\"left\":20,\"w\":68,\"h\":64},{\"top\":369,\"left\":96,\"w\":68,\"h\":64},{\"top\":369,\"left\":173,\"w\":68,\"h\":64}]"
+  },
+  {
+    "id": "layout.en1280.noclip",
+    "name": "EN 1280x1024: upload labels not truncated",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "layout.en1280.rowoverflow",
+    "name": "EN 1280x1024: upload row does not overflow the sidebar",
+    "ok": true,
+    "detail": "221/221"
+  },
+  {
+    "id": "layout.en1280.pagescroll",
+    "name": "EN 1280x1024: no horizontal page scroll",
+    "ok": true,
+    "detail": "1280/1280"
+  },
+  {
+    "id": "layout.en1280.toolbar",
+    "name": "EN 1280x1024: toolbar stays one row",
+    "ok": false,
+    "detail": "rows=2 h=52"
+  },
+  {
+    "id": "item4",
+    "name": "item 4: rail has 4 panel buttons + trash slot, no expand button",
+    "ok": true,
+    "detail": "{\"buttons\":4,\"targets\":[\"home\",\"projects\",\"upload\",\"images\"],\"trashSlot\":true,\"expand\":false,\"visible\":false}"
+  },
+  {
+    "id": "item3.title",
+    "name": "item 3: toolbar title is the current project name (no data-i18n)",
+    "ok": true,
+    "detail": "{\"text\":\"Baseline 500\",\"tooltip\":\"Baseline 500\",\"title\":\"\",\"meta\":\"Baseline 500\",\"hasI18n\":false}"
+  },
+  {
+    "id": "item3.lang",
+    "name": "item 3: language switch does not overwrite the project name",
+    "ok": true,
+    "detail": "Baseline 500 vs Baseline 500"
+  },
+  {
+    "id": "item30",
+    "name": "item 30/14b: inspector has no visible title, no close, no empty state",
+    "ok": true,
+    "detail": "{\"exists\":true,\"title\":false,\"close\":false,\"empty\":false,\"aria\":\"Инспектор\",\"ariaKey\":\"inspector.title\",\"labelledby\":null,\"scrollCount\":1,\"scrollIds\":[\"inspectorScroll\"],\"hasWrapper\":true,\"tagsOverflow\":\"visible\",\"tagsMaxH\":\"none\"}"
+  },
+  {
+    "id": "item5",
+    "name": "item 5: inspector has exactly one scroll owner and tags flow with it",
+    "ok": true,
+    "detail": "{\"exists\":true,\"title\":false,\"close\":false,\"empty\":false,\"aria\":\"Инспектор\",\"ariaKey\":\"inspector.title\",\"labelledby\":null,\"scrollCount\":1,\"scrollIds\":[\"inspectorScroll\"],\"hasWrapper\":true,\"tagsOverflow\":\"visible\",\"tagsMaxH\":\"none\"}"
+  },
+  {
+    "id": "item14b.aria",
+    "name": "item 14b: inspector keeps an accessible name",
+    "ok": true,
+    "detail": "inspector.title=Инспектор"
+  },
+  {
+    "id": "item14a",
+    "name": "item 14a: inspector toggle is the rightmost trailing control",
+    "ok": true,
+    "detail": "{\"lastId\":\"inspectorToggleBtn\",\"order\":[\"exportBtn\",\"pipelineBtn\",\"toolbarMoreBtn\",\"inspectorToggleBtn\"],\"moreInspector\":false,\"moreText\":false,\"moreHasMore\":true}"
+  },
+  {
+    "id": "item19",
+    "name": "item 19: More menu has no inspector toggle",
+    "ok": true,
+    "detail": "{\"moreInspector\":false,\"moreText\":false}"
+  },
+  {
+    "id": "item20.empty",
+    "name": "item 20: empty status collapses to zero height inside the toolbar leading zone",
+    "ok": true,
+    "detail": "{\"h\":0,\"display\":\"flex\",\"inToolbar\":true}"
+  },
+  {
+    "id": "item20.long",
+    "name": "item 20: long status stays in the toolbar, ellipsizes and never covers the canvas",
+    "ok": true,
+    "detail": "{\"h\":19,\"w\":352,\"inToolbar\":true,\"overlap\":false,\"ellipsis\":\"ellipsis\",\"truncated\":true,\"live\":\"polite\",\"role\":\"status\"}"
+  },
+  {
+    "id": "item6",
+    "name": "item 6: behaviour and skeleton quick actions have distinct labels + tooltips",
+    "ok": true,
+    "detail": "{\"a\":{\"text\":\"поведение\",\"tooltip\":\"Определить поведение по скелету\",\"title\":\"\",\"aria\":\"\"},\"b\":{\"text\":\"скелет\",\"tooltip\":\"Авто-скелет через pose-модель\",\"title\":\"\",\"aria\":\"\"}}"
+  },
+  {
+    "id": "extra.autofit1280",
+    "name": "extra: canvas fits at 1280 without a horizontal host scroll",
+    "ok": true,
+    "detail": "{\"hostClient\":639,\"hostScroll\":639,\"cardW\":0,\"vpW\":0,\"zoom\":1,\"badge\":\"100%\"}"
+  },
+  {
+    "id": "item27",
+    "name": "item 27: every import source row has a monochrome sprite icon, no inline background",
+    "ok": true,
+    "detail": "{\"open\":true,\"count\":8,\"bad\":[],\"inline\":0,\"colors\":[\"rgb(161, 161, 166)\",\"rgb(161, 161, 166)\",\"rgb(161, 161, 166)\",\"rgb(161, 161, 166)\",\"rgb(161, 161, 166)\",\"rgb(161, 161, 166)\",\"rgb(161, 161, 166)\",\"rgb(161, 161, 166)\"],\"ariaHidden\":true,\"bg\":\"rgba(255, 255, 255, 0.06)\",\"uniqColors\":1}"
+  },
+  {
+    "id": "item28.open",
+    "name": "item 28: Ctrl+K opens a solid, animation-free palette with icons and footer hints",
+    "ok": true,
+    "detail": "{\"rows\":196,\"groups\":21,\"iconless\":0,\"bg\":\"rgb(28, 28, 30)\",\"filter\":\"none\",\"anim\":\"none\",\"footer\":10}"
+  },
+  {
+    "id": "item28.images",
+    "name": "item 28: palette finds images from the current project",
+    "ok": true,
+    "detail": "{\"n\":31,\"ids\":[\"img-1\",\"img-6\",\"img-7\",\"img-8\",\"img-9\",\"img-10\",\"img-11\",\"img-12\",\"img-13\",\"img-14\"],\"texts\":[\"baseline_0001.jpgНе размеченоФото\",\"baseline_0006.jpgРазмечено: 4 · 81 %Фото\",\"baseline_0007.jpgНе размеченоФото\",\"baseline_0008.jpgНе размеченоФото\",\"baseline_0009.jpgРазмечено: 3 · 86 %Фото\",\"baseline_0010.jpgНе размеченоФото\",\"baseline_0011.jpgНе размеченоФото\",\"baseline_0012.jpgРазмечено: 2 · 70 %Фото\"]}"
+  },
+  {
+    "id": "item28.projects",
+    "name": "item 28: palette finds projects",
+    "ok": false,
+    "detail": "{\"n\":31,\"ids\":[\"img-1\",\"img-6\",\"img-7\",\"img-8\",\"img-9\",\"img-10\",\"img-11\",\"img-12\",\"img-13\",\"img-14\"],\"texts\":[\"baseline_0001.jpgНе размеченоФото\",\"baseline_0006.jpgРазмечено: 4 · 81 %Фото\",\"baseline_0007.jpgНе размеченоФото\",\"baseline_0008.jpgНе размеченоФото\",\"baseline_0009.jpgРазмечено: 3 · 86 %Фото\",\"baseline_0010.jpgНе размеченоФото\",\"baseline_0011.jpgНе размеченоФото\",\"baseline_0012.jpgРазмечено: 2 · 70 %Фото\"]}"
+  },
+  {
+    "id": "item28.tags",
+    "name": "item 28: palette finds project tags",
+    "ok": true,
+    "detail": "{\"tagName\":\"Активность\",\"pTag\":{\"n\":1,\"ids\":[\"tag-2\"],\"texts\":[\"Фильтр: Активность (0)Тег\"]}}"
+  },
+  {
+    "id": "item28.settings",
+    "name": "item 28: palette finds settings sections",
+    "ok": true,
+    "detail": "{\"n\":3,\"ids\":[\"proj-confidence\",\"guide-1\",\"guide-4\"],\"texts\":[\"Порог уверенности проектаПроекты\",\"1. Проект и порог уверенностиРуководство\",\"4. Авторазметка, порог, debugРуководство\"]}"
+  },
+  {
+    "id": "item28.guide",
+    "name": "item 28: palette finds guide steps",
+    "ok": true,
+    "detail": "{\"n\":14,\"ids\":[\"guide-5\",\"guide-7\",\"guide-2\",\"guide-12\",\"guide-9\",\"guide-11\",\"guide-8\",\"guide-10\",\"guide-13\",\"guide-1\"],\"texts\":[\"5. РамкиРуководство\",\"7. Скелет (Pose)Руководство\",\"2. Загрузка данныхРуководство\",\"12. Полная разметкаРуководство\",\"9. Blur и приватностьРуководство\",\"11. Проверка и командаРуководство\",\"8. Трекинг, видео, RTSPРуководство\",\"10. Отмена и автосохранениеРуководство\"]}"
+  },
+  {
+    "id": "item10",
+    "name": "item 10: closing the palette returns focus to the workspace with no outline",
+    "ok": false,
+    "detail": "{\"active\":\"\",\"outline\":\"none\",\"width\":\"2.4px\"}"
+  },
+  {
+    "id": "item18",
+    "name": "item 18: focus mode hides sidebar, rail, inspector and the sidebar toggle",
+    "ok": true,
+    "detail": "{\"mode\":\"1\",\"sidebar\":\"none\",\"rail\":\"none\",\"inspector\":\"none\",\"toggle\":\"none\",\"inspToggle\":\"none\",\"card\":{\"w\":0,\"h\":0},\"vp\":{\"w\":0,\"h\":0},\"overflowY\":\"auto\",\"hostScrollW\":1211,\"hostClientW\":1211}"
+  },
+  {
+    "id": "item17",
+    "name": "item 17: focus-mode card hugs the photo (640 stage + 42 card chrome)",
+    "ok": false,
+    "detail": "{\"card\":{\"w\":0,\"h\":0},\"vp\":{\"w\":0,\"h\":0}}"
+  },
+  {
+    "id": "item18.exit",
+    "name": "item 18: leaving focus mode restores the shell",
+    "ok": true,
+    "detail": "focusMode=0"
+  },
+  {
+    "id": "item31.start",
+    "name": "item 31: the tour starts with 9 steps at 1280",
+    "ok": true,
+    "detail": "{\"active\":true,\"dots\":9,\"tooltip\":\"Проекты\\n    Здесь создаются проекты. Каждый проект — это отдельный датасет с уникальными настройками.\\n    \\n      \\n      \\n        Пропустить\\n        Далее\"}"
+  },
+  {
+    "id": "item31.steps",
+    "name": "item 31: all 9 tour steps render a spotlight and advance to the done button",
+    "ok": false,
+    "detail": "[{\"step\":1,\"w\":77,\"next\":\"Далее\"},{\"step\":2,\"w\":233,\"next\":\"Далее\"},{\"step\":3,\"w\":115,\"next\":\"Далее\"},{\"step\":4,\"w\":129,\"next\":\"Далее\"},{\"step\":5,\"w\":662,\"next\":\"Далее\"},{\"step\":6,\"w\":312,\"next\":\"Далее\"},{\"step\":7,\"w\":40,\"next\":\"Далее\"},{\"step\":8,\"w\":105,\"next\":\"Далее\"},{\"step\":9,\"w\":40,\"next\":\"Завершить\"}]"
+  },
+  {
+    "id": "item31.narrow",
+    "name": "item 31: below 1100px the tour still has 9 steps and step 6 targets the inspector toggle",
+    "ok": false,
+    "detail": "{\"tourNarrow0\":{\"dots\":9,\"inspectorOpen\":\"1\",\"overlay\":\"0\"},\"step6\":{\"spotlight\":{\"x\":0,\"y\":0,\"w\":0,\"h\":0},\"toggle\":{\"x\":984,\"y\":12,\"w\":28,\"h\":28},\"tip\":\"Палитра команд\\n    ⌘K или Ctrl+K ищет по всему приложению: команды, изображения, проекты, теги, настройки, горячие клави\"},\"nearToggle\":false}"
+  },
+  {
+    "id": "item32.ru",
+    "name": "item 32: guide has 14 unique sections with text in RU",
+    "ok": true,
+    "detail": "{\"count\":14,\"keys\":[\"1\",\"2\",\"3\",\"4\",\"5\",\"6\",\"7\",\"8\",\"9\",\"10\",\"11\",\"12\",\"13\",\"14\"],\"titles\":[\"1. Проект и порог уверенности\",\"2. Загрузка данных\",\"3. Оболочка: сайдбар, инспектор, focus\",\"4. Авторазметка, порог, debug\",\"5. Рамки\",\"6. Инспектор: поведение, ID, теги\",\"7. Скелет (Pose)\",\"8. Трекинг, видео, RTSP\",\"9. Blur и приватность\",\"10. Отмена и автосохранение\",\"11. Проверка и команда\",\"12. Полная разметка\",\"13. Версии, качество, бэкап\",\"14. Экспорт, обучение, палитра\"],\"emptyText\":0,\"duplicates\":[],\"scrollers\":1}"
+  },
+  {
+    "id": "item32.en",
+    "name": "item 32: guide has the same 14 sections in EN and every title actually switched",
+    "ok": true,
+    "detail": "{\"count\":14,\"sameTitle\":[]}"
+  },
+  {
+    "id": "layout.09-1440-light-en.sidebar272",
+    "name": "EN 1440x900 light: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "layout.09-1440-light-en.tiles",
+    "name": "EN 1440x900 light: three upload tiles in one row",
+    "ok": true,
+    "detail": "[{\"top\":369,\"left\":20,\"w\":68,\"h\":64},{\"top\":369,\"left\":96,\"w\":68,\"h\":64},{\"top\":369,\"left\":173,\"w\":68,\"h\":64}]"
+  },
+  {
+    "id": "layout.09-1440-light-en.noclip",
+    "name": "EN 1440x900 light: upload labels not truncated",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "layout.09-1440-light-en.rowoverflow",
+    "name": "EN 1440x900 light: upload row does not overflow the sidebar",
+    "ok": true,
+    "detail": "221/221"
+  },
+  {
+    "id": "layout.09-1440-light-en.pagescroll",
+    "name": "EN 1440x900 light: no horizontal page scroll",
+    "ok": true,
+    "detail": "1440/1440"
+  },
+  {
+    "id": "layout.09-1440-light-en.toolbar",
+    "name": "EN 1440x900 light: toolbar stays one row",
+    "ok": false,
+    "detail": "rows=2 h=52"
+  },
+  {
+    "id": "layout.10-1440-dark-ru.sidebar272",
+    "name": "RU 1440x900 dark: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "layout.10-1440-dark-ru.tiles",
+    "name": "RU 1440x900 dark: three upload tiles in one row",
+    "ok": true,
+    "detail": "[{\"top\":369,\"left\":20,\"w\":68,\"h\":67},{\"top\":369,\"left\":96,\"w\":68,\"h\":67},{\"top\":369,\"left\":173,\"w\":68,\"h\":67}]"
+  },
+  {
+    "id": "layout.10-1440-dark-ru.noclip",
+    "name": "RU 1440x900 dark: upload labels not truncated",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "layout.10-1440-dark-ru.rowoverflow",
+    "name": "RU 1440x900 dark: upload row does not overflow the sidebar",
+    "ok": true,
+    "detail": "221/221"
+  },
+  {
+    "id": "layout.10-1440-dark-ru.pagescroll",
+    "name": "RU 1440x900 dark: no horizontal page scroll",
+    "ok": true,
+    "detail": "1440/1440"
+  },
+  {
+    "id": "layout.10-1440-dark-ru.toolbar",
+    "name": "RU 1440x900 dark: toolbar stays one row",
+    "ok": false,
+    "detail": "rows=2 h=52"
+  },
+  {
+    "id": "layout.11-1920-dark-ru.sidebar272",
+    "name": "RU 1920x1080 dark: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "layout.11-1920-dark-ru.tiles",
+    "name": "RU 1920x1080 dark: three upload tiles in one row",
+    "ok": true,
+    "detail": "[{\"top\":369,\"left\":20,\"w\":68,\"h\":67},{\"top\":369,\"left\":96,\"w\":68,\"h\":67},{\"top\":369,\"left\":173,\"w\":68,\"h\":67}]"
+  },
+  {
+    "id": "layout.11-1920-dark-ru.noclip",
+    "name": "RU 1920x1080 dark: upload labels not truncated",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "layout.11-1920-dark-ru.rowoverflow",
+    "name": "RU 1920x1080 dark: upload row does not overflow the sidebar",
+    "ok": true,
+    "detail": "221/221"
+  },
+  {
+    "id": "layout.11-1920-dark-ru.pagescroll",
+    "name": "RU 1920x1080 dark: no horizontal page scroll",
+    "ok": true,
+    "detail": "1920/1920"
+  },
+  {
+    "id": "layout.11-1920-dark-ru.toolbar",
+    "name": "RU 1920x1080 dark: toolbar stays one row",
+    "ok": false,
+    "detail": "rows=2 h=52"
+  },
+  {
+    "id": "layout.12-1920-light-en.sidebar272",
+    "name": "EN 1920x1080 light: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "layout.12-1920-light-en.tiles",
+    "name": "EN 1920x1080 light: three upload tiles in one row",
+    "ok": true,
+    "detail": "[{\"top\":369,\"left\":20,\"w\":68,\"h\":64},{\"top\":369,\"left\":96,\"w\":68,\"h\":64},{\"top\":369,\"left\":173,\"w\":68,\"h\":64}]"
+  },
+  {
+    "id": "layout.12-1920-light-en.noclip",
+    "name": "EN 1920x1080 light: upload labels not truncated",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "layout.12-1920-light-en.rowoverflow",
+    "name": "EN 1920x1080 light: upload row does not overflow the sidebar",
+    "ok": true,
+    "detail": "221/221"
+  },
+  {
+    "id": "layout.12-1920-light-en.pagescroll",
+    "name": "EN 1920x1080 light: no horizontal page scroll",
+    "ok": true,
+    "detail": "1920/1920"
+  },
+  {
+    "id": "layout.12-1920-light-en.toolbar",
+    "name": "EN 1920x1080 light: toolbar stays one row",
+    "ok": false,
+    "detail": "rows=2 h=52"
+  },
+  {
+    "id": "layout.13-1280-dark-ru.sidebar272",
+    "name": "RU 1280x1024 dark: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "layout.13-1280-dark-ru.tiles",
+    "name": "RU 1280x1024 dark: three upload tiles in one row",
+    "ok": true,
+    "detail": "[{\"top\":369,\"left\":20,\"w\":68,\"h\":67},{\"top\":369,\"left\":96,\"w\":68,\"h\":67},{\"top\":369,\"left\":173,\"w\":68,\"h\":67}]"
+  },
+  {
+    "id": "layout.13-1280-dark-ru.noclip",
+    "name": "RU 1280x1024 dark: upload labels not truncated",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "layout.13-1280-dark-ru.rowoverflow",
+    "name": "RU 1280x1024 dark: upload row does not overflow the sidebar",
+    "ok": true,
+    "detail": "221/221"
+  },
+  {
+    "id": "layout.13-1280-dark-ru.pagescroll",
+    "name": "RU 1280x1024 dark: no horizontal page scroll",
+    "ok": true,
+    "detail": "1280/1280"
+  },
+  {
+    "id": "layout.13-1280-dark-ru.toolbar",
+    "name": "RU 1280x1024 dark: toolbar stays one row",
+    "ok": false,
+    "detail": "rows=2 h=52"
+  },
+  {
+    "id": "extra.keyboardRing",
+    "name": "extra: keyboard Tab reaches controls and each focused control paints a ring",
+    "ok": true,
+    "detail": "{\"traversed\":18,\"interactive\":18,\"noRing\":[]}"
+  },
+  {
+    "id": "extra.reducedMotion",
+    "name": "extra: prefers-reduced-motion produces a fade-only modal and a fade-only tour tooltip",
+    "ok": true,
+    "detail": "{\"rmMatch\":true,\"rmModal\":{\"anim\":\"none\",\"transform\":\"none\",\"opacity\":\"1\"},\"rmTour\":{\"transition\":\"opacity\",\"duration\":\"0.12s\"}}"
+  },
+  {
+    "id": "extra.reducedTransparency",
+    "name": "extra: prefers-reduced-transparency keeps every modal surface opaque",
+    "ok": true,
+    "detail": "{\"rtMatch\":true,\"rtModal\":{\"bg\":\"rgb(255, 255, 255)\",\"filter\":\"none\",\"scrim\":\"none\"}}"
+  },
+  {
+    "id": "extra.console",
+    "name": "extra: no console errors or exceptions during the whole session",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "extra.network",
+    "name": "extra: no 4xx/5xx responses during the whole session",
+    "ok": true,
+    "detail": "[]"
+  }
+]

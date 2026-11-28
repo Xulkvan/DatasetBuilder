@@ -158,14 +158,18 @@ reduced-motion emulation.
 5. **Targets:** valid drop zones highlight with accent tint + 1px ring.
    Invalid zones do not react at all.
 6. **Magnetic snap:** inside 24px of the trash centre the ghost eases (per
-   frame, 28% of the remaining distance) to a park **just under** the bin —
-   `left = bin.left`, `top = bin.bottom + 16` — and the lid opens. The extra
-   10px over M4's `+6` clears the 16px count badge at the bin's bottom-right,
-   so the ghost's corner cannot cover it (M4 D3, e2e-covered). W5.2 (item 12,
-   kept by the 2026-11-27 review): the park is clamped — if the ghost does not
-   fit below the bin it flips **above** it (`top = bin.top - 16 - ghost.height`),
-   `top` is clamped to `8 … innerHeight - ghost.height - 8` and `left` to
-   `max(8, bin.left) … innerWidth - ghost.width - 8`.
+   frame, 55% of the remaining distance — S3/W4 raised it from 28% so the ghost
+   reaches the park while the bin is still moving) to a park **just under** the
+   bin — `left = bin.left`, `top = bin.bottom + 16` — and the lid opens. The
+   extra 10px over M4's `+6` clears the 16px count badge at the bin's
+   bottom-right, so the ghost's corner cannot cover it (M4 D3, e2e-covered). The
+   bin lives inside the scrolling sidebar body (W5.1 reversal), so its rectangle
+   is re-read on every frame the scroller moved. The release snaps the ghost onto
+   the park before it fades, so the last visible frame is the park. W5.2 (item
+   12, kept by the 2026-11-27 review): the park is clamped — if the ghost does
+   not fit below the bin it flips **above** it (`top = bin.top - 16 -
+   ghost.height`), `top` is clamped to `8 … innerHeight - ghost.height - 8` and
+   `left` to `max(8, bin.left) … innerWidth - ghost.width - 8`.
    The ghost stays visible with the sidebar bin and with the rail bin, which
    sits at the bottom and therefore always flips. The same 24px ring is the drop
    zone, so the lid never promises a drop the release rejects. Under reduced

@@ -346,7 +346,10 @@ screens use the classes, W2b screens will call the factories.
   variant and the shared roving tab stop.
 - **Row actions (W2b)** — row actions are real `<button>`s, not
   `span[role=button]`. Image and trash actions reveal on hover or row focus;
-  project settings/delete reveal on hover or `:focus-within`.
+  project settings/delete reveal on hover or `:focus-within`. A photo row in the
+  project list carries one 24px kebab (`.img-more`) that opens the `.c-popover`
+  action menu — rename / show on disk / delete (S3, N6) — so the filename keeps
+  the row; trash rows keep their two buttons (owner decision D3).
 - **Behaviour and box chrome (W3.3)** — behaviour is one monochrome sprite symbol
   per value (`#i-behavior-eat` … `#i-behavior-active`) with the translated name
   in the tooltip and the accessible name; colour is never the signal. Each box

@@ -77,6 +77,8 @@ const HOLD_MS = 220;
  * @property {number} holdTimer
  * @property {HTMLElement | null} ghost
  * @property {HTMLElement | null} hotRow
+ * @property {number} parkX the park the last armed frame aimed at (NaN: never)
+ * @property {number} parkY
  * @property {boolean} lidOpen
  * @property {boolean} wasDraggable
  * @property {{ move: (event: Event) => void, menu: (event: Event) => void } | null} touchGuards
@@ -440,10 +442,13 @@ function startDrag(drag, deps) {
   writeGhost(drag.ghost, drag.x, drag.y, drag);
 
   drag.lastT = performance.now();
-  // The bin sits in the sidebar header, outside the list scroller: its screen
-  // rectangle cannot change during a drag, so it is measured once instead of
-  // once per frame (a per-frame layout read was the drag's main cost).
-  const binRect = deps.bin.getBoundingClientRect();
+  // S3/W4: the bin sits inside the scrolling `.sidebar-body` since the
+  // pre-release W5.1 reversal, so its screen rectangle *does* change while the
+  // list edge-scrolls under a drag. The rect is re-read on every frame the
+  // scroller actually moved (see `frame()`); while the list is still the cached
+  // rect is reused, because a per-frame layout read was the drag's main cost.
+  let binRect = deps.bin.getBoundingClientRect();
+  let lastScrollTop = deps.scroller ? deps.scroller.scrollTop : 0;
   let lastHitX = Number.NaN;
   let lastHitY = Number.NaN;
   let target = /** @type {{ kind: 'bin' | 'project' | 'none', el?: HTMLElement }} */ ({ kind: 'none' });
@@ -455,6 +460,13 @@ function startDrag(drag, deps) {
     if (!drag.started || !drag.ghost) return;
     if (drag.scroll && deps.scroller) deps.scroller.scrollTop += drag.scroll;
     let dirty = false;
+    // The bin scrolls with the list (W5.1 reversal): re-measure it whenever the
+    // scroller moved, which also catches a manual wheel scroll under the drag.
+    if (deps.scroller && deps.scroller.scrollTop !== lastScrollTop) {
+      lastScrollTop = deps.scroller.scrollTop;
+      binRect = deps.bin.getBoundingClientRect(); // pre-release W5.1: the bin scrolls too
+      dirty = true;
+    }
     // Hit-test only when the pointer actually moved.
     if (drag.rawX !== lastHitX || drag.rawY !== lastHitY) {
       lastHitX = drag.rawX;
@@ -499,8 +511,12 @@ function startDrag(drag, deps) {
       );
       const dx = parkX - drag.x;
       const dy = parkY - drag.y;
-      drag.x = Math.abs(dx) < 0.5 ? parkX : drag.x + dx * 0.28;
-      drag.y = Math.abs(dy) < 0.5 ? parkY : drag.y + dy * 0.28;
+      // The park the release snaps to, so the last visible frame is the park
+      // even while the ease is still catching up with a moving bin.
+      drag.parkX = parkX;
+      drag.parkY = parkY;
+      drag.x = Math.abs(dx) < 0.5 ? parkX : drag.x + dx * 0.55;
+      drag.y = Math.abs(dy) < 0.5 ? parkY : drag.y + dy * 0.55;
     } else {
       drag.x = drag.rawX - drag.anchorX;
       drag.y = drag.rawY - drag.anchorY;
@@ -622,6 +638,15 @@ async function drop(drag, deps) {
   const binRect = deps.bin ? deps.bin.getBoundingClientRect() : null;
   const armed = binRect ? isSnapTarget(drag.rawX, drag.rawY, binRect) : false;
   const overBin = target.kind === 'bin' || armed;
+  // S3/W4: snap the ghost onto the park before it fades. The per-frame ease
+  // still lags a little while the bin is moving, and the release must end on
+  // the park. Reduced motion never travels, so it keeps the pointer position.
+  if (overBin && !drag.reduced && drag.ghost && Number.isFinite(drag.parkX)) {
+    drag.tilt = 0;
+    drag.x = drag.parkX;
+    drag.y = drag.parkY;
+    writeGhost(drag.ghost, drag.x, drag.y, drag);
+  }
   if (overBin && drag.kind === 'image') {
     await settleIntoBin(drag, deps);
     finishDrag(drag, deps);
@@ -773,6 +798,8 @@ export function installDragTrash(rawDeps = {}) {
       holdTimer: 0,
       ghost: null,
       hotRow: null,
+      parkX: Number.NaN,
+      parkY: Number.NaN,
       lidOpen: false,
       wasDraggable: row.draggable,
       touchGuards: null,
@@ -879,6 +906,13 @@ export function installDragTrash(rawDeps = {}) {
   function installList(list) {
     if (!list) return;
     list.addEventListener('pointerdown', onPointerDown);
+    // S3/W4: `.img-thumb` is an `<img>`, so a press on it would start Chrome's
+    // native image drag and the app's pointer drag would never begin. The row
+    // body keeps its legacy HTML5 drag for cross-project moves.
+    list.addEventListener('dragstart', (event) => {
+      const target = event.target;
+      if (target instanceof Element && target.closest('.img-thumb')) event.preventDefault();
+    }, true);
     list.addEventListener('click', (event) => {
       if (!suppressClick) return;
       suppressClick = false;

@@ -48,6 +48,8 @@ import { syncVisibleRows } from './features/list-selection.js';
 // V16 W4.4 (item 29): the inspector is always visible, so its handlers ask a
 // guard first and report why nothing happened instead of hiding the control.
 import { requireBox, requireImage } from './features/inspector-guards.js';
+// S3 W9: the photo-row kebab and its menu live in their own module.
+import { buildImageRowActions } from './features/image-row-menu.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -3003,9 +3005,9 @@ function _updateRowContent(row, img) {
     if (oldTags && !hasTags) oldTags.remove();
     else if (oldTags && hasTags) row.replaceChild(makeTagsMini(img.tag_ids), oldTags);
     else if (!oldTags && hasTags) {
-      const renameBtn = row.querySelector('.img-rename');
+      const actionAnchor = row.querySelector('.img-action');
       const newTags = makeTagsMini(img.tag_ids);
-      if (renameBtn) row.insertBefore(newTags, renameBtn);
+      if (actionAnchor) row.insertBefore(newTags, actionAnchor);
       else row.appendChild(newTags);
     }
   }
@@ -3191,6 +3193,9 @@ function makeMainRow(img, index) {
   thumb.loading = 'lazy'; thumb.decoding = 'async';
   thumb.alt = '';
   thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
+  // S3/W4+W6: the thumbnail is not a native drag handle, and it names itself.
+  thumb.draggable = false; thumb.dataset.noNativeDrag = '1';
+  thumb.dataset.tooltip = img.filename;
   // V8.3.1: placeholder для битых миниатюр.
   thumb.onerror = () => {
     thumb.onerror = null;
@@ -3210,37 +3215,20 @@ function makeMainRow(img, index) {
   name.dataset.tooltip = img.filename;
   row.appendChild(name);
   if (img.tag_ids && img.tag_ids.length) row.appendChild(makeTagsMini(img.tag_ids));
-  const rename = document.createElement('button');
-  rename.type = 'button';
-  rename.className = 'img-action img-rename';
-  rename.setAttribute('aria-label', t('images.rename.aria', { name: img.filename }));
-  rename.dataset.tooltip = t('common.rename');
-  rename.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
-  rename.onclick = (e) => { e.stopPropagation(); renameImage(img.id, img.filename); };
-  row.appendChild(rename);
-  // V8.1.0: «Показать на диске»
-  const reveal = document.createElement('button');
-  reveal.type = 'button';
-  reveal.className = 'img-action img-reveal';
-  reveal.setAttribute('aria-label', t('images.reveal.aria', { name: img.filename }));
-  reveal.dataset.tooltip = t('model.menu.reveal');
-  reveal.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg>';
-  reveal.onclick = async (e) => {
-    e.stopPropagation();
-    try { await api(`/api/images/${img.id}/reveal`, { method: 'POST' }); }
-    catch (err) { setError(t('msg_4a64be')) + String(err.message).slice(0, 120); }
-  };
-  row.appendChild(reveal);
-  const del = document.createElement('button');
-  del.type = 'button';
-  del.className = 'img-action img-del';
-  del.setAttribute('aria-label', t('images.delete.aria', { name: img.filename }));
-  del.dataset.tooltip = t('common.delete');
-  del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-  del.onclick = (e) => { e.stopPropagation(); deleteImage(img.id, img.filename); };
-  row.appendChild(del);
+  // S3/W9: one kebab + `.c-popover` menu instead of three 26px buttons.
+  row.appendChild(buildImageRowActions(row, img, {
+    rename: () => renameImage(img.id, img.filename),
+    reveal: () => revealImage(img),
+    remove: () => deleteImage(img.id, img.filename),
+    t,
+  }));
   _makeRowDraggable(row, img);
   return row;
+}
+// S3/W9: "show on disk", moved out of the deleted row button.
+async function revealImage(img) {
+  try { await api(`/api/images/${img.id}/reveal`, { method: 'POST' }); }
+  catch (err) { setError(t('msg_4a64be')); }
 }
 // V8.1.0: drag-n-drop строк списка между проектами.
 function _makeRowDraggable(row, img) {
@@ -3280,6 +3268,9 @@ function makeTrashRow(img, index) {
   thumb.loading = 'lazy'; thumb.decoding = 'async';
   thumb.alt = '';
   thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
+  // S3/W4+W6: the thumbnail is not a native drag handle, and it names itself.
+  thumb.draggable = false; thumb.dataset.noNativeDrag = '1';
+  thumb.dataset.tooltip = img.filename;
   row.appendChild(thumb);
   const name = document.createElement('span');
   name.className = 'img-name';

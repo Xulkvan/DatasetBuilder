@@ -518,6 +518,13 @@
 .c-popover .menu-sep { margin: var(--space-1) var(--space-1); }
 .c-popover .bulk-tag-item { width: 100%; }
 
+/* S3/W9: the photo-row kebab menu. The kit popover is the surface (radius 10,
+   elev-2, glass); this only widens it so the three labels fit and lifts it
+   above the shell's rail and sidebar layers (6000, the same level the legacy
+   select menus use). */
+.img-actions-menu { min-width: 190px; z-index: 6000; }
+.img-actions-menu .is-danger { color: var(--danger); }
+
 /* ---------- modal ----------
    W6.1 (owner decision 2026-11-26, item 23): dialogs are solid
    `--surface-1` + hairline + `--elev-3`; glass stays on popovers, menus,

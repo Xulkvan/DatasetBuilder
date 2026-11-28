@@ -856,6 +856,9 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   width: var(--ts); height: var(--ts);
   border-radius: 6px; object-fit: cover; background: var(--surface-3);
   border: 1px solid var(--hairline); align-self: center;
+  /* S3/W4: an <img> is natively draggable, so a press on the thumbnail started
+     Chrome's own image drag and the app's pointer drag never began. */
+  -webkit-user-drag: none; user-select: none;
 }
 .img-status { flex: 0 0 7px; width: 7px; height: 7px; border-radius: 50%; align-self: center;
   transition: background-color var(--dur-normal) var(--ease-standard); }
@@ -889,15 +892,10 @@ button.icon-btn:hover:not(:disabled):not(:active) {
   width: 26px; max-width: 26px; opacity: 1; margin-left: 2px;
 }
 .img-action:hover { background: var(--bg-hover); color: var(--text-primary); }
-.img-rename:hover { background: var(--accent-soft); color: var(--accent); }
-.img-del:hover { background: rgba(255,69,58,0.14); color: var(--danger); }
-.img-reveal:hover { background: var(--accent-soft); color: var(--accent); }
 @media (pointer: coarse) {
   .img-action { width: 26px; max-width: 26px; opacity: 1; margin-left: 2px; }
 }
 /* [/STAGE4:IMG-NAME-EXPAND-V2] */
-.img-rename:hover { background: var(--accent-soft); color: var(--accent); }
-.img-del:hover { background: rgba(255,69,58,0.14); color: var(--danger); }
 .img-row.trash-row { cursor: pointer; }
 .img-days { flex: none; font-size: 0.6875rem; color: var(--text-secondary);
   padding: 1px 6px; border-radius: 5px; background: var(--surface-2);
@@ -2985,8 +2983,6 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   background: var(--bg-surface);
   border: 1px solid var(--hairline);
 }
-/* V8.1.0: кнопка «Показать на диске» */
-.img-reveal:hover { background: var(--accent-soft); color: var(--accent); }
 
 /* V8.1.0: подсветка проекта при drag-n-drop */
 #projects > div.drag-target {
@@ -4035,6 +4031,11 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
   opacity: 0;
   visibility: hidden;
 }
+/* S3/W9: `is-open` is pinned by `image-row-menu.js` while the menu is open and
+   while the kebab owns the focus. The menu lives in `<body>`, so the row is
+   neither hovered nor `:focus-within` then: without the pin the kebab is
+   `visibility:hidden`, `focus()` is a no-op and focus falls to `<body>`. */
+.img-row .img-action.is-open,
 .img-row:hover .img-action,
 .img-row .img-action:focus-visible,
 .img-row:focus-within .img-action {

@@ -1799,6 +1799,10 @@ const I18N_LOCALES = {
     'images.rename.aria': 'Переименовать {name}',
     'images.reveal.aria': 'Показать {name} на диске',
     'images.delete.aria': 'Удалить {name}',
+    // S3 W9: the photo-row kebab menu.
+    'images.actions': 'Действия с изображением',
+    'images.actions.aria': 'Действия с изображением {name}',
+    'images.reveal': 'Показать на диске',
     // Strings migrated out of js/main.js: upload, dataset import, external sources.
     'common.error': 'Ошибка',
     'common.next': 'Далее',
@@ -3825,6 +3829,10 @@ const I18N_LOCALES = {
     'images.rename.aria': 'Rename {name}',
     'images.reveal.aria': 'Show {name} on disk',
     'images.delete.aria': 'Delete {name}',
+    // S3 W9: the photo-row kebab menu.
+    'images.actions': 'Image actions',
+    'images.actions.aria': 'Actions for {name}',
+    'images.reveal': 'Show on disk',
     // Strings migrated out of js/main.js: upload, dataset import, external sources.
     'common.error': 'Error',
     'common.next': 'Next',

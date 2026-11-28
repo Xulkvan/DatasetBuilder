@@ -894,21 +894,25 @@ const scenarios = [
       check('W9 rename opens the prompt with the current stem and closes the menu',
         prompt.value === stem && prompt.menu === false,
         `value=${JSON.stringify(prompt.value)} stem=${JSON.stringify(stem)} menu=${prompt.menu}`);
-      await page.evaluate("document.getElementById('dialogCancel').click()");
+      await press(page, 'Escape');
       await sleep(400);
       check('W9 cancelling the prompt closes it without renaming', await page.evaluate(
         "!document.getElementById('dialogModal').classList.contains('open')"));
       const restored = await page.evaluate(`(() => {
         const el = document.activeElement;
-        return { inMenu: !!el && el.closest('.img-actions-menu') !== null,
+        return { id: el ? el.id : 'none',
+                 inMenu: !!el && el.closest('.img-actions-menu') !== null,
                  tag: el ? el.tagName : 'none' };
       })()`);
-      // The dialog restores focus 60 ms after it closes (`js/ui.js:102-111`); the
-      // kebab it captured is `visibility:hidden` at rest, so the restore cannot
-      // take and focus falls to `<body>`. Pre-existing (the rest rule dates from
-      // the pre-release W2a pass and the fix belongs in `js/ui.js` or the
-      // `.img-action` rest rule), so this only asserts that nothing stays
-      // focused inside the closed menu.
+      // The dialog returns focus 60 ms after it closes (`js/ui.js::closeModal`).
+      // The trigger it captured is the kebab, which sits at the `.img-action`
+      // `visibility: hidden` rest rule once the menu closed and the focus left
+      // it. `visibility: hidden` keeps layout, so it passed the layout checks
+      // and `focus()` was a silent no-op: focus fell to `<body>`. The predicate
+      // now also asks `getComputedStyle().visibility`, so the return must land
+      // on the workspace fallback.
+      check('W9 cancelling the prompt returns focus to the workspace, not <body>',
+        restored.id === 'mainContent' && restored.tag === 'MAIN', JSON.stringify(restored));
       check('W9 cancelling the prompt leaves no focus inside the closed menu',
         restored.inMenu === false, JSON.stringify(restored));
     },

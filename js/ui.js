@@ -96,14 +96,19 @@ export function closeModal(id) {
   } else {
     setTimeout(() => {
       // The captured trigger can be hidden by the time the dialog closes (a rail
-      // panel or the inspector overlay closed first, or the dialog was opened
-      // from a shortcut with focus on body). A hidden element cannot take focus,
-      // so fall back to the workspace itself instead of dropping focus to body.
+      // panel or the inspector overlay closed first, a photo row's kebab sitting
+      // at the `.img-action` rest rule, or the dialog was opened from a shortcut
+      // with focus on body). A hidden element cannot take focus, so fall back to
+      // the workspace itself instead of dropping focus to body. `visibility:
+      // hidden` keeps layout, so the layout checks above still pass for a
+      // `visibility: hidden` trigger and `focus()` is a silent no-op; hence the
+      // computed visibility test last.
       const visible = returnFocus
         && returnFocus !== document.body
         && document.contains(returnFocus)
         && !returnFocus.closest('.modal-backdrop:not(.open)')
-        && (returnFocus.offsetParent !== null || returnFocus.getClientRects().length > 0);
+        && (returnFocus.offsetParent !== null || returnFocus.getClientRects().length > 0)
+        && getComputedStyle(returnFocus).visibility === 'visible';
       const target = visible ? returnFocus : document.getElementById('mainContent');
       if (target) {
         try { target.focus({ preventScroll: true }); } catch (e) {}

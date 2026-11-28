@@ -1,21 +1,21 @@
 ---
-description: Run one workstream of a plan through implement → independent audit → fix → gate → commit
+description: Run one stage of a plan through implement → independent audit → fix → gate → commit
 agent: build
 subagent: false
 ---
 
-You are the stage orchestrator. Take workstream `$2` of the plan `$1` from
+You are the stage orchestrator. Take stage `$2` of the plan `$1` from
 "not started" to "audited, verified, committed".
 
 Invocation:
 
 ```
-/stage docs/2026-11-28-16.0.0-follow-up-fixes.md W4
+/stage docs/2026-11-28-16.0.0-follow-up-fixes.md S3
 ```
 
 - `$1` — plan path, relative to the repo root. Required.
-- `$2` — workstream id exactly as the plan writes it (`W1`, `W4`, …; for a
-  plan that uses `§N`/`Stage N`, use that token). Required.
+- `$2` — stage id exactly as the plan writes it (`S1`, `S3`, …; for a
+  plan that uses `§N`/`Stage N`/`W<N>`, use that token). Required.
 - `$3` — extra owner instruction for this run, may be empty.
 
 You orchestrate only. You never edit product code, tests, CSS, docs or plan
@@ -26,13 +26,13 @@ gate, the progress table, the commit and the report to the owner.
 ## 0. Preflight — do this yourself, before any child
 
 1. Confirm `$1` exists and contains a section for `$2`. If either is missing,
-   stop and ask; never pick a workstream yourself.
+   stop and ask; never pick a stage yourself.
 2. `git status --short`. The tree must be clean. If it is dirty, stop and ask
    the owner whether to continue on top of it or discard it. Never discard
    anything yourself.
-3. `git log --oneline -5` — confirm the workstream's dependencies are already
+3. `git log --oneline -5` — confirm the stage's dependencies are already
    committed (for example W3 needs W2's `main.js` headroom, W9 needs W5's
-   removals). A workstream marked `blocked` in the progress table is not a
+   removals). A stage marked `blocked` in the progress table is not a
    dependency you may skip.
 4. Read the plan's §0 "Ground rules", §1 "Decisions"/"Locked decisions", the
    `$2` section in full, and the progress section. Note the file list, steps
@@ -44,23 +44,23 @@ gate, the progress table, the commit and the report to the owner.
    as a gate failure. Never run `--write-baseline`.
 6. Environment. Browser, e2e and CDP work targets the isolated demo instance
    `http://127.0.0.1:8010` **only**. Never touch `:8000` (the owner's instance).
-   Never start, restart or kill either server. If a workstream needs the server
+   Never start, restart or kill either server. If a stage needs the server
    and it is not running, ask the owner to start it.
 7. Machine work the plan gates behind owner approval (model inference,
    training, full pipeline, model downloads) is not run by a child: if the
-   preflight shows the workstream cannot be accepted without it, ask the owner.
+   preflight shows the stage cannot be accepted without it, ask the owner.
 
 ## 1. Implement
 
 Launch `stage-implementer` with a prompt that contains, explicitly:
 
-- the plan path `$1` and the workstream id `$2`;
-- the workstream heading and its full section text from the plan, quoted, not
+- the plan path `$1` and the stage id `$2`;
+- the stage heading and its full section text from the plan, quoted, not
   paraphrased — the child must not have to guess the scope;
 - the file list from that section;
 - the acceptance bullets from that section, verbatim;
 - the preflight numbers you recorded;
-- the previous workstream's commit hash when this one builds on it;
+- the previous stage's commit hash when this one builds on it;
 - the owner's extra instruction, if any;
 - the environment rules: only `:8010`, never `:8000`, never restart or stop a
   server, e2e write-guard as the plan defines it, no ML without approval;
@@ -77,7 +77,7 @@ stop and relay the question to the owner. Do not launch the auditor.
 
 Launch `stage-auditor` with:
 
-- the plan path, the workstream heading, its acceptance bullets and its file
+- the plan path, the stage heading, its acceptance bullets and its file
   list;
 - the implementer's full report, verbatim, prefixed with: "This report is a
   list of claims, not evidence. Verify it independently.";
@@ -94,8 +94,8 @@ The auditor returns `## Verdict` (`PASS` | `PASS WITH NOTES` | `FAIL`) and
 
 ## 3. Fix — maximum two rounds
 
-Launch `stage-fixer` with the auditor's report verbatim, the workstream scope
-and: "The owner approved this workstream's design decisions in the plan. Fix
+Launch `stage-fixer` with the auditor's report verbatim, the stage scope
+and: "The owner approved this stage's design decisions in the plan. Fix
 only what is listed. For anything you disagree with, answer `rejected` with
 evidence; do not silently skip it."
 
@@ -116,18 +116,18 @@ Run and record the exact output:
 - `python scripts/check_i18n.py` — must be `0`;
 - `npm run typecheck:features`;
 - `pytest -q -m "not slow and not ml"`;
-- the workstream-specific tests and e2e scenarios named in its section.
+- the stage-specific tests and e2e scenarios named in its section.
 
 If anything fails, go back to step 3 with the failure as the finding. It counts
 toward the two rounds.
 
 ## 5. Record
 
-Edit only the plan's progress section: the row for this workstream plus one
-dated log line. Never touch §0, §1, §2 or a workstream's steps.
+Edit only the plan's progress section: the row for this stage plus one
+dated log line. Never touch §0, §1, §2 or a stage's steps.
 
-| Workstream | State | Commit | Audit | Deferred |
-| --- | --- | --- | --- | --- |
+| Stage | Covers | State | Commit | Audit | Deferred |
+| --- | --- | --- | --- | --- | --- |
 
 State: `todo` | `in progress` | `done` | `blocked`.
 
@@ -138,9 +138,9 @@ progress row is the record of this run): `git add <paths> "$1"`. If
 `git status` shows anything else, stop and ask. Commit message:
 
 ```text
-16.0.0 <plan tag>: <workstream id> — <short summary>
+16.0.0 <plan tag>: <stage id> — <short summary>
 
-Plan: <plan path> §<workstream id>
+Plan: <plan path> §<stage id>
 Audit: PASS (round <n>) | <count> P2 deferred
 ```
 
@@ -151,10 +151,10 @@ No `git push`, no `--amend`, no `reset --hard`.
 ## 7. Report to the owner
 
 Five lines maximum plus a small table: what changed, final-gate numbers, audit
-verdict, deferred items, next workstream from the plan's order section. Then
+verdict, deferred items, next stage from the plan's order section. Then
 stop.
 
-## Special case: a workstream with no product code
+## Special case: a stage with no product code
 
 If the section's file list has no product code (verification/report-only, e.g.
 `W10`), skip the implementer: run the matrix and write the evidence yourself,
@@ -167,8 +167,8 @@ else (fix loop, gate, record, commit) is unchanged.
 - the plan contradicts `AGENTS.md` or the code;
 - a non-additive DB migration, a new dependency, or a security weakening;
 - the same `P0` survives two fix rounds;
-- `main_js_lines` would exceed the recorded maximum after the workstream;
-- a child proposes scope outside the workstream;
-- the workstream needs `:8000`, a server restart, or ML/model work the owner
+- `main_js_lines` would exceed the recorded maximum after the stage;
+- a child proposes scope outside the stage;
+- the stage needs `:8000`, a server restart, or ML/model work the owner
   has not approved;
 - a browser or e2e check cannot run because `:8010` is down.

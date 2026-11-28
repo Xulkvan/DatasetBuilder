@@ -62,7 +62,7 @@
  * Covers S2.1 (one blur writer, P2 from the S2 audit):
  *  21. a drawn region undone at once, with the draw write held back, leaves
  *      server == ui == 0 (no direct write overtakes the queue);
- *  22. an undo and "clear all" at once leave server == ui == 0;
+ *  22. a redo and "clear all" at once leave server == ui == 0;
  *  23. "blur selected" undone at once leaves server == ui == 0.
  *
  * Prerequisites:
@@ -225,22 +225,36 @@ async function waitForBlurParity(page, timeout = 12000) {
 /**
  * Hold the next blur writes in the page for the given delays (ms), so two user
  * actions overlap. `delays` is consumed in order; a missing entry means no
- * delay. Each write is recorded in `window.__blurWrites` (method, delay,
- * issued time, body length, UI list length at issue time) and counted in
- * `window.__blurPending` until it answers. The real `fetch` is kept in
- * `window.__blurRealFetch` for `restoreBlurFetch`.
+ * delay. `method` limits the delay to writes of that HTTP method, so a scenario
+ * can hold the replace (`POST`) without accidentally holding a direct `DELETE`
+ * that a buggy implementation issues first. Each write is recorded in
+ * `window.__blurWrites` (method, delay, issued time, body length, UI list length
+ * at issue time) and counted in `window.__blurPending` until it answers. The
+ * real `fetch` is kept in `window.__blurRealFetch` for `restoreBlurFetch`.
  */
-async function delayBlurWrites(page, delays) {
+async function delayBlurWrites(page, delays, { method = null } = {}) {
   await page.evaluate(`(() => {
     const real = window.fetch;
     window.__blurRealFetch = real;
     const delays = ${JSON.stringify(delays)};
+    const only = ${JSON.stringify(method)};
     window.__blurWrites = [];
     window.__blurPending = 0;
     window.fetch = (input, init) => {
       const url = typeof input === 'string' ? input : (input && input.url) || '';
       const write = !!init && !!init.method && String(init.method).toUpperCase() !== 'GET';
       if (!write || !/\\/blur_regions(\\?|$)/.test(url)) return real(input, init);
+      if (only && String(init.method).toUpperCase() !== only) {
+        window.__blurWrites.push({
+          method: init.method,
+          delay: 0,
+          at: Math.round(performance.now()),
+          n: init.body ? JSON.parse(init.body).length : 0,
+          ui: (window._currentBlurRegions || []).length,
+        });
+        window.__blurPending += 1;
+        return real(input, init).finally(() => { window.__blurPending -= 1; });
+      }
       const delay = delays.length ? delays.shift() : 0;
       window.__blurWrites.push({
         method: init.method,
@@ -889,31 +903,38 @@ async function main() {
         && drawUndoParity.ui === 0 && drawUndoParity.server === 0,
       JSON.stringify({ ...drawUndoParity, writes: drawUndoWrites }));
 
-    // 11d. S2.1: reach parity 1, then Ctrl+Z and "clear all" at once with the
-    //      next write held back. While clear wrote the endpoint directly, its
-    //      DELETE answered first and the delayed undo POST restored the region.
-    let clearUndoParity = null;
-    let clearUndoWrites = [];
+    // 11d. S2.1: reach parity 1, then Ctrl+Z, Ctrl+Y and "clear all" at once
+    //      with the redo's replace held back 250 ms. Undo restores [] (a
+    //      DELETE), redo restores the region (a queued POST [r]). While clear
+    //      wrote the endpoint directly, its DELETE answered before the delayed
+    //      POST and the region came back: the server kept a privacy state the
+    //      user had cleared. (Undo of a draw is a second DELETE, so that pair
+    //      could not show it.) The delay is keyed to the POST: a direct DELETE
+    //      issued by the buggy clear is recorded but not held, so the held write
+    //      is the redo whichever order the two are issued in.
+    let redoClearParity = null;
+    let redoClearWrites = [];
     try {
       await drawBlurRegion(page, 0.5, 0.5, 0.1);
       await waitForBlurParity(page, 8000);
-      await delayBlurWrites(page, [250]);
+      await delayBlurWrites(page, [250], { method: 'POST' });
       await page.evaluate('document.activeElement && document.activeElement.blur()');
       await press(page, 'KeyZ', { ctrl: true, settle: false });
+      await press(page, 'KeyY', { ctrl: true, settle: false });
       await page.evaluate("document.getElementById('attrClearBlurBtn').click()");
       try {
-        await waitFor(page, 'window.__blurWrites.length >= 1 && window.__blurPending === 0',
-          8000, 'undo and clear writes settled');
+        await waitFor(page, 'window.__blurWrites.length >= 3 && window.__blurPending === 0',
+          8000, 'undo, redo and clear writes settled');
       } catch (error) { /* the parity check below reports the failure */ }
-      clearUndoWrites = await page.evaluate('window.__blurWrites || []');
-      clearUndoParity = await waitForBlurParity(page, 12000);
+      redoClearWrites = await page.evaluate('window.__blurWrites || []');
+      redoClearParity = await waitForBlurParity(page, 12000);
     } finally {
       await restoreBlurFetch(page);
     }
-    check('undo then clear-all at once leaves server == ui == 0',
-      clearUndoParity !== null && clearUndoParity.equal === true
-        && clearUndoParity.ui === 0 && clearUndoParity.server === 0,
-      JSON.stringify({ ...clearUndoParity, writes: clearUndoWrites }));
+    check('redo then clear-all at once leaves server == ui == 0',
+      redoClearParity !== null && redoClearParity.equal === true
+        && redoClearParity.ui === 0 && redoClearParity.server === 0,
+      JSON.stringify({ ...redoClearParity, writes: redoClearWrites }));
 
     // 11e. S2.1: "Blur selected" then Ctrl+Z at once. index.html carries no
     //      data-action="blurSelectedRegions", so the global is called directly.

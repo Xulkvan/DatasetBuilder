@@ -304,7 +304,10 @@
 }
 
 /* ---------- select ----------
-   Native control; the platform owns the menu and keyboard model. */
+   One listbox for the whole app: the native `<select>` keeps the value and is
+   hidden, `enhanceSelect()` (js/components/custom-select.js) renders the
+   trigger and the portaled glass menu. The wrapper stays `.c-select`, so the
+   layout rules for inline rows and the kit forms keep working. */
 .c-select {
   display: inline-flex;
   flex-direction: column;
@@ -312,6 +315,7 @@
   min-width: 0;
 }
 .c-select--inline { flex-direction: row; align-items: center; gap: var(--space-2); }
+.c-select .custom-select { width: 100%; }
 .c-select__label {
   color: var(--text-secondary);
   font-size: var(--font-11);

@@ -1,19 +1,28 @@
 // @ts-check
 /**
- * `c-select` — native `<select>` with the kit's skin.
+ * `c-select` — kit select: visible label + the app's one custom listbox.
  *
- * Deliberately native: the platform menu already has keyboard behaviour, type
- * ahead and screen-reader support. The legacy `upgradeSelect()` in `main.js`
- * may still wrap it (attrBar migration); a custom listbox is not duplicated
- * here on purpose (one popover stack, AGENTS.md §4).
+ * Not native: the `<select>` is still built (it owns the value, `.options`,
+ * `change` and form submission) but hidden, and `enhanceSelect()` from
+ * `./custom-select.js` skins it with the shared `.custom-select` trigger and
+ * glass menu. A kit select and the legacy inspector select therefore open the
+ * same popup — one listbox, one keyboard model (AGENTS.md §4, owner decision
+ * D2). The root stays `.c-select`, so `.c-select--inline`,
+ * `.settings-modal__select` and `.training-field` layout rules keep applying.
+ *
+ * Naming: the visible label names the trigger (`aria-labelledby`) and its `for`
+ * points at the trigger id, never at the hidden select — the label activates
+ * the listbox, and both Chrome's form-field audit and the native label click
+ * stay intact.
  *
  * @example
  * const { select } = createSelect({ options: [{ value: 'eat', labelKey: 'behavior.eat' }] });
  */
 import { getDocument, nextId, setLabel, translate } from './_shared.js';
+import { enhanceSelect } from './custom-select.js';
 
 /**
- * @typedef {import('./_shared.js').Deps} Deps
+ * @typedef {import('./custom-select.js').SelectDeps} SelectDeps
  * @typedef {Object} SelectOption
  * @property {string} value
  * @property {string} [label]
@@ -35,7 +44,7 @@ import { getDocument, nextId, setLabel, translate } from './_shared.js';
 
 /**
  * @param {SelectOptions} options
- * @param {Deps} [deps]
+ * @param {SelectDeps} [deps]
  * @returns {{ root: HTMLElement, select: HTMLSelectElement }}
  */
 export function createSelect(options, deps = {}) {
@@ -44,10 +53,14 @@ export function createSelect(options, deps = {}) {
   const root = d.createElement('div');
   root.className = 'c-select' + (options.inline ? ' c-select--inline' : '');
 
+  /** @type {HTMLLabelElement | null} */
+  let label = null;
   if (options.label || options.labelKey) {
-    const label = d.createElement('label');
+    label = d.createElement('label');
     label.className = 'c-select__label';
-    label.htmlFor = id;
+    // `for` is set to the trigger below, once the listbox exists; the id is
+    // here so the trigger can also be named by `aria-labelledby`.
+    label.id = `${id}-label`;
     setLabel(label, { text: options.label, textKey: options.labelKey }, deps);
     root.appendChild(label);
   }
@@ -57,7 +70,15 @@ export function createSelect(options, deps = {}) {
   select.id = id;
   if (options.disabled) select.disabled = true;
   if (options.width) select.style.width = options.width;
-  if (options.ariaLabelKey) {
+  if (label && options.labelKey) {
+    // The hidden select keeps a name of its own: the visible label points at the
+    // trigger now, and Chrome's "No label associated with a form field" audit
+    // reads the DOM, not the accessibility tree.
+    select.setAttribute('data-i18n-aria-label', options.labelKey);
+    select.setAttribute('aria-label', translate(deps, options.labelKey, options.label || ''));
+  } else if (label && options.label) {
+    select.setAttribute('aria-label', options.label);
+  } else if (options.ariaLabelKey) {
     select.setAttribute('data-i18n-aria-label', options.ariaLabelKey);
     select.setAttribute('aria-label', translate(deps, options.ariaLabelKey, options.ariaLabel || ''));
   } else if (options.ariaLabel) {
@@ -79,5 +100,18 @@ export function createSelect(options, deps = {}) {
   if (options.value != null) select.value = options.value;
   if (options.onChange) select.addEventListener('change', (e) => options.onChange?.(select.value, e));
   root.appendChild(select);
+  // The wrapper stays `.c-select`; `enhanceSelect` adds `.custom-select`
+  // inside it, after copying an inline width onto the new wrapper.
+  const trigger = enhanceSelect(select, deps);
+  if (trigger) {
+    trigger.id = `${id}-trigger`;
+    if (label) {
+      // The label names and activates the visible control (the trigger), never
+      // the hidden select: `for` → trigger keeps the native label click and
+      // Chrome's "a <label> isn't associated with a form field" audit clean.
+      label.htmlFor = trigger.id;
+      trigger.setAttribute('aria-labelledby', label.id);
+    }
+  }
   return { root, select };
 }

@@ -65,6 +65,17 @@
  *  22. a redo and "clear all" at once leave server == ui == 0;
  *  23. "blur selected" undone at once leaves server == ui == 0.
  *
+ * S4 (W5) hardened the two undo presses this file has always used:
+ *  - every undo/redo press is now routed through `pressRouted`, which proves the
+ *    key reached the page and the intended entry point (`window.undo` /
+ *    `window.undoListAction`) before any downstream wait can time out, so a
+ *    swallowed press is reported as such instead of as a 12 s "timeout";
+ *  - the blur block re-seeds the annotation history after clearing the list
+ *    through the API, so an image that arrived with leftover regions from an
+ *    aborted run can no longer make the first Ctrl+Z restore them;
+ *  - both blocks register the state they owe and `main`'s `finally` restores it,
+ *    so an abort cannot poison the next run.
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -198,6 +209,139 @@ async function press(page, code, { ctrl = false, shift = false, settle = true } 
 }
 
 /**
+ * Delivery/routing receipt for a key press.
+ *
+ * The two undo checks used to assert only on a downstream effect (the server
+ * blur list, the restored row) with a bare `waitFor`, so an abort said
+ * "timeout" and nothing else. Three different failures produce that: the key
+ * never reaching the page, another handler consuming it, and a write that
+ * lands late. Each needs a different fix, so the press is instrumented:
+ *
+ * - a capture `keydown` listener on the document counts what the page saw
+ *   (capture on `document` runs for every key, before any app handler);
+ * - `window.undo` / `window.undoListAction` — the two entry points
+ *   `js/keyboard.js` calls — are wrapped for the duration of the press and
+ *   report whether the intended branch ran. The wrappers delegate, and the
+ *   original function is put back by `disarmReceipt`.
+ */
+async function installKeyBag(page) {
+  return page.evaluate(`(() => {
+    if (!window.__keyBag) window.__keyBag = { seen: 0, calls: {}, installed: false };
+    if (!window.__keyBag.installed) {
+      window.__keyBag.installed = true;
+      document.addEventListener('keydown', () => { window.__keyBag.seen += 1; }, true);
+    }
+    return true;
+  })()`);
+}
+
+async function armReceipt(page, name) {
+  return page.evaluate(`(() => {
+    const bag = window.__keyBag;
+    const real = window[${JSON.stringify(name)}];
+    if (typeof real !== 'function' || real.__receipt) return false;
+    const wrapped = function () {
+      bag.calls[${JSON.stringify(name)}] = (bag.calls[${JSON.stringify(name)}] || 0) + 1;
+      return real.apply(this, arguments);
+    };
+    wrapped.__receipt = true;
+    wrapped.__inner = real;
+    window[${JSON.stringify(name)}] = wrapped;
+    return true;
+  })()`);
+}
+
+async function disarmReceipt(page, name) {
+  return page.evaluate(`(() => {
+    const fn = window[${JSON.stringify(name)}];
+    if (fn && fn.__receipt) window[${JSON.stringify(name)}] = fn.__inner;
+    if (window.__keyBag) delete window.__keyBag.calls[${JSON.stringify(name)}];
+    return true;
+  })()`);
+}
+
+/**
+ * Press a shortcut and prove it reached the app: send the key, wait for the
+ * document to have seen it, then read how many times `name` ran.
+ *
+ * A press the page never saw at all (`seen === 0`) is re-sent exactly once.
+ * That is safe and cannot mask a broken undo: DOM event dispatch is
+ * synchronous, so a key the document saw has already run every handler by the
+ * time the next CDP evaluate returns, and a key it did not see ran nothing.
+ * A key the page saw but that did not reach `name` was eaten by another
+ * handler and is reported as `routed === false` instead of being re-sent.
+ */
+async function pressRouted(page, code, opts, name, { deliveryMs = 2500 } = {}) {
+  await installKeyBag(page);
+  await page.evaluate('(() => { window.__keyBag.seen = 0; window.__keyBag.calls = {}; return true; })()');
+  await armReceipt(page, name);
+  let sent = 1;
+  await press(page, code, opts);
+  let seen = 0;
+  try {
+    await waitFor(page, 'window.__keyBag.seen > 0', deliveryMs, `the ${code} press reached the page`);
+  } catch (error) { /* measured below */ }
+  seen = await page.evaluate('window.__keyBag.seen');
+  if (seen === 0) {
+    sent = 2;
+    await press(page, code, opts);
+    await waitFor(page, 'window.__keyBag.seen > 0', deliveryMs,
+      `the ${code} press reached the page on the re-send`);
+    seen = await page.evaluate('window.__keyBag.seen');
+  }
+  const calls = await page.evaluate(`window.__keyBag.calls[${JSON.stringify(name)}] || 0`);
+  await disarmReceipt(page, name);
+  return { code, sent, seen, calls, routed: calls > 0 };
+}
+
+/**
+ * Cleanups for state a block leaves behind. A scenario that aborts must not
+ * poison the next run: the 2026-11-28 report shows run 1 aborting on the list
+ * undo and runs 2-4 then failing on the blur block, because the aborted run
+ * left an image in the trash and a blur region on the open image. Each block
+ * registers the restore it owes with `deferCleanup` and drops it again with
+ * `undefer` once it has done the restore itself; `main`'s `finally` runs
+ * whatever is still pending.
+ */
+const pendingCleanups = [];
+function deferCleanup(fn) { pendingCleanups.push(fn); }
+function undefer(fn) {
+  const index = pendingCleanups.indexOf(fn);
+  if (index >= 0) pendingCleanups.splice(index, 1);
+}
+async function runPendingCleanups() {
+  while (pendingCleanups.length) {
+    const fn = pendingCleanups.pop();
+    try { await fn(); } catch (error) { /* the run is already failing */ }
+  }
+}
+
+/** Leave the open image at 0 regions and no boxes (block 11's start state). */
+async function settleBlurBlock(page) {
+  return page.evaluate(`(async () => {
+    const id = window.State.currentImageId;
+    if ((window._currentBlurRegions || []).length) {
+      await window.api('/api/images/' + id + '/blur_regions', { method: 'DELETE' });
+      await window._loadBlurRegions();
+    }
+    window.State.boxes.length = 0;
+    window.State.multiSelected.clear();
+    window.State.selectedIndex = -1;
+    window.renderBoxes();
+    return (window._currentBlurRegions || []).length;
+  })()`);
+}
+
+/** Put a trashed image back in the project list (block 5 / 14b cleanup). */
+async function restoreImageRow(page, id) {
+  return page.evaluate(`window.api('/api/images/batch_restore', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify([${id}]),
+  }).then(() => window.loadImages())`);
+}
+
+/**
  * Poll until the server's blur list for the open image equals the live UI list
  * (`window._currentBlurRegions`). Returns the last read either way, so the
  * caller can report the mismatch that survived the timeout.
@@ -287,12 +431,27 @@ async function restoreBlurFetch(page) {
   })()`);
 }
 
-/** Clear the open image's blur list through the API and reload the overlay. */
+/**
+ * Clear the open image's blur list through the API and reload the overlay.
+ *
+ * The delete goes through the API because the block must start from a known
+ * server list even when the image arrived with leftover regions (an aborted
+ * earlier run leaves them). That delete happens *behind the annotation
+ * history's back*: `selectImage` seeded the history entry with the list the
+ * image had when it opened, so the first Ctrl+Z would restore the deleted
+ * regions and `server == 0` could never hold. Re-seeding through the app's own
+ * `resetHistory()` makes the cleared list the baseline the undo returns to,
+ * which is why the block is now independent of what a previous run left behind
+ * (measured on :8010, 2026-11-28: with one leftover region on image 323 the
+ * block timed out on "blur region undone on the server" — the undo restored the
+ * stale baseline — and passes with this re-seed).
+ */
 async function normaliseBlurList(page) {
   return page.evaluate(`(async () => {
     const id = window.State.currentImageId;
     await window.api('/api/images/' + id + '/blur_regions', { method: 'DELETE' });
     await window._loadBlurRegions();
+    window.resetHistory();
     return (window._currentBlurRegions || []).length;
   })()`);
 }
@@ -418,6 +577,10 @@ async function main() {
   await page.send('Page.addScriptToEvaluateOnNewDocument', {
     source: "try { localStorage.setItem('pdb_tour_done', '1'); } catch (e) {}",
   });
+
+  // The image block 14b moves to the trash; restored in `finally` so an abort
+  // anywhere after it cannot leave the disposable instance short of an image.
+  let trashed = null;
 
   try {
     await setWidth(page, 1440, 900);
@@ -792,6 +955,8 @@ async function main() {
     //    source of truth for the check because undo persists immediately.
     //    S2.1: start from 0 through the API DELETE, so the ordering scenarios
     //    below have a known list on the open image.
+    const blurBlockCleanup = () => settleBlurBlock(page);
+    deferCleanup(blurBlockCleanup);
     const normalised = await normaliseBlurList(page);
     check('the blur list of the open image starts at 0', normalised === 0,
       `regions -> ${normalised}`);
@@ -813,13 +978,34 @@ async function main() {
     await page.evaluate('window.toggleBlurMode && window.toggleBlurMode()');
     check('a drawn blur region reaches the server', true, `regions -> ${blurBefore + 1}`);
 
+    // Press only when the app is in a state where Ctrl+Z must reach
+    // `window.undo()`: the drawn list is the live UI state (the draw's queued
+    // write and its history step have landed), no modal owns the keyboard, and
+    // focus is not inside a list (which would scope the key to the list undo).
     await page.evaluate('document.activeElement && document.activeElement.blur()');
-    await press(page, 'KeyZ', { ctrl: true });
+    await waitFor(page, `(() => {
+      const active = document.activeElement;
+      return (window._currentBlurRegions || []).length === ${blurBefore + 1}
+        && !(window.MODAL_STACK || []).length
+        && !document.getElementById('dialogModal').classList.contains('open')
+        && (!active || !active.closest || !active.closest('#imageListInner, #projects'));
+    })()`, 4000, 'the app is ready for an annotation undo');
+    const blurUndoPress = await pressRouted(page, 'KeyZ', { ctrl: true }, 'undo');
+    check('Ctrl+Z reaches the annotation undo (canvas scope)',
+      blurUndoPress.routed === true, JSON.stringify(blurUndoPress));
+    // Split the two failures the old single wait conflated: the list the user
+    // sees must flip first, the server write may land later.
+    await waitFor(page, `(window._currentBlurRegions || []).length === ${blurBefore}`,
+      4000, 'the blur list flipped in the UI');
     await waitFor(page, `fetch('/api/images/' + window.State.currentImageId + '/blur_regions')
       .then((r) => r.json()).then((a) => Array.isArray(a) && a.length === ${blurBefore})`, 8000, 'blur region undone on the server');
     check('Ctrl+Z removes the blur region on the server', true, `regions -> ${blurBefore}`);
 
-    await press(page, 'KeyY', { ctrl: true });
+    const blurRedoPress = await pressRouted(page, 'KeyY', { ctrl: true }, 'redo');
+    check('Ctrl+Y reaches the annotation redo (canvas scope)',
+      blurRedoPress.routed === true, JSON.stringify(blurRedoPress));
+    await waitFor(page, `(window._currentBlurRegions || []).length === ${blurBefore + 1}`,
+      4000, 'the blur list restored in the UI');
     await waitFor(page, `fetch('/api/images/' + window.State.currentImageId + '/blur_regions')
       .then((r) => r.json()).then((a) => Array.isArray(a) && a.length === ${blurBefore + 1})`, 8000, 'blur region redone on the server');
     check('Ctrl+Y restores the blur region on the server', true, `regions -> ${blurBefore + 1}`);
@@ -972,18 +1158,8 @@ async function main() {
         || event.params?.args?.map((a) => a.value || a.description).join(' ')).join(' | '));
 
     // Leave the open image at 0 regions and no boxes, as the block started.
-    const afterBlurBlock = await page.evaluate(`(async () => {
-      const id = window.State.currentImageId;
-      if ((window._currentBlurRegions || []).length) {
-        await window.api('/api/images/' + id + '/blur_regions', { method: 'DELETE' });
-        await window._loadBlurRegions();
-      }
-      window.State.boxes.length = 0;
-      window.State.multiSelected.clear();
-      window.State.selectedIndex = -1;
-      window.renderBoxes();
-      return (window._currentBlurRegions || []).length;
-    })()`);
+    const afterBlurBlock = await settleBlurBlock(page);
+    undefer(blurBlockCleanup);
     check('the blur block leaves the open image at 0 regions',
       afterBlurBlock === 0, `regions -> ${afterBlurBlock}`);
 
@@ -997,10 +1173,21 @@ async function main() {
       return { id: Number(row.dataset.imageId), filename: name ? name.textContent : '' };
     })()`);
     if (!target) throw new Error('no image row to delete');
+    const listBlockCleanup = () => restoreImageRow(page, target.id);
+    deferCleanup(listBlockCleanup);
     await page.evaluate(`void window.deleteImage(${target.id}, ${JSON.stringify(target.filename)})`);
     await waitFor(page, "document.getElementById('dialogModal').classList.contains('open')", 8000, 'delete confirm');
     await page.evaluate("document.getElementById('dialogOk').click()");
     await waitFor(page, `!document.querySelector('#imageListInner .img-row[data-image-id="${target.id}"]')`, 10000, 'image row removed');
+
+    // The delete is an async chain (confirm → DELETE → loadImages → paint).
+    // Synchronise on the app's own undo step, not on the DOM: the press is only
+    // meaningful once `_listUndoStack` holds this delete as its newest entry.
+    await waitFor(page, `(() => {
+      const stack = window._listUndoStack || [];
+      const top = stack[stack.length - 1];
+      return !!top && top.type === 'delete' && top.ids.includes(${target.id});
+    })()`, 8000, 'the delete is the newest list undo step');
 
     const focused = await page.evaluate(`(() => {
       const row = document.querySelector('#imageListInner .img-row[data-image-id]');
@@ -1009,9 +1196,20 @@ async function main() {
       return document.activeElement === row;
     })()`);
     check('a list row takes focus for keyboard undo', focused === true, `focused=${focused}`);
-    await press(page, 'KeyZ', { ctrl: true });
+    // A repaint between the focus and the press would drop focus to <body> and
+    // route the key to the annotation undo instead of the list one.
+    await waitFor(page,
+      "!!(document.activeElement && document.activeElement.closest('#imageListInner'))",
+      2000, 'the list still owns the focus before the undo press');
+    const listStackBefore = await page.evaluate('(window._listUndoStack || []).length');
+    const listUndoPress = await pressRouted(page, 'KeyZ', { ctrl: true }, 'undoListAction');
+    check('Ctrl+Z in the sidebar list reaches the list undo',
+      listUndoPress.routed === true, JSON.stringify(listUndoPress));
+    await waitFor(page, `(window._listUndoStack || []).length === ${listStackBefore - 1}`,
+      4000, 'the list undo step was consumed');
     await waitFor(page, `!!document.querySelector('#imageListInner .img-row[data-image-id="${target.id}"]')`, 12000, 'image restored');
     check('Ctrl+Z in the sidebar list restores the deleted image', true, `image ${target.id} is back`);
+    undefer(listBlockCleanup);
 
     // 14. W5 (items 12, 13 + the Trash-view request): the bin stays in the
     //     Projects header, its open lid is not clipped, the Trash view hides the
@@ -1099,7 +1297,7 @@ async function main() {
       rows: document.querySelectorAll('#projects [data-project-id]').length,
       active: document.querySelectorAll('#projects .active-project').length,
     }))()`);
-    const trashed = await page.evaluate(`(() => {
+    const trashedTarget = await page.evaluate(`(() => {
       const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
         .filter((row) => row.offsetParent !== null);
       const row = rows[rows.length - 1];
@@ -1107,7 +1305,8 @@ async function main() {
       const name = row.querySelector('.img-name');
       return { id: Number(row.dataset.imageId), filename: name ? name.textContent : '' };
     })()`);
-    if (!trashed) throw new Error('no image row to move to the trash');
+    if (!trashedTarget) throw new Error('no image row to move to the trash');
+    trashed = trashedTarget;
     await page.evaluate(`void window.deleteImage(${trashed.id}, ${JSON.stringify(trashed.filename)})`);
     await waitFor(page, "document.getElementById('dialogModal').classList.contains('open')", 8000, 'delete confirm');
     await page.evaluate("document.getElementById('dialogOk').click()");
@@ -1197,11 +1396,14 @@ async function main() {
         labels: selects.map((root) => {
           const label = root.querySelector('.c-select__label');
           const select = root.querySelector('select');
+          const trigger = root.querySelector('.custom-select-trigger');
+          const named = trigger && trigger.getAttribute('aria-labelledby')
+            ? document.getElementById(trigger.getAttribute('aria-labelledby')) : null;
           return {
             id: select ? select.id : '',
             visible: label ? label.textContent.trim() : '',
-            name: select && select.labels && select.labels.length
-              ? select.labels[0].textContent.trim() : '',
+            name: named ? named.textContent.trim() : '',
+            owns: Boolean(label && trigger && label.getAttribute('for') === trigger.id),
             aria: select ? (select.getAttribute('aria-label') || '') : '',
           };
         }),
@@ -1214,8 +1416,12 @@ async function main() {
         trainClass: train ? train.className : '',
       };
     })()`);
+    // S4/W5: the kit select is the shared custom listbox now. The visible
+    // label owns and names the trigger (`for` → trigger, `aria-labelledby`);
+    // the hidden select repeats the name so Chrome's form-field audit is clean.
     const labelsOk = settings.labels.length === 4 && settings.labels.every(
-      (item) => item.id && item.visible && item.visible === item.name && item.aria === '');
+      (item) => item.id && item.visible && item.visible === item.name
+        && item.owns && item.aria === item.visible);
     check('settings modal is a solid surface with a 2px scrim',
       new RegExp(opaqueRgb).test(settings.background) && settings.image === 'none'
         && settings.filter === 'none' && settings.shadow === true
@@ -1997,6 +2203,20 @@ async function main() {
     }).then(() => window.loadImages())`);
     await waitFor(page, `!!document.querySelector('#imageListInner .img-row[data-image-id="${trashed.id}"]')`, 12000, 'trashed image restored');
   } finally {
+    // Every block that changed state on the disposable instance registers the
+    // restore it owes; run whatever is left before the tab goes away, so an
+    // aborted scenario cannot poison the next run (2026-11-28: an abort on the
+    // list undo left an image in the trash and a blur region on the open image,
+    // and the following runs then failed on the blur block).
+    await runPendingCleanups();
+    if (trashed) {
+      // Success path already restored it above; only touch the API when the row
+      // is still missing.
+      const restored = await page.evaluate(
+        `!!document.querySelector('#imageListInner .img-row[data-image-id="${trashed.id}"]')`)
+        .catch(() => true);
+      if (!restored) await restoreImageRow(page, trashed.id).catch(() => {});
+    }
     await page.close();
   }
 

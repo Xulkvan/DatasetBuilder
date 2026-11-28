@@ -131,9 +131,9 @@ const DOWNLOAD_LABEL_KEYS = {
 };
 
 /**
- * Native selects for the model download row. `upgradeSelect()` deliberately
- * skips anything inside `.c-select`, so the platform menu (keyboard, type-ahead,
- * screen reader) is the one the user gets.
+ * Kit selects for the model download row. Every one becomes the shared custom
+ * listbox (`createSelect` → `enhanceSelect`), so the popup is the same rounded
+ * glass menu the inspector opens instead of the platform menu.
  */
 function upgradeDownloadSelects() {
   const row = document.querySelector('.settings-modal__selects');

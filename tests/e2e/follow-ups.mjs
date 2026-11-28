@@ -530,6 +530,86 @@ function rowSelectorFor(id, { project = false } = {}) {
     : `#imageListInner .img-row[data-image-id="${id}"]`;
 }
 
+/* ------------------- W5: the app's one select component ------------------- */
+
+/** Centre of the listbox trigger of `#id`, or `null` when it is not rendered. */
+async function selectTriggerCentre(page, id) {
+  return page.evaluate(`(() => {
+    const select = document.getElementById(${JSON.stringify(id)});
+    const wrap = select && select.closest('.custom-select');
+    const trigger = wrap && wrap.querySelector('.custom-select-trigger');
+    const root = select && select.closest('.c-select');
+    if (!trigger) return null;
+    // A dialog body scrolls; bring the control into view the way a user would
+    // before measuring it, otherwise the click lands on the scrim.
+    trigger.scrollIntoView({ block: 'center' });
+    const r = trigger.getBoundingClientRect();
+    return {
+      x: r.left + r.width / 2,
+      y: r.top + r.height / 2,
+      width: r.width,
+      height: r.height,
+      rootWidth: root ? root.getBoundingClientRect().width : 0,
+    };
+  })()`);
+}
+
+/**
+ * The open listbox of `#id` plus the native control it skins. The menu is
+ * portaled to `<body>` on first open, so it is matched globally.
+ */
+async function selectMenuState(page, id) {
+  return page.evaluate(`(() => {
+    const select = document.getElementById(${JSON.stringify(id)});
+    const wrap = select && select.closest('.custom-select');
+    const trigger = wrap && wrap.querySelector('.custom-select-trigger');
+    const menu = Array.from(document.querySelectorAll('.custom-select-menu'))
+      .find((el) => getComputedStyle(el).display !== 'none');
+    const cs = menu ? getComputedStyle(menu) : null;
+    return {
+      trigger: Boolean(trigger),
+      expanded: trigger ? trigger.getAttribute('aria-expanded') : null,
+      text: trigger ? trigger.querySelector('.custom-select-text').textContent : '',
+      namedBy: trigger ? (trigger.getAttribute('aria-labelledby') || '') : '',
+      menuOpen: Boolean(menu),
+      radius: cs ? cs.borderTopLeftRadius : '',
+      blur: cs ? (cs.backdropFilter || cs.webkitBackdropFilter || '') : '',
+      role: menu ? menu.getAttribute('role') : '',
+      portaled: menu ? menu.parentNode === document.body : false,
+      options: menu
+        ? Array.from(menu.querySelectorAll('.custom-select-option')).map((o) => o.dataset.value)
+        : [],
+      nativeValue: select ? select.value : '',
+      nativeDisplay: select ? getComputedStyle(select).display : '',
+    };
+  })()`);
+}
+
+/** Centre of one option of the open listbox. */
+async function selectOptionCentre(page, value) {
+  return page.evaluate(`(() => {
+    const menu = Array.from(document.querySelectorAll('.custom-select-menu'))
+      .find((el) => getComputedStyle(el).display !== 'none');
+    const item = menu && Array.from(menu.querySelectorAll('.custom-select-option'))
+      .find((o) => o.dataset.value === ${JSON.stringify(value)});
+    if (!item) return null;
+    const r = item.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+}
+
+/** Focus a trigger and drive it with the keyboard (real CDP key events). */
+async function focusTrigger(page, id) {
+  return page.evaluate(`(() => {
+    const select = document.getElementById(${JSON.stringify(id)});
+    const trigger = select && select.closest('.custom-select')
+      && select.closest('.custom-select').querySelector('.custom-select-trigger');
+    if (!trigger) return false;
+    trigger.focus();
+    return document.activeElement === trigger;
+  })()`);
+}
+
 const results = [];
 function check(name, ok, detail = '') {
   results.push({ name, ok, detail });
@@ -1080,6 +1160,248 @@ const scenarios = [
         `rows=${rows.length} first=${JSON.stringify(rows[0])}`);
       await page.evaluate("document.getElementById('trashToggleBtn').click()");
       await waitFor(page, "document.getElementById('trashToggleBtn').getAttribute('aria-pressed') === 'false'", 6000, 'trash closed');
+    },
+  },
+  {
+    name: 'W5 the settings download select opens the shared glass listbox',
+    async run(page) {
+      await page.evaluate('void window.openSettings()');
+      await waitFor(page,
+        "document.getElementById('settingsModal').classList.contains('open')",
+        8000, 'settings modal open');
+      await sleep(350);   // the dialog drops in; measure the trigger once it settled
+
+      const closed = await selectMenuState(page, 'downloadFamily');
+      check('W5 the download select is a listbox trigger over the hidden native select',
+        closed.trigger === true && closed.expanded === 'false' && closed.menuOpen === false
+          && closed.nativeDisplay === 'none' && closed.namedBy === 'downloadFamily-label',
+        JSON.stringify(closed));
+
+      const trigger = await selectTriggerCentre(page, 'downloadFamily');
+      check('W5 the trigger fills the kit row',
+        Boolean(trigger) && trigger.width >= trigger.rootWidth - 1 && trigger.height > 0,
+        JSON.stringify(trigger));
+      if (!trigger) return;
+      await clickAt(page, trigger);
+
+      const open = await selectMenuState(page, 'downloadFamily');
+      const radius = parseFloat(open.radius);
+      check('W5 the popup is the rounded glass listbox, not the platform menu',
+        open.menuOpen === true && open.role === 'listbox' && radius > 0
+          && /blur/.test(open.blur) && open.portaled === true,
+        JSON.stringify({ radius: open.radius, blur: open.blur, role: open.role, portaled: open.portaled }));
+      check('W5 the menu lists exactly the three family options',
+        open.options.join(',') === 'v8,v11,v26', JSON.stringify(open.options));
+      check('W5 the trigger reports itself expanded', open.expanded === 'true');
+
+      const option = await selectOptionCentre(page, 'v11');
+      if (option) await clickAt(page, option);
+      const picked = await selectMenuState(page, 'downloadFamily');
+      check('W5 choosing YOLO11 writes the hidden select and the trigger text',
+        picked.nativeValue === 'v11' && picked.text === 'YOLO11'
+          && picked.menuOpen === false && picked.expanded === 'false',
+        JSON.stringify({ value: picked.nativeValue, text: picked.text, open: picked.menuOpen }));
+
+      await clickAt(page, await selectTriggerCentre(page, 'downloadFamily'));
+      await press(page, 'Escape');
+      const escaped = await page.evaluate(`(() => {
+        const select = document.getElementById('downloadFamily');
+        const trigger = select.closest('.custom-select').querySelector('.custom-select-trigger');
+        const menu = Array.from(document.querySelectorAll('.custom-select-menu'))
+          .find((el) => getComputedStyle(el).display !== 'none');
+        return {
+          menuOpen: Boolean(menu),
+          focus: document.activeElement === trigger,
+          expanded: trigger.getAttribute('aria-expanded'),
+          modal: document.getElementById('settingsModal').classList.contains('open'),
+        };
+      })()`);
+      check('W5 Escape closes the listbox and returns focus to its trigger',
+        escaped.menuOpen === false && escaped.focus === true && escaped.expanded === 'false'
+          && escaped.modal === true,
+        JSON.stringify(escaped));
+
+      // Keyboard: Enter opens the listbox, ArrowDown moves, Enter commits.
+      // `text: '\r'` is what a real Enter key event carries; the W2a keyboard
+      // guard stops the keydown at the document and leaves the activation to
+      // the platform, so the click (detail 0) is the path the listbox sees.
+      await focusTrigger(page, 'downloadFamily');
+      await press(page, 'Enter', { text: '\r' });
+      const opened = await selectMenuState(page, 'downloadFamily');
+      check('W5 Enter opens the listbox from the keyboard',
+        opened.menuOpen === true && opened.expanded === 'true',
+        JSON.stringify({ open: opened.menuOpen, expanded: opened.expanded }));
+      await press(page, 'ArrowDown');
+      await press(page, 'Enter', { text: '\r' });
+      const committed = await selectMenuState(page, 'downloadFamily');
+      check('W5 ArrowDown then Enter commits the active option',
+        committed.nativeValue === 'v26' && committed.text === 'YOLO26'
+          && committed.menuOpen === false,
+        JSON.stringify({ value: committed.nativeValue, text: committed.text }));
+
+      // Leave the row as it was found (the modal is not saved).
+      await clickAt(page, await selectTriggerCentre(page, 'downloadFamily'));
+      const back = await selectOptionCentre(page, 'v8');
+      if (back) await clickAt(page, back);
+      const restored = await selectMenuState(page, 'downloadFamily');
+      check('W5 the download row is restored to YOLOv8',
+        restored.nativeValue === 'v8' && restored.text === 'YOLOv8',
+        JSON.stringify({ value: restored.nativeValue, text: restored.text }));
+      await page.evaluate('void window.closeSettings()');
+    },
+  },
+  {
+    name: 'W5 the training row uses the same listbox',
+    async run(page) {
+      await page.evaluate('void window.openTrainModal()');
+      await waitFor(page,
+        "document.getElementById('trainModal').classList.contains('open')",
+        8000, 'training modal open');
+      await sleep(350);   // the dialog drops in; measure the trigger once it settled
+
+      const closed = await selectMenuState(page, 'trainFamily');
+      check('W5 the training select is a listbox trigger over the hidden native select',
+        closed.trigger === true && closed.expanded === 'false' && closed.nativeDisplay === 'none'
+          && closed.namedBy === 'trainFamily-label',
+        JSON.stringify(closed));
+
+      const trigger = await selectTriggerCentre(page, 'trainFamily');
+      if (!trigger) return check('W5 the training trigger is rendered', false, 'no trigger');
+      await clickAt(page, trigger);
+      const open = await selectMenuState(page, 'trainFamily');
+      check('W5 the training popup is the same rounded glass listbox',
+        open.menuOpen === true && parseFloat(open.radius) > 0 && /blur/.test(open.blur)
+          && open.portaled === true,
+        JSON.stringify({ radius: open.radius, blur: open.blur }));
+      check('W5 the training menu lists all four family options',
+        open.options.join(',') === 'v8,v11,v26,__active__', JSON.stringify(open.options));
+
+      const option = await selectOptionCentre(page, 'v11');
+      if (option) await clickAt(page, option);
+      const picked = await selectMenuState(page, 'trainFamily');
+      check('W5 choosing YOLO11 in the training row writes the hidden select',
+        picked.nativeValue === 'v11' && picked.text === 'YOLO11'
+          && picked.menuOpen === false && picked.nativeDisplay === 'none',
+        JSON.stringify({ value: picked.nativeValue, text: picked.text, display: picked.nativeDisplay }));
+
+      await clickAt(page, await selectTriggerCentre(page, 'trainFamily'));
+      await press(page, 'Escape');
+      const escaped = await selectMenuState(page, 'trainFamily');
+      check('W5 Escape in the training row keeps the dialog open',
+        escaped.menuOpen === false && escaped.expanded === 'false'
+          && await page.evaluate("document.getElementById('trainModal').classList.contains('open')"),
+        JSON.stringify({ open: escaped.menuOpen, value: escaped.nativeValue }));
+
+      // Back to YOLOv8 so the dialog is as it was found.
+      await clickAt(page, await selectTriggerCentre(page, 'trainFamily'));
+      const back = await selectOptionCentre(page, 'v8');
+      if (back) await clickAt(page, back);
+      const restored = await selectMenuState(page, 'trainFamily');
+      check('W5 the training row is restored to YOLOv8',
+        restored.nativeValue === 'v8' && restored.text === 'YOLOv8',
+        JSON.stringify({ value: restored.nativeValue, text: restored.text }));
+      await page.evaluate('void window.closeTrainModal()');
+    },
+  },
+  {
+    name: 'W5 every select keeps one wrapper, one trigger and its own menu',
+    async run(page) {
+      const shape = await page.evaluate(`(() => {
+        const selects = Array.from(document.querySelectorAll('select'));
+        return {
+          total: selects.length,
+          broken: selects.map((select) => {
+            const wrap = select.closest('.custom-select');
+            const trigger = wrap && wrap.querySelector('.custom-select-trigger');
+            const menuId = trigger && trigger.getAttribute('aria-controls');
+            const label = select.closest('.c-select')
+              && select.closest('.c-select').querySelector('.c-select__label');
+            return {
+              id: select.id || select.name || select.className,
+              customized: select.dataset.customized === '1',
+              wraps: wrap ? 1 : 0,
+              triggers: wrap ? wrap.querySelectorAll('.custom-select-trigger').length : 0,
+              controls: Boolean(menuId),
+              labelFor: label ? label.getAttribute('for') : '',
+              triggerId: trigger ? trigger.id : '',
+            };
+          }).filter((item) => !item.customized || item.wraps !== 1 || item.triggers !== 1
+            || !item.controls || (item.labelFor !== '' && item.labelFor !== item.triggerId)),
+        };
+      })()`);
+      check('W5 every select on the page is enhanced exactly once',
+        shape.broken.length === 0,
+        `selects=${shape.total} broken=${JSON.stringify(shape.broken)}`);
+
+      // The users modal holds a plain legacy select upgraded by initCustomSelects.
+      await page.evaluate('void window.openUsersModal()');
+      await waitFor(page,
+        "document.getElementById('usersModal').classList.contains('open')",
+        8000, 'users modal open');
+      const trigger = await selectTriggerCentre(page, 'newUserRole');
+      check('W5 the legacy user-role select exposes a listbox trigger', Boolean(trigger),
+        JSON.stringify(trigger));
+      if (!trigger) return;
+      const value = await page.evaluate(`(() => {
+        window.__roleChanges = [];
+        document.getElementById('newUserRole').addEventListener('change', (e) => {
+          window.__roleChanges.push(e.target.value);
+        });
+        return document.getElementById('newUserRole').value;
+      })()`);
+      await clickAt(page, trigger);
+      const open = await selectMenuState(page, 'newUserRole');
+      check('W5 the legacy role menu lists its four options',
+        open.menuOpen === true && open.options.join(',') === 'annotator,reviewer,manager,admin',
+        JSON.stringify(open.options));
+      const same = await selectOptionCentre(page, value);
+      if (same) await clickAt(page, same);
+      const after = await page.evaluate(`(() => ({
+        value: document.getElementById('newUserRole').value,
+        changes: window.__roleChanges,
+        menuOpen: Array.from(document.querySelectorAll('.custom-select-menu'))
+          .some((m) => getComputedStyle(m).display !== 'none'),
+      }))()`);
+      check('W5 choosing the same role fires one change and keeps the value',
+        after.value === value && after.changes.length === 1
+          && after.changes[0] === value && after.menuOpen === false,
+        JSON.stringify(after));
+
+      // The trigger name must come from the label the markup already has, not
+      // from the generic `common.select` fallback, and it must stay live for a
+      // locale switch (`aria-labelledby` reads the label's current text).
+      const names = await page.evaluate(`(() => {
+        const nameOf = (id) => {
+          const select = document.getElementById(id);
+          const trigger = select.closest('.custom-select').querySelector('.custom-select-trigger');
+          const labelledby = trigger.getAttribute('aria-labelledby');
+          const target = labelledby ? document.getElementById(labelledby) : null;
+          trigger.focus();
+          return {
+            labelledby,
+            resolved: target ? target.textContent.trim() : '',
+            focused: document.activeElement === trigger,
+            aria: trigger.getAttribute('aria-label') || '',
+            selectAria: select.getAttribute('aria-label') || '',
+          };
+        };
+        const roleLabel = document.querySelector('label[for="newUserRole"]');
+        return {
+          role: nameOf('newUserRole'),
+          behavior: nameOf('behaviorSelect'),
+          roleLabelText: roleLabel ? roleLabel.textContent.trim() : '',
+        };
+      })()`);
+      check('W5 the trigger is named by the select label, not a generic fallback',
+        names.role.focused === true && names.role.resolved !== ''
+          && names.role.resolved === names.roleLabelText && names.role.aria === ''
+          && !names.behavior.labelledby && names.behavior.aria !== ''
+          && names.behavior.aria === names.behavior.selectAria,
+        JSON.stringify(names));
+      await page.evaluate('void window.closeUsersModal()');
+      await waitFor(page,
+        "!document.getElementById('usersModal').classList.contains('open')",
+        8000, 'users modal closed');
     },
   },
 ];

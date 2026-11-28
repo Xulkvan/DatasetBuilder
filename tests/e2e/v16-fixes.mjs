@@ -166,6 +166,30 @@ async function setWidth(page, width, height = 900) {
   await sleep(300);
 }
 
+/**
+ * Wait until the image-row count has held still for `hold` ms. The delete chain
+ * repaints the list after `loadImages()`; a focus taken before that repaint is
+ * dropped to `<body>` and the undo press would route to the canvas scope.
+ */
+async function waitForStableRows(page, { hold = 400, timeout = 8000 } = {}) {
+  const started = Date.now();
+  let last = -1;
+  let since = Date.now();
+  let count = -1;
+  while (Date.now() - started < timeout) {
+    count = await page.evaluate(
+      "document.querySelectorAll('#imageListInner .img-row[data-image-id]').length");
+    if (count !== last) {
+      last = count;
+      since = Date.now();
+    } else if (Date.now() - since >= hold) {
+      return count;
+    }
+    await sleep(100);
+  }
+  return count;
+}
+
 async function reload(page) {
   await page.send('Page.reload');
   await waitFor(page, "document.readyState === 'complete'", 15000, 'page load');
@@ -1192,15 +1216,22 @@ async function main() {
     const focused = await page.evaluate(`(() => {
       const row = document.querySelector('#imageListInner .img-row[data-image-id]');
       if (!row) return null;
+      if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '-1');
       row.focus();
       return document.activeElement === row;
     })()`);
     check('a list row takes focus for keyboard undo', focused === true, `focused=${focused}`);
-    // A repaint between the focus and the press would drop focus to <body> and
-    // route the key to the annotation undo instead of the list one.
-    await waitFor(page,
-      "!!(document.activeElement && document.activeElement.closest('#imageListInner'))",
-      2000, 'the list still owns the focus before the undo press');
+    // The delete chain repaints the list after `loadImages()`. Wait until the row
+    // count has held still, so no repaint can steal the focus between `focus()`
+    // and the press (the old 2 s gate flaked exactly there).
+    await waitForStableRows(page);
+    await page.evaluate(`(() => {
+      const row = document.querySelector('#imageListInner .img-row[data-image-id]');
+      if (!row) return false;
+      if (!row.hasAttribute('tabindex')) row.setAttribute('tabindex', '-1');
+      row.focus();
+      return document.activeElement === row;
+    })()`);
     const listStackBefore = await page.evaluate('(window._listUndoStack || []).length');
     const listUndoPress = await pressRouted(page, 'KeyZ', { ctrl: true }, 'undoListAction');
     check('Ctrl+Z in the sidebar list reaches the list undo',

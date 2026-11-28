@@ -237,6 +237,7 @@ const KEYS = {
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 },
   KeyZ: { key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90 },
+  KeyY: { key: 'y', code: 'KeyY', windowsVirtualKeyCode: 89 },
 };
 
 async function press(page, name, { ctrl = false, text = '' } = {}) {
@@ -625,7 +626,20 @@ const scenarios = [
     name: 'W4 thumbnail press: app ghost, no native drag, drop trashes and Undo restores',
     async run(page) {
       const mark = page.events.length;
-      const g = await rowGeometry(page);
+      // A middle row, not the first: the drop-focus check below must prove the
+      // freed slot is reused, which "the first row in DOM order" would fake.
+      const midId = await page.evaluate(`(() => {
+        const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'));
+        const row = rows[Math.min(3, rows.length - 1)];
+        return row ? Number(row.dataset.imageId) : null;
+      })()`);
+      const g = await rowGeometry(page, midId ? rowSelectorFor(midId) : IMAGE_ROW);
+      const draggedIndex = await page.evaluate(`(() => {
+        const row = document.querySelector(${JSON.stringify(rowSelectorFor(g.id))});
+        return row ? Number(row.dataset.index) : null;
+      })()`);
+      check('W4 the drag starts from a middle row', Number(draggedIndex) > 0,
+        `index=${draggedIndex}`);
       await page.evaluate(`(() => {
         window.__nativeDrags = 0;
         document.addEventListener('dragstart', () => { window.__nativeDrags += 1; }, true);
@@ -649,9 +663,53 @@ const scenarios = [
       check('W4 thumb drop trashes the image and bumps the badge',
         after === badge + 1, `badge ${badge} -> ${after}`);
 
+      const stackAfterDrop = await page.evaluate("window._listUndoStack.length");
+      check('W4 the drop lands exactly one list-undo step', stackAfterDrop === 1,
+        `stack=${stackAfterDrop}`);
+
+      // The pressed row is gone after the drop. If the focus falls to `<body>`,
+      // the next Ctrl+Z hits the annotation undo instead of the list.
+      const focusAfterDrop = await page.evaluate(`(() => {
+        const el = document.activeElement;
+        return { inList: !!(el && el.closest && el.closest('#imageListInner')),
+                 index: el && el.dataset ? el.dataset.index : null,
+                 tag: el ? el.tagName : null, id: el && el.getAttribute ? el.getAttribute('data-image-id') : null };
+      })()`);
+      check('W4 the focus stays in the list after the drop', focusAfterDrop.inList === true,
+        JSON.stringify(focusAfterDrop));
+      check('W4 the drop focuses the row that took the freed slot',
+        focusAfterDrop.inList === true && Number(focusAfterDrop.index) === Number(draggedIndex),
+        JSON.stringify({ draggedIndex, focusAfterDrop }));
+
       await undoWithKey(page);
       await rowBack(page, g.id);
       check('W4 Ctrl+Z restores the trashed image', true, `row ${g.id} back`);
+
+      const focusAfterUndo = await page.evaluate(`(() => {
+        const el = document.activeElement;
+        return { inList: !!(el && el.closest && el.closest('#imageListInner')),
+                 id: el && el.getAttribute ? el.getAttribute('data-image-id') : null };
+      })()`);
+      check('W4 the focus returns to the restored row after Ctrl+Z',
+        focusAfterUndo.inList === true && Number(focusAfterUndo.id) === g.id,
+        JSON.stringify(focusAfterUndo));
+
+      // One owner for the list undo: the drop pushed its action on the list
+      // stack, so Ctrl+Z must pop it and Ctrl+Y must be able to redo it. A
+      // second handler that restores directly would leave the stack holding a
+      // stale step and make redo a no-op.
+      const afterUndo = await page.evaluate(
+        "({ undo: window._listUndoStack.length, redo: window._listRedoStack.length })");
+      check('W4 the drag undo goes through the list stack (undo 0, redo 1)',
+        afterUndo.undo === 0 && afterUndo.redo === 1,
+        `undo=${afterUndo.undo} redo=${afterUndo.redo}`);
+
+      await press(page, 'KeyY', { ctrl: true });
+      await rowGone(page, g.id);
+      check('W4 Ctrl+Y re-trashes the restored image', true, `row ${g.id} gone`);
+      await undoWithKey(page);
+      await rowBack(page, g.id);
+      check('W4 the following Ctrl+Z restores it again', true, `row ${g.id} back`);
 
       const problems = problemsSince(page, mark);
       check('W4 thumb drag logs no console error', problems.length === 0, problems.join(' | '));
@@ -671,6 +729,11 @@ const scenarios = [
       await undoFromToast(page);
       await rowBack(page, g.id);
       check('W4 body drop trashes and the toast Undo restores', true, `row ${g.id} back`);
+      const afterToast = await page.evaluate(
+        "({ undo: window._listUndoStack.length, redo: window._listRedoStack.length })");
+      check('W4 the toast Undo leaves no stale list-undo step (undo 0, redo 1)',
+        afterToast.undo === 0 && afterToast.redo === 1,
+        `undo=${afterToast.undo} redo=${afterToast.redo}`);
     },
   },
   {
@@ -732,6 +795,10 @@ const scenarios = [
       await undoFromToast(page);
       await rowBack(page, Number(id));
       check('W4 the scrolled drop still trashes and Undo restores', true, `row ${id} back`);
+      const focusAfterToast = await page.evaluate(
+        "!!(document.activeElement && document.activeElement.closest('#imageListInner'))");
+      check('W4 the toast Undo returns the focus to the image list',
+        focusAfterToast === true, `inList=${focusAfterToast}`);
     },
   },
   {

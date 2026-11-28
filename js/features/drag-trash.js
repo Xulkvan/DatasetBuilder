@@ -13,15 +13,18 @@
  * - projects → the existing confirm dialog, because the blast radius is larger.
  *
  * Permanent deletion never starts from a drag. The keyboard path adds
- * `Delete` (to trash), `Shift+Delete` (legacy permanent flow, with its confirm)
- * and `Ctrl/Cmd+Z` while the sidebar has focus.
+ * `Delete` (to trash) and `Shift+Delete` (legacy permanent flow, with its
+ * confirm). `Ctrl/Cmd+Z` is owned by the legacy list undo (`js/keyboard.js` →
+ * `_listUndoStack`): this module pushes its action there and keeps the focus on
+ * a surviving row, so one router handles undo and redo for every list action.
  *
  * The legacy monolith is read through `window` (it publishes `loadImages`,
- * `selectImage`, `confirmDeleteProject`, `permanentDelete`, `_pushListUndo`).
- * This module assigns no globals and imports no `main.js`.
+ * `selectImage`, `confirmDeleteProject`, `permanentDelete`, `_pushListUndo`,
+ * `undoListAction`). This module assigns no globals and imports no `main.js`.
  */
 import { animate, prefersReducedMotion } from '../motion.js';
 import { plural } from '../i18n-format.js';
+import { keepListScope } from './list-undo-focus.js';
 import {
   EDGE_ZONE, clamp, edgeScrollSpeed, exceedsThreshold, isSnapTarget, rectCentre,
   tiltForVelocity,
@@ -47,10 +50,6 @@ const HOLD_MS = 220;
  * @property {HTMLElement | null} [bin]
  * @property {HTMLElement | null} [scroller]
  * @property {HTMLElement | null} [live]
- * @property {(move: DragMove) => void} [onMoved]
- * @typedef {Object} DragMove
- * @property {number[]} ids
- * @property {() => void} undo
  * @typedef {{ x: number, y: number }} Point
  * @typedef {Object} DragState
  * @property {HTMLElement} row
@@ -261,6 +260,29 @@ async function restoreImages(ids, deps) {
 }
 
 /**
+ * Undo one list action through the single router. While the action is still on
+ * top of the list stack, `undoListAction()` owns the restore and the redo entry;
+ * otherwise a newer action is pending, so the stale entry is dropped and the
+ * restore happens directly. Either way the stack stays in step with the UI.
+ * @param {DragDeps} deps
+ * @param {{ type: 'delete', ids: number[] }} action
+ */
+function undoListedAction(deps, action) {
+  const stack = app._listUndoStack;
+  if (Array.isArray(stack) && stack[stack.length - 1] === action) {
+    // Explicit toast click: the focus is on the toast button, not the list, so
+    // the scope is reclaimed by force once the write settles.
+    keepListScope(app.undoListAction?.(), action.ids, { force: true });
+    return;
+  }
+  if (Array.isArray(stack)) {
+    const index = stack.lastIndexOf(action);
+    if (index >= 0) stack.splice(index, 1);
+  }
+  void restoreImages(action.ids, deps);
+}
+
+/**
  * Soft-delete a set of images and reflow the list.
  * @param {Document} doc
  * @param {HTMLElement} sourceRow
@@ -270,6 +292,9 @@ async function restoreImages(ids, deps) {
  */
 async function moveImagesToTrash(doc, sourceRow, ids, deps) {
   const list = doc.getElementById('imageListInner');
+  // The row's slot in the filtered list, so the focus lands where the user was
+  // looking instead of on the first row in DOM order (the list is virtualised).
+  const slot = Number(sourceRow.dataset.index);
   const deletedCurrent = ids.includes(Number(app.currentImageId));
   try {
     await request('/api/images/batch_delete', {
@@ -284,7 +309,9 @@ async function moveImagesToTrash(doc, sourceRow, ids, deps) {
 
   const selected = /** @type {Set<number> | undefined} */ (app.selectedForDelete);
   if (selected instanceof Set) for (const id of ids) selected.delete(id);
-  app._pushListUndo?.({ type: 'delete', ids });
+  /** @type {{ type: 'delete', ids: number[] }} */
+  const action = { type: 'delete', ids };
+  app._pushListUndo?.(action);
   await app.loadImages?.();
   const badgeUpdate = app.updateTrashBadge?.();
   Promise.resolve(badgeUpdate).then(() => pulseCounter(doc));
@@ -299,9 +326,27 @@ async function moveImagesToTrash(doc, sourceRow, ids, deps) {
     else app.showCanvas?.(false);
   }
   if (sourceRow.isConnected) sourceRow.classList.remove('is-dragging-source');
+  // The pressed row is gone, so the focus would fall to `<body>` and Ctrl+Z
+  // would leave the list scope. Keep it on the row that took the freed slot;
+  // `preventScroll` keeps a long list exactly where the user left it. An empty
+  // list falls back to the list container so the scope survives the relist.
+  const slotRow = Number.isFinite(slot)
+    ? /** @type {HTMLElement | null} */ (
+      list?.querySelector(`.img-row[data-image-id][data-index="${slot}"]`)
+    )
+    : null;
+  const focusedRow = slotRow
+    || /** @type {HTMLElement | null} */ (
+      list?.querySelector('.img-row[data-image-id]:not(.row-leaving)')
+    )
+    || list;
+  if (focusedRow instanceof HTMLElement) {
+    if (!focusedRow.hasAttribute('tabindex')) focusedRow.setAttribute('tabindex', '-1');
+    focusedRow.focus({ preventScroll: true });
+  }
 
   const message = plural('drag.trash.count', ids.length);
-  const undo = () => { void restoreImages(ids, deps); };
+  const undo = () => { undoListedAction(deps, action); };
   deps.toast?.({
     message,
     tone: 'success',
@@ -310,7 +355,6 @@ async function moveImagesToTrash(doc, sourceRow, ids, deps) {
   // The toast is a live region of its own; repeating the sentence here would
   // be announced twice. Clear the hint instead of overwriting it with a copy.
   clearLive(deps);
-  deps.onMoved?.({ ids, undo });
   return true;
 }
 
@@ -739,10 +783,7 @@ export function installDragTrash(rawDeps = {}) {
 
   /** @type {DragState | null} */
   let drag = null;
-  /** @type {DragMove | null} */
-  let lastMove = null;
   let suppressClick = false;
-  deps.onMoved = (move) => { lastMove = move; };
 
   /** @param {DragState} state */
   function cleanup(state) {
@@ -933,15 +974,7 @@ export function installDragTrash(rawDeps = {}) {
 
   bindKeyboard(doc.getElementById('imageListInner'), (row, event) => {
     if (event.shiftKey) return; // the permanent flow below owns Shift+Delete
-    void moveImagesToTrash(doc, row, draggedIds(row), deps).then((ok) => {
-      if (!ok) return;
-      requestAnimationFrame(() => {
-        const next = /** @type {HTMLElement | null} */ (
-          doc.querySelector('#imageListInner .img-row[data-image-id]:not(.row-leaving)')
-        );
-        next?.focus();
-      });
-    });
+    void moveImagesToTrash(doc, row, draggedIds(row), deps);
   }, IMAGE_SELECTOR, hasDeletableBoxSelected);
 
   bindKeyboard(doc.getElementById('projects'), (row) => {
@@ -958,16 +991,5 @@ export function installDragTrash(rawDeps = {}) {
     event.stopPropagation();
     const id = Number(row.dataset.imageId);
     if (Number.isFinite(id)) app.permanentDelete?.(id, rowLabel(row));
-  });
-
-  doc.querySelector('.sidebar')?.addEventListener('keydown', (event) => {
-    const key = /** @type {KeyboardEvent} */ (event);
-    if (!(key.ctrlKey || key.metaKey) || key.shiftKey || key.altKey) return;
-    if (key.code !== 'KeyZ' || !lastMove) return;
-    key.preventDefault();
-    key.stopPropagation();
-    const move = lastMove;
-    lastMove = null;
-    move.undo();
   });
 }

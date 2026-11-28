@@ -1,5 +1,7 @@
 // @ts-check
 // V11.10.4: Total Rewrite (Fixed SyntaxError & Modal Traps)
+import { keepListScope } from './features/list-undo-focus.js';
+
 export function installKeyboardListeners() {
   document.addEventListener('keydown', e => {
     // Перехват зума браузера
@@ -94,14 +96,18 @@ export function installKeyboardListeners() {
       if (isMod && !_inInput) {
         if (e.code === 'KeyZ' && !e.shiftKey) {
           e.preventDefault();
-          if (_inList && window._listUndoStack.length) window.undoListAction();
-          else window.undo();
+          if (_inList && window._listUndoStack.length) {
+            const top = window._listUndoStack[window._listUndoStack.length - 1];
+            keepListScope(window.undoListAction(), top && top.ids);
+          } else window.undo();
           return;
         }
         if (e.code === 'KeyY' || (e.shiftKey && e.code === 'KeyZ')) {
           e.preventDefault();
-          if (_inList && window._listRedoStack.length) window.redoListAction();
-          else window.redo();
+          if (_inList && window._listRedoStack.length) {
+            const top = window._listRedoStack[window._listRedoStack.length - 1];
+            keepListScope(window.redoListAction(), top && top.ids);
+          } else window.redo();
           return;
         }
       }

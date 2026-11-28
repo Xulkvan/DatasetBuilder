@@ -148,6 +148,12 @@ def test_legacy_aliases_still_have_runtime_consumers():
     dead `_addValidateButton` insert factory in `_installAttrBar` (the static
     button always existed), so nothing queries the class from JS any more. It
     stays on the node for the stylesheet.
+
+    2026-11-29: `drag-trash.js` no longer binds a keydown handler to `.sidebar`
+    (the second Ctrl+Z owner that shadowed the list undo). The bare class keeps
+    two readers — `main.js` (`closest('.sidebar, .modal-backdrop, …')`) and
+    `style.css` — so the per-file assertion for the drag module is gone while
+    the alias itself is still protected.
     """
     main = _read(MAIN_JS)
     for selector in (".toolbar", ".attr-bar", ".tag-chips-bar", ".sidebar-body",
@@ -155,7 +161,10 @@ def test_legacy_aliases_still_have_runtime_consumers():
         assert selector in main, f"{selector} is gone but main.js still reads it"
     drag = _read(ROOT / "js" / "features" / "drag-trash.js")
     assert ".sidebar-body" in drag
-    assert "'.sidebar'" in drag
+    assert ".sidebar {" in _read(STYLE_CSS), (
+        ".sidebar is still a stylesheet hook; drop the alias from index.html "
+        "only when main.js and the stylesheet both stop using it"
+    )
 
 
 # ---------------------------------------------------------------------------

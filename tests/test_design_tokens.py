@@ -207,6 +207,39 @@ def test_kit_text_respects_the_11px_floor():
     )
 
 
+def _hex_token(block: str, name: str) -> str:
+    """The literal colour a token is set to inside one theme block."""
+    match = re.search(rf"{re.escape(name)}\s*:\s*(#[0-9a-fA-F]{{6}})", block)
+    assert match, f"{name} must be a hex token in this block"
+    return match.group(1)
+
+
+def test_command_palette_secondary_text_meets_aa_in_both_themes():
+    """P2-30: the palette kind labels and the empty hint were ``--text-tertiary``.
+
+    ``#8e8e93`` on ``#ffffff`` measures 3.26:1, below WCAG AA for their 11px
+    text. Both rules now paint a secondary text token; this test resolves the
+    token they name in ``:root`` and in the dark block, measures it against
+    ``--surface-1`` (the palette is a solid surface in both themes) and holds
+    it at 4.5:1, so swapping the token back to a faint one fails here.
+    """
+    css = _css()
+    for selector in (".command-item__kind {", ".command-empty__hint {"):
+        body = _block(css, selector)
+        match = re.search(r"color:\s*var\((--[a-z0-9-]+)\)", body)
+        assert match, f"{selector[:-2]} must paint a text token"
+        token = match.group(1)
+        for theme in (":root", 'html[data-theme="dark"]'):
+            block = _block(css, theme)
+            text = _hex_token(block, token)
+            surface = _hex_token(block, "--surface-1")
+            ratio = _contrast(text, surface)
+            assert ratio >= 4.5, (
+                f"{selector[:-2]} {token} {text} on {theme} --surface-1 {surface} "
+                f"is {ratio:.2f}:1, below AA"
+            )
+
+
 def test_inter_is_self_hosted_and_preloaded():
     """No CDN: the variable face ships with the app and is preloaded."""
     css = _css()

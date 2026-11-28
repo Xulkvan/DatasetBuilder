@@ -2295,7 +2295,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 .command-item__kind {
   flex: none;
   font-size: var(--font-11);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 .command-item-shortcut {
   font-family: inherit;
@@ -2326,7 +2326,7 @@ body.is-dragging { cursor: grabbing; user-select: none; }
 .command-empty__hint {
   margin-top: var(--space-1);
   font-size: var(--font-11);
-  color: var(--text-tertiary);
+  color: var(--text-secondary);
 }
 /* W9: the keyboard hints are chrome, not content; they never scroll with the
    list (the list keeps the scroll owner, `.command-footer` is `flex: none`). */

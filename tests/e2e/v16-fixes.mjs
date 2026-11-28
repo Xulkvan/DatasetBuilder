@@ -54,6 +54,11 @@
  *      and the pose guide step, dark theme renders, and no console error is
  *      logged while searching.
  *
+ * Covers S2/W2 (P2-08):
+ *  20. a rapid Ctrl+Z / Ctrl+Y / Ctrl+Z burst with the first blur write held
+ *      back leaves the server blur list equal to the last UI state, and the
+ *      burst throws nothing and logs no console error.
+ *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
  *   - an isolated instance: `E2E_URL=http://127.0.0.1:8010/`
@@ -163,9 +168,10 @@ const KEYS = {
 
 /**
  * Dispatch a real key event through the browser input pipeline so the app's
- * delegated keydown handler sees code, ctrlKey and shiftKey.
+ * delegated keydown handler sees code, ctrlKey and shiftKey. `settle: false`
+ * skips the 150 ms tail, for a burst the app must see as rapid.
  */
-async function press(page, code, { ctrl = false, shift = false } = {}) {
+async function press(page, code, { ctrl = false, shift = false, settle = true } = {}) {
   const letter = code.startsWith('Key') ? code.slice(3) : code;
   const key = code.startsWith('Key')
     ? (shift ? letter : letter.toLowerCase())
@@ -182,7 +188,32 @@ async function press(page, code, { ctrl = false, shift = false } = {}) {
   if (code === 'Space') { params.text = ' '; params.unmodifiedText = ' '; }
   await page.send('Input.dispatchKeyEvent', { type: 'keyDown', ...params });
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
-  await sleep(150);
+  if (settle) await sleep(150);
+}
+
+/**
+ * Poll until the server's blur list for the open image equals the live UI list
+ * (`window._currentBlurRegions`). Returns the last read either way, so the
+ * caller can report the mismatch that survived the timeout.
+ */
+async function waitForBlurParity(page, timeout = 12000) {
+  const started = Date.now();
+  let last = null;
+  while (Date.now() - started < timeout) {
+    last = await page.evaluate(`(async () => {
+      const id = window.State.currentImageId;
+      const response = await fetch('/api/images/' + id + '/blur_regions');
+      const server = await response.json();
+      const ui = window._currentBlurRegions || [];
+      const box = (r) => [r.x, r.y, r.w, r.h];
+      const equal = Array.isArray(server) && server.length === ui.length
+        && ui.every((r, i) => box(r).every((v, j) => Math.abs(v - box(server[i])[j]) < 1e-4));
+      return { id, ui: ui.length, server: Array.isArray(server) ? server.length : -1, equal };
+    })()`);
+    if (last.equal) return last;
+    await sleep(60);
+  }
+  return last;
 }
 
 /** Move keyboard focus one step forward (real browser focus traversal). */
@@ -676,11 +707,92 @@ async function main() {
       .then((r) => r.json()).then((a) => Array.isArray(a) && a.length === ${blurBefore + 1})`, 8000, 'blur region redone on the server');
     check('Ctrl+Y restores the blur region on the server', true, `regions -> ${blurBefore + 1}`);
 
-    // Back to the original list for the next scenarios.
-    await page.evaluate('document.activeElement && document.activeElement.blur()');
-    await press(page, 'KeyZ', { ctrl: true });
-    await waitFor(page, `fetch('/api/images/' + window.State.currentImageId + '/blur_regions')
-      .then((r) => r.json()).then((a) => Array.isArray(a) && a.length === ${blurBefore})`, 8000, 'blur restored');
+    // 11b. S2/W2 (P2-08): rapid Ctrl+Z / Ctrl+Y / Ctrl+Z. Three writes are
+    //      issued within a few milliseconds; the redo's write is held back
+    //      250 ms in the page, so unqueued it lands after the last undo and the
+    //      server keeps a region the user has already removed. The last UI
+    //      state must still be the server's list, which also leaves this image
+    //      on its original list for the next scenarios.
+    const burstMark = page.events.length;
+    await page.evaluate(`(() => {
+      const real = window.fetch;
+      window.__blurRealFetch = real;
+      const delays = [0, 250, 0];
+      window.__blurWrites = [];
+      window.__blurPending = 0;
+      window.fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : (input && input.url) || '';
+        const write = !!init && !!init.method && String(init.method).toUpperCase() !== 'GET';
+        if (!write || !/\\/blur_regions(\\?|$)/.test(url)) return real(input, init);
+        const delay = delays.length ? delays.shift() : 0;
+        window.__blurWrites.push({
+          method: init.method,
+          delay,
+          at: Math.round(performance.now()),
+          n: init.body ? JSON.parse(init.body).length : 0,
+          ui: (window._currentBlurRegions || []).length,
+        });
+        window.__blurPending += 1;
+        return new Promise((resolve, reject) => {
+          setTimeout(() => {
+            real(input, init).then(resolve, reject).finally(() => { window.__blurPending -= 1; });
+          }, delay);
+        });
+      };
+      return true;
+    })()`);
+    let burstParity = null;
+    let burstWrites = [];
+    let burstSettled = false;
+    try {
+      await page.evaluate('document.activeElement && document.activeElement.blur()');
+      await press(page, 'KeyZ', { ctrl: true, settle: false });
+      await press(page, 'KeyY', { ctrl: true, settle: false });
+      await press(page, 'KeyZ', { ctrl: true, settle: false });
+      // Compare only after every issued write has answered: an eager read can
+      // see the server match while a stale write is still on its way.
+      try {
+        await waitFor(page, 'window.__blurWrites.length === 3 && window.__blurPending === 0',
+          8000, 'blur writes settled');
+        burstSettled = true;
+      } catch (error) {
+        burstSettled = false;
+      }
+      burstWrites = await page.evaluate('window.__blurWrites || []');
+      burstParity = await waitForBlurParity(page, 12000);
+    } finally {
+      await page.evaluate(`(() => {
+        if (window.__blurRealFetch) {
+          window.fetch = window.__blurRealFetch;
+          delete window.__blurRealFetch;
+        }
+        delete window.__blurWrites;
+        delete window.__blurPending;
+        return true;
+      })()`);
+    }
+    check('rapid undo/redo leaves the server blur list equal to the last UI state',
+      burstSettled === true && burstParity !== null && burstParity.equal === true
+        && burstParity.server === burstParity.ui && burstParity.ui === blurBefore,
+      JSON.stringify({ ...burstParity, writes: burstWrites }));
+
+    // Unhandled rejections surface as Runtime.exceptionThrown; console errors
+    // are only counted when js/main.js, js/api.js or the queue logged them. An
+    // unrelated background poll may log its own.
+    const blurSource = /\/js\/(main\.js|api\.js|features\/blur-persist\.js)/;
+    const burstProblems = page.events.slice(burstMark).filter((event) => {
+      if (event.method === 'Runtime.exceptionThrown') return true;
+      if (event.method === 'Runtime.consoleAPICalled') {
+        return ['error', 'assert'].includes(event.params?.type)
+          && (event.params?.stackTrace?.callFrames || [])
+            .some((frame) => blurSource.test(frame.url || ''));
+      }
+      return false;
+    });
+    check('the rapid blur burst throws nothing and logs no console error',
+      burstProblems.length === 0,
+      burstProblems.map((event) => event.params?.exceptionDetails?.text
+        || event.params?.args?.map((a) => a.value || a.description).join(' ')).join(' | '));
 
     // 5. List scope: delete an image, focus the sidebar list, Ctrl+Z restores.
     const target = await page.evaluate(`(() => {

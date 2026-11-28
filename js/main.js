@@ -37,6 +37,8 @@ import { clearDebugLayer, mapSavedBoxes, renderDebugBoxes } from './features/deb
 import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider, selectForSave } from './features/confidence-threshold.js';
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
 import { createHistoryStore } from './features/annotation-history.js';
+// V16 S2/W2: blur-region writes are serialised so undo/redo cannot race.
+import { createBlurQueue } from './features/blur-persist.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 // V16 W3.3: one chrome row per box (label + behaviour icon + id) and the
 // monochrome sidebar behaviour indicator. See js/features/box-chrome.js.
@@ -8494,33 +8496,30 @@ function resetHistory() { historyStore.enter(currentImageId, stateSnapshot()); }
 function pushHistory() { historyStore.push(currentImageId, stateSnapshot()); }
 
 // V16 W2.1: one writer for the blur list — live state, overlay, server, cache.
-// `persist` POSTs the whole restored list (DELETE when empty) and reloads the
-// server-rendered image only when the list actually changed.
-async function applyBlurState(regions, { persist = false } = {}) {
+// V16 S2/W2: `persist` queues the write; state and overlay stay synchronous.
+const _blurQueue = createBlurQueue({
+  send: async (imgId, list) => {
+    const url = `/api/images/${imgId}/blur_regions`;
+    if (!list.length) return api(url, { method: 'DELETE' });
+    return api(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(list) });
+  },
+});
+function _reloadBlurImage(imgId) {
+  const imgEl = document.getElementById('image');
+  if (!imgEl || !imgEl.src || !imgId || imgId !== window.currentImageId) return;
+  imgEl.src = `/api/images/${imgId}/file?t=${Date.now()}`;
+}
+// Reload the server-rendered image once its queued write lands (open image only).
+function applyBlurState(regions, { persist = false } = {}) {
   const list = Array.isArray(regions) ? JSON.parse(JSON.stringify(regions)) : [];
   const changed = JSON.stringify(window._currentBlurRegions || []) !== JSON.stringify(list);
   window._currentBlurRegions = list;
   if (window._renderBlurOverlay) window._renderBlurOverlay();
   if (!changed) return;
   const imgId = window.currentImageId;
-  if (persist && imgId) {
-    try {
-      if (list.length) {
-        await api(`/api/images/${imgId}/blur_regions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(list),
-        });
-      } else {
-        await api(`/api/images/${imgId}/blur_regions`, { method: 'DELETE' });
-      }
-    } catch (e) {
-      window.setError && window.setError(t('msg_9144e6') + String(e.message).slice(0, 160));
-      return;
-    }
-  }
-  const imgEl = document.getElementById('image');
-  if (imgEl && imgEl.src && imgId) imgEl.src = `/api/images/${imgId}/file?t=${Date.now()}`;
+  if (!persist || !imgId) { _reloadBlurImage(imgId); return; }
+  _blurQueue.enqueue(imgId, list).then(() => _reloadBlurImage(imgId))
+    .catch((e) => window.setError && window.setError(t('msg_9144e6') + String(e.message).slice(0, 160)));
 }
 
 function _restoreHistoryState(s) {

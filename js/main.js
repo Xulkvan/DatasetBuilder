@@ -33,7 +33,7 @@ import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
 import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
 // V16 W8: per-project autolabel confidence + the debug layer renderer.
-import { clearDebugLayer, renderDebugBoxes } from './features/debug-layer.js';
+import { clearDebugLayer, mapSavedBoxes, renderDebugBoxes } from './features/debug-layer.js';
 import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider, selectForSave } from './features/confidence-threshold.js';
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
 import { createHistoryStore } from './features/annotation-history.js';
@@ -8268,18 +8268,8 @@ async function runAutolabel() {
       // V8.2.1: сервер сам сохранил — клиент только отображает,
       // сохраняем confidence/label/frozen как пришли.
       const _prevAutoBoxes = snapshot();   // V8.2.2: before
-      const targetBoxes = (r.saved_boxes || []).map(d => {
-        const ob = _prevAutoBoxes.find(x => (Math.abs(x.x - d.x) < 0.1 && Math.abs(x.y - d.y) < 0.1));
-        return {
-          x: d.x, y: d.y, w: d.w, h: d.h,
-          label: d.label || currentObjectClass(),
-          confidence: (typeof d.confidence === 'number') ? d.confidence : null,
-          frozen: !!d.frozen,
-          keypoints: (ob && ob.keypoints) ? ob.keypoints : [],
-          behavior: (ob && ob.behavior) ? ob.behavior : null,
-          animal_id: (ob && ob.animal_id) ? ob.animal_id : null
-        };
-      });
+      // W1.1: keep the server ids — the next save is an upsert that deletes omissions.
+      const targetBoxes = mapSavedBoxes(r.saved_boxes || [], _prevAutoBoxes, currentObjectClass());
       State.boxes = targetBoxes;
       State.selectedIndex = -1; multiSelected.clear();
       // W8: paint non-targets plus the target boxes the threshold dropped.

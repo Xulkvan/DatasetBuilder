@@ -1,5 +1,5 @@
 ---
-description: Implements exactly one workstream of the V16.0.0 pre-release plan and returns an evidence report. Cannot commit, push or reset.
+description: Implements exactly one workstream of the plan the orchestrator names and returns an evidence report. Cannot commit, push or reset.
 mode: subagent
 permissions:
   - action: subagent
@@ -35,8 +35,7 @@ for this stage and nothing else.
 ## Read first, in this order
 
 1. `AGENTS.md` — the engineering contract. It wins over your habits.
-2. The plan: `docs/2026-11-26-16.0.0-pre-release-fixes.md`, §0 and §1 and your
-   workstream section only.
+2. The plan the orchestrator names, §0 and §1 and your workstream section only.
 3. The design docs your stage names: `docs/design/DESIGN.md`,
    `docs/design/motion-spec.md`, `docs/design/icons.md`,
    `docs/i18n-contract.md`, `docs/IMAGE-PIPELINE.md`.
@@ -80,8 +79,19 @@ for this stage and nothing else.
 - the browser checks your stage requires: clean console, no failed requests,
   1280 / 1440 / 1920, light and dark, keyboard-only, reduced motion
 
-Do not start, restart or kill the dev server on `127.0.0.1:8000`. If your stage
-needs one, say so and verify what you can without it.
+Do not start, restart or stop the server on `127.0.0.1:8000` or
+`127.0.0.1:8010`. Browser, CDP and e2e work targets the isolated demo instance
+`http://127.0.0.1:8010` only; `:8000` is the owner's and is never touched. If
+your workstream needs a server that is not running, say so and verify what you
+can without it.
+
+E2E scripts that mutate demo data must keep their write guard (refuse anything
+but `:8010` unless `E2E_ALLOW_WRITES=1`), and any image, project or annotation
+you move or delete must be restored before you report.
+
+Model inference, training, the full pipeline and model downloads are gated on
+explicit owner approval. Do not run them. Report the check as not verified
+instead.
 
 ## Report — your final message, nothing else
 

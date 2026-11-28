@@ -1,5 +1,5 @@
 ---
-description: Closes the audit findings for one workstream of the V16.0.0 pre-release plan, without scope creep. Cannot commit or push.
+description: Closes the audit findings for one workstream of the plan the orchestrator names, without scope creep. Cannot commit or push.
 mode: subagent
 permissions:
   - action: subagent
@@ -51,7 +51,9 @@ you fix.
 
 Re-run the checks the findings touch, plus `python scripts/check_ui_rules.py`
 and `python scripts/check_i18n.py`. Confirm `main_js_lines` did not grow. Do
-not restart the owner's dev server.
+not restart, start or stop the server; browser and e2e checks target
+`http://127.0.0.1:8010` only, never `:8000`. Never run
+`scripts/check_ui_rules.py --write-baseline`.
 
 ## Report — your final message, nothing else
 

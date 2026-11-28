@@ -1,5 +1,5 @@
 ---
-description: Independently audits one implemented workstream of the V16.0.0 pre-release plan. Read-only; cannot edit, stage or commit.
+description: Independently audits one implemented workstream of the plan the orchestrator names. Read-only; cannot edit, stage or commit.
 mode: subagent
 permissions:
   - action: edit
@@ -47,8 +47,8 @@ outcome; do not invent findings. Approval is earned, not assumed.
 ## Inputs
 
 - The stage heading, file list and acceptance bullets (the orchestrator quotes
-  them; also read them in the plan: `docs/2026-11-26-16.0.0-pre-release-fixes.md`
-  §0, §1 and the stage section).
+  them; also read them in the plan the orchestrator names — its §0, §1 and the
+  workstream section).
 - The implementer's report. Treat it as a list of **claims**, not evidence.
 - The preflight numbers (`main_js_lines`, i18n count, ratchet counters).
 - `AGENTS.md`, `docs/design/DESIGN.md`, `docs/design/motion-spec.md`,
@@ -90,13 +90,18 @@ outcome; do not invent findings. Approval is earned, not assumed.
   controls, visible focus ring, Escape/scrim close, focus restored on close.
 - Tests: they assert the behaviour, not the implementation detail; nobody
   deleted or weakened a test to pass; contract tests changed only where the
-  plan explicitly authorises it and carry a comment naming the 2026-11-26
-  owner decision.
+  plan explicitly authorises it and carry a comment naming the owner decision
+  and its date.
 - Plan compliance: every step implemented; nothing from a later workstream
   started early.
 - Browser evidence: for visual acceptance bullets, require a concrete claim
   (theme, width, console state). If it is missing, the bullet is
   `not verifiable` and that is a `P1`.
+- Environment: browser, CDP and e2e checks run against
+  `http://127.0.0.1:8010` only, never `:8000`. You may not start, restart or
+  stop any server. Model inference, training and model downloads need explicit
+  owner approval: if a bullet cannot be verified without them, mark it
+  `not verifiable` and say why.
 
 ## Severity
 

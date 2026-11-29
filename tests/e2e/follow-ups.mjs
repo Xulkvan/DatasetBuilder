@@ -14,6 +14,24 @@
  *      with three items, is keyboard operable, closes on Escape and Tab, flips
  *      above the kebab at the bottom of the list, keeps the filename's width,
  *      and the row body still drags while the kebab does not.
+ *   4. N4 / W7 — Enter confirms a rendered SAM preview and Escape discards it,
+ *      instead of falling through to accept-and-next. The preview box is
+ *      injected and the three handlers are stubbed: a real SAM predict needs
+ *      the model, which is an owner-approved, manual check.
+ *   5. N4 / W7 (extension) — the focus sits on the SAM toggle after a photo
+ *      click (the canvas cancels `pointerdown`), so the key guard must hand
+ *      Enter to the one router instead of letting the button's native click
+ *      toggle SAM off; a dialog keeps its own Enter, Space keeps its native
+ *      activation, and a repaint re-appends a pending preview **for the image on
+ *      screen**. Switching the image drops that preview, so Enter cannot store
+ *      the previous image's 640-space bbox as an annotation of the new photo.
+ *      `/sam_predict` is answered inside the page, so no model runs and nothing
+ *      is written. A predict still in flight when the image changes is aborted
+ *      (recorded from the stub's `opts.signal`), the client posts `/sam_cancel`
+ *      for the same `request_id`, and the late answer paints nothing on the new
+ *      photo.
+ *   6. N5 / W8 — a new box cannot be drawn into the letterbox band the display
+ *      crop hides, while a draw inside the photo is unchanged.
  *
  * Prerequisites:
  *   - Chrome with `--remote-debugging-port=9222` (scripts/chrome-debug.ps1)
@@ -236,14 +254,23 @@ const KEYS = {
   End: { key: 'End', code: 'End', windowsVirtualKeyCode: 35 },
   Tab: { key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 },
   Enter: { key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 },
+  Space: { key: ' ', code: 'Space', windowsVirtualKeyCode: 32, text: ' ' },
   KeyZ: { key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90 },
   KeyY: { key: 'y', code: 'KeyY', windowsVirtualKeyCode: 89 },
 };
 
-async function press(page, name, { ctrl = false, text = '' } = {}) {
+/**
+ * `text` is what makes Chrome run a key's default action: Enter on a focused
+ * button only activates it when the keydown carries the character (the same
+ * pair the release-verification harness sends).
+ */
+async function press(page, name, { ctrl = false, text = '', unmodifiedText = '' } = {}) {
   const params = { ...KEYS[name], modifiers: ctrl ? 2 : 0 };
   await page.send('Input.dispatchKeyEvent', {
-    type: 'keyDown', ...(text ? { text } : {}), ...params,
+    type: 'keyDown',
+    ...(text ? { text } : {}),
+    ...(unmodifiedText ? { unmodifiedText } : {}),
+    ...params,
   });
   await page.send('Input.dispatchKeyEvent', { type: 'keyUp', ...params });
   await sleep(160);
@@ -609,6 +636,157 @@ async function focusTrigger(page, id) {
     trigger.focus();
     return document.activeElement === trigger;
   })()`);
+}
+
+/* ------------- W7 / W8: canvas input (SAM preview keys, draw bounds) ------------- */
+
+/**
+ * Point the canvas at a display crop, the way `selectImage` does from the image
+ * metadata, and return the viewport rect that now maps to the visible photo.
+ * The demo images carry no `original_*` (their stored crop is the full frame),
+ * so the crops below are set directly — each is exactly what `cropFromOriginal`
+ * returns for the aspect it names.
+ */
+async function applyCrop(page, crop) {
+  return page.evaluate(`(() => {
+    window.State.crop = ${JSON.stringify(crop)};
+    window.zoomReset();
+    const vp = document.getElementById('canvasViewport').getBoundingClientRect();
+    return { left: vp.left, top: vp.top, right: vp.right, bottom: vp.bottom,
+             width: vp.width, height: vp.height };
+  })()`);
+}
+
+/** The visible photo as normalised bounds in the 640 storage space. */
+function cropBounds(crop) {
+  return {
+    minX: crop.padX / 640,
+    maxX: (crop.padX + crop.width) / 640,
+    minY: crop.padY / 640,
+    maxY: (crop.padY + crop.height) / 640,
+  };
+}
+
+/** A viewport point with no frame under it, so a press starts a new draw. */
+async function emptyCanvasPoint(page, margin = 40) {
+  return page.evaluate(`(() => {
+    const vp = document.getElementById('canvasViewport').getBoundingClientRect();
+    const xs = [0.2, 0.35, 0.5, 0.65, 0.8, 0.12];
+    const ys = [0.2, 0.35, 0.5, 0.65, 0.8, 0.12];
+    for (const fy of ys) for (const fx of xs) {
+      const x = vp.left + ${margin} + (vp.width - 2 * ${margin}) * fx;
+      const y = vp.top + ${margin} + (vp.height - 2 * ${margin}) * fy;
+      const el = document.elementFromPoint(x, y);
+      const box = el && el.closest ? el.closest('.box') : null;
+      if (!box && el && el.closest('#canvasViewport')) return { x, y };
+    }
+    return null;
+  })()`);
+}
+
+/** One real press-drag-release; returns the box that the draw added, if any. */
+async function drawWith(page, from, to, steps = 8) {
+  const before = await page.evaluate('window.State.boxes.length');
+  await mousePress(page, from);
+  await mouseMove(page, from, to, steps);
+  await mouseRelease(page, to);
+  await sleep(250);
+  return page.evaluate(`(() => {
+    const boxes = window.State.boxes;
+    const last = boxes[boxes.length - 1];
+    return {
+      before: ${before},
+      count: boxes.length,
+      added: boxes.length - ${before},
+      box: last ? { x: last.x, y: last.y, w: last.w, h: last.h, label: last.label } : null,
+    };
+  })()`);
+}
+
+/** The annotation rows the server holds for the open image. */
+async function serverAnnotations(page) {
+  return page.evaluate(`fetch('/api/images/' + window.State.currentImageId + '/annotations')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((rows) => (rows || []).map((b) => [b.id, b.x, b.y, b.w, b.h, b.label]))`);
+}
+
+/** Enter as the platform sends it: the key plus the character it produces. */
+function pressEnter(page) {
+  return press(page, 'Enter', { text: '\r', unmodifiedText: '\r' });
+}
+
+/**
+ * A real SAM preview without the model: `/sam_predict` is answered in the page
+ * with a fixed box, so `_samClickAt` runs its whole real path (module state,
+ * `_renderSamPreview`, status) and nothing reaches the network or the disk.
+ */
+async function stubSamPredict(page) {
+  return page.evaluate(`(() => {
+    const realFetch = window.fetch;
+    window.__samFetch = realFetch;
+    window.fetch = (url, opts) => {
+      if (String(url).includes('/sam_predict')) {
+        return Promise.resolve(new Response(JSON.stringify({
+          found: true, bbox: { x: 0.25, y: 0.3, w: 0.2, h: 0.25 }, mask: null, score: 0.93,
+        }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+      }
+      return realFetch(url, opts);
+    };
+    return true;
+  })()`);
+}
+
+/** Counters for the three handlers the SAM keys must reach (or never reach). */
+async function stubSamKeys(page) {
+  return page.evaluate(`(() => {
+    window.__w7x = { confirm: 0, clear: 0, accept: 0 };
+    window.__w7saved2 = {
+      confirm: window._confirmSamPreview,
+      clear: window._clearSamPreview,
+      accept: window.acceptAndNext,
+    };
+    window._confirmSamPreview = () => { window.__w7x.confirm += 1; };
+    window._clearSamPreview = () => { window.__w7x.clear += 1; };
+    window.acceptAndNext = () => { window.__w7x.accept += 1; };
+    return true;
+  })()`);
+}
+
+function samKeyCounters(page) {
+  return page.evaluate(`({
+    confirm: window.__w7x.confirm, clear: window.__w7x.clear, accept: window.__w7x.accept,
+  })`);
+}
+
+function resetSamKeyCounters(page) {
+  return page.evaluate(`(() => {
+    window.__w7x = { confirm: 0, clear: 0, accept: 0 };
+    return true;
+  })()`);
+}
+
+/** SAM mode, the toggle's `aria-pressed`, and whether a preview node is shown. */
+function samState(page) {
+  return page.evaluate(`(() => {
+    const btn = document.getElementById('samBtn');
+    const el = document.getElementById('samPreview');
+    return {
+      samMode: !!window.samMode,
+      pressed: btn ? btn.getAttribute('aria-pressed') : null,
+      preview: !!el,
+      inLayer: !!(el && el.closest && el.closest('#boxes')),
+      active: document.activeElement
+        ? (document.activeElement.id || document.activeElement.tagName) : '',
+      stack: (window.MODAL_STACK || []).length,
+    };
+  })()`);
+}
+
+/** Open the first image and let `selectImage` finish seeding its history. */
+async function openFirstImage(page) {
+  await page.evaluate("document.querySelector('#imageListInner .img-row[data-image-id]').click()");
+  await waitFor(page, '!!window.State.currentImageId', 10000, 'active image');
+  await sleep(700);
 }
 
 const results = [];
@@ -1469,6 +1647,756 @@ const scenarios = [
       await waitFor(page,
         "!document.getElementById('usersModal').classList.contains('open')",
         8000, 'users modal closed');
+    },
+  },
+  {
+    name: 'W7 Enter confirms the SAM preview, Escape discards it',
+    async run(page) {
+      // The preview box is rendered by `_renderSamPreview` only after a real
+      // SAM predict, so the DOM node it creates is injected here and the three
+      // handlers are stubbed with counters. `acceptAndNext` is the branch Enter
+      // must NOT reach once a preview is on screen.
+      //
+      // Measured on Chrome 158: `window.samPreview` also resolves the element
+      // through named access while it is attached, so the old guard fired by
+      // accident. The guard now reads the node explicitly, and these checks pin
+      // the behaviour the two keys must have either way.
+      const layer = await page.evaluate(`(() => {
+        window.__w7saved = {
+          confirm: window._confirmSamPreview,
+          clear: window._clearSamPreview,
+          accept: window.acceptAndNext,
+        };
+        window.__w7 = { confirm: 0, clear: 0, accept: 0 };
+        window._confirmSamPreview = () => { window.__w7.confirm += 1; };
+        window._clearSamPreview = () => { window.__w7.clear += 1; };
+        window.acceptAndNext = () => { window.__w7.accept += 1; };
+        return !!document.getElementById('boxes');
+      })()`);
+      check('W7 the canvas layer the preview is appended to exists', layer === true,
+        `#boxes=${layer}`);
+      const counters = () => page.evaluate(
+        '({ confirm: window.__w7.confirm, clear: window.__w7.clear, accept: window.__w7.accept })');
+      const reset = () => page.evaluate(`(() => {
+        window.__w7 = { confirm: 0, clear: 0, accept: 0 };
+        return true;
+      })()`);
+
+      // Control: with no preview on screen Enter is still accept-and-next — the
+      // branch that must never run while a preview is shown.
+      await press(page, 'Enter');
+      const control = await counters();
+      check('W7 without a preview Enter is still accept-and-next',
+        control.accept === 1 && control.confirm === 0 && control.clear === 0,
+        JSON.stringify(control));
+
+      await page.evaluate(`(() => {
+        const el = document.createElement('div');
+        el.id = 'samPreview';
+        el.className = 'box sam-preview';
+        document.getElementById('boxes').appendChild(el);
+        return true;
+      })()`);
+      await reset();
+      await press(page, 'Enter');
+      const confirm = await counters();
+      check('W7 Enter with a preview confirms it and does not accept-and-next',
+        confirm.confirm === 1 && confirm.accept === 0, JSON.stringify(confirm));
+
+      await reset();
+      await press(page, 'Escape');
+      const escape = await counters();
+      check('W7 Escape with a preview discards it and does not accept-and-next',
+        escape.clear === 1 && escape.confirm === 0 && escape.accept === 0,
+        JSON.stringify(escape));
+
+      // Leave the page as it was found: the stubbed handlers back, no preview.
+      const restored = await page.evaluate(`(() => {
+        const el = document.getElementById('samPreview');
+        if (el) el.remove();
+        window._confirmSamPreview = window.__w7saved.confirm;
+        window._clearSamPreview = window.__w7saved.clear;
+        window.acceptAndNext = window.__w7saved.accept;
+        return typeof window._confirmSamPreview === 'function'
+          && typeof window._clearSamPreview === 'function'
+          && typeof window.acceptAndNext === 'function'
+          && !document.getElementById('samPreview');
+      })()`);
+      check('W7 the scenario restores the three handlers and the empty layer',
+        restored === true, `restored=${restored}`);
+    },
+  },
+  {
+    name: 'W7 Enter after a SAM click confirms, not toggles SAM off',
+    async run(page) {
+      // The owner's exact state, model-free: `/sam_predict` is answered in the
+      // page, so the real preview path runs (module state + `_renderSamPreview`)
+      // and nothing is inferred or written.
+      await openFirstImage(page);
+      await stubSamPredict(page);
+      const before = await page.evaluate(`(() => {
+        window.__w7boxes = JSON.parse(JSON.stringify(window.State.boxes));
+        return { count: window.State.boxes.length, id: window.State.currentImageId };
+      })()`);
+
+      // 1. Press the SAM toggle with the mouse, then click the photo. The canvas
+      //    cancels `pointerdown`, so the focus never leaves the button — the
+      //    state in which Enter used to activate it and switch SAM off.
+      await page.evaluate('window.setSamMode(false);');
+      const samBtn = await page.evaluate(`(() => {
+        const r = document.getElementById('samBtn').getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      await clickAt(page, samBtn);
+      const pressed = await samState(page);
+      check('W7 the SAM toggle keeps the focus after the press',
+        pressed.samMode === true && pressed.active === 'samBtn',
+        JSON.stringify({ samMode: pressed.samMode, active: pressed.active }));
+
+      const point = await emptyCanvasPoint(page);
+      if (!point) return check('W7 a photo point can be clicked in SAM mode', false, 'no free canvas point');
+      await clickAt(page, point);
+      const preview = await samState(page);
+      check('W7 the SAM click renders the preview and the focus stays on the toggle',
+        preview.preview === true && preview.inLayer === true && preview.active === 'samBtn',
+        JSON.stringify(preview));
+
+      // 2. Enter on the focused toggle: the preview is confirmed and SAM mode
+      //    stays on. Before the guard exception this clicked the toggle.
+      await stubSamKeys(page);
+      await pressEnter(page);
+      const enter = await samKeyCounters(page);
+      const afterEnter = await samState(page);
+      check('W7 Enter at the focused toggle confirms and keeps SAM mode on',
+        enter.confirm === 1 && enter.accept === 0
+          && afterEnter.samMode === true && afterEnter.pressed === 'true',
+        JSON.stringify({ ...enter, ...afterEnter }));
+
+      // 3. H3: a repaint used to delete the preview node and strand the module
+      //    state, so Enter fell through to accept-and-next.
+      const repaint = await page.evaluate(`(() => {
+        const el = document.getElementById('samPreview');
+        const before = el
+          ? { left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height }
+          : null;
+        window.renderBoxes();
+        const back = document.querySelector('#boxes #samPreview');
+        return {
+          before,
+          after: back
+            ? { left: back.style.left, top: back.style.top, width: back.style.width, height: back.style.height }
+            : null,
+          count: document.querySelectorAll('#samPreview').length,
+        };
+      })()`);
+      check('W7 a repaint re-appends the pending SAM preview in place',
+        repaint.after !== null && repaint.count === 1
+          && JSON.stringify(repaint.before) === JSON.stringify(repaint.after),
+        JSON.stringify(repaint));
+
+      await resetSamKeyCounters(page);
+      await pressEnter(page);
+      const afterRepaint = await samKeyCounters(page);
+      check('W7 after the repaint Enter still confirms instead of accepting and moving on',
+        afterRepaint.confirm === 1 && afterRepaint.accept === 0, JSON.stringify(afterRepaint));
+
+      // 4. Space keeps its native activation: it must still press the toggle.
+      await resetSamKeyCounters(page);
+      await press(page, 'Space');
+      const afterSpace = await samState(page);
+      const space = await samKeyCounters(page);
+      check('W7 Space on the focused toggle still activates it (the exception is Enter-only)',
+        afterSpace.samMode === false && afterSpace.pressed === 'false'
+          && space.confirm === 0 && space.accept === 0,
+        JSON.stringify({ ...space, ...afterSpace }));
+
+      // Space switched SAM off, and `setSamMode(false)` clears the preview from
+      // inside main.js (the stubbed `window._clearSamPreview` cannot stop that),
+      // so the dialog and overflow checks below build a fresh one.
+      await page.evaluate('window.setSamMode(true)');
+      const point2 = await emptyCanvasPoint(page);
+      if (!point2) return check('W7 a photo point can be clicked in SAM mode', false, 'no free canvas point');
+      await clickAt(page, point2);
+
+      // 5. An open dialog owns Enter: the key activates the dialog's own control
+      //    and never reaches the SAM guard.
+      await page.evaluate(`(() => {
+        window.setSamMode(true);
+        window.__w7clicks = [];
+        document.addEventListener('click', (e) => {
+          const el = e.target && e.target.closest ? e.target.closest('[data-action]') : null;
+          window.__w7clicks.push({
+            action: el ? el.dataset.action : '',
+            detail: e.detail,
+            trusted: e.isTrusted,
+          });
+        }, true);
+        window.openShortcuts();
+        return true;
+      })()`);
+      await sleep(450);
+      const modalBefore = await page.evaluate(`({
+        open: document.getElementById('shortcutsModal').classList.contains('open'),
+        stack: (window.MODAL_STACK || []).length,
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      await resetSamKeyCounters(page);
+      await pressEnter(page);
+      const modalKeys = await samKeyCounters(page);
+      const modal = await page.evaluate(`(() => ({
+        open: document.getElementById('shortcutsModal').classList.contains('open'),
+        stack: (window.MODAL_STACK || []).length,
+        samMode: !!window.samMode,
+        clicks: window.__w7clicks,
+      }))()`);
+      check('W7 with a dialog open Enter stays with the dialog, not with the canvas',
+        modalBefore.open === true && modalBefore.stack === 1 && modalBefore.preview === true
+          && modalKeys.confirm === 0 && modalKeys.accept === 0
+          && modal.open === false && modal.samMode === true
+          && modal.clicks.some((c) => c.trusted === true && c.detail === 0),
+        JSON.stringify({ modalBefore, modalKeys, modal }));
+
+      // 6. The overflow trigger: same key, same guard, the menu must stay shut.
+      await page.evaluate(`(() => {
+        window.setSamMode(true);
+        document.getElementById('toolbarMoreBtn').focus();
+        return true;
+      })()`);
+      const moreBefore = await page.evaluate(`({
+        active: document.activeElement.id,
+        expanded: document.getElementById('toolbarMoreBtn').getAttribute('aria-expanded'),
+        hidden: document.getElementById('toolbarMoreMenu').hidden,
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      await resetSamKeyCounters(page);
+      await pressEnter(page);
+      const more = await samKeyCounters(page);
+      const moreAfter = await page.evaluate(`({
+        expanded: document.getElementById('toolbarMoreBtn').getAttribute('aria-expanded'),
+        hidden: document.getElementById('toolbarMoreMenu').hidden,
+        samMode: !!window.samMode,
+      })`);
+      check('W7 Enter on the overflow trigger confirms and leaves its menu shut',
+        moreBefore.active === 'toolbarMoreBtn' && moreBefore.preview === true
+          && moreBefore.hidden === true && more.confirm === 1 && more.accept === 0
+          && moreAfter.hidden === true && moreAfter.expanded === 'false'
+          && moreAfter.samMode === true,
+        JSON.stringify({ moreBefore, more, moreAfter }));
+
+      // Leave the page as found: real handlers, real fetch, no preview, no mode.
+      const restored = await page.evaluate(`(() => {
+        window._confirmSamPreview = window.__w7saved2.confirm;
+        window._clearSamPreview = window.__w7saved2.clear;
+        window.acceptAndNext = window.__w7saved2.accept;
+        if (window.__samFetch) window.fetch = window.__samFetch;
+        window.setSamMode(false);
+        window._clearSamPreview();
+        if (typeof window.markClean === 'function') window.markClean();
+        return {
+          preview: !!document.getElementById('samPreview'),
+          samMode: !!window.samMode,
+          stack: (window.MODAL_STACK || []).length,
+          sameBoxes: JSON.stringify(window.State.boxes) === JSON.stringify(window.__w7boxes),
+          fetchRestored: window.fetch === window.__samFetch,
+        };
+      })()`);
+      await sleep(300);
+      check('W7 the scenario leaves no preview, no SAM mode and the same annotations',
+        restored.preview === false && restored.samMode === false && restored.stack === 0
+          && restored.sameBoxes === true && restored.fetchRestored === true,
+        JSON.stringify({ ...restored, opened: before.count }));
+    },
+  },
+  {
+    name: 'W7 switching the image drops the pending preview (audit P1)',
+    async run(page) {
+      // `renderBoxes()` re-appends a pending preview (W7). A repaint caused by an
+      // image switch used to carry the previous image's bbox onto the new photo,
+      // and Enter is routed to `_confirmSamPreview`, which stores the box into
+      // the image on screen: a resurrected node writes a wrong annotation.
+      await openFirstImage(page);
+      await stubSamPredict(page);
+      await page.evaluate('window.setSamMode(false); window.setSamMode(true);');
+      const point = await emptyCanvasPoint(page);
+      if (!point) return check('W7 a stubbed preview is pending on the first image', false, 'no free canvas point');
+      await clickAt(page, point);
+      await sleep(250);
+      const STALE = { x: 0.25, y: 0.3, w: 0.2, h: 0.25 };   // the stub's `/sam_predict` bbox
+      const onA = await page.evaluate(`(() => {
+        const el = document.getElementById('samPreview');
+        return {
+          id: window.State.currentImageId,
+          preview: !!el,
+          box: el ? { left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height } : null,
+          rows: Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+            .map((r) => Number(r.dataset.imageId)),
+        };
+      })()`);
+      check('W7 a stubbed SAM preview is pending on the first image',
+        onA.preview === true && onA.box !== null, JSON.stringify(onA));
+
+      const otherId = (onA.rows || []).find((id) => id !== onA.id);
+      if (!otherId) {
+        await page.evaluate('window.setSamMode(false)');
+        return check('W7 a second image row exists to switch to', false, `rows=${JSON.stringify(onA.rows)}`);
+      }
+
+      // The auditor's mouse path: a row click runs `selectImage` on another id.
+      await page.evaluate(
+        `document.querySelector('#imageListInner .img-row[data-image-id="${otherId}"]').click()`);
+      await waitFor(page, `window.State.currentImageId === ${otherId}`, 10000, 'second image');
+      await sleep(800);
+      const onB = await page.evaluate(`(() => {
+        window.renderBoxes();   // a repaint on the new image must not resurrect it either
+        return {
+          id: window.State.currentImageId,
+          preview: !!document.getElementById('samPreview'),
+          previews: document.querySelectorAll('#samPreview').length,
+          boxes: window.State.boxes.length,
+          stale: window.State.boxes.some((b) => b.x === ${STALE.x} && b.y === ${STALE.y}
+            && b.w === ${STALE.w} && b.h === ${STALE.h}),
+        };
+      })()`);
+      check('W7 the switch drops the pending preview and no repaint brings it back',
+        onB.id === otherId && onB.preview === false && onB.previews === 0 && onB.stale === false,
+        JSON.stringify({ switched: `${onA.id} -> ${onB.id}`, ...onB }));
+
+      // Enter from the toggle's focus — the key this stage routes to the confirm
+      // — must add nothing: no stale box, no confirm call, no write.
+      const before = await page.evaluate(`(() => {
+        window.__w7e = { confirm: 0, accept: 0 };
+        window.__w7saved3 = { confirm: window._confirmSamPreview, accept: window.acceptAndNext };
+        window._confirmSamPreview = () => {
+          window.__w7e.confirm += 1;
+          window.__w7saved3.confirm();   // the real handler: a box would appear
+        };
+        window.acceptAndNext = () => { window.__w7e.accept += 1; };
+        window.__w7count = window.State.boxes.length;
+        document.getElementById('samBtn').focus();
+        return { boxes: window.State.boxes.length, active: document.activeElement.id };
+      })()`);
+      const serverBefore = await serverAnnotations(page);
+      await pressEnter(page);
+      const onToggle = await page.evaluate(`({
+        keys: window.__w7e,
+        boxes: window.State.boxes.length,
+        stale: window.State.boxes.some((b) => b.x === ${STALE.x} && b.y === ${STALE.y}),
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      check('W7 Enter on the toggle after the switch confirms nothing and adds no box',
+        before.active === 'samBtn' && onToggle.keys.confirm === 0
+          && onToggle.boxes === before.boxes && onToggle.stale === false,
+        JSON.stringify({ before, onToggle }));
+
+      // The router itself is alive: with the focus off the toggle and no preview
+      // on screen Enter is still accept-and-next (stubbed here, nothing moves).
+      await page.evaluate('document.activeElement.blur()');
+      await pressEnter(page);
+      const onBody = await page.evaluate(`({
+        keys: window.__w7e,
+        boxes: window.State.boxes.length,
+        stale: window.State.boxes.some((b) => b.x === ${STALE.x} && b.y === ${STALE.y}),
+      })`);
+      check('W7 with no preview on screen Enter is accepted and next, never the stale confirm',
+        onBody.keys.accept === 1 && onBody.keys.confirm === 0
+          && onBody.boxes === before.boxes && onBody.stale === false,
+        JSON.stringify(onBody));
+
+      // A fresh preview on the image on screen, for the two P2 key guards.
+      await page.evaluate('window.setSamMode(true)');
+      const point2 = await emptyCanvasPoint(page);
+      if (!point2) return check('W7 a preview can be created on the image on screen', false, 'no free canvas point');
+      await clickAt(page, point2);
+      await sleep(250);
+
+      // Audit P2: the SAM guard ran before the input/textarea bail-out, so Enter
+      // in a text field confirmed the preview box from inside the field.
+      const typing = await page.evaluate(`(() => {
+        window.__w7e.confirm = 0; window.__w7e.accept = 0;
+        document.getElementById('searchInput').focus();
+        return { active: document.activeElement.id, preview: !!document.getElementById('samPreview') };
+      })()`);
+      await pressEnter(page);
+      const inField = await page.evaluate(`({
+        confirm: window.__w7e.confirm,
+        accept: window.__w7e.accept,
+        active: document.activeElement.id,
+        boxes: window.State.boxes.length,
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      check('W7 Enter in the sidebar search field is not the SAM confirm',
+        typing.preview === true && typing.active === 'searchInput'
+          && inField.confirm === 0 && inField.active === 'searchInput'
+          && inField.boxes === before.boxes && inField.preview === true,
+        JSON.stringify({ typing, inField }));
+
+      // Audit P2: Escape with a modal open cleared the preview and left the
+      // dialog open; an open dialog owns Escape, the preview stays for the next
+      // Escape to discard.
+      await page.evaluate('window.openSettings()');
+      await sleep(450);
+      const settings = await page.evaluate(`({
+        stack: (window.MODAL_STACK || []).length,
+        open: document.getElementById('settingsModal').classList.contains('open'),
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      await press(page, 'Escape');
+      const afterSettingsEsc = await page.evaluate(`({
+        stack: (window.MODAL_STACK || []).length,
+        open: document.getElementById('settingsModal').classList.contains('open'),
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      check('W7 Escape with a settings dialog open closes the dialog, not the preview',
+        settings.open === true && settings.preview === true
+          && afterSettingsEsc.open === false && afterSettingsEsc.stack === 0
+          && afterSettingsEsc.preview === true,
+        JSON.stringify({ settings, afterSettingsEsc }));
+      // Closing the dialog returned the focus to the search field; a text field
+      // owns Escape (the bail-out below the SAM guard), so blur first.
+      await page.evaluate('document.activeElement && document.activeElement.blur()');
+      await press(page, 'Escape');
+      const afterPreviewEsc = await page.evaluate(`({
+        preview: !!document.getElementById('samPreview'),
+        stack: (window.MODAL_STACK || []).length,
+        open: document.getElementById('settingsModal').classList.contains('open'),
+      })`);
+      check('W7 the next Escape discards the preview and opens no dialog',
+        afterPreviewEsc.preview === false && afterPreviewEsc.stack === 0 && afterPreviewEsc.open === false,
+        JSON.stringify(afterPreviewEsc));
+
+      // Leave the page as found: real handlers, real fetch, no preview, no SAM
+      // mode, the boxes this image loaded, and not dirty.
+      const restored = await page.evaluate(`(() => {
+        window._confirmSamPreview = window.__w7saved3.confirm;
+        window.acceptAndNext = window.__w7saved3.accept;
+        if (window.__samFetch) window.fetch = window.__samFetch;
+        window.setSamMode(false);
+        window._clearSamPreview();
+        window.State.boxes.length = window.__w7count;
+        window.State.selectedIndex = -1;
+        window.State.multiSelected.clear();
+        window.renderBoxes();
+        if (typeof window.markClean === 'function') window.markClean();
+        return {
+          preview: !!document.getElementById('samPreview'),
+          samMode: !!window.samMode,
+          boxes: window.State.boxes.length,
+          fetchRestored: window.fetch === window.__samFetch,
+        };
+      })()`);
+      await sleep(300);
+      check('W7 the switch scenario leaves no preview, no SAM mode and the same annotations',
+        restored.preview === false && restored.samMode === false && restored.fetchRestored === true
+          && restored.boxes === before.boxes,
+        JSON.stringify({ ...restored, opened: before.boxes }));
+      const serverAfter = await serverAnnotations(page);
+      check('W7 no annotation write reached the server from the stale preview',
+        JSON.stringify(serverAfter) === JSON.stringify(serverBefore),
+        `before=${JSON.stringify(serverBefore)} after=${JSON.stringify(serverAfter)}`);
+    },
+  },
+  {
+    name: 'W7 an in-flight SAM predict is aborted when the image changes',
+    async run(page) {
+      // A predict still running when the user switches images used to paint its
+      // bbox on the new photo. `selectImage` clears the preview, which also
+      // aborts the request, and the handler re-checks the captured image id in
+      // case the abort and a resolved response race.
+      await openFirstImage(page);
+      const deferred = await page.evaluate(`(() => {
+        const realFetch = window.fetch;
+        window.__w7d = { realFetch, signal: null, resolve: null, started: false, body: null, cancel: null };
+        window.fetch = (url, opts) => {
+          const href = String(url);
+          if (href.includes('/sam_cancel')) {
+            const body = opts && opts.body ? JSON.parse(opts.body) : null;
+            window.__w7d.cancel = { url: href, body };
+            return realFetch(url, opts).then((res) => {
+              window.__w7d.cancel.status = res.status;
+              return res;
+            });
+          }
+          if (!href.includes('/sam_predict')) return realFetch(url, opts);
+          window.__w7d.signal = opts && opts.signal;
+          window.__w7d.body = opts && opts.body ? JSON.parse(opts.body) : null;
+          window.__w7d.started = true;
+          return new Promise((resolve) => {
+            window.__w7d.resolve = () => resolve(new Response(JSON.stringify({
+              found: true, bbox: { x: 0.25, y: 0.3, w: 0.2, h: 0.25 }, mask: null, score: 0.93,
+            }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+          });
+        };
+        window.__w7d.image = window.State.currentImageId;
+        return true;
+      })()`);
+      check('W7 the in-flight stub replaced fetch', deferred === true);
+
+      await page.evaluate('window.setSamMode(false); window.setSamMode(true);');
+      const point = await emptyCanvasPoint(page);
+      if (!point) return check('W7 an in-flight predict can be started', false, 'no free canvas point');
+      await clickAt(page, point);
+      await waitFor(page, 'window.__w7d.started === true', 5000, 'predict issued');
+      const issued = await page.evaluate(`({
+        image: window.State.currentImageId,
+        hasSignal: !!(window.__w7d.signal && typeof window.__w7d.signal.addEventListener === 'function'),
+        aborted: window.__w7d.signal ? window.__w7d.signal.aborted : null,
+        requestId: window.__w7d.body ? window.__w7d.body.request_id : null,
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      check('W7 the predict carries an abort signal, a request id and is still in flight',
+        issued.hasSignal === true && issued.aborted === false && issued.preview === false
+          && typeof issued.requestId === 'string' && issued.requestId.length > 0,
+        JSON.stringify(issued));
+
+      const otherId = await page.evaluate(`(() => {
+        const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+          .map((r) => Number(r.dataset.imageId));
+        return rows.find((i) => i !== window.State.currentImageId) || null;
+      })()`);
+      if (!otherId) {
+        return check('W7 a second image row exists for the in-flight check', false, 'no second row');
+      }
+      await page.evaluate(
+        `document.querySelector('#imageListInner .img-row[data-image-id="${otherId}"]').click()`);
+      await waitFor(page, `window.State.currentImageId === ${otherId}`, 10000, 'second image');
+      await sleep(800);
+      const switched = await page.evaluate(`({
+        image: window.State.currentImageId,
+        aborted: window.__w7d.signal ? window.__w7d.signal.aborted : null,
+        preview: !!document.getElementById('samPreview'),
+        boxes: window.State.boxes.length,
+      })`);
+      check('W7 the image switch aborts the in-flight request',
+        switched.image === otherId && switched.aborted === true && switched.preview === false,
+        JSON.stringify({ switched: `${issued.image} -> ${switched.image}`, ...switched }));
+
+      // The client half: the abort posts `/sam_cancel` for the very id the
+      // predict carried, right before the controller is dropped. The check
+      // asserts that id (URL + body) and records the route's status in its
+      // detail; it does not assert the status. The route's own contract
+      // (guards, 200 shape, the two predict answers) is pinned by
+      // `tests/test_sam_cancel.py`. The demo process on :8010 was restarted on
+      // 2026-11-29 — the old one had started without `--reload` and answered
+      // 404 — so the observed status is `200` (unknown ids are accepted
+      // idempotently).
+      await waitFor(page, 'window.__w7d.cancel !== null', 8000, 'sam_cancel sent');
+      const cancel = await page.evaluate(`({
+        cancel: window.__w7d.cancel,
+        predictId: window.__w7d.body ? window.__w7d.body.request_id : null,
+      })`);
+      check('W7 the abort posts /sam_cancel with the predict request id',
+        !!cancel.cancel
+          && String(cancel.cancel.url).includes(`/api/images/${issued.image}/sam_cancel`)
+          && cancel.cancel.body !== null
+          && cancel.cancel.body.request_id === cancel.predictId,
+        JSON.stringify({ url: cancel.cancel && cancel.cancel.url,
+                         requestId: cancel.cancel && cancel.cancel.body && cancel.cancel.body.request_id,
+                         predictId: cancel.predictId,
+                         status: cancel.cancel && cancel.cancel.status }));
+
+      // The late answer arrives after the switch: it must paint nothing, and a
+      // repaint must not bring it back.
+      await page.evaluate('window.__w7d.resolve()');
+      await sleep(700);
+      const settled = await page.evaluate(`(() => {
+        const status = document.getElementById('status');
+        return {
+          image: window.State.currentImageId,
+          preview: !!document.getElementById('samPreview'),
+          previews: document.querySelectorAll('#samPreview').length,
+          boxes: window.State.boxes.length,
+          stale: window.State.boxes.some((b) => b.x === 0.25 && b.y === 0.3),
+          statusVisible: !!(status && status.classList.contains('visible')),
+          error: !!(status && status.classList.contains('error')),
+        };
+      })()`);
+      check('W7 the late response paints nothing and reports no error',
+        settled.image === otherId && settled.preview === false && settled.previews === 0
+          && settled.stale === false && settled.statusVisible === false && settled.error === false,
+        JSON.stringify(settled));
+
+      const armed = await page.evaluate(`(() => {
+        window.__w7dx = { confirm: 0 };
+        window.__w7dsaved = { confirm: window._confirmSamPreview, accept: window.acceptAndNext };
+        window._confirmSamPreview = () => {
+          window.__w7dx.confirm += 1;
+          window.__w7dsaved.confirm();   // the real handler: a box would appear
+        };
+        window.acceptAndNext = () => {};
+        window.__w7dcut = window.State.boxes.length;
+        document.getElementById('samBtn').focus();
+        return { boxes: window.State.boxes.length, active: document.activeElement.id };
+      })()`);
+      const serverBefore = await serverAnnotations(page);
+      await pressEnter(page);
+      const keys = await page.evaluate(`({
+        confirm: window.__w7dx.confirm,
+        boxes: window.State.boxes.length,
+        stale: window.State.boxes.some((b) => b.x === 0.25 && b.y === 0.3),
+        preview: !!document.getElementById('samPreview'),
+      })`);
+      check('W7 Enter after the aborted predict adds no box and confirms nothing',
+        armed.active === 'samBtn' && keys.confirm === 0 && keys.boxes === armed.boxes
+          && keys.stale === false && keys.preview === false,
+        JSON.stringify({ armed, keys }));
+
+      const repainted = await page.evaluate(`(() => {
+        window.renderBoxes();
+        return {
+          preview: !!document.getElementById('samPreview'),
+          previews: document.querySelectorAll('#samPreview').length,
+          stale: window.State.boxes.some((b) => b.x === 0.25 && b.y === 0.3),
+        };
+      })()`);
+      check('W7 a repaint does not resurrect the late preview',
+        repainted.preview === false && repainted.previews === 0 && repainted.stale === false,
+        JSON.stringify(repainted));
+
+      // Leave the page as found: real fetch and handlers, no preview, no mode,
+      // this image's annotations, a clean history and not dirty.
+      const restored = await page.evaluate(`(() => {
+        window._confirmSamPreview = window.__w7dsaved.confirm;
+        window.acceptAndNext = window.__w7dsaved.accept;
+        window.fetch = window.__w7d.realFetch;
+        window.setSamMode(false);
+        window._clearSamPreview();
+        window.State.boxes.length = window.__w7dcut;
+        window.State.selectedIndex = -1;
+        window.State.multiSelected.clear();
+        window.renderBoxes();
+        if (typeof window.resetHistory === 'function') window.resetHistory();
+        if (typeof window.markClean === 'function') window.markClean();
+        return {
+          preview: !!document.getElementById('samPreview'),
+          samMode: !!window.samMode,
+          fetchRestored: window.fetch === window.__w7d.realFetch,
+          boxes: window.State.boxes.length,
+        };
+      })()`);
+      await sleep(300);
+      check('W7 the in-flight scenario restores fetch, handlers and annotations',
+        restored.preview === false && restored.samMode === false && restored.fetchRestored === true
+          && restored.boxes === armed.boxes,
+        JSON.stringify(restored));
+      const serverAfter = await serverAnnotations(page);
+      check('W7 the aborted predict wrote nothing to the server',
+        JSON.stringify(serverAfter) === JSON.stringify(serverBefore),
+        `before=${JSON.stringify(serverBefore)} after=${JSON.stringify(serverAfter)}`);
+    },
+  },
+  {
+    name: 'W8 a new box stops at the photo edge, not in the letterbox band',
+    async run(page) {
+      await openFirstImage(page);
+      // The draws below are made on a cleared canvas so the press cannot land
+      // on an existing frame; the loaded annotations are restored at the end.
+      const opened = await page.evaluate(`(() => {
+        window.__w8 = {
+          boxes: JSON.parse(JSON.stringify(window.State.boxes)),
+          crop: Object.assign({}, window.State.crop),
+        };
+        window.State.boxes.length = 0;
+        window.State.selectedIndex = -1;
+        window.State.multiSelected.clear();
+        window.renderBoxes();
+        return { count: window.__w8.boxes.length, id: window.State.currentImageId };
+      })()`);
+      const onServer = await serverAnnotations(page);
+      check('W8 the image under test is open', !!opened.id, `image=${opened.id} boxes=${opened.count}`);
+
+      const WIDE = { padX: 0, padY: 140, width: 640, height: 360 };   // cropFromOriginal(1280, 720)
+      const TALL = { padX: 140, padY: 0, width: 360, height: 640 };   // cropFromOriginal(720, 1280)
+      const EPS = 0.002;
+
+      // 1. 16:9 — the visible photo is y = 0.21875..0.78125 of the 640 space.
+      const wideVp = await applyCrop(page, WIDE);
+      const wide = cropBounds(WIDE);
+      check('W8 the 16:9 crop really hides a letterbox band above and below',
+        Math.round(wideVp.height) === WIDE.height && Math.round(wideVp.width) === WIDE.width,
+        JSON.stringify({ width: wideVp.width, height: wideVp.height }));
+
+      let start = await emptyCanvasPoint(page);
+      if (!start) return check('W8 a draw can start inside the photo', false, 'no empty canvas point');
+      // The canvas sits 88.8 px below the page top at 900 px height, so the drag
+      // leaves the viewport by all the room there is and ends in the pad.
+      const above = { x: start.x + 40, y: Math.max(4, wideVp.top - 130) };
+      const up = await drawWith(page, start, above);
+      const rawTop = (above.y - wideVp.top + WIDE.padY) / 640;
+      check('W8 a drag above the photo stores the top edge, not the hidden band',
+        up.added === 1 && up.box.y >= wide.minY - EPS && up.box.y + up.box.h <= wide.maxY + EPS
+          && Math.abs(up.box.y - wide.minY) < EPS,
+        JSON.stringify({ box: up.box, top: wide.minY, bottom: wide.maxY, unclampedTop: rawTop,
+                         aboveViewportPx: Math.round(wideVp.top - above.y) }));
+
+      start = await emptyCanvasPoint(page);
+      if (!start) return check('W8 a draw can start inside the photo', false, 'no empty canvas point');
+      const below = { x: start.x + 40, y: wideVp.bottom + 130 };
+      const down = await drawWith(page, start, below);
+      const rawBottom = (below.y - wideVp.top + WIDE.padY) / 640;
+      check('W8 a drag below the photo stores the bottom edge, not the hidden band',
+        down.added === 1 && down.box.y >= wide.minY - EPS
+          && down.box.y + down.box.h <= wide.maxY + EPS
+          && Math.abs(down.box.y + down.box.h - wide.maxY) < EPS,
+        JSON.stringify({ box: down.box, top: wide.minY, bottom: wide.maxY,
+                         unclampedBottom: rawBottom }));
+
+      start = await emptyCanvasPoint(page);
+      if (!start) return check('W8 a draw can start inside the photo', false, 'no empty canvas point');
+      const inside = await drawWith(page, start, { x: start.x + 60, y: start.y + 60 });
+      check('W8 a draw inside the photo keeps the drawn rectangle',
+        inside.added === 1
+          && Math.abs(inside.box.w * 640 - 60) <= 2 && Math.abs(inside.box.h * 640 - 60) <= 2
+          && inside.box.y >= wide.minY - EPS && inside.box.y + inside.box.h <= wide.maxY + EPS,
+        JSON.stringify({ box: inside.box, expectedPx: 60 }));
+
+      // 2. 9:16 — the pad is on the sides, so a horizontal drag is the one that
+      //    used to reach the hidden band.
+      const tallVp = await applyCrop(page, TALL);
+      const tall = cropBounds(TALL);
+      check('W8 the 9:16 crop really hides a letterbox band left and right',
+        Math.round(tallVp.width) === TALL.width && Math.round(tallVp.height) === TALL.height,
+        JSON.stringify({ width: tallVp.width, height: tallVp.height }));
+
+      start = await emptyCanvasPoint(page);
+      if (!start) return check('W8 a draw can start inside the photo', false, 'no empty canvas point');
+      const left = await drawWith(page, start, { x: Math.max(4, tallVp.left - 130), y: start.y + 60 });
+      check('W8 a drag left of the photo stops at the photo edge',
+        left.added === 1 && Math.abs(left.box.x - tall.minX) < EPS
+          && left.box.x + left.box.w <= tall.maxX + EPS,
+        JSON.stringify({ box: left.box, left: tall.minX, right: tall.maxX }));
+
+      start = await emptyCanvasPoint(page);
+      if (!start) return check('W8 a draw can start inside the photo', false, 'no empty canvas point');
+      const right = await drawWith(page, start, { x: tallVp.right + 130, y: start.y + 60 });
+      check('W8 a drag right of the photo stops at the photo edge',
+        right.added === 1 && Math.abs(right.box.x + right.box.w - tall.maxX) < EPS
+          && right.box.x >= tall.minX - EPS,
+        JSON.stringify({ box: right.box, left: tall.minX, right: tall.maxX }));
+
+      // Restore: the draws were in memory only; put the loaded annotations and
+      // the real crop back and clear the dirty flag so the next reload is clean.
+      const restored = await page.evaluate(`(() => {
+        window.State.boxes = window.__w8.boxes;
+        window.State.crop = window.__w8.crop;
+        window.State.selectedIndex = -1;
+        window.State.multiSelected.clear();
+        window.renderBoxes();
+        window.updateSelectionClasses();
+        window.resetHistory();
+        if (typeof window.markClean === 'function') window.markClean();
+        return {
+          count: window.State.boxes.length,
+          same: JSON.stringify(window.State.boxes) === JSON.stringify(window.__w8.boxes),
+        };
+      })()`);
+      await sleep(400);
+      check('W8 the scenario restores the annotations it loaded',
+        restored.same === true && restored.count === opened.count,
+        JSON.stringify({ ...restored, opened: opened.count }));
+      const afterServer = await serverAnnotations(page);
+      check('W8 no annotation write reached the server',
+        JSON.stringify(afterServer) === JSON.stringify(onServer),
+        `before=${JSON.stringify(onServer)} after=${JSON.stringify(afterServer)}`);
     },
   },
 ];

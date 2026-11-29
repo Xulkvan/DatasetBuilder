@@ -62,10 +62,18 @@ export function installKeyboardListeners() {
       }
     }
 
-    if (window.samPreview && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
+    // The SAM preview is module state in main.js, but the rendered box is the
+    // truth the key handler can see: `_renderSamPreview` creates exactly one
+    // `#samPreview`, `_clearSamPreview` removes it and `renderBoxes` puts it
+    // back (W7). A text field owns its own keys (the bail-out below), and an
+    // open dialog keeps both keys for itself.
+    const _samPreviewEl = document.getElementById('samPreview');
+    const _samTyping = ['input', 'textarea', 'select'].includes(String((e.target && e.target.tagName) || '').toLowerCase());
+    const _samOwns = _samPreviewEl && !_samTyping && !(window.MODAL_STACK && window.MODAL_STACK.length);
+    if (_samOwns && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
       e.preventDefault(); e.stopPropagation(); window._confirmSamPreview(); return;
     }
-    if (window.samPreview && e.code === 'Escape') {
+    if (_samOwns && e.code === 'Escape') {
       e.preventDefault(); e.stopPropagation(); window._clearSamPreview(); return;
     }
 
@@ -235,7 +243,7 @@ export function installKeyboardListeners() {
       if (code === 'Equal' || code === 'NumpadAdd') { e.preventDefault(); window.zoomToCenter(1.25); return; }
       if (code === 'Minus' || code === 'NumpadSubtract') { e.preventDefault(); window.zoomToCenter(0.8); return; }
       if (code === 'Escape') {
-        if (window.samPreview) { e.preventDefault(); window._clearSamPreview(); return; }
+        if (_samPreviewEl) { e.preventDefault(); e.stopPropagation(); window._clearSamPreview(); return; }
         if (window.samMode) { e.preventDefault(); window.setSamMode(false); return; }
         if (window.State) window.State.selectedIndex = -1;
         if (window.AppState) window.AppState.multiSelected.clear();

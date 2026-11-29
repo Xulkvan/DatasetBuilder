@@ -35,6 +35,21 @@ export function getRel(e) {
   );
 }
 
+/**
+ * Keep a new box inside the visible photo, not in the letterbox padding the UI
+ * crops away (W8 / D4). Only the draw paths use this: moving or resizing an
+ * existing box keeps the 0..1 clamp of `clampBox`, so stored geometry is never
+ * rewritten behind the user's back.
+ * @param {{ x: number, y: number }} p
+ * @returns {{ x: number, y: number }}
+ */
+function _clampToCrop(p) {
+  const c = _crop();
+  const minX = c.padX / 640, maxX = (c.padX + c.width) / 640;
+  const minY = c.padY / 640, maxY = (c.padY + c.height) / 640;
+  return { x: Math.min(maxX, Math.max(minX, p.x)), y: Math.min(maxY, Math.max(minY, p.y)) };
+}
+
 export function clampBox(b) {
   let w = Math.min(Math.max(b.w, 0.005), 1);
   let h = Math.min(Math.max(b.h, 0.005), 1);
@@ -407,10 +422,12 @@ export function installCanvasListeners() {
     if (window.dragState.mode === 'draw') {
       const prev = window.dragState.previewEl;
       if (!prev) return;
-      const x = Math.min(window.dragState.startX, p.x);
-      const y = Math.min(window.dragState.startY, p.y);
-      const w = Math.abs(p.x - window.dragState.startX);
-      const h = Math.abs(p.y - window.dragState.startY);
+      const start = _clampToCrop({ x: window.dragState.startX, y: window.dragState.startY });
+      const end = _clampToCrop(p);
+      const x = Math.min(start.x, end.x);
+      const y = Math.min(start.y, end.y);
+      const w = Math.abs(end.x - start.x);
+      const h = Math.abs(end.y - start.y);
       prev.style.transform = `translate(${x * 640}px, ${y * 640}px)`;
       prev.style.width = (w * 640) + 'px';
       prev.style.height = (h * 640) + 'px';
@@ -454,11 +471,12 @@ export function installCanvasListeners() {
     let changed = false;
     if (window.dragState.mode === 'draw') {
       if (window.dragState.previewEl) { window.dragState.previewEl.remove(); window.dragState.previewEl = null; }
-      const p = getRel(e);
-      const x = Math.min(window.dragState.startX, p.x);
-      const y = Math.min(window.dragState.startY, p.y);
-      const w = Math.abs(p.x - window.dragState.startX);
-      const h = Math.abs(p.y - window.dragState.startY);
+      const start = _clampToCrop({ x: window.dragState.startX, y: window.dragState.startY });
+      const end = _clampToCrop(getRel(e));
+      const x = Math.min(start.x, end.x);
+      const y = Math.min(start.y, end.y);
+      const w = Math.abs(end.x - start.x);
+      const h = Math.abs(end.y - start.y);
       if (w > 0.01 && h > 0.01) {
         window.AppState.boxes.push({ x, y, w, h, label: window.currentObjectClass(), confidence: null, frozen: false, behavior: null, animal_id: null, keypoints: [] });
         window.State.selectedIndex = window.AppState.boxes.length - 1;

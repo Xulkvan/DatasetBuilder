@@ -50,6 +50,7 @@ import { syncVisibleRows } from './features/list-selection.js';
 import { requireBox, requireImage } from './features/inspector-guards.js';
 // S3 W9: the photo-row kebab and its menu live in their own module.
 import { buildImageRowActions } from './features/image-row-menu.js';
+import { samRequestId, cancelSamRequest } from './features/sam-cancel.js';   // S5 W7: one id per predict, cancelled on abort
 // S4 W5: one listbox for every select — the moved `upgradeSelect` body.
 import { enhanceSelect } from './components/custom-select.js';
 /* ===========================================
@@ -1018,7 +1019,7 @@ function scheduleRefreshMotionVectorDebounced(ms) {
 }
 
 let samPreview = null;
-let samPointInFlight = false;
+let _samFlight = null;   // { ac, imageId, requestId } of the one in-flight /sam_predict: cancelled + aborted on clear, nulled as soon as an answer lands (W7)
 let _activeLearningDismissed = false;
 
 // V7.7.0: видео — только извлечение кадров
@@ -5024,7 +5025,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   }
   const token = ++_selectToken;
   State.currentImageId = id;
-  State.selectedIndex = -1; multiSelected.clear(); dragState = null;
+  State.selectedIndex = -1; multiSelected.clear(); dragState = null; _clearSamPreview();   // W7: the preview belongs to the image it was drawn on
   showCanvas(true);
   updateDelBoxBtn();
   scrollListToImage(id);
@@ -5769,14 +5770,13 @@ function setSamMode(on) {
   }
 }
 function _clearSamPreview() {
+  cancelSamRequest(_samFlight?.imageId, _samFlight?.requestId); _samFlight?.ac.abort(); _samFlight = null;   // W7: tell the server, then drop the request
   samPreview = null;
-  const el = document.getElementById('samPreview');
-  if (el) el.remove();
+  document.getElementById('samPreview')?.remove();
 }
 function _renderSamPreview() {
   // Удаляем предыдущий DOM-элемент превью, но НЕ трогаем samPreview.
-  const old = document.getElementById('samPreview');
-  if (old) old.remove();
+  document.getElementById('samPreview')?.remove();
 
   if (!samPreview || !samPreview.bbox) return;
 
@@ -5811,29 +5811,27 @@ function _renderSamPreview() {
   layer.appendChild(box);
 }
 async function _samClickAt(normX, normY) {
-  if (!currentImageId || samPointInFlight) return;
-  samPointInFlight = true;
+  if (!currentImageId || _samFlight) return;
+  const imgId = currentImageId, ac = new AbortController(), rid = samRequestId();
+  _samFlight = { ac, imageId: imgId, requestId: rid };
   setStatus(t('msg_91635f'), 0, null, { trustedHtml: true });
   try {
-    const r = await api(`/api/images/${currentImageId}/sam_predict`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ points: [{ x: normX, y: normY, positive: true }] }),
+    const r = await api(`/api/images/${imgId}/sam_predict`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ points: [{ x: normX, y: normY, positive: true }], request_id: rid }),
+      signal: ac.signal,
     });
-    if (!r.found) {
-      setStatus(t('toast.samNotFound'), 3000, 'error');
-      _clearSamPreview();
-      return;
-    }
-    samPreview = { bbox: r.bbox, mask: r.mask, score: r.score };
-    _renderSamPreview();
-    setStatus(t('toast.samReady'), 4000, 'success');
-    haptic('success');
+    if (!r.found) { _samFlight = null; setStatus(t('toast.samNotFound'), 3000, 'error'); _clearSamPreview(); return; }
+    // An abort and a resolved response can race: the answer is only good for the
+    // image that asked for it, and only while SAM mode still owns the canvas.
+    if (imgId !== currentImageId || ac.signal.aborted) { clearStatus(); return; }
+    samPreview = { bbox: r.bbox, mask: r.mask, score: r.score, imageId: imgId };
+    _renderSamPreview(); setStatus(t('toast.samReady'), 4000, 'success'); haptic('success');
   } catch (e) {
-    haptic('error');
+    if (e && e.name === 'AbortError') { clearStatus(); return; }   // the image or SAM mode changed, not a failure (setError haptics)
     setError('SAM: ' + String(e.message || e).slice(0, 160), 6000);
   } finally {
-    samPointInFlight = false;
+    _samFlight = null;
   }
 }
 function _confirmSamPreview() {
@@ -7863,6 +7861,7 @@ function renderBoxes() {
     const div = _createBoxElement(b, i);
     layer.appendChild(div);
   });
+  if (samPreview && samPreview.bbox && samPreview.imageId === currentImageId) _renderSamPreview();   // W7: re-append only the preview of the image on screen
   updateDelBoxBtn();
   updateFreezeBtn();
   if (typeof _refreshAttrBar === 'function') _refreshAttrBar();   // V8.3.1

@@ -1,0 +1,8 @@
+﻿# S6 gate - 2026-11-29T17:56:09.0955732+03:00
+# HEAD: 0d88e54064e0512de91085cb3350880a370768f6
+# tree: 5 changed path(s)
+ M docs/design/DESIGN.md
+ M i18n.js
+ M js/changelog.js
+ M js/main.js
+?? docs/design/apple-pro-shell/evidence/2026-11-28-follow-ups/

@@ -313,7 +313,7 @@ screens use the classes, W2b screens will call the factories.
 | Button | `.c-button` + `--primary/--secondary/--ghost/--danger` | `--sm 28`, `--md 32`, `--lg 36` | kbd hint in `.c-button__kbd`; press is a tint for every tier, no scale |
 | IconButton | `.c-button.c-icon-button` | 28/32/36 square | `aria-label` mandatory, tooltip recommended, count badge `.c-icon-button__badge` |
 | Field | `.c-field` | 32 control | real `<label for>`, hint/error via `aria-describedby`, error is `role="alert"`; `control` = input / textarea / checkbox / radio / file |
-| Select | `.c-select` | 32 control | native `<select>`; the platform owns the menu; `upgradeSelect()` skips anything inside `.c-select` |
+| Select | `.c-select` | hidden `.c-select__control` 32; visible trigger 36 (28 in the `.attr-bar` adapters) | reuses the shared `.custom-select` listbox: the native `<select>` stays hidden and owns the value, `.options`, `change` and form submission; `enhanceSelect()` renders the rounded glass menu (`.custom-select-menu`, `backdrop-filter`), and the visible label names the trigger via `for`/`aria-labelledby`; `#behaviorSelect` in the inspector runs the same listbox directly |
 | Segmented | `.c-segmented` | 28 item (22 in `--sm`); 34 outer box | radiogroup, one tab stop, arrows, matched-geometry thumb (transform 180ms) |
 | Switch | `.c-switch` | 32×18 | checkbox with `role="switch"`; thumb 180ms `--ease-emphasized`, no overshoot |
 | Popover | `.c-popover` | 28 rows | anchored, flips, Esc + outside click, no focus trap; `.c-popover--menu` for the legacy menus, `--inline` for the command list. The inline variant resets `max-height`/`overflow`, so the command palette's screen block owns the 60vh scroll container |

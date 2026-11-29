@@ -1,0 +1,440 @@
+[
+  {
+    "id": "matrix.1280x1024-light-ru.theme",
+    "name": "1280x1024-light-ru: theme and locale applied",
+    "ok": true,
+    "detail": "theme=light lang=ru"
+  },
+  {
+    "id": "matrix.1280x1024-light-ru.sidebar272",
+    "name": "1280x1024-light-ru: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1280x1024-light-ru.nooverflow",
+    "name": "1280x1024-light-ru: no horizontal page overflow",
+    "ok": true,
+    "detail": "1280/1280 body=1280/1280"
+  },
+  {
+    "id": "matrix.1280x1024-light-ru.console",
+    "name": "1280x1024-light-ru: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1280x1024-light-ru.network",
+    "name": "1280x1024-light-ru: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1280x1024-light-en.theme",
+    "name": "1280x1024-light-en: theme and locale applied",
+    "ok": true,
+    "detail": "theme=light lang=en"
+  },
+  {
+    "id": "matrix.1280x1024-light-en.sidebar272",
+    "name": "1280x1024-light-en: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1280x1024-light-en.nooverflow",
+    "name": "1280x1024-light-en: no horizontal page overflow",
+    "ok": true,
+    "detail": "1280/1280 body=1280/1280"
+  },
+  {
+    "id": "matrix.1280x1024-light-en.console",
+    "name": "1280x1024-light-en: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1280x1024-light-en.network",
+    "name": "1280x1024-light-en: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1280x1024-dark-ru.theme",
+    "name": "1280x1024-dark-ru: theme and locale applied",
+    "ok": true,
+    "detail": "theme=dark lang=ru"
+  },
+  {
+    "id": "matrix.1280x1024-dark-ru.sidebar272",
+    "name": "1280x1024-dark-ru: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1280x1024-dark-ru.nooverflow",
+    "name": "1280x1024-dark-ru: no horizontal page overflow",
+    "ok": true,
+    "detail": "1280/1280 body=1280/1280"
+  },
+  {
+    "id": "matrix.1280x1024-dark-ru.console",
+    "name": "1280x1024-dark-ru: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1280x1024-dark-ru.network",
+    "name": "1280x1024-dark-ru: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1280x1024-dark-en.theme",
+    "name": "1280x1024-dark-en: theme and locale applied",
+    "ok": true,
+    "detail": "theme=dark lang=en"
+  },
+  {
+    "id": "matrix.1280x1024-dark-en.sidebar272",
+    "name": "1280x1024-dark-en: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1280x1024-dark-en.nooverflow",
+    "name": "1280x1024-dark-en: no horizontal page overflow",
+    "ok": true,
+    "detail": "1280/1280 body=1280/1280"
+  },
+  {
+    "id": "matrix.1280x1024-dark-en.console",
+    "name": "1280x1024-dark-en: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1280x1024-dark-en.network",
+    "name": "1280x1024-dark-en: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1440x900-light-ru.theme",
+    "name": "1440x900-light-ru: theme and locale applied",
+    "ok": true,
+    "detail": "theme=light lang=ru"
+  },
+  {
+    "id": "matrix.1440x900-light-ru.sidebar272",
+    "name": "1440x900-light-ru: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1440x900-light-ru.nooverflow",
+    "name": "1440x900-light-ru: no horizontal page overflow",
+    "ok": true,
+    "detail": "1440/1440 body=1440/1440"
+  },
+  {
+    "id": "matrix.1440x900-light-ru.console",
+    "name": "1440x900-light-ru: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1440x900-light-ru.network",
+    "name": "1440x900-light-ru: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1440x900-light-en.theme",
+    "name": "1440x900-light-en: theme and locale applied",
+    "ok": true,
+    "detail": "theme=light lang=en"
+  },
+  {
+    "id": "matrix.1440x900-light-en.sidebar272",
+    "name": "1440x900-light-en: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1440x900-light-en.nooverflow",
+    "name": "1440x900-light-en: no horizontal page overflow",
+    "ok": true,
+    "detail": "1440/1440 body=1440/1440"
+  },
+  {
+    "id": "matrix.1440x900-light-en.console",
+    "name": "1440x900-light-en: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1440x900-light-en.network",
+    "name": "1440x900-light-en: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1440x900-dark-ru.theme",
+    "name": "1440x900-dark-ru: theme and locale applied",
+    "ok": true,
+    "detail": "theme=dark lang=ru"
+  },
+  {
+    "id": "matrix.1440x900-dark-ru.sidebar272",
+    "name": "1440x900-dark-ru: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1440x900-dark-ru.nooverflow",
+    "name": "1440x900-dark-ru: no horizontal page overflow",
+    "ok": true,
+    "detail": "1440/1440 body=1440/1440"
+  },
+  {
+    "id": "matrix.1440x900-dark-ru.console",
+    "name": "1440x900-dark-ru: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1440x900-dark-ru.network",
+    "name": "1440x900-dark-ru: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1440x900-dark-en.theme",
+    "name": "1440x900-dark-en: theme and locale applied",
+    "ok": true,
+    "detail": "theme=dark lang=en"
+  },
+  {
+    "id": "matrix.1440x900-dark-en.sidebar272",
+    "name": "1440x900-dark-en: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1440x900-dark-en.nooverflow",
+    "name": "1440x900-dark-en: no horizontal page overflow",
+    "ok": true,
+    "detail": "1440/1440 body=1440/1440"
+  },
+  {
+    "id": "matrix.1440x900-dark-en.console",
+    "name": "1440x900-dark-en: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1440x900-dark-en.network",
+    "name": "1440x900-dark-en: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1920x1080-light-ru.theme",
+    "name": "1920x1080-light-ru: theme and locale applied",
+    "ok": true,
+    "detail": "theme=light lang=ru"
+  },
+  {
+    "id": "matrix.1920x1080-light-ru.sidebar272",
+    "name": "1920x1080-light-ru: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1920x1080-light-ru.nooverflow",
+    "name": "1920x1080-light-ru: no horizontal page overflow",
+    "ok": true,
+    "detail": "1920/1920 body=1920/1920"
+  },
+  {
+    "id": "matrix.1920x1080-light-ru.console",
+    "name": "1920x1080-light-ru: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1920x1080-light-ru.network",
+    "name": "1920x1080-light-ru: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1920x1080-light-en.theme",
+    "name": "1920x1080-light-en: theme and locale applied",
+    "ok": true,
+    "detail": "theme=light lang=en"
+  },
+  {
+    "id": "matrix.1920x1080-light-en.sidebar272",
+    "name": "1920x1080-light-en: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1920x1080-light-en.nooverflow",
+    "name": "1920x1080-light-en: no horizontal page overflow",
+    "ok": true,
+    "detail": "1920/1920 body=1920/1920"
+  },
+  {
+    "id": "matrix.1920x1080-light-en.console",
+    "name": "1920x1080-light-en: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1920x1080-light-en.network",
+    "name": "1920x1080-light-en: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1920x1080-dark-ru.theme",
+    "name": "1920x1080-dark-ru: theme and locale applied",
+    "ok": true,
+    "detail": "theme=dark lang=ru"
+  },
+  {
+    "id": "matrix.1920x1080-dark-ru.sidebar272",
+    "name": "1920x1080-dark-ru: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1920x1080-dark-ru.nooverflow",
+    "name": "1920x1080-dark-ru: no horizontal page overflow",
+    "ok": true,
+    "detail": "1920/1920 body=1920/1920"
+  },
+  {
+    "id": "matrix.1920x1080-dark-ru.console",
+    "name": "1920x1080-dark-ru: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1920x1080-dark-ru.network",
+    "name": "1920x1080-dark-ru: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "matrix.1920x1080-dark-en.theme",
+    "name": "1920x1080-dark-en: theme and locale applied",
+    "ok": true,
+    "detail": "theme=dark lang=en"
+  },
+  {
+    "id": "matrix.1920x1080-dark-en.sidebar272",
+    "name": "1920x1080-dark-en: sidebar is 272px",
+    "ok": true,
+    "detail": "w=272"
+  },
+  {
+    "id": "matrix.1920x1080-dark-en.nooverflow",
+    "name": "1920x1080-dark-en: no horizontal page overflow",
+    "ok": true,
+    "detail": "1920/1920 body=1920/1920"
+  },
+  {
+    "id": "matrix.1920x1080-dark-en.console",
+    "name": "1920x1080-dark-en: no console errors or exceptions",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "matrix.1920x1080-dark-en.network",
+    "name": "1920x1080-dark-en: no 4xx/5xx response and no failed request",
+    "ok": true,
+    "detail": "{\"net\":[],\"failed\":[]}"
+  },
+  {
+    "id": "kb.tab",
+    "name": "keyboard-only: Tab reaches the shell controls without a mouse",
+    "ok": true,
+    "detail": "stops=14 of 14"
+  },
+  {
+    "id": "kb.ring",
+    "name": "keyboard-only: every Tab stop paints a visible focus ring",
+    "ok": true,
+    "detail": "[]"
+  },
+  {
+    "id": "rm.match",
+    "name": "reduced motion: the emulated media query is active",
+    "ok": true,
+    "detail": "match=true"
+  },
+  {
+    "id": "rm.modal",
+    "name": "reduced motion: the settings modal appears with no travel",
+    "ok": true,
+    "detail": "{\"anim\":\"none\",\"opacity\":\"1\",\"transform\":\"none\"}"
+  },
+  {
+    "id": "rm.ghost.armed",
+    "name": "reduced motion: the bin arms and the lid opens",
+    "ok": true,
+    "detail": "{\"tx\":92,\"ty\":189,\"bin\":{\"left\":208.8000030517578,\"bottom\":221.35000610351562,\"cx\":222.8000030517578,\"cy\":207.35000610351562},\"lidOpen\":true,\"transition\":\"none\"}"
+  },
+  {
+    "id": "rm.ghost.travel",
+    "name": "reduced motion: the drag ghost does not travel to the park",
+    "ok": true,
+    "detail": "ghost=(92.0,189.0) park=(208.8,237.4)"
+  },
+  {
+    "id": "rm.ghost.none",
+    "name": "reduced motion: the ghost carries no transition",
+    "ok": true,
+    "detail": "transition=none"
+  },
+  {
+    "id": "rt.match",
+    "name": "reduced transparency: the emulated media query is active",
+    "ok": true,
+    "detail": "match=true"
+  },
+  {
+    "id": "rt.modal",
+    "name": "reduced transparency: the modal surface stays opaque with no blur",
+    "ok": true,
+    "detail": "{\"bg\":\"rgb(255, 255, 255)\",\"filter\":\"none\",\"opacity\":\"1\"}"
+  },
+  {
+    "id": "ghost.image",
+    "name": "image: armed ghost is parked under the bin",
+    "ok": true,
+    "detail": "tx=209.0 ty=237.0 expected=(208.8,237.4) lid=true"
+  },
+  {
+    "id": "ghost.image.cancel",
+    "name": "image: releasing outside the bin deletes nothing",
+    "ok": true,
+    "detail": "dialog=false"
+  },
+  {
+    "id": "ghost.project",
+    "name": "project: armed ghost is parked under the bin",
+    "ok": true,
+    "detail": "tx=209.0 ty=237.0 expected=(208.8,237.4) lid=true"
+  },
+  {
+    "id": "ghost.project.cancel",
+    "name": "project: releasing outside the bin deletes nothing",
+    "ok": true,
+    "detail": "dialog=false"
+  }
+]

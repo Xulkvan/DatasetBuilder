@@ -5805,7 +5805,7 @@ function _renderSamPreview() {
 
   const hint = document.createElement('span');
   hint.className = 'sam-hint';
-  hint.textContent = t('sam.hint.accept') + (samPreview.score != null ? ' · ' + Math.round(samPreview.score * 100) + '%' : '');
+  hint.textContent = samPreview.score != null ? t('sam.hint.acceptScore', { score: Math.round(samPreview.score * 100) }) : t('sam.hint.accept');
   box.appendChild(hint);
 
   layer.appendChild(box);

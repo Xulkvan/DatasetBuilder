@@ -99,11 +99,14 @@ export function renderDebugBoxes(layer, detections) {
  * without an id is treated by `selectForSave` as a new one — raising the project
  * threshold in between would then delete annotations that already exist.
  *
- * Keypoints, behaviour and track are inherited from the box with the same id.
- * When no previous row carries that id — `mode=replace` deletes the rows and
- * recreates them, so the ids are new while the geometry is unchanged, and the
- * keypoints went with the deleted rows (FK `ondelete="CASCADE"`) — the old x/y
- * proximity rule still applies. The id match always keeps priority.
+ * Keypoints, behaviour and track are inherited from the row that describes the
+ * **same object**. An id match alone is not proof of identity: `mode=replace`
+ * deletes the editable rows and SQLite hands their rowids to the new ones, so
+ * the same id can come back on a different pig. A previous row is therefore
+ * accepted for an id only when its top-left corner is within 0.1 of the new one
+ * (the same budget as the geometric fallback, and stricter than the server's
+ * `_is_duplicate_box` IoU); otherwise the geometric match is used, and if there
+ * is none the row inherits nothing.
  * @param {ReadonlyArray<SavedBox> | null | undefined} saved saved_boxes from /autolabel_debug
  * @param {ReadonlyArray<SavedBox> | null | undefined} prev snapshot() taken before the request
  * @param {string} fallbackLabel
@@ -111,12 +114,15 @@ export function renderDebugBoxes(layer, detections) {
  */
 export function mapSavedBoxes(saved, prev, fallbackLabel) {
   const previous = Array.isArray(prev) ? prev : [];
+  /** Same place on the frame, not the same rowid. */
+  /** @param {{ x: number, y: number }} a @param {{ x: number, y: number }} b */
+  const close = (a, b) => Math.abs(a.x - b.x) < 0.1 && Math.abs(a.y - b.y) < 0.1;
   return (saved || []).map((d) => {
-    // Prefer the annotation with the same id; a replace-mode run has new ids
-    // for the same boxes, so fall back to the old geometry rule.
-    const byId = d.id != null ? previous.find((x) => x.id === d.id) : undefined;
-    const ob = byId
-      || previous.find((x) => Math.abs(x.x - d.x) < 0.1 && Math.abs(x.y - d.y) < 0.1);
+    // The id keeps priority, but only for a box that is still where it was.
+    const byId = d.id != null
+      ? previous.find((x) => x.id === d.id && close(x, d))
+      : undefined;
+    const ob = byId || previous.find((x) => close(x, d));
     return {
       id: (d.id ?? null),
       x: d.x, y: d.y, w: d.w, h: d.h,

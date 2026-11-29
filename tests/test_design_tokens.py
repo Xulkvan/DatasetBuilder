@@ -249,3 +249,72 @@ def test_inter_is_self_hosted_and_preloaded():
     assert (ROOT / "fonts" / "InterVariable.woff2").is_file()
     index = (ROOT / "index.html").read_text(encoding="utf-8")
     assert 'rel="preload"' in index and "InterVariable.woff2" in index
+
+
+# --------------------------------------------------------------------------
+# P2-029 — the focus ring must clear 3:1 against the surface it sits on.
+# --------------------------------------------------------------------------
+
+
+def _rgba(token_body: str) -> tuple[tuple[float, float, float], float]:
+    """`rgba(r,g,b,a)` as ``((r,g,b), alpha)``."""
+    match = re.fullmatch(
+        r"\s*rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9.]+)\s*\)\s*",
+        token_body,
+    )
+    assert match, f"focus ring must be an rgba() colour, found {token_body!r}"
+    r, g, b, a = match.groups()
+    return (float(r), float(g), float(b)), float(a)
+
+
+def _composite_over(color: tuple[float, float, float], alpha: float,
+                    background: str) -> str:
+    """The colour the ring shows when painted on `background` (sRGB blending).
+
+    The browser blends a translucent outline with what is under it, so the ring
+    has to be measured as the solid colour the user sees, not by its alpha.
+    """
+    bg = tuple(int(background[i:i + 2], 16) for i in (1, 3, 5))
+    mixed = [round(alpha * fg + (1 - alpha) * under) for fg, under in zip(color, bg)]
+    return "#" + "".join(f"{channel:02x}" for channel in mixed)
+
+
+def test_focus_ring_meets_three_to_one_in_both_themes():
+    """P2-029: ``rgba(10,132,255,.5)`` measured 2.09:1 on ``--surface-1``.
+
+    WCAG 2.2 2.4.11 wants 3:1 for a focus indicator. The ring is a token now
+    (``--focus-ring``) with a dark counterpart; this test resolves it per
+    theme, composites it over that theme's ``--surface-1`` and holds the result
+    at 3:1, the way ``test_danger_fill_keeps_white_text_readable`` pins the
+    danger fill. Restoring the old 0.5 alpha fails here.
+    """
+    css = _css()
+    for selector in (":root", 'html[data-theme="dark"]'):
+        block = _block(css, selector)
+        match = re.search(r"--focus-ring:\s*([^;]+);", block)
+        assert match, f"{selector} must define --focus-ring"
+        color, alpha = _rgba(match.group(1))
+        surface = _hex_token(block, "--surface-1")
+        ring = _composite_over(color, alpha, surface)
+        ratio = _contrast(ring, surface)
+        assert alpha >= 0.72, f"{selector} --focus-ring alpha {alpha} is too faint"
+        assert ratio >= 3.0, (
+            f"{selector} focus ring {ring} on --surface-1 {surface} is "
+            f"{ratio:.2f}:1, below the 3:1 focus indicator floor"
+        )
+
+
+def test_focus_ring_rules_use_the_token_and_keep_two_px():
+    css = _css()
+    ring_rule = _block(css, '[tabindex]:not([tabindex="-1"]):focus-visible {')
+    assert "outline: 2px solid var(--focus-ring)" in ring_rule, (
+        "the shared focus ring must paint --focus-ring at 2px"
+    )
+    assert "outline-offset: 2px" in ring_rule, "the ring keeps its 2px offset"
+    radio_rule = _block(css, '.radio-option input[type="radio"]:focus-visible {')
+    assert "var(--focus-ring)" in radio_rule, (
+        "the radio-option ring must use the same token: it had its own 0.5 alpha"
+    )
+    assert "rgba(10,132,255,0.5)" not in ring_rule + radio_rule, (
+        "a literal 0.5 ring is below 3:1 in the light theme"
+    )

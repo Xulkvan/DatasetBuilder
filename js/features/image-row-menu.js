@@ -9,9 +9,10 @@
  * and the toolbar menus use (DESIGN §4 "Select / Menu": radius 10, elev-2, 28px
  * rows).
  *
- * The menu is built on first open, not at row render: a 500-row project would
- * otherwise carry 500 detached menus. Only photo rows in the project list get
- * it (owner decision D3); trash rows keep their two buttons.
+ * The menu is built on open, not at row render (and removed on close): a
+ * 500-row project would otherwise carry 500 detached menus. Only photo rows in
+ * the project list get it (owner decision D3); trash rows keep their two
+ * buttons.
  *
  * Placement, outside-click, Escape and the flip above the anchor are owned by
  * `createPopover`; this module adds the menu keyboard model (ArrowUp/ArrowDown,
@@ -45,7 +46,7 @@ const app = /** @type {any} */ (window);
  * @param {Document} doc
  * @param {MenuSpec} spec
  * @param {string} label
- * @returns {HTMLButtonElement}
+ * @returns {{ item: HTMLButtonElement, text: HTMLSpanElement }}
  */
 function menuItem(doc, spec, label) {
   const item = doc.createElement('button');
@@ -57,7 +58,25 @@ function menuItem(doc, spec, label) {
   const text = doc.createElement('span');
   text.textContent = label;
   item.appendChild(text);
-  return item;
+  return { item, text };
+}
+
+/**
+ * The row menus that are open right now. A locale switch has to re-render their
+ * labels, so each open menu registers one `refreshLabels` here; a single
+ * module-level listener drains the set (P2-096). Closed menus are not tracked —
+ * `applyFiltersAndRender()` rebuilds the rows on the same event, so their kebab
+ * gets the new strings with the new row.
+ * @typedef {{ refreshLabels: () => void }} LiveMenu
+ * @type {Set<LiveMenu>}
+ */
+const liveMenus = new Set();
+
+if (typeof window !== 'undefined') {
+  // Registered once per module load, never per row.
+  window.addEventListener('pdb-lang-change', () => {
+    liveMenus.forEach((menu) => { menu.refreshLabels(); });
+  });
 }
 
 /**
@@ -87,6 +106,31 @@ export function buildImageRowActions(row, img, deps) {
   /** True while the menu owns the interaction. */
   let menuOpen = false;
 
+  /** @type {MenuSpec[]} */
+  const specs = [
+    { key: 'common.rename', icon: 'i-edit', run: deps.rename },
+    { key: 'images.reveal', icon: 'i-folder', run: deps.reveal },
+    { key: 'common.delete', icon: 'i-trash', run: deps.remove, danger: true },
+  ];
+  /** The three label spans, in `specs` order. @type {HTMLSpanElement[]} */
+  const labelNodes = [];
+
+  /**
+   * Re-read the dictionary into whatever nodes exist right now. The menu is
+   * rebuilt on every open and removed on close, so its items are already in the
+   * current language when they are created; this covers a locale switch while
+   * the menu is open, plus the kebab's own name/tooltip, which belong to the
+   * row rather than to the menu (P2-096).
+   */
+  const refreshLabels = () => {
+    labelNodes.forEach((node, index) => {
+      const spec = specs[index];
+      if (spec) node.textContent = deps.t(spec.key);
+    });
+    button.setAttribute('aria-label', deps.t('images.actions.aria', { name: img.filename }));
+    button.dataset.tooltip = deps.t('images.actions');
+  };
+
   /**
    * `.img-row .img-action` is `visibility:hidden` unless the row is hovered or
    * focused (`style.css`), and a hidden button cannot take focus: `focus()`
@@ -102,22 +146,27 @@ export function buildImageRowActions(row, img, deps) {
   button.addEventListener('focus', syncPinned);
   button.addEventListener('blur', syncPinned);
 
-  /** The whole menu, built once on first open. */
+  /**
+   * Build the menu for one open. `onClose` removes the root and clears
+   * `popover`, so the next open builds a fresh menu.
+   */
   const buildMenu = () => {
     const content = doc.createElement('div');
-    /** @type {MenuSpec[]} */
-    const specs = [
-      { key: 'common.rename', icon: 'i-edit', run: deps.rename },
-      { key: 'images.reveal', icon: 'i-folder', run: deps.reveal },
-      { key: 'common.delete', icon: 'i-trash', run: deps.remove, danger: true },
-    ];
-    for (const spec of specs) content.appendChild(menuItem(doc, spec, deps.t(spec.key)));
-
+    // A rebuilt menu (the previous root was removed on close) owns a fresh set
+    // of label nodes; stale spans must not stay in the refresh list.
+    labelNodes.length = 0;
     /** @type {HTMLElement[]} */
-    const items = Array.from(content.querySelectorAll('[role="menuitem"]'));
+    const items = specs.map((spec) => {
+      const { item, text } = menuItem(doc, spec, deps.t(spec.key));
+      labelNodes.push(text);
+      content.appendChild(item);
+      return item;
+    });
 
     /** @type {(() => void) | null} */
     let detachScroll = null;
+    /** This row's entry in the module registry (identity is stable). */
+    const liveMenu = { refreshLabels };
 
     const created = createPopover(
       {
@@ -128,6 +177,11 @@ export function buildImageRowActions(row, img, deps) {
         className: 'c-popover--menu img-actions-menu',
         onOpen: () => {
           menuOpen = true;
+          // The menu was rebuilt a moment ago with the current language; this
+          // keeps the kebab's own name/tooltip in step, and the registration
+          // below keeps both live if the locale changes while the menu is open.
+          refreshLabels();
+          liveMenus.add(liveMenu);
           syncPinned();
           items[0]?.focus({ preventScroll: true });
           // The kebab sits in the scrolling sidebar body, so a scroll would leave
@@ -141,6 +195,14 @@ export function buildImageRowActions(row, img, deps) {
           if (detachScroll) detachScroll();
           detachScroll = null;
           menuOpen = false;
+          liveMenus.delete(liveMenu);
+          // P2-097: the menu is portaled to <body>, so it is removed with the
+          // close: one hidden menu per row ever opened used to stay behind.
+          // Focus is already on its way back (the caller focuses the kebab
+          // before closing on the item/Tab paths; `createPopover` focuses the
+          // anchor right after `close()` returns on the Escape path).
+          created.root.remove();
+          popover = null;
           // One frame later, not now: on the Escape path `createPopover` focuses
           // the anchor *after* `close()` returns, and only that focus should keep
           // the kebab pinned. While the clock is throttled the pin simply lasts a

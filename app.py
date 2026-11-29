@@ -1760,6 +1760,11 @@ def autolabel_debug(
     Прогоняет YOLO без фильтра по классам, возвращает все детекции с именем класса.
     Клиент сам решает: отрисовать всё, сохранить только target-класс.
     На сервере сохраняются только target-детекции не ниже порога проекта.
+
+    `mode=replace` follows the same rule as the regular autolabel
+    (`services.ml_service._save_autolabel_no_commit`): frozen annotations and
+    their keypoints survive, only the editable ones are replaced. The settings
+    hint already promises that, and debug is a shipped toggle, not a dev tool.
     """
     _rate_limit(_limiter_autolabel, "local", "Слишком много авторазметок.")
 
@@ -1873,16 +1878,10 @@ def autolabel_debug(
             db.commit()
         added = len(unique_new)
     else:
-        db.query(Annotation).filter(
-            Annotation.image_id == img.id
-        ).delete(synchronize_session=False)
-        db.add_all([
-            Annotation(image_id=img.id, x=a["x"], y=a["y"],
-                       w=a["w"], h=a["h"], label=target_label,
-                       confidence=a["confidence"], is_frozen=False,
-                       behavior=None, animal_id=None)
-            for a in target_dedup
-        ])
+        # One implementation of "replace" for both autolabel paths: it deletes
+        # the editable annotations with their keypoints and keeps the frozen
+        # ones (and their skeletons) untouched.
+        _save_autolabel_no_commit(db, img.id, target_dedup, target_label)
         db.commit()
         added = len(target_dedup)
         skipped = 0

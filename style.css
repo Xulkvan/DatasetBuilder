@@ -42,6 +42,10 @@
   --accent: #0071e3; --accent-hover: #0068d1; --accent-soft: rgba(0,113,227,0.08);
   --accent-fill: #0071e3; --accent-fill-hover: #0068d1;
   --bg-active: rgba(0,113,227,0.1);
+  /* Focus ring (2px + 2px offset). 0.5 was 2.09:1 on --surface-1 and 0.72 is
+     still 2.996:1 there, below WCAG 2.2 2.4.11: the alpha is 0.8, which
+     measures 3.42:1 on --surface-1 and 3.21:1 on --bg-app. */
+  --focus-ring: rgba(0,113,227,0.8);
   --text-on-accent: #ffffff;
   --fill-on-accent: rgba(255,255,255,0.22);
   --success: #34c759; --warning: #ff9500; --danger: #d70015;
@@ -135,6 +139,8 @@ html[data-theme="dark"] {
   --accent: #0a84ff; --accent-hover: #0a63c4; --accent-soft: rgba(10,132,255,0.16);
   --accent-fill: #0a6fd8; --accent-fill-hover: #0a63c4;
   --bg-active: rgba(10,132,255,0.2);
+  /* Same 0.8 alpha as light: 3.43:1 on the dark --surface-1 (#1c1c1e). */
+  --focus-ring: rgba(10,132,255,0.8);
   --text-on-accent: #ffffff;
   --fill-on-accent: rgba(255,255,255,0.24);
   --success: #30d158; --warning: #ff9f0a; --danger: #ff453a;
@@ -194,7 +200,7 @@ body {
   box-shadow: 0 4px 16px rgba(0,113,227,0.3);
   transition: top var(--dur-normal) var(--ease-emphasized);
 }
-.skip-link:focus { top: 0; outline: 3px solid rgba(10,132,255,0.5); outline-offset: 2px; }
+.skip-link:focus { top: 0; outline: 3px solid var(--focus-ring); outline-offset: 2px; }
 
 /* =========================================================
    Interaction tiers (V16)
@@ -230,15 +236,8 @@ a:focus-visible,
 [role="menuitem"]:focus-visible,
 [role="listitem"]:focus-visible,
 [tabindex]:not([tabindex="-1"]):focus-visible {
-  outline: 2px solid rgba(10,132,255,0.5);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
-}
-[data-theme="dark"] button:focus-visible,
-[data-theme="dark"] input:focus-visible,
-[data-theme="dark"] textarea:focus-visible,
-[data-theme="dark"] select:focus-visible,
-[data-theme="dark"] [tabindex]:not([tabindex="-1"]):focus-visible {
-  outline-color: rgba(10,132,255,0.7);
 }
 input[type="file"] { display: none; }
 
@@ -1365,7 +1364,7 @@ fieldset.radio-group > legend {
   transition: border-color var(--dur-fast) var(--ease-standard),
               border-width var(--dur-fast) var(--ease-emphasized); }
 .radio-option input[type="radio"]:focus-visible {
-  outline: 2px solid rgba(10,132,255,0.5); outline-offset: 2px; }
+  outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .radio-option input:checked { border-color: var(--accent); border-width: 5px; }
 .radio-title { font-size: 0.875rem; font-weight: 600; margin-bottom: 2px; color: var(--text-primary); }
 .radio-option input:checked ~ div .radio-title { color: var(--accent); }

@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.13'
       - name: Install pip-audit
         run: pip install pip-audit
       - name: Install project deps
@@ -23,7 +23,29 @@ jobs:
       - name: Run audit
         run: |
           pip-audit -r requirements.txt --format json -o audit.json || true
-          python -c "import json,sys; d=json.load(open('audit.json')); sys.exit(1 if d.get('vulnerabilities') else 0)"
+          # P2-120: pip-audit's JSON schema is {"dependencies": [{...,
+          # "vulns": [...]}]}; the old guard read `d['vulnerabilities']`, which
+          # that schema never has, so the nightly job passed on a vulnerable
+          # report. The guard reads both shapes and fails on invalid JSON or a
+          # missing report (fail-closed: pip-audit itself failing must not look
+          # like a clean audit).
+          python - <<'PY'
+          import json
+          import sys
+
+          try:
+              with open('audit.json', encoding='utf-8') as fh:
+                  report = json.load(fh)
+          except (OSError, ValueError) as error:
+              print(f'security-audit: cannot read audit.json: {error}')
+              sys.exit(1)
+
+          vulns = list(report.get('vulnerabilities') or [])
+          for dependency in report.get('dependencies') or []:
+              vulns.extend(dependency.get('vulns') or [])
+          print(f'security-audit: {len(vulns)} vulnerabilities')
+          sys.exit(1 if vulns else 0)
+          PY
       - name: Upload audit report
         if: failure()
         uses: actions/upload-artifact@v4

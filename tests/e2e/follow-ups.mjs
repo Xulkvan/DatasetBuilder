@@ -1555,6 +1555,7 @@ const scenarios = [
         const selects = Array.from(document.querySelectorAll('select'));
         return {
           total: selects.length,
+          multi: selects.filter((s) => s.multiple).length,
           broken: selects.map((select) => {
             const wrap = select.closest('.custom-select');
             const trigger = wrap && wrap.querySelector('.custom-select-trigger');
@@ -1563,6 +1564,7 @@ const scenarios = [
               && select.closest('.c-select').querySelector('.c-select__label');
             return {
               id: select.id || select.name || select.className,
+              multiple: select.multiple === true,
               customized: select.dataset.customized === '1',
               wraps: wrap ? 1 : 0,
               triggers: wrap ? wrap.querySelectorAll('.custom-select-trigger').length : 0,
@@ -1570,13 +1572,18 @@ const scenarios = [
               labelFor: label ? label.getAttribute('for') : '',
               triggerId: trigger ? trigger.id : '',
             };
-          }).filter((item) => !item.customized || item.wraps !== 1 || item.triggers !== 1
-            || !item.controls || (item.labelFor !== '' && item.labelFor !== item.triggerId)),
+          }).filter((item) => {
+            // P2-104: a native multi-select is left alone on purpose (the
+            // listbox commits one option), so it is not a broken select.
+            if (item.multiple && !item.customized) return false;
+            return !item.customized || item.wraps !== 1 || item.triggers !== 1
+              || !item.controls || (item.labelFor !== '' && item.labelFor !== item.triggerId);
+          }),
         };
       })()`);
       check('W5 every select on the page is enhanced exactly once',
         shape.broken.length === 0,
-        `selects=${shape.total} broken=${JSON.stringify(shape.broken)}`);
+        `selects=${shape.total} native-multi=${shape.multi} broken=${JSON.stringify(shape.broken)}`);
 
       // The users modal holds a plain legacy select upgraded by initCustomSelects.
       await page.evaluate('void window.openUsersModal()');
@@ -2397,6 +2404,322 @@ const scenarios = [
       check('W8 no annotation write reached the server',
         JSON.stringify(afterServer) === JSON.stringify(onServer),
         `before=${JSON.stringify(onServer)} after=${JSON.stringify(afterServer)}`);
+    },
+  },
+  {
+    name: 'P2-062 behaviour validation asks for a project, not for an image',
+    async run(page) {
+      const mark = page.events.length;
+      const status = () => page.evaluate(
+        "document.getElementById('status').textContent.trim()");
+      const expected = await page.evaluate(
+        "({ image: window.t('msg_c9ceb0'), project: window.t('msg.selectProject') })");
+      check('P2-062 the project message is a translated key of its own',
+        expected.project.length > 0 && expected.project !== expected.image,
+        JSON.stringify(expected));
+
+      // Both branches need a real image: the guard checks the image first.
+      await openFirstImage(page);
+      const opened = await page.evaluate(
+        '({ image: window.currentImageId, project: window.currentProjectId })');
+      check('P2-062 an image is open for both cases',
+        opened.image !== null && opened.image !== undefined, JSON.stringify(opened));
+      const run = async (label) => {
+        try {
+          await page.evaluate('window._validateBehavior().then(() => true).catch(() => true)');
+          return true;
+        } catch (error) {
+          check(label, false, String(error.message));
+          return false;
+        }
+      };
+
+      // Case 1: the image is there, the project is not. `currentProjectId` is a
+      // read-only getter over main.js state, redefined here for the length of
+      // the scenario (the next scenario reloads the page).
+      const override = await page.evaluate(`(() => {
+        window.__p262 = { project: window.currentProjectId };
+        Object.defineProperty(window, 'currentProjectId', {
+          configurable: true, get: () => null, set: () => {},
+        });
+        return window.currentProjectId === null;
+      })()`);
+      await run('P2-062 the project case runs');
+      const noProject = await status();
+
+      // Case 2: no image at all. `window.currentImageId` is a writable mirror.
+      await page.evaluate('window.currentImageId = null');
+      await run('P2-062 the image case runs');
+      const noImage = await status();
+      await page.evaluate(`window.currentImageId = ${JSON.stringify(opened.image)}`);
+      // An IIFE, not a bare `Object.defineProperty`: that call returns the
+      // window object, and CDP cannot serialise the global scope by value
+      // ("Object reference chain is too long").
+      await page.evaluate(`(() => {
+        Object.defineProperty(window, 'currentProjectId', {
+          configurable: true,
+          get: () => window.__p262.project,
+          set: () => {},
+        });
+        return true;
+      })()`);
+
+      check('P2-062 an image with no project asks for the project',
+        override === true && noProject === expected.project,
+        `status=${JSON.stringify(noProject)} expected=${JSON.stringify(expected.project)}`);
+      check('P2-062 with no image it still asks for the image',
+        noImage === expected.image,
+        `status=${JSON.stringify(noImage)} expected=${JSON.stringify(expected.image)}`);
+      check('P2-062 the project case does not repeat the image message',
+        noProject !== expected.image, JSON.stringify({ noProject, noImage }));
+      const problems = problemsSince(page, mark);
+      check('P2-062 the status paths log no console error', problems.length === 0, problems.join(' | '));
+    },
+  },
+  {
+    name: 'P2-104 "Assign equally" keeps the native multi-select and sends every user',
+    async run(page) {
+      const mark = page.events.length;
+      const scratch = await page.evaluate(`(() => {
+        window.__p2104 = {
+          ids: Array.from(window.selectedForDelete || []),
+          mode: document.getElementById('assignModeSelect').value,
+        };
+        const rows = Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'));
+        rows.slice(0, 2).forEach((row) => window.selectedForDelete.add(Number(row.dataset.imageId)));
+        return { rows: rows.length, picked: window.selectedForDelete.size };
+      })()`);
+      check('P2-104 the assign modal has frames to work with', scratch.picked > 0,
+        JSON.stringify(scratch));
+
+      await page.evaluate('window.openAssignModal()');
+      await waitFor(page, "document.getElementById('assignModal').classList.contains('open')",
+        8000, 'assign modal open');
+      await page.evaluate(`(() => {
+        const mode = document.getElementById('assignModeSelect');
+        mode.value = 'round_robin';
+        mode.dispatchEvent(new Event('change', { bubbles: true }));
+      })()`);
+      await sleep(200);
+
+      const shape = await page.evaluate(`(() => {
+        const multi = document.getElementById('assignUserMulti');
+        const row = document.getElementById('assignMultiUserRow');
+        const cs = getComputedStyle(multi);
+        return {
+          multiple: multi.multiple === true,
+          wrapped: !!multi.closest('.custom-select'),
+          trigger: !!multi.closest('.custom-select')?.querySelector('.custom-select-trigger'),
+          display: cs.display,
+          size: multi.size,
+          options: multi.options.length,
+          rowDisplay: getComputedStyle(row).display,
+        };
+      })()`);
+      check('P2-104 #assignUserMulti stays a native multiple select',
+        shape.multiple === true && shape.wrapped === false && shape.trigger === false,
+        JSON.stringify(shape));
+      check('P2-104 the row is visible and the native select is not hidden by the listbox',
+        shape.rowDisplay !== 'none' && shape.display !== 'none' && shape.size >= 2,
+        JSON.stringify(shape));
+
+      const picked = await page.evaluate(`(() => {
+        const multi = document.getElementById('assignUserMulti');
+        const values = Array.from(multi.options).map((o) => o.value);
+        // A single-user instance has nothing to pick a second time: the extra
+        // option exists only in this page, the POST is answered below.
+        let synthetic = false;
+        if (values.length < 2) {
+          const opt = document.createElement('option');
+          opt.value = 'e2e-extra-user';
+          opt.textContent = 'e2e-extra-user (annotator)';
+          multi.appendChild(opt);
+          values.push(opt.value);
+          synthetic = true;
+        }
+        window.__p2104.synthetic = synthetic;
+        multi.options[0].selected = true;
+        multi.options[1].selected = true;
+        return {
+          values,
+          selected: Array.from(multi.selectedOptions).map((o) => o.value),
+          synthetic,
+        };
+      })()`);
+      check('P2-104 Ctrl/Cmd+click can hold two selections', picked.selected.length === 2,
+        JSON.stringify(picked));
+
+      await page.evaluate(`(() => {
+        window.__p2104.realFetch = window.fetch;
+        window.__p2104.request = null;
+        window.fetch = (url, opts) => {
+          if (String(url).includes('/assign/')) {
+            window.__p2104.request = {
+              url: String(url),
+              body: opts && opts.body ? JSON.parse(opts.body) : null,
+            };
+            return Promise.resolve(new Response(JSON.stringify({ assigned: 2 }), {
+              status: 200, headers: { 'Content-Type': 'application/json' },
+            }));
+          }
+          return window.__p2104.realFetch(url, opts);
+        };
+        return true;
+      })()`);
+      try {
+        await page.evaluate('window.submitAssign()');
+        await sleep(300);
+      } finally {
+        await page.evaluate('window.fetch = window.__p2104.realFetch');
+      }
+      const sent = await page.evaluate('window.__p2104.request');
+      check('P2-104 submitAssign posts every selected user to round_robin',
+        !!sent && String(sent.url || '').endsWith('/assign/round_robin')
+          && Array.isArray(sent.body?.user_ids) && sent.body.user_ids.length === 2
+          && picked.selected.every((v) => sent.body.user_ids.map(String).includes(v)),
+        JSON.stringify({ sent, selected: picked.selected, synthetic: picked.synthetic }));
+
+      // Leave the modal and the selection as they were found.
+      await page.evaluate(`(() => {
+        if (window.__p2104.synthetic) {
+          const multi = document.getElementById('assignUserMulti');
+          const extra = Array.from(multi.options).find((o) => o.value === 'e2e-extra-user');
+          if (extra) extra.remove();
+          Array.from(multi.options).forEach((o) => { o.selected = false; });
+        }
+        const mode = document.getElementById('assignModeSelect');
+        mode.value = window.__p2104.mode || 'direct';
+        mode.dispatchEvent(new Event('change', { bubbles: true }));
+        window.selectedForDelete.clear();
+        window.__p2104.ids.forEach((id) => window.selectedForDelete.add(id));
+        window.closeAssignModal();
+        return true;
+      })()`);
+      await sleep(500);
+      check('P2-104 the scenario closes the modal and restores the selection',
+        await page.evaluate("!document.getElementById('assignModal').classList.contains('open')"));
+      const problems = problemsSince(page, mark);
+      check('P2-104 the assign path logs no console error', problems.length === 0, problems.join(' | '));
+    },
+  },
+  {
+    name: 'P2-100 every enhanced select resolves its aria-controls before the first open',
+    async run(page) {
+      const shape = await page.evaluate(`(() => {
+        const selects = Array.from(document.querySelectorAll('select'));
+        return {
+          total: selects.length,
+          broken: selects.map((select) => {
+            const wrap = select.closest('.custom-select');
+            const trigger = wrap && wrap.querySelector('.custom-select-trigger');
+            const id = trigger && trigger.getAttribute('aria-controls');
+            return {
+              id: select.id || select.name || '',
+              enhanced: select.dataset.customized === '1',
+              controls: Boolean(id),
+              resolves: Boolean(id && document.getElementById(id)),
+              role: id ? (document.getElementById(id)?.getAttribute('role') || '') : '',
+            };
+          }).filter((item) => item.enhanced && (!item.controls || !item.resolves)),
+        };
+      })()`);
+      check('P2-100 aria-controls points at a menu that already exists',
+        shape.total > 0 && shape.broken.length === 0,
+        `selects=${shape.total} broken=${JSON.stringify(shape.broken)}`);
+    },
+  },
+  {
+    name: 'P2-096 the open row menu and its kebab follow a live language switch',
+    async run(page) {
+      const mark = page.events.length;
+      const before = await page.evaluate('document.documentElement.lang');
+      const g = await rowGeometry(page);
+      await openMenu(page, rowSelectorFor(g.id));
+      const ru = await page.evaluate(`(() => {
+        const root = document.querySelector('.img-actions-menu:not([hidden])');
+        const kebab = document.querySelector(${JSON.stringify(rowSelectorFor(g.id))}).querySelector('.img-more');
+        window.__p296 = { kebab };
+        return {
+          items: Array.from(root.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent.trim()),
+          label: kebab.getAttribute('aria-label'),
+          tooltip: kebab.dataset.tooltip,
+          lang: document.documentElement.lang,
+        };
+      })()`);
+
+      await page.evaluate("window.setLang('en')");
+      await sleep(400);
+      const en = await page.evaluate(`(() => {
+        const root = document.querySelector('.img-actions-menu:not([hidden])');
+        return {
+          items: root
+            ? Array.from(root.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent.trim())
+            : [],
+          label: window.__p296.kebab.getAttribute('aria-label'),
+          tooltip: window.__p296.kebab.dataset.tooltip,
+          expected: [window.t('common.rename'), window.t('images.reveal'), window.t('common.delete')],
+          expectedLabel: window.t('images.actions.aria', { name: ${JSON.stringify(g.filename)} }),
+        };
+      })()`);
+      check('P2-096 an open menu switches its items to the live language',
+        en.items.length === 3 && en.items.every((item, i) => item === en.expected[i])
+          && JSON.stringify(en.items) !== JSON.stringify(ru.items),
+        `ru=${JSON.stringify(ru.items)} en=${JSON.stringify(en.items)}`);
+      check("P2-096 the open row's kebab updates its name and tooltip",
+        en.label !== ru.label && en.label === en.expectedLabel,
+        `ru=${JSON.stringify(ru.label)} en=${JSON.stringify(en.label)} expected=${JSON.stringify(en.expectedLabel)}`);
+
+      await page.evaluate(`window.setLang(${JSON.stringify(before)})`);
+      await sleep(400);
+      const back = await page.evaluate(`(() => {
+        const root = document.querySelector('.img-actions-menu:not([hidden])');
+        return {
+          items: root
+            ? Array.from(root.querySelectorAll('[role="menuitem"]')).map((i) => i.textContent.trim())
+            : [],
+          label: window.__p296.kebab.getAttribute('aria-label'),
+        };
+      })()`);
+      check('P2-096 switching back restores the RU labels',
+        JSON.stringify(back.items) === JSON.stringify(ru.items) && back.label === ru.label,
+        `back=${JSON.stringify(back)} ru=${JSON.stringify(ru)}`);
+      await press(page, 'Escape');
+      const problems = problemsSince(page, mark);
+      check('P2-096 the language switch logs no console error', problems.length === 0, problems.join(' | '));
+    },
+  },
+  {
+    name: 'P2-097 opening and closing row menus leaves no menu node behind',
+    async run(page) {
+      const mark = page.events.length;
+      const ids = await page.evaluate(`(() => {
+        const body = document.querySelector('.sidebar-body').getBoundingClientRect();
+        return Array.from(document.querySelectorAll('#imageListInner .img-row[data-image-id]'))
+          .filter((row) => {
+            const r = row.getBoundingClientRect();
+            return r.top > body.top + 24 && r.bottom < body.bottom - 24;
+          })
+          .slice(0, 10)
+          .map((row) => Number(row.dataset.imageId));
+      })()`);
+      check('P2-097 there is at least one row to open', ids.length > 0, `visible=${ids.length}`);
+      const plan = ids.length >= 10 ? ids : Array.from({ length: 10 }, (_, i) => ids[i % ids.length]);
+      const opened = [];
+      for (const id of plan) {
+        await openMenu(page, rowSelectorFor(id));
+        opened.push(await page.evaluate("document.querySelectorAll('.img-actions-menu').length"));
+        await press(page, 'Escape');
+        await waitFor(page, "document.querySelectorAll('.img-actions-menu').length === 0",
+          4000, 'menu node removed');
+      }
+      const left = await page.evaluate(
+        "({ menus: document.querySelectorAll('.img-actions-menu').length, body: document.body.querySelectorAll('.img-actions-menu').length })");
+      check('P2-097 ten opens and closes leave zero menu nodes in <body>',
+        left.menus === 0 && left.body === 0,
+        `rounds=${plan.length} maxOpenNodes=${Math.max(...opened)} left=${JSON.stringify(left)}`);
+      const problems = problemsSince(page, mark);
+      check('P2-097 the menu open/close loop logs no console error',
+        problems.length === 0, problems.join(' | '));
     },
   },
 ];

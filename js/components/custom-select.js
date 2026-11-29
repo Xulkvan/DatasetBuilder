@@ -50,10 +50,16 @@ const legacy = /** @type {LegacyWindow} */ (window);
  * @param {HTMLSelectElement | null | undefined} selectEl
  * @param {SelectDeps} [deps]
  * @returns {HTMLButtonElement | null} the trigger, or `null` when the select
- *   was already upgraded (the `dataset.customized` guard is authoritative)
+ *   was already upgraded (the `dataset.customized` guard is authoritative) or
+ *   is a native multi-select (see below)
  */
 export function enhanceSelect(selectEl, deps = {}) {
   if (!selectEl || selectEl.dataset.customized === '1') return null;
+  // P2-104: `#assignUserMulti` is a `multiple` select whose whole point is
+  // Ctrl/Cmd+click ("Assign equally" takes several extra users). The listbox
+  // below commits exactly one option (`select.value = opt.value`), so the row
+  // is left as the native multi-select, which already has its base styling.
+  if (selectEl.multiple) return null;
   if (selectEl.closest('.custom-select')) return null;
   const parent = selectEl.parentNode;
   if (!parent) return null;
@@ -128,6 +134,11 @@ export function enhanceSelect(selectEl, deps = {}) {
   menu.setAttribute('role', 'listbox');
   menu.setAttribute('aria-labelledby', triggerText.id);
   menu.setAttribute('tabindex', '-1');
+  // P2-100: `aria-controls` points at `menuId` from the moment the trigger
+  // exists, so the id has to resolve before the first open. The menu is
+  // `display: none` until `.open` (the block also ports it to <body>), so it is
+  // mounted once here instead of on the first click.
+  d.body.appendChild(menu);
 
   let activeIdx = -1;
 

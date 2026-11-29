@@ -75,6 +75,11 @@ export const VERSION_HISTORY = [
     'Списки скачивания и обучения открывают то же скруглённое меню, что и инспектор.',
     'Enter подтверждает предпросмотр SAM и оставляет режим SAM включённым.',
     'Новые рамки нельзя нарисовать в скрытую полосу letterbox; сохранённые координаты остаются в пространстве 640×640.',
+    'Исправлено: debug-разметка в режиме «Заменять» сохраняет замороженные рамки и их скелеты.',
+    '«Поровну» снова принимает нескольких пользователей: дополнительных можно выбрать Ctrl/Cmd+кликом.',
+    'Кольцо фокуса стало заметнее и соответствует контрасту 3:1 в светлой и тёмной темах.',
+    'Меню строки изображения обновляет подписи и названия при смене языка.',
+    'Проверка поведения без проекта просит выбрать проект, а не изображение.',
   ], changesEn: [
     { category: 'Interface', icon: 'layers' },
     'A new look for the sidebar, toolbar and attribute panel — the start of the 16.0.0 interface update.',
@@ -134,6 +139,11 @@ export const VERSION_HISTORY = [
     'The download and training selects open the same rounded menu as the inspector.',
     'Enter confirms the SAM preview and keeps SAM mode on.',
     'New boxes cannot be drawn into the hidden letterbox band; stored coordinates stay in the 640×640 space.',
+    'Fixed: debug labeling in the "Replace" mode keeps frozen boxes and their skeletons.',
+    '"Split evenly" accepts several users again: extra users are picked with Ctrl/Cmd+click.',
+    'The focus ring is more visible and meets the 3:1 contrast in both light and dark themes.',
+    'The image-row menu updates its labels and names on a language switch.',
+    'Behaviour validation with no project asks for a project, not for an image.',
   ]},
   { version: 'V15.8.0', current: false, changes: [
     'В настройках появился переключатель «Простой / Экспертный» режим интерфейса.',

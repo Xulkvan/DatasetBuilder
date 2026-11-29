@@ -36,7 +36,7 @@ import './features/w2b.js'; import './features/m4.js'; import './features/toolba
 import { clearDebugLayer, mapSavedBoxes, renderDebugBoxes } from './features/debug-layer.js';
 import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider, selectForSave } from './features/confidence-threshold.js';
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
-import { createHistoryStore } from './features/annotation-history.js';
+import { createHistoryStore, dropImageHistory } from './features/annotation-history.js';
 // V16 S2/W2: blur-region writes are serialised so undo/redo cannot race.
 import { createBlurWriter } from './features/blur-persist.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
@@ -5202,7 +5202,7 @@ async function permanentDelete(id, filename) {
   haptic('warning');
   try {
     await api(`/api/images/${id}/permanent`, { method: 'DELETE' });
-    selectedForDelete.delete(id);
+    selectedForDelete.delete(id); dropImageHistory(historyStore, id);
     await loadImages();
     setStatus(t('toast.imageDeletedPerm'));
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
@@ -5277,7 +5277,7 @@ async function confirmBatchPermanentDelete() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(Array.from(selectedForDelete)),
     });
-    selectedForDelete.clear();
+    dropImageHistory(historyStore, Array.from(selectedForDelete)); selectedForDelete.clear();
     await loadImages();
     setStatus(t('toast.deletedN', { n: r.deleted }));
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
@@ -11169,10 +11169,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window._validateBehavior = async function () {
-  if (!window.currentImageId || !window.currentProjectId) {
-    if (window.setStatus) window.setStatus(t('msg_c9ceb0'));
-    return;
-  }
+  if (!window.currentImageId) { if (window.setStatus) window.setStatus(t('msg_c9ceb0')); return; }
+  if (!window.currentProjectId) { if (window.setStatus) window.setStatus(t('msg.selectProject')); return; }
   if (!requireBox()) return;
   const trueLabel = await window.showPrompt(
     t('attr.validate.prompt'),

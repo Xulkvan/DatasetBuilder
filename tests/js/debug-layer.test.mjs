@@ -125,13 +125,44 @@ test('a replace-mode run inherits from the box at the same place despite new ids
   assert.equal(box.animal_id, 7);
 });
 
-test('an id match wins over the x/y proximity fallback', () => {
+test('an id match wins over the x/y proximity fallback when the geometry agrees', () => {
   const near = prevBox({ id: 1, x: 0.3, y: 0.4, behavior: 'near', animal_id: 1 });
-  const far = prevBox({ id: 2, x: 0.9, y: 0.9, behavior: 'far', animal_id: 2 });
+  const far = prevBox({ id: 2, x: 0.31, y: 0.41, behavior: 'far', animal_id: 2 });
   const [box] = mapSavedBoxes([{ ...SAVED, id: 2, x: 0.3, y: 0.4 }], [near, far], 'pig');
   assert.equal(box.id, 2);
   assert.equal(box.behavior, 'far');
   assert.equal(box.animal_id, 2);
+});
+
+test('a reused id with a different geometry inherits nothing (P2-089)', () => {
+  // `mode=replace` deletes the editable rows; SQLite hands the freed rowid to a
+  // new detection, which may be a different pig. The id alone must never carry
+  // the old skeleton, behaviour or animal onto the new box.
+  const keypoints = [{ name: 'nose', x: 0.2, y: 0.3, visibility: 1 }];
+  const prev = [prevBox({
+    id: 42, x: 0.7, y: 0.7, keypoints, behavior: 'standing', animal_id: 7,
+  })];
+  const [box] = mapSavedBoxes([{ ...SAVED, id: 42, x: 0.1, y: 0.2 }], prev, 'pig');
+  assert.equal(box.id, 42);
+  assert.deepEqual(box.keypoints, []);
+  assert.equal(box.behavior, null);
+  assert.equal(box.animal_id, null);
+});
+
+test('a reused id falls back to the geometric match, not to the id row (P2-089)', () => {
+  const reused = prevBox({
+    id: 42, x: 0.7, y: 0.7, keypoints: [{ name: 'nose' }],
+    behavior: 'standing', animal_id: 7,
+  });
+  const sameBox = prevBox({
+    id: 9, x: 0.11, y: 0.21, keypoints: [{ name: 'tail_base' }],
+    behavior: 'walking', animal_id: 3,
+  });
+  const [box] = mapSavedBoxes([{ ...SAVED, id: 42, x: 0.1, y: 0.2 }], [reused, sameBox], 'pig');
+  assert.equal(box.id, 42);
+  assert.deepEqual(box.keypoints, [{ name: 'tail_base' }]);
+  assert.equal(box.behavior, 'walking');
+  assert.equal(box.animal_id, 3);
 });
 
 test('a row without an id still inherits from the nearby previous box', () => {

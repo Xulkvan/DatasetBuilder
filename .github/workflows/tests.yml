@@ -1,4 +1,9 @@
 # [PATCH:STAGE6-CI]
+# P2-120: this is the full pre-tag run, separate from `ci.yml` (the `quality`
+# job on every push/PR to main and V16-Beta, which runs the fast suite with
+# `-m "not slow and not ml"`). Here the whole suite runs, slow and ml included,
+# so the two workflows must not disagree about the interpreter: 3.13 is the
+# platform of record (AGENTS.md header, config target).
 name: tests
 
 on:
@@ -15,7 +20,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
+          python-version: '3.13'
 
       - name: Install dependencies
         run: |

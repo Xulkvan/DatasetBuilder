@@ -16,6 +16,12 @@
 /** @typedef {(state: HistoryState) => HistoryState} HistoryClone */
 /** @typedef {{ limit?: number, clone?: HistoryClone }} HistoryStoreOptions */
 /** @typedef {{ states: HistoryState[], index: number }} HistoryEntry */
+/**
+ * The value a caller keys an image by. `js/main.js` enters the numeric API id
+ * (`State.currentImageId`); a string spelling is open to a future caller (a
+ * data attribute, a JSON round trip), but today the store receives a number.
+ * @typedef {string | number | null} ImageKey
+ */
 
 const DEFAULT_LIMIT = 50;
 
@@ -80,12 +86,12 @@ export function createHistoryStore(options = {}) {
     : DEFAULT_LIMIT;
   const cloneState = options.clone || defaultClone;
 
-  /** @type {Map<string | null, HistoryEntry>} */
+  /** @type {Map<ImageKey, HistoryEntry>} */
   const entries = new Map();
 
   /**
    * The entry for an image, created with `state` as its only state.
-   * @param {string | null} imageId
+   * @param {ImageKey} imageId
    * @param {HistoryState} state
    * @returns {HistoryEntry}
    */
@@ -116,7 +122,7 @@ export function createHistoryStore(options = {}) {
      * state. When the newest state still has the same boxes, its blur list is
      * re-seeded from `state`: the blur list loads after the annotations, and a
      * stale empty list must not become an undo target that wipes the regions.
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @param {HistoryState} state
      */
     enter(imageId, state) {
@@ -135,7 +141,7 @@ export function createHistoryStore(options = {}) {
     /**
      * Record a state. Identical to the current state is a no-op; any state
      * after an undo truncates the redo branch.
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @param {HistoryState} state
      */
     push(imageId, state) {
@@ -152,7 +158,7 @@ export function createHistoryStore(options = {}) {
      * replaced it) and `after` is pushed on top, so Ctrl+Z reverts the
      * autolabel instead of the previous action. Boxes are compared, because
      * the blur list does not take part in autolabel.
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @param {HistoryState} before
      * @param {HistoryState} after
      */
@@ -170,7 +176,7 @@ export function createHistoryStore(options = {}) {
 
     /**
      * Step back one state.
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @returns {HistoryState | null}
      */
     undo(imageId) {
@@ -183,7 +189,7 @@ export function createHistoryStore(options = {}) {
 
     /**
      * Step forward one state.
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @returns {HistoryState | null}
      */
     redo(imageId) {
@@ -195,7 +201,7 @@ export function createHistoryStore(options = {}) {
     },
 
     /**
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @returns {boolean}
      */
     canUndo(imageId) {
@@ -204,7 +210,7 @@ export function createHistoryStore(options = {}) {
     },
 
     /**
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @returns {boolean}
      */
     canRedo(imageId) {
@@ -215,7 +221,7 @@ export function createHistoryStore(options = {}) {
     /**
      * Cursor position in the image's stack, -1 when it has none. Kept for the
      * legacy `window.historyIndex` reader; new code uses `canUndo`/`canRedo`.
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId
      * @returns {number}
      */
     index(imageId) {
@@ -225,11 +231,43 @@ export function createHistoryStore(options = {}) {
 
     /**
      * Forget an image that was permanently removed.
-     * @param {string | null} imageId
+     * @param {ImageKey} imageId keyed exactly as `enter` received it
      * @returns {boolean}
      */
     drop(imageId) {
       return entries.delete(imageId);
     },
   };
+}
+
+/**
+ * Forget the history of permanently deleted images.
+ *
+ * The store is keyed by the image id, so a row that was deleted for good must
+ * lose its stack at once: SQLite may hand the same rowid to the next uploaded
+ * image in the same session, and `enter()` would then revive the deleted
+ * frame's boxes — one Ctrl+Z would paint another photo's annotations.
+ *
+ * @param {{ drop: (imageId: ImageKey) => boolean }} store
+ * @param {ImageKey | Array<ImageKey>} imageIds one id or a batch of them
+ * @returns {number} how many entries were forgotten
+ */
+export function dropImageHistory(store, imageIds) {
+  const ids = Array.isArray(imageIds) ? imageIds : [imageIds];
+  let dropped = 0;
+  for (const id of ids) {
+    if (id === null) continue;
+    // The stack is keyed by the exact value `enter()` received, which in this
+    // app is always the numeric API id (`State.currentImageId`). The helper
+    // still tries the other spelling because its signature accepts both and a
+    // caller could hand over a string (a data attribute, a JSON round trip);
+    // it stops at the first hit, and one hit is all there is to find: an image
+    // has one spelling live in the store at a time.
+    const numeric = Number(id);
+    if (store.drop(id) || store.drop(String(id))
+      || (Number.isFinite(numeric) && store.drop(numeric))) {
+      dropped += 1;
+    }
+  }
+  return dropped;
 }

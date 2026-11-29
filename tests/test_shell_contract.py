@@ -2033,3 +2033,39 @@ def test_tour_refuses_to_start_in_the_trash_view():
 
     i18n = _js(I18N_JS)
     assert i18n.count("'toast.leaveTrash'") >= 2, "the message exists in RU and EN"
+
+
+# --------------------------------------------------------------------------
+# P2-118 — the shell ships one static meta description (Lighthouse SEO).
+# --------------------------------------------------------------------------
+
+
+def test_head_has_one_static_meta_description():
+    """The last Lighthouse SEO failure was a missing `meta[name=description]`.
+
+    The owner lifted ADR-0020 for exactly this line (decision 2026-11-29): one
+    static English sentence, no i18n mechanism, because the head is not
+    re-rendered by `applyI18nToDOM()` and a localised description would only
+    ever show the boot locale to a crawler.
+    """
+    html = _html()
+    head = re.search(r"<head>(.*?)</head>", html, re.S)
+    assert head, "index.html has no <head>"
+    body = head.group(1)
+
+    metas = re.findall(
+        r'<meta\b[^>]*\bname="description"[^>]*>',
+        body,
+    )
+    assert len(metas) == 1, f"index.html declares {len(metas)} meta descriptions"
+
+    content = re.search(r'\bcontent="([^"]*)"', metas[0])
+    assert content and content.group(1).strip(), (
+        "meta[name=description] must carry a non-empty description"
+    )
+    assert "DatasetBuilder" in content.group(1), (
+        "the description must name the product"
+    )
+    assert "data-i18n" not in metas[0], (
+        "the description is static by decision: no i18n attribute on the head"
+    )

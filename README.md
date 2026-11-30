@@ -52,8 +52,7 @@
 ## Для контрибьюторов и агентов
 
 - [AGENTS.md](AGENTS.md) — инженерный контракт: что нельзя ломать, куда класть код, definition of done.
-- [docs/16.0.0-plan.md](docs/16.0.0-plan.md) — технический план релиза 16.0.0.
-- [docs/design/DESIGN.md](docs/design/DESIGN.md) — дизайн-система (Apple Pro App).
+- [docs/design/DESIGN.md](docs/design/DESIGN.md) — дизайн-система (Pro App).
 - [docs/design/motion-spec.md](docs/design/motion-spec.md) — токены движения и физика drag-n-drop.
 - [docs/design/icons.md](docs/design/icons.md) — иконки и замена эмодзи.
 - [docs/i18n-contract.md](docs/i18n-contract.md) — правила локализации.
@@ -208,7 +207,7 @@
 ### 🎨 Организация и Интерфейс
 - **Мультиклассовые проекты**, **Теги** (CRUD + чипсы под холстом), **Корзина** (с настраиваемым TTL, восстановление).
 - **Виртуальный скролл** (списки по 100k+ фото без тормозов), **Drag-n-drop** между проектами.
-- **Apple HIG-inspired** дизайн — Liquid Glass, spring-анимации, haptics.
+- **HIG-inspired** дизайн — Liquid Glass, spring-анимации, haptics.
 - **Тёмная / светлая / авто** тема, **Русский / English** интерфейс.
 - **Command palette** (⌘K), **Focus-режим** (⌘\), **Горячие клавиши**.
 - **Onboarding Tour**: интерактивный тур по ключевым элементам интерфейса при первом запуске (7 шагов). Кнопка «?» в шапке — повторный запуск.

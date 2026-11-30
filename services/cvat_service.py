@@ -201,18 +201,18 @@ def parse_cvat_xml(xml_path: str) -> dict:
             skeletons.append(sk_rec)
 
         # 3. Мержим скелеты и боксы
-        for sk in skeletons:
+        for skel in skeletons:
             best_box = None
             best_iou = 0.0
             for b in boxes:
-                iou = _iou_xywh(sk, b)
+                iou = _iou_xywh(skel, b)
                 if iou > best_iou:
                     best_iou = iou
                     best_box = b
             if best_box and best_iou > 0.3:
-                best_box["keypoints"].extend(sk["keypoints"])
+                best_box["keypoints"].extend(skel["keypoints"])
             else:
-                boxes.append(sk)
+                boxes.append(skel)
 
         for b in boxes:
             out[stem].append(b)

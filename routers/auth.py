@@ -144,7 +144,8 @@ def auth_login(payload: LoginIn, request: Request, response: Response,
 def auth_logout(request: Request, response: Response,
                 db: DBSession = Depends(get_db)):
     token = request.cookies.get(SESSION_COOKIE_NAME)
-    revoke_session(db, token)
+    if token:
+        revoke_session(db, token)
     clear_session_cookie(response)
     response.delete_cookie("pdb_csrf", path="/")
     return {"status": "ok"}

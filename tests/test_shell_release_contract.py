@@ -300,9 +300,9 @@ def test_changelog_names_the_shell_work_in_ru_and_en():
     assert ru and en, "the V16.0.0 entry must carry changes and changesEn"
 
     for block, words in (
-        (ru, ("Единый тулбар", "«Ещё»", "рейл", "Инспектор справа",
-              "от 1920 до 1024", "reduced motion")),
-        (en, ("single-row toolbar", "More", "collapsed rail",
+        (ru, ("единый тулбар", "«Ещё»", "свёрнутая боковая панель",
+              "инспектор справа", "1024–1920", "reduced motion")),
+        (en, ("single-row toolbar", "More", "collapsed sidebar",
               "trailing inspector", "1920", "reduced motion")),
     ):
         for word in words:
@@ -314,6 +314,6 @@ def test_readme_mypy_baseline_matches_the_file():
     readme = _read(ROOT / "README.md")
     baseline = _read(ROOT / "mypy-baseline.txt")
     count = len([line for line in baseline.splitlines() if line.strip()])
-    assert count == 116, "mypy-baseline.txt changed; update the README with it"
+    assert count == 94, "mypy-baseline.txt changed; update the README with it"
     assert f"{count} ошиб" in readme
     assert "~127" not in readme

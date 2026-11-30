@@ -304,8 +304,8 @@ def _serve_square_thumb(image_id: int, row, size: int, request: Request, db: Ses
         with open(path, "rb") as fh:
             data = fh.read()
     else:
-        with _PILImage.open(path) as im:
-            im = im.convert("RGB").resize(
+        with _PILImage.open(path) as src:
+            im = src.convert("RGB").resize(
                 (requested, requested), _PILImage.Resampling.LANCZOS)
             buf = _io.BytesIO()
             im.save(buf, "JPEG", quality=82)

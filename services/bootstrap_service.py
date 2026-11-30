@@ -21,7 +21,7 @@ BOOTSTRAP_STATE = {
 }
 BOOTSTRAP_LOCK = threading.Lock()
 BOOTSTRAP_EVENT = threading.Event()
-BOOTSTRAP_THREAD = None
+BOOTSTRAP_THREAD: threading.Thread | None = None
 _MODEL_ACTIVATION_LOCK = threading.Lock()
 
 def utcnow():

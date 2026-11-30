@@ -61,7 +61,7 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
 from functools import lru_cache
 from io import StringIO
-from typing import Optional, Any
+from typing import Optional, Any, cast
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Form, Depends, Body, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse, Response, JSONResponse
@@ -471,7 +471,7 @@ except ImportError:
 try:
     import cv2
 except ImportError:
-    cv2 = None
+    cv2 = None  # type: ignore[assignment]
 
 # ---------------------------------------------------------------------------
 # Логирование
@@ -1116,8 +1116,8 @@ def health_check(db: Session = Depends(get_db)):
     model_ok = False
     try:
         if _health_os.path.isdir(MODEL_DIR):
-            for _f in _health_os.listdir(MODEL_DIR):
-                if _f.endswith(".pt") or _f.endswith(".onnx"):
+            for _name in _health_os.listdir(MODEL_DIR):
+                if _name.endswith(".pt") or _name.endswith(".onnx"):
                     model_ok = True
                     break
     except Exception:
@@ -1881,7 +1881,7 @@ def autolabel_debug(
         # One implementation of "replace" for both autolabel paths: it deletes
         # the editable annotations with their keypoints and keeps the frozen
         # ones (and their skeletons) untouched.
-        _save_autolabel_no_commit(db, img.id, target_dedup, target_label)
+        _save_autolabel_no_commit(db, cast(int, img.id), target_dedup, cast(str, target_label))
         db.commit()
         added = len(target_dedup)
         skipped = 0
@@ -3376,7 +3376,7 @@ def delete_user(user_id: int, db: Session = Depends(get_db),
     try:
         from models import Session as _SessModel
     except Exception:
-        _SessModel = None
+        _SessModel = None  # type: ignore[assignment]
     u = db.query(_User).filter(_User.id == user_id).first()
     if not u:
         raise HTTPException(404, {"key": "error.userNotFound",

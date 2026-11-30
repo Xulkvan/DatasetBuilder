@@ -139,7 +139,7 @@ def _kp_yolo_row(ann, kps_by_ann: dict, schema=None,
         schema = KEYPOINT_SCHEMA
     name2idx = _kp_name_to_index(schema)
     n = len(schema)
-    arr = [None] * n
+    arr: list[tuple[float, float, int] | None] = [None] * n
     for kp in kps:
         idx = name2idx.get(kp.name)
         if idx is None:

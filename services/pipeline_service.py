@@ -3,6 +3,7 @@ import os
 import threading
 import time
 import logging
+from typing import Any
 from database import SessionLocal
 from models import Project, ImageModel, Annotation, Keypoint, Video
 from logger import log_status, utcnow
@@ -18,7 +19,7 @@ from config import CONF_THRESHOLD
 
 log = logging.getLogger("db")
 
-PIPELINE_STATE = {
+PIPELINE_STATE: dict[str, Any] = {
     "status": "idle",
     "stage": None,
     "stage_index": 0,

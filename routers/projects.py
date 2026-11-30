@@ -157,8 +157,9 @@ def update_project_settings(project_id: int, payload: ProjectSettingsIn, user: d
         v = max(0, min(3650, int(payload.trash_ttl_days_override)))
         if proj.trash_ttl_days_override != v: proj.trash_ttl_days_override = v; changed.append(f"ttl={v}")
     # data_retention_days вне TTL-ветки
-    if getattr(payload, "data_retention_days", None) is not None:
-        _rv = max(0, min(3650, int(payload.data_retention_days)))
+    _retention_in = getattr(payload, "data_retention_days", None)
+    if _retention_in is not None:
+        _rv = max(0, min(3650, int(_retention_in)))
         if proj.data_retention_days != _rv:
             proj.data_retention_days = _rv
             changed.append(f"retention={_rv}")
@@ -171,9 +172,9 @@ def update_project_settings(project_id: int, payload: ProjectSettingsIn, user: d
     if payload.clear_default_zoom:
         if proj.default_zoom is not None: proj.default_zoom = None; changed.append("zoom=default")
     elif payload.default_zoom is not None:
-        v = float(payload.default_zoom)
-        if v not in (None, 1.0, 1.5, 2.0, 3.0, 4.0): raise HTTPException(400, {"key": "error.invalidDefaultZoom", "fallback": "default_zoom некорректен"})
-        if proj.default_zoom != v: proj.default_zoom = v; changed.append(f"zoom={v}")
+        zoom = float(payload.default_zoom)
+        if zoom not in (None, 1.0, 1.5, 2.0, 3.0, 4.0): raise HTTPException(400, {"key": "error.invalidDefaultZoom", "fallback": "default_zoom некорректен"})
+        if proj.default_zoom != zoom: proj.default_zoom = zoom; changed.append(f"zoom={zoom}")
     # V16 W8: autolabel confidence, NULL = inherit CONF_THRESHOLD (0.25).
     if payload.clear_min_confidence:
         if proj.min_confidence is not None: proj.min_confidence = None; changed.append("conf=default")  # type: ignore[assignment]
@@ -192,14 +193,15 @@ def update_project_settings(project_id: int, payload: ProjectSettingsIn, user: d
         if bool(getattr(proj, "auto_blur_enabled", False)) != v:
             proj.auto_blur_enabled = v
             changed.append(f"auto_blur={'on' if v else 'off'}")
-    if getattr(payload, "auto_blur_classes", None) is not None:
+    _auto_blur_in = getattr(payload, "auto_blur_classes", None)
+    if _auto_blur_in is not None:
         import json as _json
         try:
-            v = _json.dumps(list(payload.auto_blur_classes))
+            classes_json = _json.dumps(list(_auto_blur_in))
         except Exception:
             raise HTTPException(400, {"key": "error.invalidAutoBlurClasses", "fallback": "auto_blur_classes должен быть списком"})
-        if (getattr(proj, "auto_blur_classes", None) or None) != v:
-            proj.auto_blur_classes = v
+        if (getattr(proj, "auto_blur_classes", None) or None) != classes_json:
+            proj.auto_blur_classes = classes_json
             changed.append("auto_blur_classes")
     if not changed: return {"status": "noop"}
     db.commit()

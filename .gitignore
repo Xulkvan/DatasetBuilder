@@ -143,3 +143,6 @@ docs/design/baseline/
 .impeccable/live/manual-edit-evidence/
 .impeccable/live/pending-manual-edits.json
 .impeccable/live/*.png
+
+# Delivery pipeline: screenshots are local visual evidence, not repository content.
+docs/agents/runs/**/screens/

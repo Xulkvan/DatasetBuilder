@@ -65,6 +65,8 @@ js/ui.js               modal stack, dialogs, tooltips
 tests/                 pytest; browser/AX checks live in scripts/
 docs/adr/              architecture decisions
 docs/design/           PRODUCT, DESIGN, motion spec, icon spec
+docs/agents/           delivery pipeline: roster, brief template, run evidence
+.opencode/agents/      orchestrator (primary) + implementer/auditors/fixer
 scripts/               ops + guardrail scripts
 ```
 
@@ -210,6 +212,7 @@ ruff check .
 mypy app.py services/ routers/ --ignore-missing-imports | mypy-baseline filter
 python scripts/check_ui_rules.py                # ratchet: must not regress
 python scripts/check_i18n.py                    # must be 0 (blocking)
+python scripts/check_agent_roster.py            # agents, allow-list, roster in sync
 npm run typecheck:features                      # strict: new modules only
 ```
 
@@ -226,6 +229,8 @@ A change is done only when **all** apply:
 - [ ] No new emoji, inline style, `!important`, raw hex, or `window` global.
 - [ ] `js/main.js` did not grow.
 - [ ] Regression test added for the behaviour (backend and/or UI contract).
+- [ ] `python scripts/check_agent_roster.py` is green; a new subagent is
+      allow-listed, rostered, and has a "Use when" description.
 - [ ] No golden contract from §2 touched; if one had to change, an ADR exists.
 
 ---

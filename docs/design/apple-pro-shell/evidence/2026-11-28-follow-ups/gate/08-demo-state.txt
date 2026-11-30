@@ -1,7 +1,0 @@
-﻿# Demo state after the S6 run (the before state was captured before any run)
-projects: 
-[{"id":12,"name":"╤В╨╡╤Б╤В ╤Б╨▓╨╕╨╜╨╡╨╣","images_count":32,"annotations_count":123,"object_class":"Pig","object_class_source":"list","trash_ttl_days_override":null,"data_retention_days":0,"thumbnail_size":null,"default_zoom":null,"min_confidence":null},{"id":14,"name":"╨┐╤А╨╛╨▓╨╡╤А╨║╨░ ╨▒╤Н╨║╨░╨┐╨░","images_count":3,"annotations_count":2,"object_class":"Pig","object_class_source":"list","trash_ttl_days_override":null,"data_retention_days":0,"thumbnail_size":null,"default_zoom":null,"min_confidence":null},{"id":18,"name":"╤В╨╡╤Б╤В","images_count":10,"annotations_count":26,"object_class":"Pig","object_class_source":"list","trash_ttl_days_override":null,"data_retention_days":0,"thumbnail_size":null,"default_zoom":null,"min_confidence":0.6}]
-
-uploads files: 81
-annotations of image 323:
-[{"id":2124,"x":0.0,"y":0.338161,"w":0.477877,"h":0.394946,"label":"Pig","confidence":0.963265,"frozen":false,"behavior":null,"animal_id":2,"keypoints":[]},{"id":2125,"x":0.309028,"y":0.304837,"w":0.633596,"h":0.475304,"label":"Pig","confidence":0.940612,"frozen":false,"behavior":null,"animal_id":1,"keypoints":[]}]

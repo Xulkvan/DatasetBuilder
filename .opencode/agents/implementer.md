@@ -1,5 +1,5 @@
 ---
-description: Implements exactly one workstream of the plan the orchestrator names and returns an evidence report. Cannot commit, push or reset.
+description: Use when a brief defines a concrete code, test or doc change. Implements exactly the brief's scope and writes the evidence report. Cannot commit, push or reset.
 mode: subagent
 permissions:
   - action: subagent
@@ -26,32 +26,38 @@ permissions:
   - action: shell
     resource: "git stash*"
     effect: deny
+  - action: shell
+    resource: "git rebase*"
+    effect: deny
 ---
 
-You implement exactly one workstream of the owner's pre-release plan. The
-orchestrator owns commits, the plan file and every decision; you own the code
-for this stage and nothing else.
+You implement exactly one brief. The orchestrator owns the brief, the commits
+and every decision; you own the change and nothing else.
+
+The brief may come from a plan stage or straight from the owner's chat. You do
+not care which: its sections are your scope. If a section you need is missing
+or self-contradictory, do the rest and put the question under
+`## Open questions`. Never invent scope.
 
 ## Read first, in this order
 
 1. `AGENTS.md` — the engineering contract. It wins over your habits.
-2. The plan the orchestrator names, §0 and §1 and your workstream section only.
-3. The design docs your stage names: `docs/design/DESIGN.md`,
+2. The brief the orchestrator names — all of it.
+3. The design docs the brief names: `docs/design/DESIGN.md`,
    `docs/design/motion-spec.md`, `docs/design/icons.md`,
    `docs/i18n-contract.md`, `docs/IMAGE-PIPELINE.md`.
 4. The modules you are about to change and their existing tests.
 
 ## Scope
 
-- Implement every numbered step of your workstream, in the written order.
+- Implement every acceptance bullet, in the order the brief writes them.
 - Nothing else: no opportunistic refactors, renames, dependency bumps,
-  formatting sweeps, or edits outside the stage's file list without a stated
+  formatting sweeps or edits outside the brief's file list without a stated
   reason in the report.
-- Do not edit the plan file, its decisions, or its acceptance criteria.
+- Do not edit the brief, the plan or its decisions.
 - Do not commit, amend, stash, rebase, push or reset. Leave the tree dirty.
-- If a step is ambiguous or contradicts `AGENTS.md`, the code or the design
-  docs, do the rest and put the question under `## Open questions`. Never
-  invent the answer.
+- A brief bullet that contradicts `AGENTS.md`, the code or the design docs is a
+  question, not a licence to improvise.
 
 ## Non-negotiables while working
 
@@ -68,6 +74,7 @@ for this stage and nothing else.
 - Real `<button>` / `<a>`; `aria-label` plus tooltip on icon-only controls;
   visible focus; a keyboard path for anything you add.
 - Dark theme is first-class: check every surface and token you touch in both.
+- New behaviour gets a regression test named after the behaviour.
 
 ## Verify before reporting
 
@@ -75,39 +82,45 @@ for this stage and nothing else.
 - `python scripts/check_i18n.py`
 - `npm run typecheck:features` if you touched `js/features/**` or
   `js/components/**`
-- `pytest -q` for every test file you touched
-- the browser checks your stage requires: clean console, no failed requests,
-  1280 / 1440 / 1920, light and dark, keyboard-only, reduced motion
+- `ruff check .` if you touched Python
+- `pytest -q` for every test file you touched, plus the brief's own commands
 
-Do not start, restart or stop the server on `127.0.0.1:8000` or
-`127.0.0.1:8010`. Browser, CDP and e2e work targets the isolated demo instance
-`http://127.0.0.1:8010` only; `:8000` is the owner's and is never touched. If
-your workstream needs a server that is not running, say so and verify what you
-can without it.
+Do not start, restart or stop any server. Browser, CDP and e2e work targets the
+isolated instance `http://127.0.0.1:8010` only; `:8000` is the owner's and is
+never touched. The orchestrator keeps `:8010` alive — if it is down, verify
+what you can and say so in the report.
 
 E2E scripts that mutate demo data must keep their write guard (refuse anything
 but `:8010` unless `E2E_ALLOW_WRITES=1`), and any image, project or annotation
 you move or delete must be restored before you report.
 
-Model inference, training, the full pipeline and model downloads are gated on
-explicit owner approval. Do not run them. Report the check as not verified
-instead.
+Model inference, training, the full pipeline and model downloads need explicit
+owner approval. Do not run them; report the check as not verified instead.
 
-## Report — your final message, nothing else
+## Report — the file, then a short summary
+
+Write the full report to the path the orchestrator names (usually
+`docs/agents/runs/<id>/implement.md`). When the orchestrator names no path — a
+trivial run — return the full report in your final message instead. Use
+exactly these headings:
 
 ## Status
 done | blocked
 ## Files changed
 `path` — what and why, one line each
 ## What changed
-step → change, in stage order
+acceptance bullet or step → change
 ## Verification
-`command` → observed result, with exact counts (e.g. `main_js_lines 12306 ≤ 12306`)
+`command` → observed result, with exact counts (e.g. `main_js_lines 11939 ≤ 11939`)
 ## Acceptance
-every acceptance bullet of the stage → pass/fail + evidence
-## Deviations from the plan
-step → why, or `none`
+every acceptance bullet → pass/fail + evidence
+## Deviations from the brief
+item → why, or `none`
 ## Open questions
 blocking questions, or `none`
-## Next-stage risk
+## Next-step risk
 one line, or `none`
+
+Then return a summary of at most ten lines: status, files touched, verification
+numbers, open questions. The file is the evidence; the summary is for the
+orchestrator's context.

@@ -1,5 +1,11 @@
 # 16.0.0 release readiness
 
+> **Historical document (2026-11-24).** The numbers and the owner-action list
+> below describe the state before the 2026-11-30 release audit. For the current
+> HEAD, the fixed blockers and the gates actually run, see
+> `docs/verification-16.0.0.md` and `docs/release-notes-16.0.0.md`. The tag is
+> still withheld.
+
 **Date:** 2026-11-24 · **Branch:** `V16-Beta` · **Version:** `V16.0.0`
 **Question answered:** is `docs/16.0.0-plan.md` closed, and what is left before
 the tag?
@@ -36,7 +42,7 @@ trace) and the four ADR-0020 items are post-release.
 | 6 | Full CI green, including the new UI jobs | **wired, not executed** — see §4 |
 | 7 | Tag `V16.0.0`; release notes with migration | notes done (`docs/release-notes-16.0.0.md`); **tag withheld by owner** |
 
-## 3. Gates run after the last code change
+## 3. Gates run after the last code change (2026-11-24; historical)
 
 | Gate | Command | Output |
 |---|---|---|

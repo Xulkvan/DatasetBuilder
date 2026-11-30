@@ -237,9 +237,10 @@ batch 2 lowers it.
    500-row list this is one conditional request per visible thumb per reload;
    expect 304s, keep the ETag stable, and do not “optimise” it back to a 24h
    max-age — that would reintroduce the blur leak.
-4. **Legacy rows.** Upgraded installs have null `original_*` until
-   `scripts/backfill_original_dims.py` runs; they keep the full frame. Do not
-   treat the full-frame look as a W5 regression.
+4. **Legacy rows.** Upgraded installs have null `original_*`; they keep the full
+   frame. `scripts/backfill_original_dims.py` is diagnostic only and never
+   writes `original_*` (see `docs/verification-16.0.0.md`). Do not treat the
+   full-frame look as a W5 regression.
 5. **The flag.** `UI_DISPLAY_CROP=0` returns the full frame and null originals;
    the client falls back to 640. Re-check the canvas after any W3 transform
    change with the flag both on and off.

@@ -52,9 +52,12 @@ pad_y = (S - new_h) / 2
 
 Visible rectangle in the letterboxed file: `(pad_x, pad_y, new_w, new_h)`.
 
-For legacy rows without `original_*`, detect padding first (see
-`scripts/backfill_original_dims.py`); if detection is ambiguous, show the full
-frame. Never guess when grey content could be a real subject.
+For legacy rows without `original_*`, show the full frame. The padding scan in
+`scripts/backfill_original_dims.py` is **diagnostic only** and never writes
+`original_*`: it sees the stored 640 letterbox, so it can measure the content
+size, not the pre-letterbox source size. `--apply` is refused. A real backfill
+must read the original files or an upload manifest. Never guess when grey
+content could be a real subject.
 
 ### 2.2 Canvas mapping
 
@@ -117,8 +120,10 @@ Rules:
 
 ## 5. Migration and rollout
 
-1. Run `scripts/backfill_original_dims.py` on a copy; verify the distribution of
-   detected sizes and the ambiguous share.
+1. Legacy rows stay on the full frame. `scripts/backfill_original_dims.py` is a
+   diagnostic: run it on a copy to see how many rows are measurable, but it
+   never writes `original_*` and `--apply` exits 2. A real backfill has to read
+   the original files or an upload manifest.
 2. Ship the display endpoint + canvas crop behind the `UI_DISPLAY_CROP` flag
    (default on for new installs, off for one release on upgraded installs if
    needed).

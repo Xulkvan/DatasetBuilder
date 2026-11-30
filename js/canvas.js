@@ -9,6 +9,7 @@
 import { haptic } from './utils.js';
 import { hideTooltip } from './ui.js';
 import { clampPanFor, cropFromOriginal, stageTranslate, toNormalized } from './features/display-crop.js';
+import { nearestKeypointIndex } from './features/keypoint-hit.js';
 
 export { cropFromOriginal };
 
@@ -524,29 +525,17 @@ export function installCanvasListeners() {
     e.preventDefault();
 
     const kps = Array.isArray(window.keypoints) ? window.keypoints : [];
-    const vp = viewport.getBoundingClientRect();
-    const vx = e.clientX - vp.left;
-    const vy = e.clientY - vp.top;
     const zoom = window.AppState.zoom || 1;
 
-    // Координаты клика в системе 640x640 (без учёта zoom/pan).
-    const px = (vx - window.AppState.panX) / zoom;
-    const py = (vy - window.AppState.panY) / zoom;
+    // Click point in the 640 space through the same crop/pan/zoom mapping the
+    // drawing uses. The old (vx - panX) / zoom ignored crop.padX/padY, so a
+    // non-square photo deleted the wrong keypoint (V16 release fix).
+    const click = getRel(e);
 
-    // Порог 12px на экране; на увеличенном фото попасть проще.
-    const threshold640 = 12 / zoom;
+    // Threshold 12px on screen; on a zoomed-in photo it is easier to hit.
+    const threshold = (12 / zoom) / 640;
 
-    let bestIdx = -1;
-    let bestDist = threshold640;
-    for (let i = 0; i < kps.length; i++) {
-      const dx = kps[i].x * 640 - px;
-      const dy = kps[i].y * 640 - py;
-      const dist = Math.hypot(dx, dy);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    }
+    const bestIdx = nearestKeypointIndex(click.x, click.y, kps, threshold);
 
     if (bestIdx >= 0 && typeof window._removeKeypoint === 'function') {
       window._removeKeypoint(bestIdx);

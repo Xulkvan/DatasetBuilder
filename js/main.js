@@ -39,6 +39,8 @@ import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSl
 import { createHistoryStore, dropImageHistory } from './features/annotation-history.js';
 // V16 S2/W2: blur-region writes are serialised so undo/redo cannot race.
 import { createBlurWriter } from './features/blur-persist.js';
+// V16 W7: manual blur-region drawing lives in js/features/blur-draw.js.
+import { installBlurDraw } from './features/blur-draw.js';
 import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
 // V16 W3.3: one chrome row per box (label + behaviour icon + id) and the
 // monochrome sidebar behaviour indicator. See js/features/box-chrome.js.
@@ -10431,77 +10433,9 @@ window.toggleBlurMode = function () {
   );
 };
 
-(function _initBlurDrawHandlers() {
-  const vp = document.getElementById('canvasViewport');
-  if (!vp || vp.__blurBound) return;
-  vp.__blurBound = true;
-
-  vp.addEventListener('pointerdown', (e) => {
-    if (!window._blurDrawMode) return;
-    if (e.button !== 0) return;
-    if (!window.currentImageId) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = vp.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    window._blurDrawing = { startX: x, startY: y, curX: x, curY: y };
-    let preview = document.getElementById('blurPreview');
-    if (!preview) {
-      preview = document.createElement('div');
-      preview.id = 'blurPreview';
-      preview.style.cssText =
-        'position:absolute;background:rgba(0,0,0,0.55);border:2px dashed #fff;' +
-        'pointer-events:none;z-index:9999;border-radius:4px;';
-      vp.appendChild(preview);
-    }
-    preview.style.display = 'block';
-    preview.style.left = (x * 100) + '%';
-    preview.style.top = (y * 100) + '%';
-    preview.style.width = '0';
-    preview.style.height = '0';
-  }, { capture: true });
-
-  vp.addEventListener('pointermove', (e) => {
-    if (!window._blurDrawing) return;
-    const rect = vp.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    window._blurDrawing.curX = x;
-    window._blurDrawing.curY = y;
-    const x1 = Math.min(window._blurDrawing.startX, x);
-    const y1 = Math.min(window._blurDrawing.startY, y);
-    const x2 = Math.max(window._blurDrawing.startX, x);
-    const y2 = Math.max(window._blurDrawing.startY, y);
-    const p = document.getElementById('blurPreview');
-    if (p) {
-      p.style.left = (x1 * 100) + '%';
-      p.style.top = (y1 * 100) + '%';
-      p.style.width = ((x2 - x1) * 100) + '%';
-      p.style.height = ((y2 - y1) * 100) + '%';
-    }
-  }, { capture: true });
-
-  vp.addEventListener('pointerup', (e) => {
-    if (!window._blurDrawing) return;
-    const d = window._blurDrawing;
-    window._blurDrawing = null;
-    const p = document.getElementById('blurPreview');
-    if (p) p.style.display = 'none';
-    const x1 = Math.min(d.startX, d.curX);
-    const y1 = Math.min(d.startY, d.curY);
-    const w = Math.abs(d.curX - d.startX);
-    const h = Math.abs(d.curY - d.startY);
-    if (w < 0.01 || h < 0.01) return;
-    // V16 S2.1: same single writer as undo/redo; no server read-modify-write.
-    const merged = (window._currentBlurRegions || []).concat([{ x: x1, y: y1, w: w, h: h }]);
-    // V16 W2.1: the drawn region becomes an undo step.
-    applyBlurState(merged, { persist: true });
-    pushHistory();
-    window.setStatus && window.setStatus(t('msg_86e795'));
-    window.haptic && window.haptic('success');
-  }, { capture: true });
-})();
+// V16 W7: the pointer wiring moved to js/features/blur-draw.js. The drag is
+// converted to the 640 space with the display crop, not to viewport fractions.
+installBlurDraw({ applyBlurState });
 
 
 // ============================================================================

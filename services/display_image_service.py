@@ -37,6 +37,14 @@ _RENDER_LOCK = threading.Lock()
 _RENDER_CACHE_MAX = 64
 
 
+class BlurRegionError(RuntimeError):
+    """The blur-region query failed.
+
+    Serving the image without its privacy regions would be fail-open, so every
+    caller must surface this instead of a clean picture (V16 release fix).
+    """
+
+
 def crop_box(
     org_w: int | None, org_h: int | None, size: int = DISPLAY_SIZE
 ) -> tuple[int, int, int, int]:
@@ -87,6 +95,12 @@ def display_thumb_path(image_id: int, blur_token: str = "") -> str:
 
 
 def _blur_regions(db, image_id: int | None):
+    """Privacy regions for one image.
+
+    ``[]`` means "no regions are known" only when there is no DB or no image
+    (the pure-helper path). A failed query raises ``BlurRegionError``: an
+    empty list there would silently produce an unblurred image.
+    """
     if db is None or not image_id:
         return []
     try:
@@ -94,8 +108,9 @@ def _blur_regions(db, image_id: int | None):
 
         return db.query(BlurRegion).filter(
             BlurRegion.image_id == image_id).all()
-    except Exception:
-        return []
+    except Exception as exc:
+        raise BlurRegionError(
+            f"blur-region query failed for image {image_id}") from exc
 
 
 def _blur_signature(regions) -> str:

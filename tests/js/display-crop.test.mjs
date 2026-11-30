@@ -10,7 +10,8 @@ import { readFile } from 'node:fs/promises';
 const SOURCE = await readFile(
   new URL('../../js/features/display-crop.js', import.meta.url), 'utf8');
 const mod = await import(`data:text/javascript,${encodeURIComponent(SOURCE)}`);
-const { cropFromOriginal, toNormalized, clampPanFor, stageTranslate } = mod;
+const { cropFromOriginal, toNormalized, clampPanFor, stageTranslate,
+  normalizedRectFromPoints } = mod;
 
 const wide = { padX: 0, padY: 140, width: 640, height: 360 };   // 16:9
 const portrait = { padX: 140, padY: 0, width: 360, height: 640 }; // 9:16
@@ -71,4 +72,54 @@ test('stageTranslate removes the letterbox padding before scaling', () => {
   assert.deepEqual(stageTranslate(0, 0, wide, 1), { x: 0, y: -140 });
   assert.deepEqual(stageTranslate(10, 20, wide, 2), { x: 10, y: -260 });
   assert.deepEqual(stageTranslate(0, 0, full, 1), { x: 0, y: 0 });
+});
+
+// --- manual blur drawing: viewport drag -> 640 space (V16 release fix) ------
+
+const near = (a, b) => Math.abs(a - b) < 1e-9;
+
+test('a drag on a landscape photo starts at the visible top, not y=0', () => {
+  // Viewport is 640x360; the photo starts 140 storage-pixels down.
+  const r = normalizedRectFromPoints(0, 0, 640, 100, wide, 0, 0, 1);
+  assert.ok(near(r.x, 0), r);
+  assert.ok(near(r.y, 140 / 640), r);
+  assert.ok(near(r.w, 1), r);
+  assert.ok(near(r.h, 100 / 640), r);
+});
+
+test('a full-viewport drag yields exactly the content rectangle', () => {
+  const r = normalizedRectFromPoints(0, 0, 640, 360, wide, 0, 0, 1);
+  assert.deepEqual(r, { x: 0, y: 140 / 640, w: 640 / 640, h: 360 / 640 });
+});
+
+test('a portrait drag maps through the horizontal padding', () => {
+  const r = normalizedRectFromPoints(0, 0, 100, 640, portrait, 0, 0, 1);
+  assert.ok(near(r.x, 140 / 640), r);
+  assert.ok(near(r.y, 0), r);
+  assert.ok(near(r.w, 100 / 640), r);
+  assert.ok(near(r.h, 1), r);
+});
+
+test('corner order is normalised: dragging up-left is the same rect', () => {
+  const a = normalizedRectFromPoints(100, 200, 10, 50, wide, 0, 0, 1);
+  const b = normalizedRectFromPoints(10, 50, 100, 200, wide, 0, 0, 1);
+  assert.deepEqual(a, b);
+});
+
+test('zoom 2 and a pan offset still land in the 640 space', () => {
+  // Panned so the visible top-left is the photo's corner.
+  const r = normalizedRectFromPoints(40, 20, 42, 22, wide, 40, 20, 2);
+  assert.ok(near(r.x, 0), r);
+  assert.ok(near(r.y, 140 / 640), r);
+  assert.ok(near(r.w, 1 / 640), r);
+  assert.ok(near(r.h, 1 / 640), r);
+});
+
+test('a drag entirely inside the padding collapses to a zero-width rect', () => {
+  // At zoom 0.5 the portrait stage is 180px wide, centred: panX=90 puts the
+  // photo edge at viewport x=90, so a drag at x 0..80 is pure letterbox fill.
+  const r = normalizedRectFromPoints(0, 200, 80, 300, portrait, 90, 160, 0.5);
+  assert.equal(r.w, 0);
+  assert.ok(near(r.x, 140 / 640), r);
+  assert.ok(r.h > 0, r);
 });

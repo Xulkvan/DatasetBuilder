@@ -5,7 +5,7 @@ design target; it is the "before" half of the comparison. Product code was not
 changed in Phase 0.
 
 Contract: [`../..`](../..) (`README.md`, `decisions.md`, `inventory.md`,
-`action-manifest.json`) and [`../../../adr/0021-apple-pro-shell.md`](../../../adr/0021-apple-pro-shell.md).
+`action-manifest.json`) and [`../../../adr/0021-apple-pro-shell.md`](../../../../adr/0021-apple-pro-shell.md).
 
 ---
 

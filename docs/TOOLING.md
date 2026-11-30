@@ -21,6 +21,11 @@ Setup date: 2026-11-21. Re-run the commands after a machine change.
 | `graphify` | query the code graph |
 | `motion` | Motion (motion/react, motion-v, framer-motion) + CSS animation: best practices, docs/examples search, CSS springs, MotionScore audits |
 
+`.opencode/` is tooling for agents, not part of the shipped app: it is committed
+to the repository but excluded from the Docker image (`.dockerignore`), together
+with `docs/`, `AGENTS.md` and the generated `graphify-out/`. Deleting the folder
+removes the project-local skills and commands; it does not affect the server.
+
 Install/update example:
 
 ```powershell

@@ -6,7 +6,10 @@
 **Read this file before your first edit. If a rule here conflicts with a habit,
 this file wins until the owner changes it.**
 
-**Current work:** `docs/16.0.0-plan.md` (Apple Pro App redesign). Design spec:
+**Current work:** V16.0.0 release readiness. Fixed blockers and the gates
+actually run: `docs/verification-16.0.0.md`; migration notes:
+`docs/release-notes-16.0.0.md`. Plan (completed): `docs/16.0.0-plan.md`.
+Design spec:
 `docs/design/DESIGN.md`; motion: `docs/design/motion-spec.md`; i18n:
 `docs/i18n-contract.md`; images: `docs/IMAGE-PIPELINE.md`.
 
@@ -54,7 +57,7 @@ config.py              single source of constants and paths
 index.html             single-page shell (2.3k lines, did not grow in 16.0)
 style.css              design system + components (3.7k lines)
 i18n.js                ru/en dictionaries + t()/applyI18nToDOM()
-js/main.js             legacy monolith (12.5k lines) — FROZEN for new features
+js/main.js             legacy monolith (11 939 lines) — FROZEN for new features
 js/components/         NEW: reusable UI primitives (strict typecheck)
 js/features/           NEW: one module per feature (strict typecheck)
 js/canvas.js           annotation canvas, coordinate maths
@@ -174,8 +177,11 @@ Full details in `docs/IMAGE-PIPELINE.md`.
   existing thumb in place — old clients cache it for 24h.
 - Generation is lazy and backgrounded. No request may block on a full-project
   re-encode.
-- Legacy rows without `original_*` fall back to the full frame; run
-  `scripts/backfill_original_dims.py` before assuming otherwise.
+- Legacy rows without `original_*` fall back to the full frame. That is the safe
+  default, not a defect: `scripts/backfill_original_dims.py` is **diagnostic
+  only** and never writes `original_*` (`--apply` exits 2). The stored asset only
+  reveals the letterboxed *content* size, so a real backfill needs the original
+  files or an upload manifest.
 
 ---
 
@@ -243,12 +249,12 @@ Known debt, measured by `scripts/check_ui_rules.py`:
 |---|---|---|
 | Emoji in UI sources | 0 | 0 |
 | Inline styles in `index.html` | 300 | 0 |
-| `!important` in CSS | 78 | 0 |
+| `!important` in CSS | 64 | 0 |
 | Patch/STAGE anchors | 267 | 0 in new code |
 | Raw hex outside tokens | 79 | 0 |
 | Cyrillic HTML lines without i18n | 0 | 0 |
-| `window.*` assigns in `main.js` | 517 | no growth |
-| `main.js` lines | 12 420 | no growth |
+| `window.*` assigns in `main.js` | 516 | no growth |
+| `main.js` lines | 12 306 | no growth |
 
 Rules:
 

@@ -251,43 +251,65 @@ def get_image_thumb(image_id: int, request: Request, v: int = 1, size: int = 64,
     if not row: raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
     if v == 2 and UI_DISPLAY_CROP:
         return _serve_square_thumb(image_id, row, size, request, db)
-    # serve blurred thumb if blur regions exist
+    # Privacy is fail-closed (V16 release fix): the unblurred thumbnail may only
+    # be served when the blur-region query succeeded and found nothing.
+    from services.display_image_service import BlurRegionError, _blur_regions
     try:
-        # cast SQLAlchemy Column → runtime int/str
-        # (row.id/row.path типизируются mypy как Column[int]/Column[str],
-        #  хотя в рантайме это int/str; baseline для старого ensure_thumb
-        #  уже есть, этот вызов новый — приводим явно)
-        from typing import cast as _cast_blur
-        from services.image_service import ensure_blurred_thumb as _ebt
-        _bp = _ebt(_cast_blur(int, row.id),
-                   _cast_blur(str, row.path), db)
+        regions = _blur_regions(db, int(row.id))
+    except BlurRegionError:
+        raise _privacy_render_error()
+    if regions:
+        try:
+            from typing import cast as _cast_blur
+            from services.image_service import ensure_blurred_thumb as _ebt
+            _bp = _ebt(_cast_blur(int, row.id),
+                       _cast_blur(str, row.path), db)
+        except Exception:
+            _bp = ""
         if _bp and os.path.exists(_bp):
             return FileResponse(_bp, media_type="image/jpeg",
                                 headers={"Cache-Control": "public, max-age=86400"})
-    except Exception:
-        pass
+        raise _privacy_render_error()
     p = ensure_thumb(row.id, row.path)
     if not p or not os.path.exists(p): raise HTTPException(500, "Cannot generate thumbnail")
     return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+def _privacy_render_error() -> HTTPException:
+    """503: we know privacy regions may exist but could not render them."""
+    return HTTPException(503, {"key": "error.privacyRenderFailed",
+                               "fallback": "Could not render the privacy-blurred image"})
 
 
 def _serve_square_thumb(image_id: int, row, size: int, request: Request, db: Session):
     """v2 square thumb: content crop, no letterbox fill (W5)."""
     import io as _io
     from config import DISPLAY_THUMB_SIZES
-    from services.display_image_service import ensure_square_thumb
+    from services.display_image_service import (
+        BlurRegionError, _blur_regions, ensure_square_thumb,
+    )
     from PIL import Image as _PILImage
 
     requested = min(DISPLAY_THUMB_SIZES,
                     key=lambda s: (abs(s - max(1, int(size))), -s))
     if not row.path or not os.path.exists(row.path):
         raise HTTPException(404, {"key": "error.fileMissing", "fallback": "Файл отсутствует"})
-    path = ensure_square_thumb(
-        int(row.id), str(row.path), db,
-        original=(row.original_width, row.original_height),
-    )
+    try:
+        path = ensure_square_thumb(
+            int(row.id), str(row.path), db,
+            original=(row.original_width, row.original_height),
+        )
+    except BlurRegionError:
+        raise _privacy_render_error()
     if not path or not os.path.exists(path):
-        # Missing derived asset falls back to the model asset, never a broken image.
+        # Fail-closed: the model asset may only be served when a successful
+        # query confirmed there are no privacy regions to blur.
+        try:
+            regions = _blur_regions(db, int(row.id))
+        except BlurRegionError:
+            raise _privacy_render_error()
+        if regions:
+            raise _privacy_render_error()
         return FileResponse(row.path, media_type="image/jpeg",
                             headers={"Cache-Control": "no-cache"})
     try:
@@ -324,18 +346,25 @@ def get_image_display(image_id: int, request: Request,
     Clamped and rounded to the cache steps; the model asset and annotation
     coordinates are untouched.
     """
-    from services.display_image_service import render_display
+    from services.display_image_service import BlurRegionError, render_display
     check_image_access(db, image_id, user)
     row = db.query(ImageModel).filter(ImageModel.id == image_id).first()
     if not row: raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
     if not row.path or not os.path.exists(row.path):
         raise HTTPException(404, {"key": "error.fileMissing", "fallback": "Файл отсутствует"})
-    data, etag = render_display(
-        int(row.id), str(row.path), db,
-        original=((row.original_width, row.original_height)
-                  if UI_DISPLAY_CROP else (None, None)),
-        width=w,
-    )
+    try:
+        data, etag = render_display(
+            int(row.id), str(row.path), db,
+            original=((row.original_width, row.original_height)
+                      if UI_DISPLAY_CROP else (None, None)),
+            width=w,
+        )
+    except BlurRegionError:
+        raise _privacy_render_error()
+    # Any render failure is privacy-ambiguous: regions may exist and we could not
+    # blur them, so answer 503 instead of falling back to the raw model asset.
+    except Exception:
+        raise _privacy_render_error()
     # Not a versioned URL: the crop and blur state can change behind it.
     headers = {"ETag": etag, "Cache-Control": "no-cache"}
     if request.headers.get("if-none-match") == etag:

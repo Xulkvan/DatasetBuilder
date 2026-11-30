@@ -1,15 +1,18 @@
-"""Backfill original image dimensions for legacy letterboxed uploads.
+"""Diagnostic only: report legacy rows missing ``original_*``.
 
-Files on disk stay 640x640 letterboxed. Only ``ImageModel.original_width`` and
-``ImageModel.original_height`` are filled, so exports can map normalized
-coordinates back to the original frame.
+``ImageModel.original_width/original_height`` mean the **source frame size
+before** the letterbox, and exports map normalized coordinates back with them
+(AGENTS.md section 2). This script can only see the stored 640x640 model asset,
+so the grey-padding scan below finds the *content* size, not the source size.
 
-The script detects the grey letterbox padding (114, 114, 114) by scanning the
-border rows and columns. It is mathematically safe to store the *content* size
-instead of the true source size: ``_build_letterbox_meta`` only uses the aspect
-ratio, which is preserved by the letterbox scaling.
+That is why this is a diagnostic and not a backfill: writing the detected
+content size would break the meaning of ``original_*`` for every consumer of
+``_build_letterbox_meta``. ``--apply`` refuses and exits non-zero. A real
+backfill must read the original files or an upload manifest.
 
-Default mode is a dry run. Pass ``--apply`` to write.
+Default mode is a dry run that logs how many rows could be measured. Rows that
+already carry one of the two columns are reported as ``partial`` and left alone:
+a measured content size must never be mixed with a real source dimension.
 """
 
 from __future__ import annotations
@@ -91,9 +94,23 @@ def _inside_data_root(path: Path) -> bool:
 def main() -> int:
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--apply", action="store_true", help="write detected sizes to the database")
+    parser.add_argument(
+        "--apply",
+        action="store_true",
+        help="refused: this script cannot restore the true source dimensions",
+    )
     parser.add_argument("--limit", type=int, default=0, help="process at most N legacy rows")
     args = parser.parse_args()
+
+    if args.apply:
+        log.error(
+            "--apply is refused: the detected size is the letterboxed *content* "
+            "size, not the pre-letterbox source size, so it must never be written "
+            "to original_width/original_height. original_* has to come from the "
+            "original source file or an upload manifest. This script is "
+            "diagnostic only."
+        )
+        return 2
 
     db = SessionLocal()
     try:
@@ -105,9 +122,16 @@ def main() -> int:
         rows = query.all()
 
         confident = 0
+        partial = 0
         skipped = 0
         unsafe = 0
         for row in rows:
+            if row.original_width is not None or row.original_height is not None:
+                # Half-filled: one side already holds a real source dimension.
+                # Writing the measured content size next to it would mix two
+                # coordinate spaces, so report it and never touch it.
+                partial += 1
+                continue
             path = Path(row.path or "")
             if not path.is_file() or not _inside_data_root(path):
                 unsafe += 1
@@ -121,19 +145,13 @@ def main() -> int:
                 skipped += 1
                 continue
             confident += 1
-            if args.apply:
-                row.original_width = size[0]
-                row.original_height = size[1]
-        if args.apply:
-            db.commit()
     finally:
         db.close()
 
-    mode = "apply" if args.apply else "dry-run"
-    log.info("[%s] total=%d confident=%d skipped=%d unsafe=%d",
-             mode, len(rows), confident, skipped, unsafe)
-    if not args.apply:
-        log.info("Nothing written. Re-run with --apply to store detected dimensions.")
+    log.info("[dry-run] total=%d confident=%d partial=%d skipped=%d unsafe=%d",
+             len(rows), confident, partial, skipped, unsafe)
+    log.info("Diagnostic only. Nothing written; original_* must come from the "
+             "original source file.")
     return 0
 
 

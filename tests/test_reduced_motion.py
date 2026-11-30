@@ -36,4 +36,3 @@ def test_view_transition_falls_back_under_reduced_motion():
     assert "prefersReducedMotion" in src
     assert "startViewTransition" in src
     assert "crossfade" in src.lower() or "is-view-switching" in src
-

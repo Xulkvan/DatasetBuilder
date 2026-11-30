@@ -91,6 +91,49 @@ function clampAxis(pan, size, zoom) {
 }
 
 /**
+ * Viewport drag -> a rectangle in the 640 storage space.
+ *
+ * `x1/y1` and `x2/y2` are viewport pixels relative to the viewport's top-left,
+ * the same input `toNormalized` takes (so crop, pan and zoom are honoured). The
+ * corners are ordered and the rectangle is clamped to the visible photo, so a
+ * drag can never write into the cropped-away letterbox padding. A drag that
+ * stays entirely in padding collapses to a zero-size rect at the edge.
+ *
+ * @param {number} x1
+ * @param {number} y1
+ * @param {number} x2
+ * @param {number} y2
+ * @param {Crop} crop
+ * @param {number} panX
+ * @param {number} panY
+ * @param {number} zoom
+ * @returns {{ x: number, y: number, w: number, h: number }}
+ */
+export function normalizedRectFromPoints(x1, y1, x2, y2, crop, panX, panY, zoom) {
+  const a = toNormalized(x1, y1, crop, panX, panY, zoom);
+  const b = toNormalized(x2, y2, crop, panX, panY, zoom);
+  const minX = crop.padX / 640;
+  const maxX = (crop.padX + crop.width) / 640;
+  const minY = crop.padY / 640;
+  const maxY = (crop.padY + crop.height) / 640;
+  const left = clamp(Math.min(a.x, b.x), minX, maxX);
+  const right = clamp(Math.max(a.x, b.x), minX, maxX);
+  const top = clamp(Math.min(a.y, b.y), minY, maxY);
+  const bottom = clamp(Math.max(a.y, b.y), minY, maxY);
+  return { x: left, y: top, w: right - left, h: bottom - top };
+}
+
+/**
+ * @param {number} value
+ * @param {number} lo
+ * @param {number} hi
+ * @returns {number}
+ */
+function clamp(value, lo, hi) {
+  return Math.min(hi, Math.max(lo, value));
+}
+
+/**
  * @param {number} value
  * @returns {number}
  */

@@ -51,7 +51,7 @@ import urllib.error
 import uvicorn
 from services.url_safety import is_safe_external_url
 
-from services.project_access import check_project_access
+from services.project_access import check_image_access, check_project_access
 
 
 import xml.etree.ElementTree as ET
@@ -1754,6 +1754,7 @@ def predict_behavior(image_id: int,
 def autolabel_debug(
     image_id: int,
     payload: AutolabelIn = Body(default_factory=AutolabelIn),
+    user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
@@ -1767,6 +1768,10 @@ def autolabel_debug(
     hint already promises that, and debug is a shipped toggle, not a dev tool.
     """
     _rate_limit(_limiter_autolabel, "local", "Слишком много авторазметок.")
+
+    # Fail-closed: the caller must be allowed to see this image's project
+    # before any model work happens (IDOR, V16 release fix).
+    check_image_access(db, image_id, user)
 
     model_path = get_active_model_path(db)
     if not model_path:
@@ -1787,6 +1792,15 @@ def autolabel_debug(
 
     target_label = project.object_class or DEFAULT_OBJECT_CLASS
     target_ids = _resolve_target_class_ids(model, target_label)
+    # Same contract as `_autolabel_image_with_model` and `POST /api/images/{id}/
+    # autolabel`: an unsupported class is a 422 *before* any annotation is read
+    # or replaced. Otherwise `mode=replace` would delete every editable box
+    # while saving nothing (V16 release fix).
+    if not target_ids:
+        raise HTTPException(
+            422,
+            f"Класс «{target_label}» не поддерживается активной моделью.",
+        )
 
     W = img.width or 640
     H = img.height or 640

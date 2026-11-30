@@ -339,6 +339,8 @@ def _stream_worker(stream_url: str, project_id: int, fps: float,
             try:
                 rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
                 pil = Image.fromarray(rgb)
+                # original_* describe the source frame before the letterbox.
+                original_w, original_h = pil.size
                 pil = letterbox(pil, FIXED_SIZE, LETTERBOX_FILL)
                 fname = f"stream_{uuid.uuid4().hex}.jpg"
                 path = f"{UPLOAD_DIR}/{fname}"
@@ -349,6 +351,8 @@ def _stream_worker(stream_url: str, project_id: int, fps: float,
                     path=path,
                     width=FIXED_SIZE[0],
                     height=FIXED_SIZE[1],
+                    original_width=original_w,
+                    original_height=original_h,
                     is_deleted=False,
                     phash=None,
                     is_hard=False,

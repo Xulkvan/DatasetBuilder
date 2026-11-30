@@ -1,0 +1,1068 @@
+/* =========================================================
+   DatasetBuilder 16 — component kit (W2a)
+   Loaded after style.css. One .c-* block per component.
+   States per DESIGN.md §6–§7: default, hover, active/pressed,
+   focus-visible (global ring), selected, disabled, busy, error.
+   Tokens only: no raw colour, no !important, no `transition: all`.
+   ========================================================= */
+
+/* ---------- icon ---------- */
+.c-icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.c-icon--14 { width: 14px; height: 14px; stroke-width: 2; }
+.c-icon--16 { width: 16px; height: 16px; stroke-width: 2; }
+.c-icon--20 { width: 20px; height: 20px; }
+.c-icon--24 { width: 24px; height: 24px; }
+.c-icon--40 { width: 40px; height: 40px; stroke-width: 1.5; }
+
+/* ---------- button ----------
+   Tiers: primary (accent fill), secondary (accent outline),
+   ghost (neutral outline), danger. Press scale is primary-only. */
+.c-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  height: var(--control-md);
+  padding: 0 var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--font-13);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard),
+    color var(--dur-fast) var(--ease-standard),
+    opacity var(--dur-fast) var(--ease-standard);
+}
+.c-button:disabled,
+.c-button.is-disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.c-button--sm { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--font-12); }
+.c-button--lg { height: var(--control-lg); padding: 0 var(--space-4); }
+.c-button--block { width: 100%; }
+
+.c-button--primary {
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+  color: var(--text-on-accent);
+}
+.c-button--primary:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
+.c-button--primary:active:not(:disabled) {
+  /* Press is a tint, not travel: primary keeps the same dense feel as the bar. */
+  filter: brightness(0.96);
+}
+
+.c-button--secondary {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.c-button--secondary:hover:not(:disabled) { background: var(--accent-soft); }
+.c-button--secondary:active:not(:disabled) { background: var(--bg-active); }
+
+.c-button--ghost {
+  background: transparent;
+  border-color: var(--separator-strong);
+  color: var(--text-primary);
+}
+.c-button--ghost:hover:not(:disabled) { background: var(--fill-1); border-color: var(--separator-strong); }
+.c-button--ghost:active:not(:disabled) { background: var(--fill-2); }
+
+.c-button--danger {
+  background: var(--danger-fill);
+  border-color: var(--danger-fill);
+  color: var(--text-on-accent);
+}
+.c-button--danger:hover:not(:disabled) { filter: brightness(1.08); }
+.c-button--danger:active:not(:disabled) { filter: brightness(0.94); }
+
+.c-button.is-active,
+.c-button[aria-pressed="true"] {
+  background: var(--bg-active);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.c-button__kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-xs);
+  background: var(--fill-1);
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-11);
+  font-weight: 600;
+  line-height: 1;
+}
+.c-button--primary .c-button__kbd {
+  background: var(--fill-on-accent);
+  color: var(--text-on-accent);
+}
+.c-button.is-busy { position: relative; color: transparent; }
+.c-button.is-busy::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid currentColor;
+  border-top-color: transparent;
+  border-radius: 50%;
+  color: var(--text-secondary);
+  animation: c-spin var(--dur-slow) linear infinite;
+}
+@keyframes c-spin { to { transform: rotate(360deg); } }
+
+/* ---------- icon button ----------
+   Square, icon-only. The caller must set aria-label + tooltip. */
+.c-icon-button {
+  position: relative;
+  width: var(--control-md);
+  min-width: var(--control-md);
+  padding: 0;
+  gap: 0;
+}
+.c-button--sm.c-icon-button { width: var(--control-sm); min-width: var(--control-sm); }
+.c-button--lg.c-icon-button { width: var(--control-lg); min-width: var(--control-lg); }
+.c-icon-button__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--danger-fill);
+  color: var(--text-on-accent);
+  font-size: var(--font-11);
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.c-icon-button:not(.has-badge) .c-icon-button__badge { display: none; }
+
+/* ---------- field ----------
+   32px control, label above (or inline in the attribute bar). */
+.c-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.c-field--inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+}
+.c-field__label {
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.c-field__input {
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--font-13);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--dur-fast) var(--ease-standard);
+}
+.c-field__input:hover { border-color: var(--text-tertiary); }
+.c-field__input::placeholder { color: var(--text-secondary); opacity: 1; }
+.c-field__input:disabled { opacity: 0.4; cursor: not-allowed; }
+.c-field.is-invalid .c-field__input { border-color: var(--danger); }
+.c-field.is-invalid .c-field__input:focus-visible { outline-color: var(--danger); }
+.c-field__hint {
+  color: var(--text-tertiary);
+  font-size: var(--font-12);
+  line-height: 1.35;
+}
+.c-field__error {
+  color: var(--danger);
+  font-size: var(--font-12);
+  line-height: 1.35;
+}
+.c-field--inline .c-field__hint,
+.c-field--inline .c-field__error { flex-basis: 100%; }
+.c-field__textarea {
+  min-height: calc(var(--control-md) * 2);
+  padding: var(--space-2);
+  line-height: 1.45;
+  resize: vertical;
+}
+.c-field__input[type="file"] {
+  height: auto;
+  padding: var(--space-2);
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+}
+.c-field__input[type="file"]::file-selector-button {
+  height: var(--control-sm);
+  margin-right: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-1);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+.c-field__input[type="file"]::file-selector-button:hover { background: var(--fill-1); }
+
+/* Choice fields: one label, no dead zone, 24px target around a 16px box. */
+.c-field--choice { display: flex; }
+.c-choice {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 24px;
+  padding: var(--space-1) 0;
+  color: var(--text-primary);
+  font-size: var(--font-13);
+  cursor: pointer;
+}
+.c-choice__input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 3px 0 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.c-choice__input[type="radio"] { border-radius: 50%; }
+.c-choice__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-choice__text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.c-choice__label { font-size: var(--font-13); line-height: 1.35; }
+.c-choice__description { color: var(--text-secondary); font-size: var(--font-12); line-height: 1.35; }
+
+/* Fieldset used by the export naming/split groups. */
+.c-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.c-fieldset__legend {
+  margin-bottom: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* ---------- range (W8) ----------
+   Project confidence slider: a real `<input type="range">` with its native
+   keyboard model (arrows/Home/End), accent tint and a tabular read-out. */
+.project-adv-row--slider {
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.project-adv-range {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.project-adv-value {
+  min-width: 48px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-secondary);
+}
+
+/* ---------- select ----------
+   One listbox for the whole app: the native `<select>` keeps the value and is
+   hidden, `enhanceSelect()` (js/components/custom-select.js) renders the
+   trigger and the portaled glass menu. The wrapper stays `.c-select`, so the
+   layout rules for inline rows and the kit forms keep working. */
+.c-select {
+  display: inline-flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.c-select--inline { flex-direction: row; align-items: center; gap: var(--space-2); }
+.c-select .custom-select { width: 100%; }
+.c-select__label {
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.c-select__control {
+  height: var(--control-md);
+  padding: 0 var(--space-6) 0 var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background-color: var(--surface-1);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--font-13);
+  cursor: pointer;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, currentColor 50%),
+                    linear-gradient(135deg, currentColor 50%, transparent 50%);
+  background-position: calc(100% - 14px) 50%, calc(100% - 10px) 50%;
+  background-size: 4px 4px, 4px 4px;
+  background-repeat: no-repeat;
+}
+.c-select__control:hover { border-color: var(--text-tertiary); }
+.c-select__control:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---------- segmented ----------
+   Radio group, one Tab stop, arrow keys. Thumb is matched geometry. */
+.c-segmented {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: var(--radius-sm);
+  background: var(--segmented-track);
+}
+.c-segmented__thumb {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: var(--radius-xs);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+  opacity: 0;
+  /* Width is geometry, not motion: it lands in one frame, the thumb slides
+     with transform (AGENTS §4.4). */
+  transition:
+    transform var(--dur-normal) var(--ease-emphasized),
+    opacity var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+}
+.c-segmented__thumb.is-ready { opacity: 1; }
+.c-segmented__item {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  height: var(--control-sm);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-13);
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-standard);
+}
+.c-segmented--sm .c-segmented__item { height: 22px; padding: 0 var(--space-2); font-size: var(--font-12); }
+.c-segmented__item:hover { color: var(--text-primary); }
+.c-segmented__item[aria-checked="true"] { color: var(--text-primary); }
+.c-segmented__item:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* ---------- switch ---------- */
+.c-switch {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+.c-switch__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+.c-switch__track {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-pill);
+  background: var(--fill-2);
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+.c-switch__thumb {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+  transition: transform var(--dur-normal) var(--ease-emphasized);
+}
+.c-switch__input:checked + .c-switch__track { background: var(--accent-fill); border-color: var(--accent-fill); }
+.c-switch__input:checked + .c-switch__track .c-switch__thumb { transform: translateX(14px); }
+.c-switch__input:focus-visible + .c-switch__track {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-switch__input:disabled ~ * { opacity: 0.4; }
+.c-switch__text { display: flex; flex-direction: column; gap: 2px; }
+.c-switch__label { font-size: var(--font-13); color: var(--text-primary); }
+.c-switch__description { font-size: var(--font-12); color: var(--text-tertiary); }
+
+/* ---------- popover ---------- */
+.c-popover {
+  position: fixed;
+  z-index: 1200;
+  min-width: 160px;
+  max-width: min(360px, calc(100vw - 16px));
+  max-height: min(70vh, 520px);
+  overflow: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--glass-menu-border);
+  border-radius: var(--radius-md);
+  background: var(--glass-menu-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--elev-2);
+  animation: c-popover-in var(--dur-normal) var(--ease-out);
+}
+@keyframes c-popover-in {
+  from { opacity: 0; transform: translateY(-2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.c-popover[data-side="top"] { animation-name: c-popover-in-top; }
+@keyframes c-popover-in-top {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.c-popover__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: var(--font-13);
+  text-align: left;
+  cursor: pointer;
+}
+.c-popover__item:hover { background: var(--fill-1); }
+.c-popover__item[aria-checked="true"] { color: var(--accent); background: var(--accent-soft); }
+.c-popover__item.active { color: var(--accent); background: var(--accent-soft); }
+/* Inline variant: the command palette list uses the popover block inside its
+   dialog instead of floating over the page. */
+.c-popover--inline {
+  position: static;
+  min-width: 0;
+  max-width: none;
+  max-height: none;
+  overflow: visible;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  animation: none;
+}
+.c-popover--menu { min-width: 200px; }
+.c-popover .check {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  opacity: 0;
+  stroke: currentColor;
+  fill: none;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+.c-popover__item.active .check { opacity: 1; }
+.c-popover .menu-sep { margin: var(--space-1) var(--space-1); }
+.c-popover .bulk-tag-item { width: 100%; }
+
+/* S3/W9: the photo-row kebab menu. The kit popover is the surface (radius 10,
+   elev-2, glass); this only widens it so the three labels fit and lifts it
+   above the shell's rail and sidebar layers (6000, the same level the legacy
+   select menus use). */
+.img-actions-menu { min-width: 190px; z-index: 6000; }
+.img-actions-menu .is-danger { color: var(--danger); }
+
+/* ---------- modal ----------
+   W6.1 (owner decision 2026-11-26, item 23): dialogs are solid
+   `--surface-1` + hairline + `--elev-3`; glass stays on popovers, menus,
+   tooltips and the drag ghost only. The scrim is dim + 2px blur. */
+.c-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-6);
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  /* W6.2: the scrim fades with the panel; the closed value is the resting one,
+     so a close mirrors the enter (the legacy stack fades its scrim too). */
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.c-modal-backdrop[hidden] { display: none; }
+.c-modal {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 48px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--elev-3);
+  /* W6.2 (item 24): a large dialog is a macOS-style top-drop sheet. */
+  transform: translateY(-12px) scale(0.995);
+  opacity: 0;
+  transition:
+    transform var(--dur-normal) var(--ease-emphasized),
+    opacity var(--dur-normal) var(--ease-out);
+}
+.c-modal-backdrop.is-open { opacity: 1; }
+.c-modal--sm { width: min(400px, 100%); }
+.c-modal--lg { width: min(720px, 100%); }
+.c-modal-backdrop.is-open .c-modal { transform: translateY(0) scale(1); opacity: 1; }
+.c-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+.c-modal__title {
+  margin: 0;
+  font-size: var(--font-17);
+  font-weight: 600;
+  line-height: 1.35;
+}
+.c-modal__description { margin: 0; padding: 0 var(--space-4); color: var(--text-secondary); font-size: var(--font-13); }
+.c-modal__body { padding: var(--space-3) var(--space-4); overflow: auto; }
+.c-modal__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+}
+.c-modal :focus-visible { outline-offset: 0; }
+
+/* ---------- sheet ---------- */
+.c-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: flex;
+  justify-content: flex-end;
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+}
+.c-sheet-backdrop[hidden] { display: none; }
+.c-sheet {
+  width: min(400px, 100%);
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--separator);
+  background: var(--surface-1);
+  box-shadow: var(--elev-3);
+  transform: translateX(16px);
+  opacity: 0;
+  transition:
+    transform var(--dur-lift) var(--ease-emphasized),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.c-sheet--lg { width: min(560px, 100%); }
+.c-sheet-backdrop.is-open .c-sheet { transform: translateX(0); opacity: 1; }
+.c-sheet__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--separator);
+}
+.c-sheet__title { margin: 0; font-size: var(--font-17); font-weight: 600; }
+.c-sheet__description { margin: 0; padding: var(--space-3) var(--space-4) 0; color: var(--text-secondary); font-size: var(--font-13); }
+.c-sheet__body { flex: 1 1 auto; min-height: 0; overflow: auto; padding: var(--space-4); }
+.c-sheet__footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-top: 1px solid var(--separator);
+}
+
+/* ---------- kit dialogs mounted through the legacy modal stack ----------
+   `js/ui.js` owns the stack, focus trap and focus return. These shells keep
+   their `.c-*` geometry but take visibility from `.open`, so one dialog stack
+   serves both the legacy markup and the kit. */
+.c-sheet-backdrop.is-legacy-stack { display: none; }
+.c-sheet-backdrop.is-legacy-stack.open { display: flex; }
+.c-sheet-backdrop.is-legacy-stack.closing { display: flex; }
+.c-sheet-backdrop.is-legacy-stack.open .c-sheet { transform: translateX(0); opacity: 1; }
+.c-sheet-backdrop.is-legacy-stack.closing .c-sheet { transform: translateX(16px); opacity: 0; }
+
+.c-modal-backdrop.is-legacy-stack { display: none; padding: var(--space-6); }
+.c-modal-backdrop.is-legacy-stack.open { display: flex; opacity: 1; }
+.c-modal-backdrop.is-legacy-stack.closing { display: flex; }
+.c-modal-backdrop.is-legacy-stack.open .c-modal { transform: translateY(0) scale(1); opacity: 1; }
+.c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: translateY(-12px) scale(0.995); opacity: 0; }
+
+/* The start state needs one rendered frame of its own. `js/ui.js` flips the
+   backdrop from `display: none` to visible and adds the open class in the same
+   task, so without `@starting-style` the browser only ever sees the final
+   style and the enter transition never runs (the panel snapped open). */
+@starting-style {
+  .c-modal-backdrop.is-open { opacity: 0; }
+  .c-modal-backdrop.is-legacy-stack.open { opacity: 0; }
+  .c-modal-backdrop.is-open .c-modal,
+  .c-modal-backdrop.is-legacy-stack.open .c-modal {
+    transform: translateY(-12px) scale(0.995);
+    opacity: 0;
+  }
+}
+
+/* Settings modal: the screen block itself. Density lives on the existing
+   `.settings-group` rows; this only removes the clipped first line and gives
+   the body a real scroll owner under the fixed header/footer. */
+.c-modal--settings .c-modal__body { padding-top: var(--space-2); padding-bottom: var(--space-2); }
+.c-modal--settings .settings-group:first-child { padding-top: var(--space-2); }
+.c-modal--settings .settings-group:last-child { border-bottom: 0; }
+.c-modal--settings .settings-group + .settings-group { border-top: 1px solid var(--separator); }
+.settings-modal__footer-actions { display: flex; gap: var(--space-2); margin-left: auto; }
+.settings-modal__ttl { display: flex; align-items: center; gap: var(--space-2); }
+.settings-modal__ttl-suffix { color: var(--text-secondary); font-size: var(--font-13); }
+/* W6.3 (owner decision 2026-11-26, item 21): every download select carries a
+   visible kit label above its control, so the row is a 2-column grid whose
+   items align at the top (the labels add height) and the Download button spans
+   both columns. */
+.settings-modal__selects {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+.settings-modal__select { min-width: 0; }
+.settings-modal__select .c-select__control { width: 100%; }
+.settings-modal__download-btn { grid-column: 1 / -1; justify-self: start; }
+.profile-fullname { font-weight: 600; font-size: var(--font-15); color: var(--text-primary); }
+/* Training rows keep the two-column rhythm with kit controls. */
+.training-field { display: flex; width: 100%; margin-bottom: var(--space-2); }
+.training-field .c-field__label,
+.training-field .c-select__label { flex: 0 0 190px; }
+.training-field .c-field__hint,
+.training-field .c-field__error { flex-basis: 100%; }
+/* Form caption for a composite control (segmented, search host, button).
+   A <label> without a labelable target is a browser form issue. */
+.form-row-label { flex: 1; font-size: var(--font-13); }
+
+/* Auth and export forms built from the kit. */
+.c-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.c-form__error {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--font-12);
+  line-height: 1.4;
+}
+.c-form__error[hidden] { display: none; }
+.c-form .c-field,
+.c-form .c-select { width: 100%; }
+.c-form .c-field__input,
+.c-form .c-select__control { width: 100%; }
+.c-form__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.c-modal .c-form { padding-top: var(--space-1); }
+.export-sheet__stack { display: flex; flex-direction: column; gap: var(--space-4); }
+.export-sheet__choices { display: flex; flex-direction: column; gap: var(--space-1); }
+.export-sheet__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  width: 100%;
+}
+.export-sheet__footer-end { display: flex; gap: var(--space-2); }
+
+/* ---------- toast ---------- */
+.c-toaster {
+  position: fixed;
+  left: var(--space-4);
+  bottom: calc(var(--statusbar) + var(--space-3));
+  z-index: 1300;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(420px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.c-toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--glass-modal-border);
+  border-radius: var(--radius-md);
+  background: var(--bg-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--elev-2);
+  color: var(--text-primary);
+  font-size: var(--font-13);
+  pointer-events: auto;
+  animation: c-toast-in var(--dur-normal) var(--ease-emphasized);
+}
+.c-toast.is-leaving { opacity: 0; transform: translateY(4px); transition: opacity var(--dur-fast) var(--ease-in), transform var(--dur-fast) var(--ease-in); }
+.c-toast--success .c-toast__message { color: var(--success); }
+.c-toast--error .c-toast__message { color: var(--danger); }
+.c-toast__message { flex: 1 1 auto; min-width: 0; }
+.c-toast__action {
+  flex: none;
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--accent);
+  font-family: inherit;
+  font-size: var(--font-13);
+  font-weight: 600;
+  cursor: pointer;
+}
+.c-toast__action:hover { background: var(--accent-soft); }
+.c-toast__close { flex: none; color: var(--text-secondary); }
+@keyframes c-toast-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ---------- empty state ---------- */
+.c-empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-6) var(--space-4);
+  text-align: center;
+}
+.c-empty-state__icon { color: var(--text-tertiary); opacity: 0.6; }
+.c-empty-state__title { margin: 0; font-size: var(--font-15); font-weight: 500; color: var(--text-secondary); }
+.c-empty-state__description { margin: 0; max-width: 36ch; font-size: var(--font-12); color: var(--text-tertiary); }
+.c-empty-state__actions { margin-top: var(--space-1); }
+.c-empty-state--compact { padding: var(--space-3) var(--space-2); gap: var(--space-1); }
+.c-empty-state--compact .c-empty-state__title { font-size: var(--font-13); }
+
+/* ---------- row ----------
+   The list primitive behind the sidebar. 36px while the virtual scroller
+   still uses ROW_H = 36; 32px is the DESIGN target and moves only together
+   with ROW_H (documented in docs/design/DESIGN.md §6). */
+.c-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: 36px;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  color: var(--text-primary);
+  font-size: var(--font-13);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard);
+}
+.c-row:hover { background: var(--fill-1); }
+/* The virtual scroller owns row positioning: `main.js` sets `top` from ROW_H.
+   A relative row would also take part in flow and double its own height. */
+.c-row.img-row { position: absolute; }
+.c-row:active { background: var(--fill-2); }
+.c-row.is-selected,
+.c-row.active {
+  background: var(--accent-soft);
+  color: var(--text-primary);
+}
+.c-row.is-selected::before,
+.c-row.active::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 6px;
+  bottom: 6px;
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.c-row__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-row__meta {
+  flex: none;
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  font-variant-numeric: tabular-nums;
+}
+.c-row.is-selected .c-row__meta,
+.c-row.active .c-row__meta { color: var(--text-secondary); }
+.c-row__actions {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--dur-fast) var(--ease-standard);
+}
+.c-row:hover .c-row__actions,
+.c-row:focus-within .c-row__actions,
+.c-row.is-selected .c-row__actions,
+.c-row.active .c-row__actions { opacity: 1; visibility: visible; }
+@media (hover: none) {
+  .c-row__actions { opacity: 1; visibility: visible; }
+}
+.c-row__action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.c-row__action:hover { background: var(--fill-2); color: var(--text-primary); }
+.c-row__action--danger:hover { background: var(--accent-soft); color: var(--danger); }
+
+/* ---------- drag to trash (W6) ----------
+   The bin, the ghost and the drop states. Motion only via transform/opacity:
+   the lid rotates around its hinge, the ghost follows the pointer with no
+   transition, the row that leaves fades and the survivors slide with FLIP. */
+.c-trash-target { position: relative; }
+/* W5.3 (item 13): the lid rotates -45° around a hinge at the icon's bottom-left,
+   so its moving end leaves the 16px icon box. An SVG root clips its own viewport
+   by default, which cut the open lid in half; `overflow: visible` lets the lid
+   paint outside the icon box (still inside the 28px button) without touching the
+   keyframes or the hinge. */
+.c-trash-target .c-icon,
+.c-trash-target svg { overflow: visible; }
+.c-trash-target__lid {
+  transform-box: fill-box;
+  transform-origin: 11% 100%;
+  transition: transform var(--dur-lift) var(--ease-standard);
+}
+.c-trash-target.is-lid-open .c-trash-target__lid {
+  transform: rotate(-45deg);
+  transition-duration: var(--dur-normal);
+  transition-timing-function: var(--ease-spring);
+}
+.c-trash-target.is-trash-hot { background: var(--accent-soft); }
+.c-trash-target.is-trash-hot::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--accent);
+  border-radius: inherit;
+  pointer-events: none;
+}
+/* The lid's moving end is the top edge; a badge parked at the top-right hid the
+   one motion this target exists to show. The count sits under the bin instead. */
+.sidebar-trash .c-icon-button__badge { top: auto; bottom: -4px; }
+.c-row.is-dragging-source { opacity: 0.4; }
+.c-row.is-drop-target {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.c-drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1400;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: min(260px, calc(100vw - 24px));
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-1);
+  border: 1px solid var(--glass-modal-border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-glass);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--elev-2);
+  color: var(--text-primary);
+  font-size: var(--font-13);
+  pointer-events: none;
+  will-change: transform;
+}
+.c-drag-ghost__thumb {
+  flex: none;
+  width: var(--space-7);
+  height: var(--space-7);
+  border-radius: var(--radius-xs);
+  background: var(--surface-3);
+  object-fit: cover;
+}
+.c-drag-ghost__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-drag-ghost__count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--surface-3);
+  color: var(--text-primary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+/* Announcements for the drag (aria-live). Visually hidden, still read out. */
+.c-live-region {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ---------- reduced motion ----------
+   Every state still lands; nothing travels, springs or loops. */
+@keyframes c-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .c-drag-ghost {
+    transition: none;
+    transform: none;
+  }
+  .c-trash-target__lid { transition: none; }
+  /* The lid says "open" by lifting, not by swinging: a 2px step, no rotation. */
+  .c-trash-target.is-lid-open .c-trash-target__lid { transform: translateY(-2px); }
+  .c-row.is-dragging-source { opacity: 0.6; }
+  .c-button,
+  .c-button--primary,
+  .c-segmented__thumb,
+  .c-row,
+  .c-field__input,
+  .c-select__control {
+    transition: none;
+  }
+  .train-progress-fill { transition: none; }
+
+  /* Switch: the thumb is already in its final place. */
+  .c-switch__track,
+  .c-switch__thumb { transition: none; }
+  .c-switch__input:checked + .c-switch__track .c-switch__thumb { transform: translateX(14px); }
+
+  /* Modal/sheet: opacity only, no scale and no slide. */
+  .c-modal { transform: none; transition: opacity var(--dur-instant) linear; }
+  .c-modal-backdrop { transition: opacity var(--dur-instant) linear; }
+  .c-sheet { transform: none; transition: opacity var(--dur-fast) linear; }
+  .c-modal-backdrop.is-open .c-modal,
+  .c-modal-backdrop.is-legacy-stack.open .c-modal,
+  .c-modal-backdrop.is-legacy-stack.closing .c-modal { transform: none; }
+  /* The start frame carries no top-drop either: reduced motion fades only. */
+  @starting-style {
+    .c-modal-backdrop.is-open .c-modal,
+    .c-modal-backdrop.is-legacy-stack.open .c-modal { transform: none; }
+  }
+  .c-sheet-backdrop.is-open .c-sheet,
+  .c-sheet-backdrop.is-legacy-stack.open .c-sheet,
+  .c-sheet-backdrop.is-legacy-stack.closing .c-sheet { transform: none; }
+
+  /* Popover and toast: fade only. */
+  .c-popover:not(.c-popover--inline) {
+    animation: c-fade-in var(--dur-fast) linear;
+    transform: none;
+  }
+  .c-toast { animation: c-fade-in var(--dur-fast) linear; }
+  .c-toast.is-leaving {
+    transform: none;
+    transition: opacity var(--dur-fast) linear;
+  }
+  .c-button.is-busy::after { animation: none; }
+}
+
+/* ---------- reduced transparency ----------
+   Glass becomes a solid surface; the scrim keeps its tint, loses the blur. */
+@media (prefers-reduced-transparency: reduce) {
+  .c-popover,
+  .c-menu,
+  .c-sheet,
+  .c-modal,
+  .c-toast,
+  .c-drag-ghost {
+    background: var(--surface-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .c-modal-backdrop,
+  .c-sheet-backdrop {
+    background: var(--modal-backdrop);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .c-popover--inline {
+    background: transparent;
+  }
+}

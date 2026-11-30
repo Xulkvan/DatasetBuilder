@@ -84,7 +84,6 @@ _check_main.mjs
 .env.local
 .env.*.local
 !.env.example
-AGENTS.md
 
 # ===== Одноразовые патч-скрипты и бэкапы =====
 apply*.py
@@ -93,8 +92,6 @@ fix_*.py
 dedupe_*.py
 .apply_backups/
 *.tmp
-scripts/*
-!scripts/strip_patch_tags.py
 DatasetBuilder.txt
 dump_code*.py
 
@@ -125,3 +122,27 @@ node_modules/
 package-lock.json
 tsconfig.tsbuildinfo
 *.tsbuildinfo
+
+# ===== Agent tooling: generated output (never commit) =====
+graphify-out/
+.playwright-mcp/
+docs/design/baseline/
+.impeccable/config.local.json
+.impeccable/hook.cache.json
+.impeccable/hook.pending.json
+.impeccable/*.png
+.impeccable/review/
+.impeccable/questions/
+.impeccable/live/server.json
+.impeccable/live/sessions/
+.impeccable/live/previews/
+.impeccable/live/annotations/
+.impeccable/live/cache/
+.impeccable/live/manual-edit-transaction.json
+.impeccable/live/manual-edit-events.jsonl
+.impeccable/live/manual-edit-evidence/
+.impeccable/live/pending-manual-edits.json
+.impeccable/live/*.png
+
+# Delivery pipeline: screenshots are local visual evidence, not repository content.
+docs/agents/runs/**/screens/

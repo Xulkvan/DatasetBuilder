@@ -31,3 +31,17 @@ scripts/
 
 # [STAGE15:dockerignore]
 !requirements.lock
+
+# [V16:docker-dev-only] Agent assets, documentation and local evidence never
+# ship in the runtime image; they stay in the repository.
+.opencode/
+docs/
+AGENTS.md
+graphify-out/
+.superpowers/
+.playwright-mcp/
+.verify_tmp/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.venv-mcp/

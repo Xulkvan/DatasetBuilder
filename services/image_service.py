@@ -1,4 +1,5 @@
 """Service for image-related helpers (pHash, IoU, thumbnails, stats, duplicates)."""
+import glob
 import os
 import sys
 import time
@@ -257,7 +258,12 @@ def _remove_thumb(image_id: int):
         # remove blurred version too
         _remove_file_safe(p.replace(".jpg", "_blur.jpg"))
     except ValueError:
-        pass
+        return
+    # W5 derived assets: <id>_v2.jpg (square crop), <id>_v2_display.jpg
+    # (preview) and the blur-signed <id>_v2b_<sig>[_display].jpg variants. They
+    # are keyed by the image id, so a hard delete must not leave orphans.
+    for derived in glob.glob(os.path.join(THUMB_DIR, f"{image_id}_v2*.jpg")):
+        _remove_file_safe(derived)
 
 def ensure_thumb(image_id: int, src_path: str) -> str:
     try:

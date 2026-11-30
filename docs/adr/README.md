@@ -17,6 +17,14 @@
 | [0011](0011-full-backup-format.md) | Full project backup format | Accepted |
 | [0012](0012-api-v2-project-scoping.md) | API v2 project scoping | Accepted |
 | [0013](0013-ssrf-dns-pinning.md) | SSRF DNS pinning | Accepted |
+| [0014](0014-model-vs-display-image.md) | Model assets vs display assets | Accepted (V16.0) |
+| [0015](0015-motion-system.md) | Motion system and tokens | Accepted (V16.0) |
+| [0016](0016-i18n-contract.md) | i18n contract and strict enforcement | Accepted (V16.0) |
+| [0017](0017-icon-system.md) | Icon system and emoji removal | Accepted (V16.0) |
+| [0018](0018-request-dedupe.md) | Дедупликация холодных GET-запросов на границе fetch | Accepted (V16.0, W2a) |
+| [0019](0019-fixed-chrome-scrolling-canvas.md) | Неподвижный chrome, прокручиваемый канвас | Accepted (V16.0, W2a) |
+| [0020](0020-audit-followup-scope.md) | Что остаётся вне 16.0.0 после аудита M6 | Accepted (V16.0) |
+| [0021](0021-apple-pro-shell.md) | Apple Pro shell: единый тулбар, rail, инспектор справа | Accepted (V16.0.0, implemented) |
 
 ## Шаблон нового ADR
 

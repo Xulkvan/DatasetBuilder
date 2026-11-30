@@ -55,7 +55,9 @@ export function applyFocusMode() {
   if (btn) {
     btn.classList.toggle('active', on);
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-    const tt = on ? 'Выйти из focus-режима (⌘\\)' : 'Focus-режим (⌘\\)';
+    const tt = on
+      ? window.t('toolbar.focus.exit.title')
+      : window.t('toolbar.focus.title');
     btn.setAttribute('aria-label', tt);
     btn.dataset.tooltip = tt;
   }

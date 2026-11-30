@@ -13,7 +13,7 @@ import {
   onActivate, getExt, getStem, fmtSize, _fmtBytes, animateNumber,
   fmtDate, fmtNumber
 } from './utils.js';
-import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomToSelection, installCanvasListeners } from './canvas.js';
+import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomToSelection, installCanvasListeners, cropFromOriginal } from './canvas.js';
 import { installKeyboardListeners } from './keyboard.js';
 import {
   getThemeMode, applyTheme, setThemeMode, updateThemeSegment,
@@ -28,6 +28,34 @@ import {
   showAlert, showConfirm, showPrompt, _openDialog, _closeDialog, _openCustomDialog,
   _installTooltipObserver, hideTooltip, convertTitlesIn
 } from './ui.js';
+// V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
+import './features/w2a.js';
+// V16 W2b screens 4–7 (settings, auth, export/import, toast host).
+import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
+// V16 W8: per-project autolabel confidence + the debug layer renderer.
+import { clearDebugLayer, mapSavedBoxes, renderDebugBoxes } from './features/debug-layer.js';
+import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider } from './features/confidence-threshold.js';
+import { adoptSavedIds } from './features/annotation-payload.js'; import { createSaveCoordinator, isCurrentSave } from './features/save-coordinator.js';
+// V16 W2.1: per-image boxes+blur history store (undo/redo).
+import { createHistoryStore, dropImageHistory } from './features/annotation-history.js';
+// V16 S2/W2: blur-region writes are serialised so undo/redo cannot race.
+import { createBlurWriter } from './features/blur-persist.js';
+// V16 W7: manual blur-region drawing lives in js/features/blur-draw.js.
+import { installBlurDraw } from './features/blur-draw.js';
+import { setIcon, setIconWithLabel, setMediaIcon } from './features/icons.js';
+// V16 W3.3: one chrome row per box (label + behaviour icon + id) and the
+// monochrome sidebar behaviour indicator. See js/features/box-chrome.js.
+import { createBoxChrome, updateBoxChrome, chromeIsInside, visibleTopPx } from './features/box-chrome.js';
+import { syncBehaviorIndicator } from './features/behavior-icons.js';
+import { syncVisibleRows } from './features/list-selection.js';
+// V16 W4.4 (item 29): the inspector is always visible, so its handlers ask a
+// guard first and report why nothing happened instead of hiding the control.
+import { requireBox, requireImage } from './features/inspector-guards.js';
+// S3 W9: the photo-row kebab and its menu live in their own module.
+import { buildImageRowActions } from './features/image-row-menu.js';
+import { samRequestId, cancelSamRequest } from './features/sam-cancel.js';   // S5 W7: one id per predict, cancelled on abort
+// S4 W5: one listbox for every select — the moved `upgradeSelect` body.
+import { enhanceSelect } from './components/custom-select.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -138,191 +166,10 @@ function _showTrainingNotification(title, body) {
 }
 
 /* ==== Custom Select ==== */
-function upgradeSelect(selectEl) {
-  if (!selectEl || selectEl.dataset.customized === '1') return;
-  selectEl.dataset.customized = '1';
-
-  const wrap = document.createElement('div');
-  wrap.className = 'custom-select';
-  if (selectEl.style.flex) wrap.style.flex = selectEl.style.flex;
-  if (selectEl.style.width) wrap.style.width = selectEl.style.width;
-  if (selectEl.style.minWidth) wrap.style.minWidth = selectEl.style.minWidth;
-  if (selectEl.style.maxWidth) wrap.style.maxWidth = selectEl.style.maxWidth;
-
-  selectEl.parentNode.insertBefore(wrap, selectEl);
-  wrap.appendChild(selectEl);
-
-  selectEl.setAttribute('aria-hidden', 'true');
-  selectEl.setAttribute('tabindex', '-1');
-
-  const menuId = 'custom-select-menu-' + Math.random().toString(36).slice(2, 9);
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = 'custom-select-trigger';
-  trigger.setAttribute('role', 'combobox');
-  trigger.setAttribute('aria-haspopup', 'listbox');
-  trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-controls', menuId);
-  trigger.setAttribute('aria-label', selectEl.getAttribute('aria-label') || 'Выбор');
-
-  const triggerText = document.createElement('span');
-  triggerText.className = 'custom-select-text';
-  triggerText.id = menuId + '-value';
-  trigger.appendChild(triggerText);
-
-  const chev = document.createElement('span');
-  chev.className = 'custom-select-chevron';
-  chev.setAttribute('aria-hidden', 'true');
-  chev.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>';
-  trigger.appendChild(chev);
-  wrap.appendChild(trigger);
-
-  const menu = document.createElement('div');
-  menu.className = 'custom-select-menu';
-  menu.id = menuId;
-  menu.setAttribute('role', 'listbox');
-  menu.setAttribute('aria-labelledby', triggerText.id);
-  menu.setAttribute('tabindex', '-1');
-
-  let activeIdx = -1;
-
-  function rebuildMenu() {
-    menu.innerHTML = '';
-    Array.from(selectEl.options).forEach((opt, idx) => {
-      const item = document.createElement('div');
-      item.className = 'custom-select-option';
-      item.setAttribute('role', 'option');
-      item.setAttribute('aria-selected', opt.value === selectEl.value ? 'true' : 'false');
-      item.setAttribute('aria-disabled', opt.disabled ? 'true' : 'false');
-      item.dataset.value = opt.value;
-      item.dataset.idx = idx;
-      item.id = menuId + '-opt-' + idx;
-      const check = document.createElement('span');
-      check.className = 'custom-select-check';
-      check.setAttribute('aria-hidden', 'true');
-      check.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>';
-      item.appendChild(check);
-      const label = document.createElement('span');
-      label.textContent = opt.textContent;
-      item.appendChild(label);
-      if (opt.value === selectEl.value) item.classList.add('selected');
-      if (opt.disabled) item.classList.add('disabled');
-      item.addEventListener('click', (e) => {
-        e.stopPropagation();
-        if (opt.disabled) return;
-        selectEl.value = opt.value;
-        selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-        close(); haptic('selection'); trigger.focus();
-      });
-      menu.appendChild(item);
-    });
-  }
-  function updateTriggerLabel() {
-    const cur = Array.from(selectEl.options).find(o => o.value === selectEl.value);
-    triggerText.textContent = cur ? cur.textContent : '';
-    menu.querySelectorAll('.custom-select-option').forEach((el) => {
-      const isSel = el.dataset.value === selectEl.value;
-      el.classList.toggle('selected', isSel);
-      el.setAttribute('aria-selected', isSel ? 'true' : 'false');
-    });
-  }
-  function positionMenu() {
-    const r = trigger.getBoundingClientRect();
-    menu.style.width = 'max-content'; menu.style.maxWidth = 'none';
-    const naturalWidth = menu.scrollWidth;
-    const roomRight = window.innerWidth - r.left - 12;
-    const roomLeft = r.left + r.width - 12;
-    let w = Math.max(r.width, Math.min(naturalWidth, 360, Math.max(roomRight, roomLeft)));
-    let left = r.left;
-    if (left + w > window.innerWidth - 8) left = Math.max(8, r.left + r.width - w);
-    menu.style.left = left + 'px';
-    menu.style.width = w + 'px';
-    menu.style.top = (r.bottom + 6) + 'px';
-    const menuH = menu.scrollHeight;
-    const spaceBelow = window.innerHeight - r.bottom - 12;
-    if (menuH > spaceBelow && r.top > menuH + 12) menu.style.top = (r.top - menuH - 6) + 'px';
-  }
-  function open() {
-    closeAllPopovers(wrap);
-    if (menu.parentNode !== document.body) document.body.appendChild(menu);
-    wrap.classList.add('open');
-    menu.style.display = 'block';
-    trigger.setAttribute('aria-expanded', 'true');
-    positionMenu();
-    const curIdx = Array.from(selectEl.options).findIndex(o => o.value === selectEl.value);
-    activeIdx = curIdx >= 0 ? curIdx : 0;
-    _updateActiveDescendant();
-    haptic('selection');
-  }
-  function close() {
-    wrap.classList.remove('open');
-    menu.style.display = '';
-    trigger.setAttribute('aria-expanded', 'false');
-    trigger.removeAttribute('aria-activedescendant');
-    activeIdx = -1;
-  }
-  function _updateActiveDescendant() {
-    menu.querySelectorAll('.custom-select-option').forEach((el, i) => {
-      el.classList.toggle('active', i === activeIdx);
-    });
-    const activeEl = menu.querySelectorAll('.custom-select-option')[activeIdx];
-    if (activeEl) {
-      trigger.setAttribute('aria-activedescendant', activeEl.id);
-      activeEl.scrollIntoView({ block: 'nearest' });
-    }
-  }
-  function _selectActive() {
-    const opts = Array.from(selectEl.options);
-    if (activeIdx < 0 || activeIdx >= opts.length) return;
-    const opt = opts[activeIdx];
-    if (opt.disabled) return;
-    selectEl.value = opt.value;
-    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-    close(); haptic('selection'); trigger.focus();
-  }
-  wrap.__close = close;
-  trigger.addEventListener('click', (e) => {
-    e.stopPropagation();
-    document.querySelectorAll('.custom-select.open').forEach(w => {
-      if (w !== wrap && w.__close) w.__close();
-    });
-    if (wrap.classList.contains('open')) close(); else open();
-  });
-  trigger.addEventListener('keydown', (e) => {
-    const isOpen = wrap.classList.contains('open');
-    if (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      if (!isOpen) { open(); return; }
-      if (e.key === 'Enter' || e.key === ' ') { _selectActive(); return; }
-      const dir = e.key === 'ArrowDown' ? 1 : -1;
-      const opts = Array.from(selectEl.options);
-      let n = activeIdx;
-      for (let i = 0; i < opts.length; i++) {
-        n = (n + dir + opts.length) % opts.length;
-        if (!opts[n].disabled) break;
-      }
-      activeIdx = n; _updateActiveDescendant();
-    } else if (e.key === 'Escape' && isOpen) {
-      e.preventDefault(); close(); trigger.focus();
-    } else if (e.key === 'Home' && isOpen) {
-      e.preventDefault(); activeIdx = 0; _updateActiveDescendant();
-    } else if (e.key === 'End' && isOpen) {
-      e.preventDefault(); activeIdx = selectEl.options.length - 1; _updateActiveDescendant();
-    } else if (e.key === 'Tab' && isOpen) {
-      close();
-    }
-  });
-  document.addEventListener('click', (e) => {
-    if (!wrap.contains(e.target) && !menu.contains(e.target)) close();
-  });
-  window.addEventListener('resize', () => { if (wrap.classList.contains('open')) positionMenu(); });
-  window.addEventListener('scroll', () => { if (wrap.classList.contains('open')) positionMenu(); }, true);
-  selectEl.addEventListener('change', updateTriggerLabel);
-  const mo = new MutationObserver(() => { rebuildMenu(); updateTriggerLabel(); });
-  mo.observe(selectEl, { childList: true, subtree: true, characterData: true });
-  rebuildMenu();
-  updateTriggerLabel();
-}
+/* S4/W5: the listbox lives in js/components/custom-select.js. The legacy
+   selects keep this one entry point (window.upgradeSelect), so the boot scan
+   and every call site stay as they are; deps default to the published globals. */
+function upgradeSelect(selectEl) { return enhanceSelect(selectEl); }
 function initCustomSelects() { document.querySelectorAll('select').forEach(upgradeSelect); }
 
 /* ==== Color Picker ==== */
@@ -348,7 +195,7 @@ function upgradeColorPicker(inputEl) {
   trigger.className = 'color-picker-trigger';
   trigger.setAttribute('aria-haspopup', 'dialog');
   trigger.setAttribute('aria-expanded', 'false');
-  trigger.setAttribute('aria-label', 'Выбрать цвет');
+  trigger.setAttribute('aria-label', t('colorPicker.pick'));
 
   const swatch = document.createElement('span');
   swatch.className = 'color-picker-swatch';
@@ -359,7 +206,7 @@ function upgradeColorPicker(inputEl) {
   const menu = document.createElement('div');
   menu.className = 'color-picker-menu';
   menu.setAttribute('role', 'dialog');
-  menu.setAttribute('aria-label', 'Выбор цвета');
+  menu.setAttribute('aria-label', t('colorPicker.dialog'));
 
   const presetsGrid = document.createElement('div');
   presetsGrid.className = 'color-picker-presets';
@@ -369,7 +216,7 @@ function upgradeColorPicker(inputEl) {
     b.className = 'color-picker-preset';
     b.style.background = c;
     b.dataset.color = c;
-    b.setAttribute('aria-label', `Цвет ${c}`);
+    b.setAttribute('aria-label', t('colorPicker.presetAria', { color: c }));
     b.onclick = (e) => { e.stopPropagation(); _setColor(c); _close(); };
     presetsGrid.appendChild(b);
   });
@@ -380,7 +227,7 @@ function upgradeColorPicker(inputEl) {
   const nativeInput = document.createElement('input');
   nativeInput.type = 'color';
   nativeInput.value = inputEl.value || '#0071e3';
-  nativeInput.setAttribute('aria-label', 'Точный цвет');
+  nativeInput.setAttribute('aria-label', t('colorPicker.exact'));
   nativeInput.oninput = (e) => { e.stopPropagation(); _setColor(e.target.value); };
   nativeInput.onclick = (e) => e.stopPropagation();
   nativeRow.appendChild(nativeInput);
@@ -388,10 +235,11 @@ function upgradeColorPicker(inputEl) {
   const hexInput = document.createElement('input');
   hexInput.type = 'text';
   hexInput.className = 'color-picker-hex';
+  hexInput.name = 'color_hex';
   hexInput.value = (inputEl.value || '#0071e3').toLowerCase();
   hexInput.maxLength = 7;
   hexInput.spellcheck = false;
-  hexInput.setAttribute('aria-label', 'HEX-код цвета');
+  hexInput.setAttribute('aria-label', t('colorPicker.hex'));
   hexInput.oninput = (e) => {
     let v = e.target.value.trim();
     if (!v.startsWith('#')) v = '#' + v;
@@ -519,9 +367,9 @@ function createClassSearch(hostEl, opts = {}) {
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
   clearBtn.className = 'class-search-clear';
-  clearBtn.setAttribute('aria-label', 'Очистить');
+  clearBtn.setAttribute('aria-label', t('common.clear'));
   clearBtn.tabIndex = -1;
-  clearBtn.innerHTML = '×';
+  setIcon(clearBtn, 'close');
   wrap.appendChild(clearBtn);
   hostEl.appendChild(wrap);
 
@@ -588,7 +436,7 @@ function createClassSearch(hostEl, opts = {}) {
     if (!objectClassesCache.loaded) {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Загрузка классов…';
+      e.textContent = t('projectModal.classLoading');
       menuEl.appendChild(e);
       state.filtered = []; state.hasCustom = false;
       return;
@@ -596,7 +444,7 @@ function createClassSearch(hostEl, opts = {}) {
     if (objectClassesCache.source === 'empty') {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Классы недоступны — модель ещё не загружена. Введи название вручную и нажми «Использовать как есть».';
+      e.textContent = t('projectModal.classesUnavailable');
       menuEl.appendChild(e);
     }
     const filtered = _filterClasses(q);
@@ -621,12 +469,12 @@ function createClassSearch(hostEl, opts = {}) {
     } else if (q && objectClassesCache.source !== 'empty') {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Ничего не найдено';
+      e.textContent = t('projectModal.classSearchEmpty');
       menuEl.appendChild(e);
     } else if (!q && objectClassesCache.source !== 'empty' && cls.length === 0) {
       const e = document.createElement('div');
       e.className = 'class-search-empty';
-      e.textContent = 'Список пуст';
+      e.textContent = t('projectModal.classListEmpty');
       menuEl.appendChild(e);
     }
     if (q) {
@@ -636,7 +484,7 @@ function createClassSearch(hostEl, opts = {}) {
       custom.dataset.source = 'custom';
       custom.dataset.value = q;
       custom.innerHTML = `<span class="class-search-custom-plus" aria-hidden="true">⊕</span>` +
-        `<span>Использовать как есть: «${escapeHtml(q)}»</span>`;
+        `<span>${t('projectModal.classUseAsIs', { name: escapeHtml(q) })}</span>`;
       custom.dataset.idx = String(filtered.length);
       menuEl.appendChild(custom);
       state.hasCustom = true;
@@ -647,8 +495,8 @@ function createClassSearch(hostEl, opts = {}) {
       const counter = document.createElement('div');
       counter.className = 'class-search-counter';
       counter.textContent = q
-        ? `Показано ${filtered.length} из ${cls.length}`
-        : `Всего классов: ${cls.length}`;
+        ? t('projectModal.classShown', { shown: filtered.length, total: cls.length })
+        : t('projectModal.classTotal', { n: cls.length });
       menuEl.appendChild(counter);
     }
     _setActive(Math.max(0, Math.min(state.activeIdx, filtered.length + (state.hasCustom ? 0 : -1))));
@@ -1048,9 +896,9 @@ let spacePressed = false;
 let isPanning = false;
 let panStart = null;
 
-let history = []; let historyIndex = -1;
-const _historyMap = new Map(); // V11.8.3: history per image
-const HISTORY_LIMIT = 50;
+// V16 W2.1: per-image history of boxes + blur lives in a pure store
+// (js/features/annotation-history.js). Limit 50 states per image.
+const historyStore = createHistoryStore();
 
 let sessionSeen = new Set();
 let trainEventSource = null;
@@ -1112,6 +960,7 @@ let _projectModalTarget = null;
 let _projectClassSearch = null;
 let _projectThumbSize = null;
 let _projectDefaultZoom = null;
+let _projectMinConfidence = null;   // W8: null = inherit CONF_THRESHOLD (25%)
 let _projectTtlOverride = null;
 let _projectAutoBlurEnabled = false;
 let _projectAutoBlurClasses = ['person'];
@@ -1173,7 +1022,7 @@ function scheduleRefreshMotionVectorDebounced(ms) {
 }
 
 let samPreview = null;
-let samPointInFlight = false;
+let _samFlight = null;   // { ac, imageId, requestId } of the one in-flight /sam_predict: cancelled + aborted on clear, nulled as soon as an answer lands (W7)
 let _activeLearningDismissed = false;
 
 // V7.7.0: видео — только извлечение кадров
@@ -1304,7 +1153,7 @@ function _buildSectionList(sorted) {
 
 function _updateTitleProgress() {
   if (viewMode === 'trash') {
-    document.title = `Корзина — Dataset Builder ${APP_VERSION}`;
+    document.title = t('trash.documentTitle', { version: APP_VERSION });
     return;
   }
   if (!currentProjectId || _totalCount === 0) {
@@ -1324,32 +1173,11 @@ function setDebugMode(v) {
   const cb = document.getElementById('debugModeToggle');
   if (cb) cb.checked = !!v;
   haptic('selection');
-  setStatus(v ? 'Debug-режим включён: показываются все классы YOLO' : 'Debug-режим выключен', 3000);
+  setStatus(v ? t('settings.debug.on') : t('settings.debug.off'), 3000);
 }
-function _clearDebugBoxes() {
-  const layer = document.getElementById('debugBoxes');
-  if (layer) layer.innerHTML = '';
-}
-function _renderDebugBoxes(detections) {
-  const layer = document.getElementById('debugBoxes');
-  if (!layer) return;
-  layer.innerHTML = '';
-  (detections || []).forEach(d => {
-    const div = document.createElement('div');
-    div.className = 'debug-box';
-    div.style.left = (d.x * 640) + 'px';
-    div.style.top = (d.y * 640) + 'px';
-    div.style.width = (d.w * 640) + 'px';
-    div.style.height = (d.h * 640) + 'px';
-    if (d.y * 640 < 22) div.classList.add('label-below');
-    const lbl = document.createElement('span');
-    lbl.className = 'debug-box-label';
-    const conf = d.confidence != null ? ' ' + d.confidence.toFixed(2) : '';
-    lbl.textContent = (d.label || 'object') + conf;
-    div.appendChild(lbl);
-    layer.appendChild(div);
-  });
-}
+// W8: the layer renderer lives in js/features/debug-layer.js.
+function _clearDebugBoxes() { clearDebugLayer(document.getElementById('debugBoxes')); }
+function _renderDebugBoxes(detections) { renderDebugBoxes(document.getElementById('debugBoxes'), detections); }
 
 /* ==== SSE bootstrap ==== */
 function subscribeBootstrapEvents() {
@@ -1365,7 +1193,7 @@ function subscribeBootstrapEvents() {
           invalidateObjectClasses();
           loadModelsIntoUI();
           setSuccess(s.message || t('toast.modelLoaded'));
-        } else if (s.status === 'error') setError(s.message || 'Ошибка загрузки модели', 10000);
+        } else if (s.status === 'error') setError(s.message || t('models.loadError'), 10000);
         setTimeout(() => { try { es.close(); } catch (e) {} bootstrapEventSource = null; }, 800);
       }
     } catch (e) {}
@@ -1389,7 +1217,7 @@ function renderBootstrapStatus(s, opts = {}) {
     el.innerHTML = `<span class="status-spinner" aria-hidden="true"></span>${escapeHtml(s.message || t('bootstrap.downloading'))}`;
     if (btn) { btn.disabled = true; btn.textContent = t('bootstrap.downloading'); }
   } else if (s.status === 'done') {
-    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = 'Скачать'; } }
+    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = t('bootstrap.download'); } }
     else {
       el.style.display = 'block';
       el.style.background = 'rgba(52,199,89,0.15)';
@@ -1399,7 +1227,7 @@ function renderBootstrapStatus(s, opts = {}) {
       renderBootstrapStatus._hideT = setTimeout(() => { el.style.display = 'none'; renderBootstrapStatus._hideT = null; }, 5000);
     }
   } else if (s.status === 'error') {
-    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = 'Скачать'; } }
+    if (skipTerminal) { el.style.display = 'none'; if (btn) { btn.disabled = false; btn.textContent = t('bootstrap.download'); } }
     else {
       el.style.display = 'block';
       el.style.background = 'rgba(255,69,58,0.14)';
@@ -1410,7 +1238,7 @@ function renderBootstrapStatus(s, opts = {}) {
     }
   } else {
     el.style.display = 'none';
-    if (btn) { btn.disabled = false; btn.textContent = 'Скачать'; }
+    if (btn) { btn.disabled = false; btn.textContent = t('bootstrap.download'); }
   }
 }
 
@@ -1422,7 +1250,7 @@ async function loadProjects() {
     try {
       await api('/api/projects', {
         method: 'POST',
-        body: new URLSearchParams({ name: 'Первый проект', object_class: 'Pig', object_class_source: 'list' }),
+        body: new URLSearchParams({ name: t('project.defaultName'), object_class: 'Pig', object_class_source: 'list' }),
       });
       projects = await api('/api/projects');
       _cachedProjectsList = projects;
@@ -1473,6 +1301,7 @@ function _syncCurrentProjectMeta(projects) {
       trash_ttl_days_override: p.trash_ttl_days_override ?? null,
       thumbnail_size: p.thumbnail_size ?? null,
       default_zoom: p.default_zoom ?? null,
+      min_confidence: p.min_confidence ?? null,
     };
     _applyProjectVisualSettings();
   } else {
@@ -1508,7 +1337,7 @@ function _renderProjectsList(projects) {
     d.setAttribute('role', 'option');
     d.setAttribute('aria-selected', 'false');
     const cls = p.object_class || 'pig';
-    d.dataset.tooltip = `${p.name} · класс: ${cls} · ${p.images_count} фото`;
+    d.dataset.tooltip = t('sidebar.project.tooltip', { name: p.name, cls, images: `${p.images_count} ${pluralImages(p.images_count)}` });
 
     const name = document.createElement('span');
     name.className = 'proj-name';
@@ -1520,28 +1349,22 @@ function _renderProjectsList(projects) {
     cnt.textContent = p.images_count;
     d.appendChild(cnt);
 
-    const settings = document.createElement('span');
+    const settings = document.createElement('button');
+    settings.type = 'button';
     settings.className = 'proj-settings';
-    settings.setAttribute('role', 'button');
-    settings.setAttribute('tabindex', '0');
-    settings.setAttribute('aria-label', `Настройки проекта «${p.name}»`);
-    settings.dataset.tooltip = 'Настройки проекта';
+    settings.setAttribute('aria-label', t('sidebar.project.settingsAria', { name: p.name }));
+    settings.dataset.tooltip = t('sidebar.project.settings');
     settings.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
-    settings.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
     settings.addEventListener('click', async (e) => { e.stopPropagation(); await openProjectEdit(p.id, p); });
-    onActivate(settings, () => openProjectEdit(p.id, p), { stop: true });
     d.appendChild(settings);
 
-    const del = document.createElement('span');
+    const del = document.createElement('button');
+    del.type = 'button';
     del.className = 'proj-del';
-    del.setAttribute('role', 'button');
-    del.setAttribute('tabindex', '0');
-    del.setAttribute('aria-label', `Удалить проект «${p.name}»`);
-    del.dataset.tooltip = 'Удалить проект';
+    del.setAttribute('aria-label', t('sidebar.project.deleteAria', { name: p.name }));
+    del.dataset.tooltip = t('sidebar.project.delete');
     del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-    del.addEventListener('mousedown', (e) => { e.stopPropagation(); e.preventDefault(); });
     del.addEventListener('click', async (e) => { e.stopPropagation(); await confirmDeleteProject(p.id, p.name, p.images_count); });
-    onActivate(del, () => confirmDeleteProject(p.id, p.name, p.images_count), { stop: true });
     d.appendChild(del);
 
     d.onclick = () => {
@@ -1551,7 +1374,6 @@ function _renderProjectsList(projects) {
       currentProjectId = p.id;
       _rememberProjectId(currentProjectId);   // V8.5.3
       selectedForDelete.clear(); activeTagIds.clear(); sessionSeen = new Set();
-      _lastDomIds = new Set();
       currentProjectMeta = {
         id: p.id, name: p.name,
         object_class: p.object_class || 'pig',
@@ -1561,6 +1383,7 @@ function _renderProjectsList(projects) {
         trash_ttl_days_override: p.trash_ttl_days_override ?? null,
         thumbnail_size: p.thumbnail_size ?? null,
         default_zoom: p.default_zoom ?? null,
+        min_confidence: p.min_confidence ?? null,
       };
       _applyProjectVisualSettings();
       updateSectionUI();
@@ -1603,11 +1426,11 @@ function _renderProjectsList(projects) {
 function updateCurrentProjectInfo() {
   const el = document.getElementById('currentProjectInfo');
   if (!el) return;
-  if (viewMode === 'trash') { el.textContent = 'Корзина'; return; }
-  if (!currentProjectId || !currentProjectMeta) { el.textContent = 'Проект не выбран'; return; }
+  if (viewMode === 'trash') { el.textContent = t('sidebar.trash'); return; }
+  if (!currentProjectId || !currentProjectMeta) { el.textContent = t('sidebar.project.none'); return; }
   const cls = currentProjectMeta.object_class || 'pig';
-  const src = currentProjectMeta.object_class_source === 'custom' ? ' (своё)' : '';
-  el.textContent = `«${currentProjectMeta.name}» · класс: ${cls}${src} · id=${currentProjectId}`;
+  const src = currentProjectMeta.object_class_source === 'custom' ? t('sidebar.project.customClass') : '';
+  el.textContent = t('sidebar.project.info', { name: currentProjectMeta.name, cls, src, id: currentProjectId });
 }
 function highlightProject(el) {
   document.querySelectorAll('#projects > div').forEach(d => {
@@ -1653,6 +1476,7 @@ async function openProjectCreate() {
   okBtn.disabled = true;
   _projectThumbSize = null;
   _projectDefaultZoom = null;
+  _projectMinConfidence = null;
   _projectTtlOverride = null;
   _projectAutoBlurEnabled = false;
   _projectAutoBlurClasses = ['person'];
@@ -1763,6 +1587,7 @@ function _fillProjectAdvancedSettings(info) {
   _projectTtlOverride = info.trash_ttl_days_override ?? null;
   _projectThumbSize = info.thumbnail_size ?? null;
   _projectDefaultZoom = info.default_zoom ?? null;
+  _projectMinConfidence = info.min_confidence != null ? Number(info.min_confidence) : null;
 
   // Auto-blur
   _projectAutoBlurEnabled = !!info.auto_blur_enabled;
@@ -1798,6 +1623,7 @@ function _fillProjectAdvancedSettings(info) {
 
   const zoomSel = document.getElementById('projectZoomSelect');
   if (zoomSel) zoomSel.value = _projectDefaultZoom != null ? String(_projectDefaultZoom) : '';
+  fillConfidenceSlider(document, _projectMinConfidence);
 }
 
 function _validateProjectForm() {
@@ -1818,6 +1644,7 @@ function _validateProjectForm() {
     const sameTtl = (target.trash_ttl_days_override ?? null) === _projectTtlOverride;
     const sameThumb = (target.thumbnail_size ?? null) === _projectThumbSize;
     const sameZoom = (target.default_zoom ?? null) === _projectDefaultZoom;
+    const sameConf = (target.min_confidence ?? null) === _projectMinConfidence;
     // auto-blur diff
     const _normAb = (v) => {
       try {
@@ -1828,7 +1655,7 @@ function _validateProjectForm() {
     const sameAutoBlur = (!!target.auto_blur_enabled === !!_projectAutoBlurEnabled)
       && JSON.stringify(_normAb(target.auto_blur_classes))
         === JSON.stringify(_normAb(_projectAutoBlurClasses));
-    const advancedChanged = !(sameTtl && sameThumb && sameZoom && sameAutoBlur);
+    const advancedChanged = !(sameTtl && sameThumb && sameZoom && sameAutoBlur && sameConf);
     if (sameClass && sameName && !advancedChanged) okBtn.disabled = true;
   }
 }
@@ -1853,7 +1680,7 @@ async function submitProjectModal() {
     const name = nameInput.value.trim();
     if (!name) { setStatus(t('projectModal.enterName')); return; }
     okBtn.disabled = true;
-    okBtn.textContent = 'Создаём…';
+    okBtn.textContent = t('common.creating');
     try {
       const body = new URLSearchParams({
         name: name,
@@ -1873,7 +1700,7 @@ async function submitProjectModal() {
       haptic('success');
     } catch (e) {
       okBtn.disabled = false;
-      okBtn.textContent = 'Создать';
+      okBtn.textContent = t('projectModal.create');
       setError(t('error.prefix') + String(e.message).slice(0, 160));
     }
     return;
@@ -1881,7 +1708,7 @@ async function submitProjectModal() {
 
   if (_projectModalMode === 'edit' && _projectModalTarget) {
     okBtn.disabled = true;
-    okBtn.textContent = 'Сохраняем…';
+    okBtn.textContent = t('common.saving');
     try {
       const target = _projectModalTarget;
       const body = {
@@ -1899,6 +1726,10 @@ async function submitProjectModal() {
       if ((target.default_zoom ?? null) !== _projectDefaultZoom) {
         if (_projectDefaultZoom != null) body.default_zoom = _projectDefaultZoom;
         else body.clear_default_zoom = true;
+      }
+      if ((target.min_confidence ?? null) !== _projectMinConfidence) {
+        if (_projectMinConfidence != null) body.min_confidence = _projectMinConfidence;
+        else body.clear_min_confidence = true;
       }
       if ((target.trash_ttl_days_override ?? null) !== _projectTtlOverride) {
         if (_projectTtlOverride != null) body.trash_ttl_days_override = _projectTtlOverride;
@@ -1938,7 +1769,7 @@ async function submitProjectModal() {
       haptic('success');
     } catch (e) {
       okBtn.disabled = false;
-      okBtn.textContent = 'Сохранить';
+      okBtn.textContent = t('projectModal.save');
       if (e.status === 409) setError(t('msg_1d809c'), 6000);
       else setError(t('error.prefix') + String(e.message).slice(0, 160));
     }
@@ -1960,7 +1791,7 @@ async function clearProjectAnnotations() {
   const btn = document.getElementById('projectClearAnnBtn');
   const origText = btn.textContent;
   btn.disabled = true;
-  btn.textContent = 'Очищаем…';
+  btn.textContent = t('common.clearing');
   try {
     const r = await api(`/api/projects/${info.id}/clear_annotations`, { method: 'POST' });
     _projectModalTarget.annotations_count = 0;
@@ -2068,7 +1899,6 @@ async function toggleTrash() {
   if (viewMode === 'trash') {
     viewMode = 'main';
     haptic('selection');
-    _lastDomIds = new Set();
     updateSectionUI();
     await loadProjects();
     return;
@@ -2076,7 +1906,6 @@ async function toggleTrash() {
   viewMode = 'trash';
   haptic('selection');
   selectedForDelete.clear();
-  _lastDomIds = new Set();
   State.currentImageId = null;
   State.boxes = []; State.selectedIndex = -1; multiSelected.clear();
   _clearDebugBoxes();
@@ -2119,6 +1948,12 @@ function updateSectionUI() {
   const trashActionsBar = document.getElementById('trashActionsBar');
 
   const isTrash = viewMode === 'trash';
+  // W5.4 (owner request 2026-11-26, resolved 2026-11-27): Trash hides the project
+  // rows, never the Projects header — the bin in that header is the way out of
+  // Trash. Only `display` is toggled, so the rows and the active project come
+  // back untouched when the view closes.
+  const projectsList = document.getElementById('projects');
+  if (projectsList) projectsList.style.display = isTrash ? 'none' : '';
   if (trashBtn) {
     trashBtn.classList.toggle('active', isTrash);
     trashBtn.setAttribute('aria-pressed', isTrash ? 'true' : 'false');
@@ -2249,12 +2084,12 @@ async function clearLogs() {
 async function doBackup() {
   if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
   const btn = document.getElementById('backupBtn');
-  if (btn) { btn.disabled = true; btn.textContent = 'Бэкапим…'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('backup.busy'); }
   setStatus(t('msg_140753'), 60000);
   try {
     const r = await api(`/api/projects/${currentProjectId}/backup`, { method: 'POST' });
     const sizeMb = (r.size / 1024 / 1024).toFixed(2);
-    setSuccess(`Бэкап готов: ${r.filename} (${sizeMb} МБ)`, 7000);
+    setSuccess(t('backup.ready', { file: r.filename, size: sizeMb }), 7000);
     await showBackupResult(r);
     haptic('success');
   } catch (e) {
@@ -2262,7 +2097,7 @@ async function doBackup() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>Сделать бэкап';
+      btn.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="margin-right:6px;" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>' + t('settings.backup');
     }
   }
 }
@@ -2290,8 +2125,8 @@ function showBackupResult(r) {
     textEl.style.display = '';
     inputWrap.style.display = 'none';
     cancelBtn.style.display = '';
-    cancelBtn.textContent = 'Закрыть';
-    okBtn.textContent = 'Скачать';
+    cancelBtn.textContent = t('settings.close');
+    okBtn.textContent = t('common.download');
     okBtn.className = 'btn btn-primary';
 
     const cleanup = () => {
@@ -2318,6 +2153,7 @@ async function loadTags(force = false) {
   if (!force && (now - _tagsLastLoadedAt) < 1000 && projectTags.length) {
     try { renderTagFilter(); } catch (e) { console.warn('renderTagFilter failed', e); }
     try { renderTagsManager(); } catch (e) { console.warn('renderTagsManager failed', e); }
+    try { renderTagChips(); } catch (e) { console.warn('renderTagChips failed', e); }
     return;
   }
   try {
@@ -2329,6 +2165,9 @@ async function loadTags(force = false) {
   }
   try { renderTagFilter(); } catch (e) { console.warn('renderTagFilter failed', e); }
   try { renderTagsManager(); } catch (e) { console.warn('renderTagsManager failed', e); }
+  // W4.4 (item 29): the tag block is visible without an image, so the project
+  // chips must render as soon as the project's tags are known.
+  try { renderTagChips(); } catch (e) { console.warn('renderTagChips failed', e); }
 }
 function renderTagFilter() {
   const list = document.getElementById('tagFilterList');
@@ -2381,13 +2220,13 @@ function renderTagsManager() {
     cnt.className = 'tag-count'; cnt.textContent = t('tags.count', { n: tag.count });
     const editBtn = document.createElement('button');
     editBtn.className = 'icon-btn';
-    editBtn.setAttribute('aria-label', 'Редактировать тег');
+    editBtn.setAttribute('aria-label', t('tags.editAria'));
     editBtn.dataset.tooltip = t('tags.manager.edit');
     editBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
     editBtn.onclick = () => editTag(tag);
     const delBtn = document.createElement('button');
     delBtn.className = 'icon-btn';
-    delBtn.setAttribute('aria-label', 'Удалить тег');
+    delBtn.setAttribute('aria-label', t('tags.deleteAria'));
     delBtn.dataset.tooltip = t('tags.manager.delete');
     delBtn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6L6 18M6 6l12 12"/></svg>';
     delBtn.onclick = () => deleteTag(tag);
@@ -2454,8 +2293,8 @@ async function renderTagChips() {
   const list = document.getElementById('tagChipsList');
   const bulk = document.getElementById('tagChipsBulk');
   if (!currentProjectId || viewMode === 'trash') { bar.style.display = 'none'; return; }
-  const hasContext = !!currentImageId || selectedForDelete.size > 0;
-  if (!hasContext) { bar.style.display = 'none'; return; }
+  // W4.4 (item 29): the tag block is visible with the project tags even when no
+  // image is open; a chip click without context is answered by the image guard.
   bar.style.display = 'flex';
   const n = selectedForDelete.size;
   if (n > 0) { bulk.style.display = ''; bulk.textContent = t('tags.chips.applyTo', { n }) + ' ' + pluralImages(n); }
@@ -2502,7 +2341,7 @@ async function renderTagChips() {
 }
 async function toggleTagChip(tagId) {
   const targetIds = selectedForDelete.size > 0 ? Array.from(selectedForDelete) : (currentImageId ? [currentImageId] : []);
-  if (!targetIds.length) return;
+  if (!targetIds.length) { requireImage(); return; }
   const metas = allImages.filter(i => targetIds.includes(i.id));
   if (!metas.length) return;
   const hasOnAll = metas.every(m => (m.tag_ids || []).includes(tagId));
@@ -2526,7 +2365,7 @@ async function toggleTagChip(tagId) {
       if (hasOnAll) tag.count = Math.max(0, (tag.count || 0) - metas.length);
       else tag.count = (tag.count || 0) + metas.length;
     }
-    targetIds.forEach(iid => _refreshRowMeta(iid, { flash: true }));
+    targetIds.forEach(iid => _refreshRowMeta(iid));
     renderTagFilter();
     await renderTagChips();
     setStatus(hasOnAll ? t('toast.tagRemoved') : t('toast.tagApplied'));
@@ -2573,7 +2412,7 @@ async function createTagInline() {
         }
       });
     }
-    targetIds.forEach(iid => _refreshRowMeta(iid, { flash: true }));
+    targetIds.forEach(iid => _refreshRowMeta(iid));
     await renderTagChips();
     closeTagCreate();
     setStatus(t('toast.tagCreated', { name: newTag.name }));
@@ -2670,7 +2509,7 @@ async function bulkToggleTag(tagId) {
       const delta = metas.length;
       tag.count = hasOnAll ? Math.max(0, (tag.count || 0) - delta) : (tag.count || 0) + delta;
     }
-    ids.forEach(iid => _refreshRowMeta(iid, { flash: true }));
+    ids.forEach(iid => _refreshRowMeta(iid));
     renderTagFilter();
     renderBulkTagMenu();
     setStatus(hasOnAll ? t('toast.tagRemoved') : t('toast.tagApplied'));
@@ -2686,7 +2525,7 @@ function applyFiltersAndRender() {
     const sortedImgs = sortImages(imgItems, sortMode);
     imagesList = [...projItems, ...sortedImgs];
     _recomputeCounters();
-    renderImageList({ flip: true });
+    renderImageList({ force: true });
     updateProgress(); updateSelectAllCheck(); updateHardBtn(); updateSimilarBtn();
     updateBulkTagBtn();
     return;
@@ -2701,7 +2540,7 @@ function applyFiltersAndRender() {
   }
   imagesList = _buildSectionList(_source);
   _recomputeCounters();
-  renderImageList({ flip: true });
+  renderImageList({ force: true });
   updateProgress(); updateSelectAllCheck(); updateHardBtn(); updateSimilarBtn();
   updateBulkTagBtn();
 }
@@ -2897,10 +2736,10 @@ function showImageSkeleton() {
 }
 function makeStatusDot(img) {
   const status = document.createElement('span');
-  let statusKey = 'empty', title = 'Не размечено';
+  let statusKey = 'empty', title = t('status.unannotated');
   if ((img.annotation_count || 0) > 0) {
-    if ((img.low_conf_count || 0) > 0) { statusKey = 'suspicious'; title = `Низкая уверенность (${img.low_conf_count})`; }
-    else { statusKey = 'annotated'; title = 'Размечено'; }
+    if ((img.low_conf_count || 0) > 0) { statusKey = 'suspicious'; title = t('status.lowConfidence', { n: img.low_conf_count }); }
+    else { statusKey = 'annotated'; title = t('stats.annotated'); }
   }
   status.className = 'img-status';
   status.dataset.status = statusKey;
@@ -2913,8 +2752,8 @@ function makeHardIndicator(isHard) {
   el.className = 'img-hard' + (isHard ? ' flagged' : '');
   el.setAttribute('aria-hidden', 'true');
   if (isHard) {
-    el.setAttribute('aria-label', 'Помечен как сложный');
-    el.dataset.tooltip = 'Помечен как сложный';
+    el.setAttribute('aria-label', t('images.hard.aria'));
+    el.dataset.tooltip = t('images.hard.aria');
   }
   el.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20h2v-8h14l-3-5 3-5H6V2H4z"/></svg>';
   return el;
@@ -2944,19 +2783,19 @@ function makeTagsMini(tagIds) {
 // V8.1.0: локальное обновление статистики изображения после сохранения
 // разметки. Раньше был полный loadImages() (сетевой round-trip),
 // теперь пересчёт из boxes на клиенте + синхронизация счётчиков.
-function _updateImageMeta(imageId) {
+function _updateImageMeta(imageId, list = boxes) {
   const meta = allImages.find(i => i.id === imageId);
   if (!meta) return;
   const hadAnnotations = (meta.annotation_count || 0) > 0;
-  const hasAnnotations = boxes.length > 0;
-  meta.annotation_count = boxes.length;
-  const confs = boxes.map(b => b.confidence).filter(c => c != null);
+  const hasAnnotations = list.length > 0;
+  meta.annotation_count = list.length;
+  const confs = list.map(b => b.confidence).filter(c => c != null);
   meta.min_confidence = confs.length ? Math.min.apply(null, confs) : null;
   meta.avg_confidence = confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : null;
-  meta.low_conf_count = boxes.filter(b => b.confidence != null && b.confidence < 0.5).length;
+  meta.low_conf_count = list.filter(b => b.confidence != null && b.confidence < 0.5).length;
   // V8.4.0: обновляем список behaviors.
   const behSet = new Set();
-  boxes.forEach(b => { if (b.behavior) behSet.add(b.behavior); });
+  list.forEach(b => { if (b.behavior) behSet.add(b.behavior); });
   meta.behaviors = Array.from(behSet).sort();
   // Синхронизация счётчика «размечено» с серверным значением.
   if (viewMode === 'main' && _imagesTotalInProject > 0) {
@@ -2968,19 +2807,13 @@ function _updateImageMeta(imageId) {
   _recomputeCounters();
 }
 
-function _refreshRowMeta(imageId, opts = {}) {
+function _refreshRowMeta(imageId) {
   const id = String(imageId);
   const meta = allImages.find(i => i.id === imageId);
   if (!meta) return;
   const row = document.querySelector(`#imageListInner .img-row[data-image-id="${id}"]`);
   if (!row) return;
   _updateRowContent(row, meta);
-  if (opts.flash && !prefersReducedMotion()) {
-    row.classList.remove('just-updated', 'just-unflagged');
-    void row.offsetWidth;
-    row.classList.add('just-updated');
-    setTimeout(() => row.classList.remove('just-updated', 'just-unflagged'), 800);
-  }
 }
 function _updateRowContent(row, img) {
   if (!row || !img) return;
@@ -2996,9 +2829,9 @@ function _updateRowContent(row, img) {
     if (oldTags && !hasTags) oldTags.remove();
     else if (oldTags && hasTags) row.replaceChild(makeTagsMini(img.tag_ids), oldTags);
     else if (!oldTags && hasTags) {
-      const renameBtn = row.querySelector('.img-rename');
+      const actionAnchor = row.querySelector('.img-action');
       const newTags = makeTagsMini(img.tag_ids);
-      if (renameBtn) row.insertBefore(newTags, renameBtn);
+      if (actionAnchor) row.insertBefore(newTags, actionAnchor);
       else row.appendChild(newTags);
     }
   }
@@ -3008,23 +2841,8 @@ function _updateRowContent(row, img) {
     nameEl.setAttribute('aria-label', img.filename);
     nameEl.dataset.tooltip = img.filename;
   }
-  // V8.4.1: точка-индикатор behaviour в строке — обновляем/удаляем.
-  const oldBehDot = row.querySelector('.img-beh-dot');
-  const behList = img.behaviors || [];
-  if (oldBehDot) oldBehDot.remove();
-  if (behList.length) {
-    const dot = document.createElement('span');
-    dot.className = 'img-beh-dot' + (behList.length > 1 ? ' multi' : '');
-    if (behList.length === 1) dot.dataset.beh = behList[0];
-    const names = behList.map(b => t('behavior.' + b)).join(', ');
-    dot.setAttribute('aria-label', names);
-    dot.dataset.tooltip = names;
-    const nameEl2 = row.querySelector('.img-name');
-    const statusDot = row.querySelector('.img-status');
-    if (nameEl2) row.insertBefore(dot, nameEl2);
-    else if (statusDot) statusDot.after(dot);
-    else row.appendChild(dot);
-  }
+  // V8.4.1 / W3.3: monochrome behaviour icon in the row (tooltip lists all).
+  syncBehaviorIndicator(row, img.behaviors, t);
 
 }
 
@@ -3041,29 +2859,26 @@ function _listScrollInfo(container) {
   return { scroller, scrollTop, viewH };
 }
 
-/* ==== Virtual scroll + FLIP ==== */
+/* ==== Virtual scroll ==== */
 let renderRafPending = false;
-let _lastDomIds = new Set();
 let _lastRenderStart = -1;
 let _lastRenderEnd = -1;
 
 function renderImageList(opts = {}) {
   const container = document.getElementById('imageList');
   const inner = document.getElementById('imageListInner');
-  const flip = !!opts.flip;
-  const highlights = opts.highlightIds instanceof Set ? opts.highlightIds : null;
+  const force = !!opts.force;
 
   if (!imagesList.length) {
     inner.style.height = 'auto';
     inner.innerHTML = '';
-    _lastDomIds = new Set();
     _lastRenderStart = -1; _lastRenderEnd = -1;
     const e = document.createElement('div');
     e.style.cssText = 'padding:20px 8px;font-size:0.8125rem;color:var(--text-secondary);text-align:center;';
     if (viewMode === 'trash') e.textContent = t('sidebar.images.empty.trash');
     else {
       e.textContent = (activeFilter !== 'none' || activeTagIds.size || searchQuery)
-        ? 'Нет изображений по фильтрам' : 'Нет изображений';
+        ? t('sidebar.images.empty.filtered') : t('sidebar.images.empty.none');
     }
     inner.appendChild(e);
     return;
@@ -3082,41 +2897,23 @@ function renderImageList(opts = {}) {
   }
   endIdx = Math.min(imagesList.length, (endIdx || imagesList.length) + overscan);
 
-  if (!flip && startIdx === _lastRenderStart && endIdx === _lastRenderEnd) {
-    const cur = String(currentImageId);
-    inner.querySelectorAll('.img-row').forEach(r => {
-      if (r.classList.contains('section-row')) return;
-      const isActive = r.dataset.imageId === cur;
-      if (isActive !== r.classList.contains('active')) r.classList.toggle('active', isActive);
-    });
+  // V16 W7.1 (item 25): the window did not move, but the selection may have
+  // (select all, clear, batch delete/restore). Sync the rendered rows in place —
+  // checkboxes included — instead of repainting them.
+  if (!force && startIdx === _lastRenderStart && endIdx === _lastRenderEnd) {
+    syncVisibleRows(inner, selectedForDelete, currentImageId);
     return;
   }
   _lastRenderStart = startIdx; _lastRenderEnd = endIdx;
 
-  const beforePositions = new Map();
-  if (flip && !prefersReducedMotion()) {
-    inner.querySelectorAll('.img-row').forEach(r => {
-      const id = r.dataset.imageId;
-      if (id && !r.classList.contains('row-leaving')) beforePositions.set(id, r.getBoundingClientRect().top);
-    });
-  }
-
-  const prevDomIds = _lastDomIds;
   const newIds = new Set();
   for (let i = startIdx; i < endIdx; i++) newIds.add(_rowKeyOf(imagesList[i]));
 
-  const toRemove = [];
   inner.querySelectorAll('.img-row').forEach(r => {
     const id = r.dataset.imageId;
     if (!id) { r.remove(); return; }
-    if (!newIds.has(id)) {
-      if (flip) { r.classList.add('row-leaving'); toRemove.push(r); }
-      else r.remove();
-    }
+    if (!newIds.has(id)) r.remove();
   });
-  if (toRemove.length) setTimeout(() => {
-    toRemove.forEach(r => { try { r.remove(); } catch (_) {} });
-  }, 200);
 
   const existing = new Map();
   inner.querySelectorAll('.img-row').forEach(r => {
@@ -3144,13 +2941,6 @@ function renderImageList(opts = {}) {
       else if (viewMode === 'trash') row = makeTrashRow(it, i);
       else row = makeMainRow(it, i);
       row.style.top = targetTop + 'px';
-      if (flip && !prevDomIds.has(key) && !prefersReducedMotion()) {
-        row.classList.add('row-entering');
-        const visibleIndex = i - startIdx;
-        row.style.animationDelay = Math.min(visibleIndex * 10, 200) + 'ms';
-        setTimeout(() => { row.classList.remove('row-entering'); row.style.animationDelay = ''; }, 260);
-      }
-      if (highlights && highlights.has(it.id)) row.classList.add('just-highlighted');
       inner.appendChild(row);
     } else {
       row.dataset.index = i;
@@ -3161,25 +2951,6 @@ function renderImageList(opts = {}) {
       _updateRowContent(row, it);
     }
   }
-
-  if (beforePositions.size && !prefersReducedMotion()) {
-    inner.querySelectorAll('.img-row').forEach(r => {
-      const id = r.dataset.imageId;
-      if (!id || r.classList.contains('row-entering') || r.classList.contains('row-leaving')) return;
-      const oldTop = beforePositions.get(id);
-      if (oldTop == null) return;
-      const newTop = r.getBoundingClientRect().top;
-      const delta = oldTop - newTop;
-      if (Math.abs(delta) < 0.5) return;
-      try {
-        r.animate(
-          [{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }],
-          { duration: 240, easing: 'cubic-bezier(0.2, 0, 0, 1)', fill: 'none' }
-        );
-      } catch (err) {}
-    });
-  }
-  _lastDomIds = newIds;
 }
 
 function makeSectionRow(item, index) {
@@ -3208,7 +2979,7 @@ function _updateSectionRow(row, item) {
   row.appendChild(arrow);
   const title = document.createElement('span');
   title.className = 'section-title';
-  title.textContent = item.allDone ? '✓ ' + t('section.un.allDone') : item.title;
+  title.textContent = item.allDone ? t('section.un.allDone') : item.title;
   row.appendChild(title);
   const count = document.createElement('span');
   count.className = 'section-count';
@@ -3233,7 +3004,7 @@ function makeMainRow(img, index) {
   check.type = 'checkbox';
   check.className = 'img-check';
   check.checked = selectedForDelete.has(img.id);
-  check.setAttribute('aria-label', `Выбрать ${img.filename}`);
+  check.setAttribute('aria-label', t('images.select.aria', { name: img.filename }));
   check.addEventListener('click', e => e.stopPropagation());
   check.addEventListener('change', () => {
     if (check.checked) selectedForDelete.add(img.id); else selectedForDelete.delete(img.id);
@@ -3243,30 +3014,24 @@ function makeMainRow(img, index) {
   row.appendChild(check);
   const thumb = document.createElement('img');
   thumb.className = 'img-thumb';
-  thumb.loading = 'lazy';
+  thumb.loading = 'lazy'; thumb.decoding = 'async';
   thumb.alt = '';
-  thumb.src = `/api/images/${img.id}/thumb`;
+  thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
+  // S3/W4+W6: the thumbnail is not a native drag handle, and it names itself.
+  thumb.draggable = false; thumb.dataset.noNativeDrag = '1';
+  thumb.dataset.tooltip = img.filename;
   // V8.3.1: placeholder для битых миниатюр.
   thumb.onerror = () => {
     thumb.onerror = null;
     thumb.style.background = 'rgba(255,59,48,0.15)';
     thumb.removeAttribute('src');
-    thumb.dataset.tooltip = 'Файл отсутствует';
+    thumb.dataset.tooltip = t('error.fileMissing');
   };
   row.appendChild(thumb);
   row.appendChild(makeStatusDot(img));
   row.appendChild(makeHardIndicator(!!img.is_hard));
-  // V8.4.0: точка-индикатор behaviour.
-  const behList = img.behaviors || [];
-  if (behList.length) {
-    const dot = document.createElement('span');
-    dot.className = 'img-beh-dot' + (behList.length > 1 ? ' multi' : '');
-    if (behList.length === 1) dot.dataset.beh = behList[0];
-    const names = behList.map(b => t('behavior.' + b)).join(', ');
-    dot.setAttribute('aria-label', names);
-    dot.dataset.tooltip = names;
-    row.appendChild(dot);
-  }
+  // V8.4.0 / W3.3: monochrome behaviour icon before the name.
+  syncBehaviorIndicator(row, img.behaviors, t);
   const name = document.createElement('span');
   name.className = 'img-name';
   name.textContent = img.filename;
@@ -3274,43 +3039,20 @@ function makeMainRow(img, index) {
   name.dataset.tooltip = img.filename;
   row.appendChild(name);
   if (img.tag_ids && img.tag_ids.length) row.appendChild(makeTagsMini(img.tag_ids));
-  const rename = document.createElement('span');
-  rename.className = 'img-action img-rename';
-  rename.setAttribute('role', 'button');
-  rename.setAttribute('tabindex', '0');
-  rename.setAttribute('aria-label', `Переименовать ${img.filename}`);
-  rename.dataset.tooltip = 'Переименовать';
-  rename.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
-  rename.onclick = (e) => { e.stopPropagation(); renameImage(img.id, img.filename); };
-  onActivate(rename, () => renameImage(img.id, img.filename), { stop: true });
-  row.appendChild(rename);
-  // V8.1.0: «Показать на диске»
-  const reveal = document.createElement('span');
-  reveal.className = 'img-action img-reveal';
-  reveal.setAttribute('role', 'button');
-  reveal.setAttribute('tabindex', '0');
-  reveal.setAttribute('aria-label', `Показать ${img.filename} на диске`);
-  reveal.dataset.tooltip = 'Показать на диске';
-  reveal.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg>';
-  reveal.onclick = async (e) => {
-    e.stopPropagation();
-    try { await api(`/api/images/${img.id}/reveal`, { method: 'POST' }); }
-    catch (err) { setError(t('msg_4a64be')) + String(err.message).slice(0, 120); }
-  };
-  onActivate(reveal, () => reveal.click(), { stop: true });
-  row.appendChild(reveal);
-  const del = document.createElement('span');
-  del.className = 'img-action img-del';
-  del.setAttribute('role', 'button');
-  del.setAttribute('tabindex', '0');
-  del.setAttribute('aria-label', `Удалить ${img.filename}`);
-  del.dataset.tooltip = 'Удалить';
-  del.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
-  del.onclick = (e) => { e.stopPropagation(); deleteImage(img.id, img.filename); };
-  onActivate(del, () => deleteImage(img.id, img.filename), { stop: true });
-  row.appendChild(del);
+  // S3/W9: one kebab + `.c-popover` menu instead of three 26px buttons.
+  row.appendChild(buildImageRowActions(row, img, {
+    rename: () => renameImage(img.id, img.filename),
+    reveal: () => revealImage(img),
+    remove: () => deleteImage(img.id, img.filename),
+    t,
+  }));
   _makeRowDraggable(row, img);
   return row;
+}
+// S3/W9: "show on disk", moved out of the deleted row button.
+async function revealImage(img) {
+  try { await api(`/api/images/${img.id}/reveal`, { method: 'POST' }); }
+  catch (err) { setError(t('msg_4a64be')); }
 }
 // V8.1.0: drag-n-drop строк списка между проектами.
 function _makeRowDraggable(row, img) {
@@ -3331,13 +3073,14 @@ function makeTrashRow(img, index) {
   row.dataset.imageId = img.id;
   row.dataset.index = index;
   row.dataset.kind = 'image';
-  row.setAttribute('role', 'button');
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
   row.setAttribute('tabindex', '0');
   const check = document.createElement('input');
   check.type = 'checkbox';
   check.className = 'img-check';
   check.checked = selectedForDelete.has(img.id);
-  check.setAttribute('aria-label', `Выбрать ${img.filename}`);
+  check.setAttribute('aria-label', t('images.select.aria', { name: img.filename }));
   check.addEventListener('click', e => e.stopPropagation());
   check.addEventListener('change', () => {
     if (check.checked) selectedForDelete.add(img.id); else selectedForDelete.delete(img.id);
@@ -3346,9 +3089,12 @@ function makeTrashRow(img, index) {
   row.appendChild(check);
   const thumb = document.createElement('img');
   thumb.className = 'img-thumb';
-  thumb.loading = 'lazy';
+  thumb.loading = 'lazy'; thumb.decoding = 'async';
   thumb.alt = '';
-  thumb.src = `/api/images/${img.id}/thumb`;
+  thumb.src = `/api/images/${img.id}/thumb?v=2&size=96`;
+  // S3/W4+W6: the thumbnail is not a native drag handle, and it names itself.
+  thumb.draggable = false; thumb.dataset.noNativeDrag = '1';
+  thumb.dataset.tooltip = img.filename;
   row.appendChild(thumb);
   const name = document.createElement('span');
   name.className = 'img-name';
@@ -3357,22 +3103,22 @@ function makeTrashRow(img, index) {
   if (img.days_left != null) {
     const days = document.createElement('span');
     days.className = 'img-days';
-    days.textContent = img.days_left <= 0 ? 'истекает' : `${img.days_left} дн.`;
+    days.textContent = img.days_left <= 0 ? t('trash.expires') : t('trash.daysLeft', { n: img.days_left });
     row.appendChild(days);
   }
   const actions = document.createElement('div');
   actions.className = 'trash-actions';
   const restore = document.createElement('button');
   restore.className = 'trash-act restore';
-  restore.setAttribute('aria-label', 'Восстановить');
-  restore.dataset.tooltip = 'Восстановить';
+  restore.setAttribute('aria-label', t('bulk.restore'));
+  restore.dataset.tooltip = t('bulk.restore');
   restore.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
   restore.onclick = (e) => { e.stopPropagation(); restoreImage(img.id); };
   actions.appendChild(restore);
   const perm = document.createElement('button');
   perm.className = 'trash-act perm-del';
-  perm.setAttribute('aria-label', 'Удалить навсегда');
-  perm.dataset.tooltip = 'Удалить навсегда';
+  perm.setAttribute('aria-label', t('bulk.permanent'));
+  perm.dataset.tooltip = t('bulk.permanent');
   perm.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   perm.onclick = (e) => { e.stopPropagation(); permanentDelete(img.id, img.filename); };
   actions.appendChild(perm);
@@ -3382,7 +3128,6 @@ function makeTrashRow(img, index) {
     if (e.target.classList.contains('img-check')) return;
     openPreview(img.id, img.filename, img.days_left);
   };
-  onActivate(row, () => openPreview(img.id, img.filename, img.days_left));
   return row;
 }
 function makeProjectTrashRow(item, index) {
@@ -3391,7 +3136,8 @@ function makeProjectTrashRow(item, index) {
   row.dataset.imageId = 'p' + item.id;
   row.dataset.index = index;
   row.dataset.kind = 'project';
-  row.setAttribute('role', 'button');
+  row.setAttribute('role', 'option');
+  row.setAttribute('aria-selected', 'false');
   row.setAttribute('tabindex', '0');
   const icon = document.createElement('span');
   icon.className = 'img-project-icon';
@@ -3401,31 +3147,31 @@ function makeProjectTrashRow(item, index) {
   const name = document.createElement('span');
   name.className = 'img-name';
   name.textContent = item.name;
-  name.setAttribute('aria-label', `Проект ${item.name}`);
+  name.setAttribute('aria-label', t('trash.projectAria', { name: item.name }));
   row.appendChild(name);
   const cnt = document.createElement('span');
   cnt.className = 'img-days';
-  cnt.textContent = `${item.images_count} фото`;
+  cnt.textContent = `${item.images_count} ${pluralImages(item.images_count)}`;
   row.appendChild(cnt);
   if (item.days_left != null) {
     const days = document.createElement('span');
     days.className = 'img-days';
-    days.textContent = item.days_left <= 0 ? 'истекает' : `${item.days_left} дн.`;
+    days.textContent = item.days_left <= 0 ? t('trash.expires') : t('trash.daysLeft', { n: item.days_left });
     row.appendChild(days);
   }
   const actions = document.createElement('div');
   actions.className = 'trash-actions';
   const restore = document.createElement('button');
   restore.className = 'trash-act restore';
-  restore.setAttribute('aria-label', `Восстановить проект «${item.name}»`);
-  restore.dataset.tooltip = 'Восстановить';
+  restore.setAttribute('aria-label', t('trash.restoreProjectAria', { name: item.name }));
+  restore.dataset.tooltip = t('bulk.restore');
   restore.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>';
   restore.onclick = (e) => { e.stopPropagation(); restoreProject(item.id); };
   actions.appendChild(restore);
   const perm = document.createElement('button');
   perm.className = 'trash-act perm-del';
-  perm.setAttribute('aria-label', `Удалить проект «${item.name}» навсегда`);
-  perm.dataset.tooltip = 'Удалить навсегда';
+  perm.setAttribute('aria-label', t('trash.deleteProjectAria', { name: item.name }));
+  perm.dataset.tooltip = t('bulk.permanent');
   perm.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>';
   perm.onclick = (e) => { e.stopPropagation(); permanentDeleteProject(item.id, item.name); };
   actions.appendChild(perm);
@@ -3528,7 +3274,7 @@ function updateTrashActionsBar() {
     const parts = [];
     if (projCount) parts.push(`${projCount} ${pluralProjects(projCount)}`);
     if (imgCount) parts.push(`${imgCount} ${pluralImages(imgCount)}`);
-    el.textContent = parts.join(' · ') + ' в корзине';
+    el.textContent = t('trash.summary', { parts: parts.join(' · ') });
     if (btn) btn.style.display = '';
   }
 }
@@ -3586,15 +3332,16 @@ function _getAttrTargets() {
 function _refreshAttrBar() {
   const bar = document.getElementById('attrBar');
   if (!bar) return;
-  if (!currentImageId) { bar.style.display = 'none'; return; }
+  // W4.4 (item 29): the bar is always visible. Without an image it is not
+  // hidden — the counter says what to do and every guarded action explains
+  // itself in the status host.
   bar.style.display = '';
   const sel = getSelectedIndices();
-  // V8.6.8: панель всегда активна — 🧠 авто работает без выделения.
   const counter = document.getElementById('attrCounter');
   if (counter) {
-    counter.textContent = sel.length
-      ? `выделено: ${sel.length}`
-      : 'выдели рамку';
+    counter.textContent = !currentImageId
+      ? t('inspector.selectImage')
+      : (sel.length ? t('attr.counter.selected', { n: sel.length }) : t('attr.counter.hint'));
   }
   const targets = sel.length ? sel : [];
   // Значения — из выделенных (если одинаковые), иначе из первой рамки.
@@ -3624,8 +3371,8 @@ function _refreshAttrBar() {
   }
   const inp = document.getElementById('animalIdInput');
   if (inp) inp.value = (aid != null) ? String(aid) : '';
-  // Тайминг
-  const tmWrap = document.getElementById('attrTiming');
+  // Тайминг (W4 owner decision, 2026-11-27): the row is always present so the
+  // tag block never moves when a frame is selected; no frame -> placeholder.
   const tmVal = document.getElementById('attrTimingValue');
   const meta = allImages.find(i => i.id === currentImageId);
   if (meta && meta.timestamp_sec != null) {
@@ -3634,18 +3381,17 @@ function _refreshAttrBar() {
     const ss = String(Math.floor(sec % 60)).padStart(2, '0');
     const ms = String(Math.floor((sec % 1) * 10));
     tmVal.textContent = `${mm}:${ss}.${ms}`;
-    if (meta.frame_index != null) tmVal.textContent += ` (кадр ${meta.frame_index})`;
-    tmWrap.style.display = '';
+    if (meta.frame_index != null) tmVal.textContent += ' ' + t('attr.timing.frame', { n: meta.frame_index });
   } else {
-    tmWrap.style.display = 'none';
+    tmVal.textContent = '—';
   }
 }
 
 function _applyBehaviorToTargets(beh) {
   const idx = _getAttrTargets();
   if (!idx.length) {
-    setStatus(t('msg_dec384'), 2500);
-    haptic('warning');
+    requireBox();
+    _refreshAttrBar();   // W3.2: snap the select back to the real value
     return;
   }
   idx.forEach(i => { boxes[i].behavior = beh || null; });
@@ -3660,8 +3406,8 @@ function _applyBehaviorToTargets(beh) {
 function _applyAnimalIdToTargets(aid) {
   const idx = _getAttrTargets();
   if (!idx.length) {
-    setStatus(t('msg_dec384'), 2500);
-    haptic('warning');
+    requireBox();
+    _refreshAttrBar();   // W3.2: snap the input back to the real value
     return;
   }
   idx.forEach(i => { boxes[i].animal_id = (aid != null) ? aid : null; });
@@ -3678,8 +3424,7 @@ async function _assignNextAnimalId() {
   if (!currentProjectId) return;
   const idx = _getAttrTargets();
   if (!idx.length) {
-    setStatus(t('msg_dec384'), 2500);
-    haptic('warning');
+    requireBox();
     return;
   }
   try {
@@ -3690,7 +3435,7 @@ async function _assignNextAnimalId() {
 
 function _applyAllToPhoto() {
   // V8.4.0: применить текущие значения панели ко ВСЕМ рамкам фото.
-  if (!boxes.length) { setStatus(t('msg_57fabf'), 2500); return; }
+  if (!requireImage() || !requireBox()) return;
   const beh = _currentBehavior;
   const aid = _currentAnimalId;
   if (!beh && aid == null) {
@@ -3712,12 +3457,7 @@ function _applyAllToPhoto() {
 
 // V8.6.0 (M2.4): запросить у сервера предсказание поведения.
 async function _autoDetectBehavior() {
-  if (!currentImageId) return;
-  if (!boxes.length) {
-    setStatus(t('attr.predictBehavior.noBoxes'), 2500);
-    haptic('warning');
-    return;
-  }
+  if (!requireImage() || !requireBox()) return;
   // V8.8.6: параллельные запросы вместо последовательного цикла.
   const targets = [];
   for (let i = 0; i < boxes.length; i++) {
@@ -3780,7 +3520,7 @@ async function _autoDetectBehavior() {
     _refreshAttrBar();
     try {
       _updateImageMeta(currentImageId);
-      _refreshRowMeta(currentImageId, { flash: true });
+      _refreshRowMeta(currentImageId);
     } catch (e) {}
     setStatus(t('attr.predictBehavior.appliedAll', { n: applied, s: skipped }), 4000);
     haptic('success');
@@ -3799,12 +3539,7 @@ async function _autoDetectBehavior() {
 
 // V8.7.1: авто-разметка скелета через pose-модель.
 async function _autoSkeletonPose() {
-  if (!currentImageId) return;
-  if (!boxes.length) {
-    setStatus(t('attr.skelPose.noBoxes'), 2500);
-    haptic('warning');
-    return;
-  }
+  if (!requireImage() || !requireBox()) return;
   setStatus(t('attr.skelPose.running'), 60000);
   try {
     const r = await api(`/api/images/${currentImageId}/autolabel_pose`, {
@@ -3832,11 +3567,11 @@ async function _autoSkeletonPose() {
       skipped: r.skipped_existing,
     }), 5000);
     haptic('success');
-    // Автоматически определяем поведение (как в 🦴 из похожего).
+    // Автоматически определяем поведение (как в «из похожего»).
     try {
       await _autoDetectBehavior();
       _updateImageMeta(currentImageId);
-      _refreshRowMeta(currentImageId, { flash: true });
+      _refreshRowMeta(currentImageId);
     } catch (e) { console.warn('auto behavior after pose failed:', e); }
   } catch (e) {
     setStatus(t('attr.skelPose.error') + ': ' + String(e.message || e).slice(0, 160), 6000);
@@ -3848,7 +3583,7 @@ async function _autoSkeletonPose() {
 let _trackEventSource = null;
 
 async function _startTracking() {
-  if (!currentImageId) return;
+  if (!requireImage()) return;
   const meta = allImages.find(i => i.id === currentImageId);
   if (!meta || !meta.video_id) {
     setStatus(t('attr.track.noVideo'), 3000);
@@ -3918,7 +3653,7 @@ function _subscribeTrackEvents(videoId) {
 
 // V8.8.1: работа с треками.
 async function _linkFromPrev() {
-  if (!currentImageId) return;
+  if (!requireImage() || !requireBox()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/link_from_prev`, { method: 'POST' });
     if (!r || !r.linked) {
@@ -4007,8 +3742,8 @@ async function openTracksModal() {
       const img = document.createElement('img');
       img.loading = 'lazy';
       img.alt = '';
-      img.src = `/api/images/${it.first_image_id}/thumb`;
-      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--bg-canvas);border:1px solid var(--hairline);flex:none;';
+      img.src = `/api/images/${it.first_image_id}/thumb?v=2&size=96`;
+      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--surface-3);border:1px solid var(--hairline);flex:none;';
       row.appendChild(img);
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;min-width:0;';
@@ -4040,7 +3775,7 @@ function closeTracksModal() { closeModal('tracksModal'); }
 async function openTrackMgmtModal() {
   if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
   const body = document.getElementById('trackMgmtBody');
-  body.innerHTML = '<p style="color:var(--text-secondary);">Загрузка…</p>';
+  body.innerHTML = '<p style="color:var(--text-secondary);">' + t('common.loading') + '</p>';
   openModal('trackMgmtModal');
   try {
     const [q, tracks] = await Promise.all([
@@ -4050,15 +3785,15 @@ async function openTrackMgmtModal() {
     body.innerHTML = '';
     const summary = document.createElement('div');
     summary.style.cssText = 'padding:10px 12px;background:var(--bg-hover);border-radius:10px;margin-bottom:12px;font-size:0.8125rem;';
-    summary.innerHTML = `<div>Треков: <b>${q.total_tracks}</b></div>
-      <div>Треков из 1 кадра: <b style="color:var(--warning)">${q.single_frame_tracks.length}</b> (${q.single_frame_pct.toFixed(1)}%)</div>
-      <div>Разрывов &gt; 3: <b style="color:var(--warning)">${q.big_gaps.length}</b></div>`;
+    summary.innerHTML = `<div>${t('tracks.quality.total')}: <b>${q.total_tracks}</b></div>
+      <div>${t('tracks.quality.singleFrame')}: <b style="color:var(--warning)">${q.single_frame_tracks.length}</b> (${q.single_frame_pct.toFixed(1)}%)</div>
+      <div>${t('tracks.quality.gaps')} &gt; 3: <b style="color:var(--warning)">${q.big_gaps.length}</b></div>`;
     body.appendChild(summary);
     const _metricsRow = document.createElement('div');
     _metricsRow.style.cssText = 'padding:8px 0 12px;';
     const _metricsBtn = document.createElement('button');
     _metricsBtn.className = 'btn btn-primary btn-sm';
-    _metricsBtn.textContent = '📊 Рассчитать метрики (MOTA/IDF1)';
+    _metricsBtn.textContent = t('tracks.metrics.compute');
     _metricsBtn.onclick = () => window._computeTrackMetrics();
     _metricsRow.appendChild(_metricsBtn);
     body.appendChild(_metricsRow);
@@ -4068,7 +3803,7 @@ async function openTrackMgmtModal() {
       row.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--hairline);flex-wrap:wrap;';
       const nm = document.createElement('span');
       nm.style.flex = '1 1 120px'; nm.style.minWidth = '120px';
-      nm.textContent = `#${it.animal_id} — ${it.frames_count} кадров`;
+      nm.textContent = '#' + it.animal_id + ' — ' + t('tracks.meta', { n: it.frames_count });
       row.appendChild(nm);
       const btns = document.createElement('div');
       btns.style.cssText = 'display:flex;gap:6px;flex:none;';
@@ -4125,7 +3860,7 @@ async function openTrackMgmtModal() {
       body.appendChild(row);
     });
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message)) + '</p>';
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message)) + '</p>';
   }
 }
 
@@ -4267,8 +4002,8 @@ async function openVideoPlayer(videoId) {
   });
 
   el.onclick = () => { el.paused ? el.play() : el.pause(); };
-  el.addEventListener('play', () => playBtn.textContent = '⏸');
-  el.addEventListener('pause', () => playBtn.textContent = '▶');
+  el.addEventListener('play', () => setMediaIcon(playBtn, 'pause', t));
+  el.addEventListener('pause', () => setMediaIcon(playBtn, 'play', t));
 
   seekBar.oninput = () => { if(el.duration) el.currentTime = (seekBar.value/100) * el.duration; };
 
@@ -4323,14 +4058,14 @@ window.openVideoPlayerFromCurrent = openVideoPlayerFromCurrent;
 
 
 async function openInterpolateDialog() {
-  if (!currentProjectId || !currentImageId) { setStatus(t('toast.pickProject')); return; }
+  if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
+  if (!requireImage() || !requireBox()) return;
   const sel = getSelectedIndices();
-  if (!sel.length) { setStatus(t('msg_dec384')); return; }
   const box = boxes[sel[0]];
   if (box.animal_id == null) { setStatus(t('msg_209ba2')); return; }
   const annId = (currentImageId && window._currentAnnIds) ? window._currentAnnIds[sel[0]] : null;
   if (!annId) { setStatus(t('msg_b47bca')); return; }
-  const tid = await showPrompt('ID конечной рамки (to_ann_id)', { okText: 'Интерполировать' });
+  const tid = await showPrompt(t('prompt.interpolateId.title'), { okText: t('prompt.interpolateId.ok') });
   if (!tid) return;
   const toId = parseInt(tid, 10);
   if (isNaN(toId)) return;
@@ -4361,6 +4096,7 @@ function _applyMotionVectorBtnState() {
 }
 
 async function toggleMotionVector() {
+  if (!requireBox()) return;
   _motionVectorOn = !_motionVectorOn;
   try { localStorage.setItem('pdb_motion_vector', _motionVectorOn ? '1' : '0'); } catch (e) {}
   _applyMotionVectorBtnState();
@@ -4468,7 +4204,7 @@ async function openTrackPlayer(animalId) {
   body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;">'
                   + t('common.loading') + '</p>';
   meta.textContent = '';
-  title.textContent = 'Трек #' + animalId;
+  title.textContent = t('tracks.player.title', { id: animalId });
   openModal('trackPlayerModal');
   try {
     const r = await api(`/api/projects/${currentProjectId}/tracks/${animalId}/frames`);
@@ -4481,7 +4217,7 @@ async function openTrackPlayer(animalId) {
     _playerTrack = { animal_id: animalId, frames: items, currentIdx: 0 };
     _renderTrackPlayer();
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: '
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix')
                    + escapeHtml(String(e.message || e)) + '</p>';
   }
 }
@@ -4502,8 +4238,8 @@ function _renderTrackPlayer() {
     const img = document.createElement('img');
     img.loading = 'lazy';
     img.alt = '';
-    img.src = `/api/images/${it.image_id}/thumb`;
-    img.style.cssText = 'width:110px;height:80px;object-fit:cover;display:block;background:var(--bg-canvas);';
+    img.src = `/api/images/${it.image_id}/thumb?v=2&size=96`;
+    img.style.cssText = 'width:110px;height:80px;object-fit:cover;display:block;background:var(--surface-3);';
     wrap.appendChild(img);
     const cap = document.createElement('div');
     cap.style.cssText = 'padding:4px 6px;font-size:0.6875rem;color:var(--text-secondary);background:var(--bg-hover);text-align:center;';
@@ -4525,7 +4261,7 @@ function _renderTrackPlayer() {
   const cur = items[_playerTrack.currentIdx];
   const total = items.length;
   const bi = cur.behavior ? ' · ' + t('behavior.' + cur.behavior) : '';
-  meta.textContent = `#${_playerTrack.animal_id} · кадр ${_playerTrack.currentIdx + 1} из ${total}`
+  meta.textContent = t('tracks.player.meta', { id: _playerTrack.animal_id, cur: _playerTrack.currentIdx + 1, total })
                    + (cur.frame_index != null ? ' (f' + cur.frame_index + ')' : '')
                    + bi;
   // disable кнопок на границах
@@ -4559,7 +4295,7 @@ function closeTrackPlayer() {
 
 // V10.5.0: умное копирование из похожего кадра.
 async function _handleSmartCopy() {
-  if (!currentImageId) return;
+  if (!requireImage() || !requireBox()) return;
 
   // V10.5.3: автосохранение, чтобы не потерять несохранённые скелеты
   if (isDirty) {
@@ -4670,7 +4406,7 @@ async function _reloadAllAfterSmartCopy() {
   markDirty();
   _refreshAttrBar();
   _updateImageMeta(currentImageId);
-  _refreshRowMeta(currentImageId, { flash: true });
+  _refreshRowMeta(currentImageId);
 }
 
 function _showSmartCopyCaseCDialog(sourceName) {
@@ -4772,9 +4508,9 @@ function _pickSmartCopySource(items) {
       row.onmouseenter = () => { row.style.background = 'var(--bg-hover)'; };
       row.onmouseleave = () => { row.style.background = 'transparent'; };
       const img = document.createElement('img');
-      img.src = `/api/images/${it.id}/thumb`;
+      img.src = `/api/images/${it.id}/thumb?v=2&size=96`;
       img.alt = '';
-      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--bg-canvas);border:1px solid var(--hairline);flex:none;';
+      img.style.cssText = 'width:52px;height:52px;border-radius:8px;object-fit:cover;background:var(--surface-3);border:1px solid var(--hairline);flex:none;';
       row.appendChild(img);
       const info = document.createElement('div');
       info.style.cssText = 'flex:1;min-width:0;';
@@ -4784,7 +4520,7 @@ function _pickSmartCopySource(items) {
       info.appendChild(nm);
       const meta = document.createElement('div');
       meta.style.cssText = 'font-size:0.6875rem;color:var(--text-secondary);margin-top:2px;';
-      meta.textContent = `Hamming ${it.distance} · рамок: ${it.annotation_count || 0}`;
+      meta.textContent = t('similar.hamming', { d: it.distance, n: it.annotation_count || 0 });
       info.appendChild(meta);
       row.appendChild(info);
       const radio = document.createElement('input');
@@ -4811,6 +4547,7 @@ function _pickSmartCopySource(items) {
 }
 
 async function _deleteSkeleton() {
+  if (!requireBox()) return;
   const idx = _targetAnnotationId();
   if (idx < 0) {
     setStatus(t('attr.deleteSkeleton.selectFirst') || 'Сначала выдели рамку', 2500);
@@ -4846,22 +4583,6 @@ function _installAttrBar() {
   const bar = document.getElementById('attrBar');
   if (!bar || bar.__bound) return;
   bar.__bound = true;
-
-  (function _addValidateButton() {
-    const actions = bar.querySelector('.attr-actions');
-    if (!actions) return;
-    if (document.getElementById('attrValidateBehBtn')) return;
-    const vb = document.createElement('button');
-    vb.type = 'button';
-    vb.className = 'attr-btn attr-btn-wide';
-    vb.id = 'attrValidateBehBtn';
-    vb.title = 'Валидировать поведение (Ground Truth)';
-    vb.textContent = '✅ валидация';
-    vb.addEventListener('click', function () {
-      if (typeof window._validateBehavior === 'function') window._validateBehavior();
-    });
-    actions.appendChild(vb);
-  })();
 
   // V8.3.2: не даём pointerdown уйти наружу и снять выделение.
   bar.addEventListener('pointerdown', (e) => {
@@ -4967,7 +4688,7 @@ async function uploadImages() {
       if (res.status === 409) {
         dup++;
         const data = await res.json().catch(() => ({}));
-        dupNames.push({ name: file.name, reason: data.detail || 'дубликат' });
+        dupNames.push({ name: file.name, reason: data.detail || t('import.duplicateReason') });
       } else if (res.ok) {
         const data = await res.json();
         added++;
@@ -5004,7 +4725,7 @@ async function handleImport() {
   const progressPhase = document.getElementById('importProgressPhase');
   const progressBar = document.getElementById('importProgressBar');
   const importTitle = document.getElementById('importTitle');
-  if (importTitle) importTitle.textContent = 'Импорт датасета';
+  if (importTitle) importTitle.textContent = t('importModal.title');
   status.textContent = t('importModal.loading');
   status.style.color = '';
   result.style.display = 'none'; result.innerHTML = '';
@@ -5012,13 +4733,13 @@ async function handleImport() {
   if (progressWrap) progressWrap.style.display = 'block';
   if (progressFill) progressFill.style.width = '0%';
   if (progressText) progressText.textContent = '0%';
-  if (progressPhase) progressPhase.textContent = 'Загрузка и обработка…';
+  if (progressPhase) progressPhase.textContent = t('import.uploading');
   if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
   openModal('importModal');
   // V7.8.2: убран поллинг /api/import/status — такого эндпоинта нет.
   // Сервер отдаёт результат одним запросом, поэтому промежуточный
   // прогресс всё равно недоступен. Показываем indeterminate-состояние.
-  if (progressPhase) progressPhase.textContent = 'Обработка (может занять минуту)…';
+  if (progressPhase) progressPhase.textContent = t('importModal.working');
   if (progressFill) progressFill.style.width = '30%';
   if (progressText) progressText.textContent = '…';
   if (progressBar) progressBar.setAttribute('aria-valuenow', '30');
@@ -5058,29 +4779,29 @@ async function handleImport() {
     if (!res.ok) {
       // 409 + importCancelled -> cancellation, not error
       if (res.status === 409 && data.detail && data.detail.key === 'error.importCancelled') {
-        status.textContent = 'Импорт отменён';
+        status.textContent = t('error.importCancelled');
         status.style.color = 'var(--warning)';
         result.style.display = 'block';
-        result.innerHTML = '<div>Импорт отменён пользователем. Уже загруженные файлы остались в проекте.</div>';
+        result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
         try { await loadImages(); } catch (er) {}
       } else {
-        status.textContent = 'Ошибка импорта';
+        status.textContent = t('error.importFailed');
         status.style.color = 'var(--danger)';
         result.style.display = 'block';
-        result.textContent = data.detail || 'Не удалось импортировать.';
+        result.textContent = data.detail || t('import.failed');
       }
     } else {
-      status.textContent = 'Импорт завершён ✓';
+      status.textContent = t('import.done');
       status.style.color = 'var(--success)';
       result.style.display = 'block';
-      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT XML', ls: 'Label Studio', images_only: 'Только изображения' })[data.format] || data.format;
-      let html = `<div>Формат: <b>${escapeHtml(fmt)}</b></div>`;
-      if (data.imported_images) html += `<div>Загружено изображений: <b>${data.imported_images}</b></div>`;
-      if (data.skipped_duplicates) html += `<div>Пропущено дубликатов: <b>${data.skipped_duplicates}</b></div>`;
-      if (data.failed_images) html += `<div>Не удалось открыть: <b>${data.failed_images}</b></div>`;
-      html += `<div>Совпало изображений: <b>${data.matched_images}</b></div>`;
-      html += `<div>Добавлено рамок: <b>${data.added_annotations}</b></div>`;
-      if (data.unmatched_count) html += `<div style="margin-top:8px;">Не найдено: <b>${data.unmatched_count}</b></div>`;
+      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT XML', ls: 'Label Studio', images_only: t('import.format.imagesOnly') })[data.format] || data.format;
+      let html = `<div>${t('import.result.format')}: <b>${escapeHtml(fmt)}</b></div>`;
+      if (data.imported_images) html += `<div>${t('import.result.images')}: <b>${data.imported_images}</b></div>`;
+      if (data.skipped_duplicates) html += `<div>${t('import.result.duplicates')}: <b>${data.skipped_duplicates}</b></div>`;
+      if (data.failed_images) html += `<div>${t('import.result.unreadable')}: <b>${data.failed_images}</b></div>`;
+      html += `<div>${t('import.result.matched')}: <b>${data.matched_images}</b></div>`;
+      html += `<div>${t('import.result.added')}: <b>${data.added_annotations}</b></div>`;
+      if (data.unmatched_count) html += `<div style="margin-top:8px;">${t('import.result.unmatched')}: <b>${data.unmatched_count}</b></div>`;
       result.innerHTML = html;
       await loadImages();
       if (data.is_full_backup) {
@@ -5103,14 +4824,14 @@ async function handleImport() {
     if (e && e.name === 'AbortError') {
       // V10.4.1: пользователь нажал «Отменить» — это не ошибка.
       if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = 'Импорт отменён';
+      status.textContent = t('error.importCancelled');
       status.style.color = 'var(--warning)';
       result.style.display = 'block';
-      result.innerHTML = '<div>Импорт отменён пользователем. Уже загруженные файлы остались в проекте.</div>';
+      result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
       try { await loadImages(); } catch (er) {}
     } else {
       if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = 'Ошибка сети';
+      status.textContent = t('error.network');
       status.style.color = 'var(--danger)';
       result.style.display = 'block';
       result.textContent = String(e.message || e);
@@ -5140,27 +4861,27 @@ async function _runExternalImport(label, fn) {
   const progressPhase = document.getElementById('importProgressPhase');
   const importTitle = document.getElementById('importTitle');
 
-  if (importTitle) importTitle.textContent = 'Импорт — ' + label;
-  if (status) { status.textContent = 'Идёт импорт…'; status.style.color = ''; }
+  if (importTitle) importTitle.textContent = t('import.title', { label });
+  if (status) { status.textContent = t('import.running'); status.style.color = ''; }
   if (result) { result.style.display = 'none'; result.innerHTML = ''; }
   if (closeBtn) closeBtn.style.display = 'none';
   if (progressWrap) progressWrap.style.display = 'block';
   if (progressFill) progressFill.style.width = '30%';
   if (progressText) progressText.textContent = '…';
-  if (progressPhase) progressPhase.textContent = 'Скачивание и распаковка (может занять минуту)…';
+  if (progressPhase) progressPhase.textContent = t('import.downloadUnpack');
   openModal('importModal');
   try {
     const data = await fn();
     if (progressWrap) progressWrap.style.display = 'none';
-    if (status) { status.textContent = 'Импорт завершён ✓'; status.style.color = 'var(--success)'; }
+    if (status) { status.textContent = t('import.done'); status.style.color = 'var(--success)'; }
     if (result) {
       result.style.display = 'block';
-      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT', ls: 'Label Studio', images_only: 'Только изображения' })[data.format] || data.format;
-      let html = `<div>Формат: <b>${escapeHtml(fmt)}</b></div>`;
-      html += `<div>Загружено изображений: <b>${data.imported_images || 0}</b></div>`;
-      if (data.skipped_duplicates) html += `<div>Пропущено дубликатов: <b>${data.skipped_duplicates}</b></div>`;
-      html += `<div>Совпало: <b>${data.matched_images || 0}</b></div>`;
-      html += `<div>Добавлено рамок: <b>${data.added_annotations || 0}</b></div>`;
+      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT', ls: 'Label Studio', images_only: t('import.format.imagesOnly') })[data.format] || data.format;
+      let html = `<div>${t('import.result.format')}: <b>${escapeHtml(fmt)}</b></div>`;
+      html += `<div>${t('import.result.images')}: <b>${data.imported_images || 0}</b></div>`;
+      if (data.skipped_duplicates) html += `<div>${t('import.result.duplicates')}: <b>${data.skipped_duplicates}</b></div>`;
+      html += `<div>${t('import.result.matched.short')}: <b>${data.matched_images || 0}</b></div>`;
+      html += `<div>${t('import.result.added')}: <b>${data.added_annotations || 0}</b></div>`;
       result.innerHTML = html;
     }
     await loadImages();
@@ -5169,13 +4890,12 @@ async function _runExternalImport(label, fn) {
     if (progressWrap) progressWrap.style.display = 'none';
     // 409 + importCancelled -> cancellation
     const _isCancelled = e && e.status === 409
-      && (typeof e.detail === 'string' && e.detail.indexOf('Импорт отменён') !== -1
-          || (e.detail && e.detail.key === 'error.importCancelled'));
+      && !!(e.detail && e.detail.key === 'error.importCancelled');
     if (_isCancelled) {
-      if (status) { status.textContent = 'Импорт отменён'; status.style.color = 'var(--warning)'; }
-      if (result) { result.style.display = 'block'; result.textContent = 'Импорт отменён пользователем. Уже загруженные файлы остались в проекте.'; }
+      if (status) { status.textContent = t('error.importCancelled'); status.style.color = 'var(--warning)'; }
+      if (result) { result.style.display = 'block'; result.textContent = t('import.cancelled.text'); }
     } else {
-      if (status) { status.textContent = 'Ошибка'; status.style.color = 'var(--danger)'; }
+      if (status) { status.textContent = t('common.error'); status.style.color = 'var(--danger)'; }
       if (result) { result.style.display = 'block'; result.textContent = String(e.message || e); }
     }
   }
@@ -5192,13 +4912,13 @@ async function importFromUrl() {
   }));
 }
 async function importFromRoboflow() {
-  const apiKey = await showPrompt('Roboflow: API key', { text: 'Найди в Settings → API Keys.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.roboflow.apiKey'), { text: t('importSource.roboflow.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const workspace = await showPrompt('Roboflow: workspace', { okText: 'Далее' });
+  const workspace = await showPrompt(t('importSource.roboflow.workspace'), { okText: t('common.next') });
   if (!workspace) return;
-  const project = await showPrompt('Roboflow: project slug', { okText: 'Далее' });
+  const project = await showPrompt(t('importSource.roboflow.project'), { okText: t('common.next') });
   if (!project) return;
-  const versionStr = await showPrompt('Roboflow: version', { defaultValue: '1', okText: 'Импортировать' });
+  const versionStr = await showPrompt(t('importSource.roboflow.version'), { defaultValue: '1', okText: t('importSource.ok') });
   if (versionStr === null) return;
   const version = parseInt(versionStr, 10);
   if (isNaN(version)) { setError(t('msg_27fbce')); return; }
@@ -5209,13 +4929,13 @@ async function importFromRoboflow() {
   }));
 }
 async function importFromSupervisely() {
-  const token = await showPrompt('Supervisely: API token', { text: 'Account settings → API Token.', okText: 'Далее' });
+  const token = await showPrompt(t('importSource.supervisely.token'), { text: t('importSource.supervisely.tokenText'), okText: t('common.next') });
   if (!token) return;
-  const pidStr = await showPrompt('Supervisely: project ID', { okText: 'Далее' });
+  const pidStr = await showPrompt(t('importSource.supervisely.projectId'), { okText: t('common.next') });
   if (!pidStr) return;
   const pid = parseInt(pidStr, 10);
   if (isNaN(pid)) { setError(t('msg_d4ae47')); return; }
-  const dsStr = await showPrompt('Supervisely: dataset ID (опционально)', { text: 'Оставь пустым.', defaultValue: '', okText: 'Импортировать' });
+  const dsStr = await showPrompt(t('importSource.supervisely.datasetId'), { text: t('importSource.supervisely.datasetText'), defaultValue: '', okText: t('importSource.ok') });
   if (dsStr === null) return;
   const dsId = dsStr.trim() ? parseInt(dsStr, 10) : null;
   closeImportSourceModal();
@@ -5231,17 +4951,17 @@ async function importFromLocalFolder() {
   const recursiveStr = await showPrompt(t('prompt.importFolder.recursive.title'),
     { text: t('prompt.importFolder.recursive.text'), defaultValue: 'yes', okText: t('prompt.importFolder.recursive.ok') });
   if (recursiveStr === null) return;
-  const recursive = ['y', 'yes', 'да', '1', 'true'].includes(String(recursiveStr).trim().toLowerCase());
+  const recursive = ['y', 'yes', '\u0434\u0430', '1', 'true'].includes(String(recursiveStr).trim().toLowerCase()); // RU "yes" as an escape: typed input alias, not UI text
   closeImportSourceModal();
-  await _runExternalImport('Папка', () => api(`/api/projects/${currentProjectId}/import/local_folder`, {
+  await _runExternalImport(t('importSource.folder'), () => api(`/api/projects/${currentProjectId}/import/local_folder`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ path: String(path).trim(), recursive }),
   }));
 }
 async function importFromLabelbox() {
-  const apiKey = await showPrompt('Labelbox: API key', { text: 'Account → API key.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.labelbox.apiKey'), { text: t('importSource.labelbox.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const projectId = await showPrompt('Labelbox: Project ID', { text: 'ID в URL или в настройках проекта.', okText: 'Импортировать' });
+  const projectId = await showPrompt(t('importSource.labelbox.projectId'), { text: t('importSource.labelbox.projectIdText'), okText: t('importSource.ok') });
   if (!projectId) return;
   closeImportSourceModal();
   await _runExternalImport('Labelbox', () => api(`/api/projects/${currentProjectId}/import/labelbox`, {
@@ -5250,9 +4970,9 @@ async function importFromLabelbox() {
   }));
 }
 async function importFromScale() {
-  const apiKey = await showPrompt('Scale AI: API key', { text: 'Settings → API Keys.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.scale.apiKey'), { text: t('importSource.scale.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const dsId = await showPrompt('Scale AI: Dataset ID', { text: 'ID датасета в Nucleus.', okText: 'Импортировать' });
+  const dsId = await showPrompt(t('importSource.scale.datasetId'), { text: t('importSource.scale.datasetIdText'), okText: t('importSource.ok') });
   if (!dsId) return;
   closeImportSourceModal();
   await _runExternalImport('Scale AI', () => api(`/api/projects/${currentProjectId}/import/scale`, {
@@ -5261,13 +4981,13 @@ async function importFromScale() {
   }));
 }
 async function importFromDarwin() {
-  const apiKey = await showPrompt('V7 Darwin: API key', { text: 'Settings → API keys.', okText: 'Далее' });
+  const apiKey = await showPrompt(t('importSource.darwin.apiKey'), { text: t('importSource.darwin.apiKeyText'), okText: t('common.next') });
   if (!apiKey) return;
-  const team = await showPrompt('V7 Darwin: team slug', { text: 'Slug команды.', okText: 'Далее' });
+  const team = await showPrompt(t('importSource.darwin.team'), { text: t('importSource.darwin.teamText'), okText: t('common.next') });
   if (!team) return;
-  const ds = await showPrompt('V7 Darwin: dataset slug', { text: 'Slug датасета.', okText: 'Далее' });
+  const ds = await showPrompt(t('importSource.darwin.dataset'), { text: t('importSource.darwin.datasetText'), okText: t('common.next') });
   if (!ds) return;
-  const ver = await showPrompt('V7 Darwin: имя версии (опционально)', { text: 'Оставь пустым для автоимени.', defaultValue: '', okText: 'Импортировать' });
+  const ver = await showPrompt(t('importSource.darwin.version'), { text: t('importSource.darwin.versionText'), defaultValue: '', okText: t('importSource.ok') });
   if (ver === null) return;
   closeImportSourceModal();
   await _runExternalImport('V7 Darwin', () => api(`/api/projects/${currentProjectId}/import/darwin`, {
@@ -5295,7 +5015,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
       if (skeletonMode) _syncKeypointsToBox();
       await saveAnnotations({ silent: true });
       _updateImageMeta(currentImageId);
-      _refreshRowMeta(currentImageId, { flash: true });
+      _refreshRowMeta(currentImageId);
     } catch (e) {
       console.warn("Auto-save before switch failed:", e);
       const ok = await showConfirm(
@@ -5308,7 +5028,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   }
   const token = ++_selectToken;
   State.currentImageId = id;
-  State.selectedIndex = -1; multiSelected.clear(); dragState = null;
+  State.selectedIndex = -1; multiSelected.clear(); dragState = null; _clearSamPreview();   // W7: the preview belongs to the image it was drawn on
   showCanvas(true);
   updateDelBoxBtn();
   scrollListToImage(id);
@@ -5336,7 +5056,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
       img.style.display = 'none';
       const ph = document.createElement('div');
       ph.className = 'missing-image-placeholder';
-      ph.textContent = '❌ Файл отсутствует';
+      ph.textContent = t('error.fileMissing');
       ph.style.width = '640px';
       ph.style.height = '640px';
       ph.style.display = 'flex';
@@ -5352,7 +5072,8 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
     controller.signal.addEventListener('abort', onDone, { once: true });
   });
   const meta = allImages.find(i => i.id === id);
-  img.alt = meta ? `Размеченное изображение: ${meta.filename}` : 'Размеченное изображение';
+  State.crop = cropFromOriginal(meta && meta.original_width, meta && meta.original_height);
+  img.alt = meta ? t('canvas.image.altNamed', { name: meta.filename }) : t('canvas.image.alt');
   img.src = `/api/images/${id}/file?t=${Date.now()}`;
 
   const loadAnnotations = async () => {
@@ -5367,11 +5088,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   };
   const [_, anns] = await Promise.all([imgLoadPromise, loadAnnotations()]);
   if (token !== _selectToken) return;
-  void img.offsetWidth;
   img.style.transition = 'none'; // Убираем старый transition
-  img.classList.remove('img-fade-in');
-  void img.offsetWidth; // Сброс анимации
-  img.classList.add('img-fade-in');
   img.style.opacity = '1';
 
   State.boxes = anns;
@@ -5379,13 +5096,17 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   _clearDebugBoxes();
   currentImageTagIds = new Set(meta?.tag_ids || []);
   renderBoxes();
+  // V16 W2.1: the blur list must be known before the history seed, otherwise
+  // undoing a box edit would restore an empty list and delete the regions.
+  if (typeof window._loadBlurRegions === 'function') await window._loadBlurRegions();
+  if (token !== _selectToken) return;
   resetHistory();
   markClean();
   const dz = currentProjectMeta && currentProjectMeta.default_zoom;
   if (dz && Number.isFinite(dz) && dz !== 1.0) {
-    zoom = Math.min(Math.max(dz, ZOOM_MIN), ZOOM_MAX);
-    panX = 320 - 320 * zoom;
-    panY = 320 - 320 * zoom;
+    State.zoom = Math.min(Math.max(dz, ZOOM_MIN), ZOOM_MAX);
+    State.panX = State.crop.width * (1 - State.zoom) / 2;
+    State.panY = State.crop.height * (1 - State.zoom) / 2;
     clampPan();
     applyTransform();
   } else {
@@ -5444,8 +5165,8 @@ async function renameImage(id, currentName) {
   const oldExt = getExt(currentName);
   const oldStem = getStem(currentName);
   const hint = oldExt
-    ? `Расширение .${oldExt} сохраняется автоматически. Недопустимые: \\ / : * ? " < > |`
-    : 'Недопустимые символы: \\ / : * ? " < > |';
+    ? t('rename.extKept', { ext: oldExt })
+    : t('rename.invalidChars');
   const input = await showPrompt(t('prompt.renameFile.title'), {
     text: t('prompt.renameFile.text'),
     defaultValue: oldStem,
@@ -5484,7 +5205,7 @@ async function permanentDelete(id, filename) {
   haptic('warning');
   try {
     await api(`/api/images/${id}/permanent`, { method: 'DELETE' });
-    selectedForDelete.delete(id);
+    selectedForDelete.delete(id); dropImageHistory(historyStore, id);
     await loadImages();
     setStatus(t('toast.imageDeletedPerm'));
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
@@ -5498,7 +5219,7 @@ async function toggleHardCurrent() {
     const r = await api(`/api/images/${currentImageId}/toggle_hard`, { method: 'POST' });
     if (meta) meta.is_hard = !!r.is_hard;
     updateHardBtn();
-    _refreshRowMeta(currentImageId, { flash: true });
+    _refreshRowMeta(currentImageId);
     if (activeFilter === 'hard') applyFiltersAndRender();
     haptic('selection');
     setStatus(r.is_hard ? t('toast.hardSet') : t('toast.hardUnset'));
@@ -5559,7 +5280,7 @@ async function confirmBatchPermanentDelete() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(Array.from(selectedForDelete)),
     });
-    selectedForDelete.clear();
+    dropImageHistory(historyStore, Array.from(selectedForDelete)); selectedForDelete.clear();
     await loadImages();
     setStatus(t('toast.deletedN', { n: r.deleted }));
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
@@ -5574,8 +5295,8 @@ async function batchRestore() {
     });
     selectedForDelete.clear();
     await loadImages();
-    let msg = `Восстановлено: ${r.restored}`;
-    if (r.renamed) msg += ` (переименовано: ${r.renamed})`;
+    let msg = t('trash.restored', { n: r.restored });
+    if (r.renamed) msg += ' ' + t('trash.renamed', { n: r.renamed });
     setStatus(msg, 5000);
     haptic('success');
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
@@ -5585,10 +5306,10 @@ async function batchRestore() {
 function openPreview(id, filename, daysLeft) {
   document.getElementById('previewName').textContent = filename;
   document.getElementById('previewDays').textContent = daysLeft != null
-    ? (daysLeft <= 0 ? 'истекает' : `осталось ${daysLeft} дн.`) : '';
+    ? (daysLeft <= 0 ? t('trash.expires') : t('trash.daysLeftRemaining', { n: daysLeft })) : '';
   const previewImg = document.getElementById('previewImg');
-  previewImg.src = `/api/images/${id}/file?t=${Date.now()}`;
-  previewImg.alt = `Превью: ${filename}`;
+  previewImg.src = `/api/images/${id}/display?w=1200`;
+  previewImg.alt = t('preview.aria', { name: filename });
   openModal('previewModal');
 }
 function closePreview() {
@@ -5636,9 +5357,9 @@ async function openStats() {
     const trkList = document.getElementById('statsTracksList');
     if (trkList && s.track_stats) {
       trkList.innerHTML = `
-        <div class="stat-card" style="flex:1;"><div class="stat-value">${s.track_stats.total}</div><div class="stat-label">Всего</div></div>
-        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--success)">${s.track_stats.long}</div><div class="stat-label" data-i18n="stats.tracks.long">Полных</div></div>
-        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--warning)">${s.track_stats.single}</div><div class="stat-label" data-i18n="stats.tracks.single">Одиночных</div></div>
+        <div class="stat-card" style="flex:1;"><div class="stat-value">${s.track_stats.total}</div><div class="stat-label">${t('stats.total')}</div></div>
+        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--success)">${s.track_stats.long}</div><div class="stat-label" data-i18n="stats.tracks.long">${t('stats.tracks.long')}</div></div>
+        <div class="stat-card" style="flex:1;"><div class="stat-value" style="color:var(--warning)">${s.track_stats.single}</div><div class="stat-label" data-i18n="stats.tracks.single">${t('stats.tracks.single')}</div></div>
       `;
     }
     const c = s.confidence;
@@ -5656,7 +5377,7 @@ async function openStats() {
     if (!s.top_suspicious.length) {
       const e = document.createElement('div');
       e.style.cssText = 'color:var(--text-secondary);font-size:0.8125rem;padding:8px 4px;';
-      e.textContent = 'Размеченных нет.';
+      e.textContent = t('stats.suspiciousEmpty');
       list.appendChild(e);
     } else {
       s.top_suspicious.forEach(item => {
@@ -5676,7 +5397,7 @@ async function openStats() {
         row.appendChild(badge);
         const cnt = document.createElement('span');
         cnt.className = 'susp-count';
-        cnt.textContent = `${item.annotation_count} шт.`;
+        cnt.textContent = t('stats.pieces', { n: item.annotation_count });
         row.appendChild(cnt);
         const handler = async () => {
           closeStats();
@@ -5720,8 +5441,8 @@ async function openValidateModal() {
     html += `<div class="stat-card filter-card" data-filter-type="unannotated" style="cursor:pointer;"><div class="stat-value">${r.unannotated.length}</div><div class="stat-label">${t('validate.unannotated')}</div></div>`;
     html += `</div>`;
     html += `<div class="validator-summary">`;
-    html += `<div class="stat-card filter-card" data-filter-type="blurry" style="cursor:pointer;"><div class="stat-value" style="color:var(--warning)">${bt.blurry || 0}</div><div class="stat-label">Блюр</div></div>`;
-    html += `<div class="stat-card filter-card" data-filter-type="occluded_keypoint" style="cursor:pointer;"><div class="stat-value" style="color:#ff375f">${bt.occluded_keypoint || 0}</div><div class="stat-label">Окклюзия</div></div>`;
+    html += `<div class="stat-card filter-card" data-filter-type="blurry" style="cursor:pointer;"><div class="stat-value" style="color:var(--warning)">${bt.blurry || 0}</div><div class="stat-label">${t('validate.blurry')}</div></div>`;
+    html += `<div class="stat-card filter-card" data-filter-type="occluded_keypoint" style="cursor:pointer;"><div class="stat-value" style="color:#ff375f">${bt.occluded_keypoint || 0}</div><div class="stat-label">${t('validate.occluded')}</div></div>`;
     html += `</div>`;
     html += `<div class="validator-summary">`;
     html += `<div class="stat-card filter-card" data-filter-type="all" style="grid-column: 1 / -1; cursor:pointer;"><div class="stat-value" style="color:${r.total_issues ? 'var(--danger)' : 'var(--success)'}">${r.total_issues}</div><div class="stat-label">${t('validate.totalIssues')}</div></div>`;
@@ -5737,8 +5458,8 @@ async function openValidateModal() {
           out_of_bounds: t('validate.outOfBounds'),
           aspect: t('validate.aspect'),
           nested_box: t('validate.nested'),
-          blurry: 'Блюр',
-          occluded_keypoint: 'Окклюзия'
+          blurry: t('validate.blurry'),
+          occluded_keypoint: t('validate.occluded')
         };
         r.issues.forEach(it => {
           const detailShort = escapeHtml(String(it.detail).slice(0, 70));
@@ -5750,7 +5471,7 @@ async function openValidateModal() {
         });
       }
       if (r.unannotated.length) {
-        html += `<div class="stats-section-title" style="margin-top:16px;">Без разметки (${r.unannotated.length})</div>`;
+        html += `<div class="stats-section-title" style="margin-top:16px;">${t('validate.unannotated')} (${r.unannotated.length})</div>`;
         r.unannotated.forEach(it => {
           html += `<div class="validator-issue unannotated" data-image-id="${it.id}" role="button" tabindex="0">`;
           html += `<span class="vi-type">${t('validate.empty')}</span>`;
@@ -5787,7 +5508,7 @@ async function openValidateModal() {
       onActivate(el, handler);
     });
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message || e)) + '</p>';
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</p>';
   }
 }
 function closeValidateModal() { closeModal('validateModal'); }
@@ -5885,11 +5606,7 @@ function _drawSkeletonForBox(layer, kps, isSelected) {
     const _hidden = (p.visibility != null && p.visibility < 0.5);
     const dot = document.createElement('div');
     dot.className = 'skeleton-point ' + (_hidden ? 'hidden-pt' : 'placed');
-
-      // V11.9.1: Stagger animation
-      dot.classList.add('skeleton-pop');
-      dot.style.animationDelay = `${i * 25}ms`;
-      if (isSelected) dot.dataset.kpIdx = String(i);
+    if (isSelected) dot.dataset.kpIdx = String(i);
     dot.style.left = (p.x * 640) + 'px';
     dot.style.top = (p.y * 640) + 'px';
     const meta = _schemaName(p.name);
@@ -6042,7 +5759,7 @@ function setSamMode(on) {
   if (btn) {
     btn.classList.toggle('active', samMode);
     btn.setAttribute('aria-pressed', samMode ? 'true' : 'false');
-    const tt = samMode ? 'SAM-режим включён (M / Esc — выйти)' : 'SAM: кликнуть по объекту (M)';
+    const tt = samMode ? t('sam.status.on') : t('sam.status.off');
     btn.setAttribute('aria-label', tt);
     btn.dataset.tooltip = tt;
   }
@@ -6056,14 +5773,13 @@ function setSamMode(on) {
   }
 }
 function _clearSamPreview() {
+  cancelSamRequest(_samFlight?.imageId, _samFlight?.requestId); _samFlight?.ac.abort(); _samFlight = null;   // W7: tell the server, then drop the request
   samPreview = null;
-  const el = document.getElementById('samPreview');
-  if (el) el.remove();
+  document.getElementById('samPreview')?.remove();
 }
 function _renderSamPreview() {
   // Удаляем предыдущий DOM-элемент превью, но НЕ трогаем samPreview.
-  const old = document.getElementById('samPreview');
-  if (old) old.remove();
+  document.getElementById('samPreview')?.remove();
 
   if (!samPreview || !samPreview.bbox) return;
 
@@ -6092,35 +5808,33 @@ function _renderSamPreview() {
 
   const hint = document.createElement('span');
   hint.className = 'sam-hint';
-  hint.textContent = `Enter — принять${samPreview.score != null ? ' · ' + Math.round(samPreview.score * 100) + '%' : ''}`;
+  hint.textContent = samPreview.score != null ? t('sam.hint.acceptScore', { score: Math.round(samPreview.score * 100) }) : t('sam.hint.accept');
   box.appendChild(hint);
 
   layer.appendChild(box);
 }
 async function _samClickAt(normX, normY) {
-  if (!currentImageId || samPointInFlight) return;
-  samPointInFlight = true;
+  if (!currentImageId || _samFlight) return;
+  const imgId = currentImageId, ac = new AbortController(), rid = samRequestId();
+  _samFlight = { ac, imageId: imgId, requestId: rid };
   setStatus(t('msg_91635f'), 0, null, { trustedHtml: true });
   try {
-    const r = await api(`/api/images/${currentImageId}/sam_predict`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ points: [{ x: normX, y: normY, positive: true }] }),
+    const r = await api(`/api/images/${imgId}/sam_predict`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ points: [{ x: normX, y: normY, positive: true }], request_id: rid }),
+      signal: ac.signal,
     });
-    if (!r.found) {
-      setStatus(t('toast.samNotFound'), 3000, 'error');
-      _clearSamPreview();
-      return;
-    }
-    samPreview = { bbox: r.bbox, mask: r.mask, score: r.score };
-    _renderSamPreview();
-    setStatus(t('toast.samReady'), 4000, 'success');
-    haptic('success');
+    if (!r.found) { _samFlight = null; setStatus(t('toast.samNotFound'), 3000, 'error'); _clearSamPreview(); return; }
+    // An abort and a resolved response can race: the answer is only good for the
+    // image that asked for it, and only while SAM mode still owns the canvas.
+    if (imgId !== currentImageId || ac.signal.aborted) { clearStatus(); return; }
+    samPreview = { bbox: r.bbox, mask: r.mask, score: r.score, imageId: imgId };
+    _renderSamPreview(); setStatus(t('toast.samReady'), 4000, 'success'); haptic('success');
   } catch (e) {
-    haptic('error');
+    if (e && e.name === 'AbortError') { clearStatus(); return; }   // the image or SAM mode changed, not a failure (setError haptics)
     setError('SAM: ' + String(e.message || e).slice(0, 160), 6000);
   } finally {
-    samPointInFlight = false;
+    _samFlight = null;
   }
 }
 function _confirmSamPreview() {
@@ -6236,11 +5950,13 @@ async function openModelCompare() {
     return;
   }
   const body = document.getElementById('metricsBody');
-  document.getElementById('metricsTitle').textContent = 'Сравнение моделей';
+  document.getElementById('metricsTitle').textContent = t('metrics.compare.title');
   body.innerHTML = '';
   const mkSelect = (side) => {
     const sel = document.createElement('select');
-    sel.style.cssText = 'flex:1;padding:8px 12px;border-radius:10px;border:1px solid var(--hairline-strong);background:var(--bg-surface);color:var(--text-primary);';
+    sel.className = 'c-select__control';
+    sel.style.cssText = 'flex:1;min-width:0;';
+    sel.setAttribute('aria-label', t(side === 'L' ? 'metrics.compare.left' : 'metrics.compare.right'));
     list.items.forEach((r, i) => {
       const o = document.createElement('option');
       o.value = r.folder;
@@ -6265,7 +5981,7 @@ async function openModelCompare() {
       const col = document.createElement('div');
       col.id = 'modelCompareCol-' + folder;
       col.style.cssText = 'min-width:0;';
-      col.innerHTML = '<div style="color:var(--text-secondary);font-size:0.8125rem;">Загрузка…</div>';
+      col.innerHTML = '<div style="color:var(--text-secondary);font-size:0.8125rem;">' + t('common.loading') + '</div>';
       grid.appendChild(col);
       try {
         const m = await api(`/api/train/runs/${encodeURIComponent(folder)}/metrics`);
@@ -6274,7 +5990,7 @@ async function openModelCompare() {
         const summary = meta.summary || {};
         const head = document.createElement('div');
         head.innerHTML = `<div style="font-weight:600;margin-bottom:8px;">${escapeHtml(meta.model_name || folder)}</div>
-          <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:8px;">${escapeHtml(meta.created_at || '')} · ${meta.annotated_count || 0} фото</div>`;
+          <div style="font-size:0.75rem;color:var(--text-secondary);margin-bottom:8px;">${escapeHtml(meta.created_at || '')} · ${meta.annotated_count || 0} ${pluralImages(meta.annotated_count || 0)}</div>`;
         col.appendChild(head);
         const cards = document.createElement('div');
         cards.className = 'metrics-cards';
@@ -6283,7 +5999,7 @@ async function openModelCompare() {
           ['mAP@50-95', summary.mAP50_95],
           ['Precision', summary.precision],
           ['Recall', summary.recall],
-          ['Лучшая эпоха', summary.best_epoch],
+          [t('metrics.bestEpoch'), summary.best_epoch],
         ];
         items2.forEach(([lbl, v]) => {
           const c = document.createElement('div'); c.className = 'metrics-card';
@@ -6304,7 +6020,7 @@ async function openModelCompare() {
           }));
         }
       } catch (e) {
-        col.innerHTML = '<div style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message)) + '</div>';
+        col.innerHTML = '<div style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message)) + '</div>';
       }
     }
   }
@@ -6326,7 +6042,7 @@ async function openMetricsModal(runFolder) {
     if (!folder) {
       const list = await api('/api/train/runs?project_id=' + currentProjectId);
       if (!list.items.length) {
-        body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;padding:12px 0;text-align:center;">Пока нет ни одного обучения.</p>';
+        body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;padding:12px 0;text-align:center;">' + t('metrics.noRuns') + '</p>';
         return;
       }
       folder = list.items[0].folder;
@@ -6334,7 +6050,7 @@ async function openMetricsModal(runFolder) {
     const m = await api(`/api/train/runs/${encodeURIComponent(folder)}/metrics`);
     _renderMetrics(body, folder, m);
   } catch (e) {
-    body.innerHTML = '<p style="color:var(--danger);">Ошибка: ' + escapeHtml(String(e.message || e)) + '</p>';
+    body.innerHTML = '<p style="color:var(--danger);">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</p>';
   }
 }
 function closeMetricsModal() { closeModal('metricsModal'); }
@@ -6507,7 +6223,7 @@ function _renderMetricsChart({ title, yMin, yMax, series, xLabels }) {
       txt.setAttribute('y', H - 6);
       txt.setAttribute('text-anchor', i === 0 ? 'start' : (i === 2 ? 'end' : 'middle'));
       txt.setAttribute('class', 'metrics-chart-axis');
-      txt.textContent = 'эп. ' + lbl;
+      txt.textContent = t('metrics.epochShort', { label: lbl });
       svg.appendChild(txt);
     });
   }
@@ -6534,12 +6250,12 @@ function _renderMetricsChart({ title, yMin, yMax, series, xLabels }) {
 async function _refreshStorageInfo() {
   const wrap = document.getElementById('storageInfo');
   if (!wrap) return;
-  wrap.innerHTML = '<div class="storage-loading">Загрузка…</div>';
+  wrap.innerHTML = '<div class="storage-loading">' + t('common.loading') + '</div>';
   try {
     const info = await api('/api/storage/info');
     _renderStorageInfo(info);
   } catch (e) {
-    wrap.innerHTML = '<div class="storage-error">Ошибка: ' + escapeHtml(String(e.message || e)) + '</div>';
+    wrap.innerHTML = '<div class="storage-error">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</div>';
   }
 }
 function _renderStorageInfo(info) {
@@ -6622,11 +6338,11 @@ function _renderStorageInfo(info) {
 async function _downloadDbBackup(btn) {
   const orig = btn.innerHTML;
   btn.disabled = true;
-  btn.textContent = 'Готовим…';
+  btn.textContent = t('storage.preparing');
   try {
     const res = await fetch('/api/storage/backup_db', { method: 'POST', headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' } });
     if (!res.ok) {
-      let msg = 'Ошибка';
+      let msg = t('common.error');
       try { msg = (await res.json()).detail || msg; } catch (e) {}
       throw new Error(msg);
     }
@@ -6839,7 +6555,7 @@ async function _refreshFfmpegStatus() {
     const r = await api('/api/system/ffmpeg');
     _renderFfmpegStatus(r);
   } catch (e) {
-    wrap.innerHTML = '<div class="storage-error">Ошибка: ' + escapeHtml(String(e.message || e)) + '</div>';
+    wrap.innerHTML = '<div class="storage-error">' + t('error.prefix') + escapeHtml(String(e.message || e)) + '</div>';
   }
 }
 function _renderFfmpegStatus(r) {
@@ -6953,10 +6669,10 @@ function closeFfmpegHelp() { closeModal('ffmpegHelpModal'); }
 async function setFfmpegPathManually(r) {
   const cur = (r && r.ffmpeg && r.ffmpeg !== 'ffmpeg' && r.ffmpeg !== 'ffprobe') ? r.ffmpeg : '';
   const hint = (r && r.os === 'win')
-    ? 'Полный путь к ffmpeg.exe, например C:\\ffmpeg\\bin\\ffmpeg.exe\nПусто — искать автоматически'
-    : 'Полный путь к ffmpeg, например /usr/local/bin/ffmpeg\nПусто — искать автоматически';
+    ? t('prompt.ffmpegPath.hintWin')
+    : t('prompt.ffmpegPath.hintUnix');
   const path = await showPrompt(t('prompt.ffmpegPath.title'),
-    { text: hint, defaultValue: cur, okText: 'Сохранить' });
+    { text: hint, defaultValue: cur, okText: t('prompt.ffmpegPath.ok') });
   if (path === null) return;
   try {
     const res = await api('/api/system/ffmpeg/set_path', {
@@ -6990,7 +6706,7 @@ async function checkVideoCapabilities() {
     };
     try { console.log('[video/capabilities]', r); } catch (e) {}
   } catch (e) {
-    _videoCaps = { ffmpeg: false, error: 'API недоступен: ' + String(e.message || e) };
+    _videoCaps = { ffmpeg: false, error: t('video.apiUnavailable') + String(e.message || e) };
     try { console.warn('[video/capabilities] failed', e); } catch (_) {}
   }
   return _videoCaps;
@@ -7002,9 +6718,8 @@ async function triggerVideoExtract() {
   // Всегда перепроверяем: пользователь мог только что установить ffmpeg
   const caps = await checkVideoCapabilities();
   if (!caps.ffmpeg) {
-    const err = caps.error || 'ffmpeg не найден в PATH';
-    setError(t('msg_2a9598') + err +
-             '. Открой Настройки → Видео (ffmpeg) → «Указать путь» или «Как установить».', 10000);
+    const err = caps.error || t('video.ffmpegMissing');
+    setError(t('msg_2a9598') + err + t('video.ffmpegHelp'), 10000);
     return;
   }
   const inp = document.getElementById('videoInput');
@@ -7042,15 +6757,15 @@ async function extractVideoFrames() {
   const progressBar = document.getElementById('importProgressBar');
   const importTitle = document.getElementById('importTitle');
 
-  if (importTitle) importTitle.textContent = 'Извлечение кадров';
-  status.textContent = 'Загрузка видео и извлечение кадров…';
+  if (importTitle) importTitle.textContent = t('video.extract.title');
+  status.textContent = t('video.extract.uploading');
   status.style.color = '';
   result.style.display = 'none'; result.innerHTML = '';
   closeBtn.style.display = 'none';
   if (progressWrap) progressWrap.style.display = 'block';
   if (progressFill) progressFill.style.width = '20%';
   if (progressText) progressText.textContent = '20%';
-  if (progressPhase) progressPhase.textContent = 'Обработка (может занять минуту-две)…';
+  if (progressPhase) progressPhase.textContent = t('video.extract.processing');
   if (progressBar) progressBar.setAttribute('aria-valuenow', '20');
   openModal('importModal');
 
@@ -7063,20 +6778,20 @@ async function extractVideoFrames() {
     const data = await res.json().catch(() => ({}));
     if (progressWrap) progressWrap.style.display = 'none';
     if (!res.ok) {
-      status.textContent = 'Ошибка извлечения';
+      status.textContent = t('video.extract.error');
       status.style.color = 'var(--danger)';
       result.style.display = 'block';
-      result.textContent = data.detail || 'Не удалось обработать видео.';
+      result.textContent = data.detail || t('video.extract.failed');
     } else {
-      status.textContent = 'Готово ✓';
+      status.textContent = t('train.status.done');
       status.style.color = 'var(--success)';
       result.style.display = 'block';
       result.innerHTML = `
-        <div>Файл: <b>${escapeHtml(data.filename || file.name)}</b></div>
-        <div>Извлечено кадров: <b>${data.images_count}</b></div>
-        <div>FPS извлечения: <b>${data.extract_fps}</b></div>
-        ${data.duration_sec ? `<div>Длительность видео: <b>${Number(data.duration_sec).toFixed(1)} сек</b></div>` : ''}
-        <div style="margin-top:8px;color:var(--text-secondary);font-size:0.75rem;">Кадры добавлены в список изображений.</div>
+        <div>${t('video.extract.file')}: <b>${escapeHtml(data.filename || file.name)}</b></div>
+        <div>${t('video.extract.frames')}: <b>${data.images_count}</b></div>
+        <div>${t('video.extract.fps')}: <b>${data.extract_fps}</b></div>
+        ${data.duration_sec ? `<div>${t('video.extract.duration')}: <b>${Number(data.duration_sec).toFixed(1)} ${t('video.extract.seconds')}</b></div>` : ''}
+        <div style="margin-top:8px;color:var(--text-secondary);font-size:0.75rem;">${t('video.extract.added')}</div>
       `;
       await loadImages();
       haptic('success');
@@ -7084,7 +6799,7 @@ async function extractVideoFrames() {
     }
   } catch (e) {
     if (progressWrap) progressWrap.style.display = 'none';
-    status.textContent = 'Ошибка сети';
+    status.textContent = t('error.network');
     status.style.color = 'var(--danger)';
     result.style.display = 'block';
     result.textContent = String(e.message || e);
@@ -7108,48 +6823,13 @@ function closeGuide() {
   closeModal('guideModal');
 }
 
-function openVersions() { renderVersions().then(() => openModal('versionsModal')); }
-function closeVersions() { closeModal('versionsModal'); }
-async function renderVersions() {
-  const { VERSION_HISTORY } = await import('./changelog.js');
-  const list = document.getElementById('versionsList');
-  if (!list) return;
-  const frag = document.createDocumentFragment();
-  VERSION_HISTORY.forEach(v => {
-    const div = document.createElement('div');
-    div.className = 'version-entry';
-    const header = document.createElement('div');
-    header.className = 'version-header';
-    const num = document.createElement('span');
-    num.className = 'version-num'; num.textContent = v.version;
-    header.appendChild(num);
-    if (v.current) {
-      const cur = document.createElement('span');
-      cur.className = 'version-current'; cur.textContent = t('versions.current');
-      header.appendChild(cur);
-    }
-    div.appendChild(header);
-    const ul = document.createElement('ul');
-    ul.className = 'version-changes';
-    let currentLi = null;
-    v.changes.forEach(c => {
-      const isContinuation = /^\s/.test(c);
-      if (isContinuation && currentLi) {
-        currentLi.appendChild(document.createElement('br'));
-        currentLi.appendChild(document.createTextNode(c.replace(/^\s+/, '')));
-      } else {
-        const li = document.createElement('li');
-        li.textContent = c;
-        ul.appendChild(li);
-        currentLi = li;
-      }
-    });
-    div.appendChild(ul);
-    frag.appendChild(div);
+function openVersions() {
+  import('./features/changelog.js').then(m => {
+    m.renderVersions();
+    openModal('versionsModal');
   });
-  list.innerHTML = '';
-  list.appendChild(frag);
 }
+function closeVersions() { closeModal('versionsModal'); }
 
 // V8.1.0: TTA — сохраняется в localStorage, отправляется в autolabel.
 function getTta() { try { return localStorage.getItem('pdb_tta') === '1'; } catch (e) { return false; } }
@@ -7252,7 +6932,7 @@ function _updateTrainSelects() {
 
   // 2. Обновляем текст размеров (YOLOv8n -> YOLO11n)
   Array.from(baseModelEl.options).forEach(opt => {
-    if (opt.value === 'n') opt.textContent = `${famName}n (nano — быстрая)`;
+    if (opt.value === 'n') opt.textContent = t('train.size.nanoFamily', { family: famName });
     if (opt.value === 's') opt.textContent = `${famName}s (small)`;
     if (opt.value === 'm') opt.textContent = `${famName}m (medium)`;
   });
@@ -7268,7 +6948,7 @@ function _updateTrainSelects() {
     if (!pretrainEl.querySelector('option[value="oiv7"]')) {
       const opt = document.createElement('option');
       opt.value = 'oiv7';
-      opt.textContent = 'OpenImages V7 (601 класс, есть Pig) — рекомендовано';
+      opt.textContent = t('train.pretrain.oiv7');
       pretrainEl.insertBefore(opt, pretrainEl.firstChild);
       pretrainEl.value = 'oiv7';
     }
@@ -7276,7 +6956,7 @@ function _updateTrainSelects() {
 
   // 4. Меняем подсказку в имени модели для Pose
   if (nameInput) {
-    nameInput.placeholder = task === 'pose' ? 'например, pig_v1_pose' : 'например, pig_v1';
+    nameInput.placeholder = task === 'pose' ? t('train.name.placeholderPose') : t('train.name.placeholder');
   }
 }
 window._updateTrainSelects = _updateTrainSelects;
@@ -7331,7 +7011,7 @@ async function downloadModel() {
 }
 async function loadModelsIntoUI() {
   const wrap = document.getElementById('modelsList');
-  wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">Загрузка…</div>';
+  wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">' + t('common.loading') + '</div>';
   try {
     const r = await api('/api/models');
     const single = r.use_single;
@@ -7351,7 +7031,7 @@ async function loadModelsIntoUI() {
     }
     wrap.innerHTML = '';
     if (!models.length) {
-      wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">Моделей нет.</div>';
+      wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--text-secondary);padding:8px 4px;">' + t('models.empty') + '</div>';
       return;
     }
 
@@ -7394,11 +7074,9 @@ async function loadModelsIntoUI() {
           if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); row.click(); }
         });
 
-        const radio = document.createElement('input');
-        radio.type = 'radio'; radio.className = 'model-radio';
-        radio.name = 'active_model_radio_' + m.kind;
-        radio.checked = (m.name === activeName);
-        radio.onclick = (ev) => { ev.preventDefault(); };
+        const radio = document.createElement('span');
+        radio.className = 'model-radio';
+        radio.setAttribute('aria-hidden', 'true');
         row.appendChild(radio);
 
         const name = document.createElement('span');
@@ -7409,7 +7087,7 @@ async function loadModelsIntoUI() {
         if (ci && ci.compatible === false && currentProjectMeta && currentProjectMeta.object_class) {
           const warn = document.createElement('span');
           warn.className = 'model-warn';
-          warn.dataset.tooltip = `Не знает класс «${currentProjectMeta.object_class}». Авторазметка работать не будет.`;
+          warn.dataset.tooltip = t('models.incompatible.tooltip', { cls: currentProjectMeta.object_class });
           warn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>';
           row.appendChild(warn);
           row.classList.add('model-incompatible');
@@ -7427,6 +7105,8 @@ async function loadModelsIntoUI() {
 
         const actionsBtn = document.createElement('button');
         actionsBtn.className = 'model-actions-btn';
+        actionsBtn.setAttribute('aria-label', t('settings.models.actions', { name: m.name }));
+        actionsBtn.setAttribute('aria-haspopup', 'true');
         actionsBtn.style.cssText = 'width:26px;height:26px;display:flex;align-items:center;justify-content:center;border-radius:8px;background:transparent;border:none;color:var(--text-secondary);cursor:pointer;';
         actionsBtn.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1"/><circle cx="12" cy="5" r="1"/><circle cx="12" cy="19" r="1"/></svg>';
 
@@ -7458,7 +7138,7 @@ async function loadModelsIntoUI() {
 
             menu.appendChild(mkBtn(
                 '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>',
-                'Скачать Edge-пакет', () => window.downloadEdgePackage(m.name)
+                t('model.menu.edge'), () => window.downloadEdgePackage(m.name)
             ));
 
             menu.appendChild(mkBtn(
@@ -7501,7 +7181,7 @@ async function loadModelsIntoUI() {
       wrap.appendChild(renderSec(t('settings.models.pose'), models.filter(m => m.kind === 'pose'), r.active_pose));
     }
   } catch (e) {
-    wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--danger);padding:8px 4px;">Ошибка: ' + escapeHtml(e.message) + '</div>';
+    wrap.innerHTML = '<div style="font-size:0.8125rem;color:var(--danger);padding:8px 4px;">' + t('error.prefix') + escapeHtml(e.message) + '</div>';
   }
 }
 
@@ -7732,16 +7412,16 @@ function subscribeTrainEvents() {
       if (s.status === 'done' || s.status === 'error' || s.status === 'stopped') {
         // V7.9.3: терминальный статус замещает висящий «Останавливаю…»,
         // и через 5–8 секунд глобальная плашка в тулбаре сама гаснет.
-        if (s.status === 'stopped') setStatus(s.message || 'Обучение остановлено', 5000);
-        else if (s.status === 'done') setSuccess(s.message || 'Обучение завершено', 6000);
-        else setError(s.message || 'Ошибка обучения', 8000);
+        if (s.status === 'stopped') setStatus(s.message || t('toast.notify.trainStopped'), 5000);
+        else if (s.status === 'done') setSuccess(s.message || t('toast.notify.trainDone'), 6000);
+        else setError(s.message || t('toast.notify.trainError'), 8000);
         // V8.1.0: системное уведомление, если вкладка свёрнута/в фоне.
         try {
           if (document.hidden) {
-            const t = s.status === 'done' ? 'Обучение завершено'
-                    : s.status === 'stopped' ? 'Обучение остановлено'
-                    : 'Ошибка обучения';
-            _showTrainingNotification(t, s.model_name ? `Модель: ${s.model_name}` : (s.message || ''));
+            const tt = s.status === 'done' ? t('toast.notify.trainDone')
+                    : s.status === 'stopped' ? t('toast.notify.trainStopped')
+                    : t('toast.notify.trainError');
+            _showTrainingNotification(tt, s.model_name ? t('toast.notify.modelLine', { name: s.model_name }) : (s.message || ''));
           }
         } catch (e) {}
         es.close(); trainEventSource = null;
@@ -7758,7 +7438,7 @@ function _updateTrainingIndicator(s) {
   if (!btn) return;
   const isTraining = (s && (s.status === 'running' || s.status === 'stopping' || s.status === 'preparing'));
   btn.classList.toggle('training-pulse', !!isTraining);
-  const label = isTraining ? 'Настройки — обучение идёт' : 'Настройки';
+  const label = isTraining ? t('header.settings.training') : t('settings.title');
   btn.dataset.tooltip = label;
   btn.setAttribute('aria-label', label);
 }
@@ -7781,7 +7461,7 @@ function renderTrainState(s) {
   document.getElementById('trainProgressFill').style.width = (s.progress || 0) + '%';
   const bar = document.getElementById('trainProgressBar');
   if (bar) bar.setAttribute('aria-valuenow', String(pct));
-  document.getElementById('trainEpochText').textContent = `Эпоха ${s.current_epoch || 0} / ${s.total_epochs || 0}`;
+  document.getElementById('trainEpochText').textContent = t('train.epochProgress', { cur: s.current_epoch || 0, total: s.total_epochs || 0 });
   document.getElementById('trainPercentText').textContent = (s.progress || 0).toFixed(1) + '%';
   document.getElementById('trainMessage').textContent = s.message || '';
   document.getElementById('trainModelResult').textContent = s.model_name ? `→ ${s.model_name}` : '';
@@ -7933,13 +7613,6 @@ function subscribeBatchEvents() {
     try {
       const s = JSON.parse(ev.data);
       renderBatchState(s);
-      if (s.current_id && !prefersReducedMotion()) {
-        const row = document.querySelector(`#imageListInner .img-row[data-image-id="${s.current_id}"]`);
-        if (row && !row.classList.contains('batch-processed')) {
-          row.classList.add('batch-processed');
-          setTimeout(() => row.classList.remove('batch-processed'), 620);
-        }
-      }
       if (s.status !== 'running') {
         es.close(); batchEventSource = null; batchRunning = false;
         endOperation();   // V10.4.1
@@ -7947,7 +7620,7 @@ function subscribeBatchEvents() {
           if (currentImageId) {
             api(`/api/images/${currentImageId}/annotations`).then(anns => {
               State.boxes = anns;
-              renderBoxes({ animateIndices: new Set(boxes.map((_, i) => i)) });
+              renderBoxes();
               resetHistory(); markClean();
             }).catch(() => {});
           }
@@ -7968,7 +7641,7 @@ function renderBatchState(s) {
   const bar = document.getElementById('progressBar');
   const btn = document.getElementById('batchAutolabelBtn');
   if (s.status === 'running') {
-    label.textContent = 'Авторазметка';
+    label.textContent = t('settings.autolabel');
     const pct = s.total > 0 ? (s.done / s.total * 100) : 0;
     fill.style.width = pct.toFixed(1) + '%';
     fill.classList.add('batch');
@@ -8074,17 +7747,11 @@ async function navigateToPrevUnlabeled() {
 }
 async function acceptAndNext() {
   if (!currentImageId) return;
-  const savedId = currentImageId;
-  try {
-    await api(`/api/images/${savedId}/annotations`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(boxes),
-    });
-    markSavedWithPulse();
-    // V8.1.0: без loadImages — обновим локально и пойдём дальше.
-    _updateImageMeta(savedId);
-    updateProgress();
-  } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); return; }
+  // W3.5: the same serialised save as Save/Ctrl+S — Enter during an in-flight
+  // save must not POST a second copy of a box that still has `id: null`.
+  const _res = await saveAnnotations().catch(e => setError(t('error.prefix') + String(e.message).slice(0, 120)));
+  if (!_res || _res.conflict) return;   // error/conflict handled: stay on this image
+  updateProgress();
   if (!imagesList.length) return;
   const idx = imagesList.findIndex(i => i.id === currentImageId);
   let next = null;
@@ -8116,11 +7783,11 @@ function confLabelText(b) {
   return `${b.label || currentObjectClass()} ${b.confidence.toFixed(2)}`;
 }
 function _boxAriaLabel(b, index) {
-  const conf = b.confidence != null ? `уверенность ${b.confidence.toFixed(2)}` : 'ручная';
-  const frozen = b.frozen ? ', заморожена' : '';
-  const beh = b.behavior ? `, поведение: ${t('behavior.' + b.behavior)}` : '';
-  const aid = b.animal_id != null ? `, номер: ${b.animal_id}` : '';
-  return `Рамка ${index + 1}: ${b.label || currentObjectClass()}, ${conf}${frozen}${beh}${aid}`;
+  const conf = b.confidence != null ? t('boxes.aria.confidence', { value: b.confidence.toFixed(2) }) : t('boxes.aria.manual');
+  const frozen = b.frozen ? t('boxes.aria.frozen') : '';
+  const beh = b.behavior ? t('boxes.aria.behavior', { name: t('behavior.' + b.behavior) }) : '';
+  const aid = b.animal_id != null ? t('boxes.aria.number', { id: b.animal_id }) : '';
+  return t('boxes.aria', { index: index + 1, label: b.label || currentObjectClass(), conf, frozen, beh, aid });
 }
 function _createBoxElement(b, i) {
   const div = document.createElement('div');
@@ -8131,34 +7798,15 @@ function _createBoxElement(b, i) {
   if (b.frozen) div.classList.add('frozen');
   if (i === selectedIndex) div.classList.add('selected');
   if (multiSelected.has(i)) div.classList.add('multi-selected');
-  if (b.y * 640 < 26) div.classList.add('label-below');
+  if (chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom))) div.classList.add('chrome-inside');
   div.dataset.idx = i;
   div.style.setProperty('--box-color', confColor(b.confidence));
   div.style.left = (b.x * 640) + 'px';
   div.style.top = (b.y * 640) + 'px';
   div.style.width = (b.w * 640) + 'px';
   div.style.height = (b.h * 640) + 'px';
-  const label = document.createElement('span');
-  label.className = 'box-label';
-  label.setAttribute('aria-hidden', 'true');
-  label.textContent = confLabelText(b);
-  div.appendChild(label);
-  // V8.3.0: бейджи поведения и animal_id.
-  if (b.behavior) {
-    const bb = document.createElement('span');
-    bb.className = 'box-beh-badge';
-    bb.dataset.beh = b.behavior;
-    bb.setAttribute('aria-hidden', 'true');
-    bb.textContent = t('behavior.' + b.behavior);
-    div.appendChild(bb);
-  }
-  if (b.animal_id != null) {
-    const ab = document.createElement('span');
-    ab.className = 'box-aid-badge';
-    ab.setAttribute('aria-hidden', 'true');
-    ab.textContent = '#' + b.animal_id;
-    div.appendChild(ab);
-  }
+  // V8.3.0 / W3.3: label, behaviour icon and animal id share one chrome row.
+  div.appendChild(createBoxChrome({ labelText: confLabelText(b), behavior: b.behavior, animalId: b.animal_id, t }));
   if (!b.frozen) {
     ['n', 's', 'w', 'e'].forEach(edge => {
       const ed = document.createElement('div');
@@ -8166,17 +7814,21 @@ function _createBoxElement(b, i) {
       ed.setAttribute('aria-hidden', 'true');
       div.appendChild(ed);
     });
-    const del = document.createElement('div');
+    // W3.1 (owner decision 2026-11-27): a real button, not a div[role=button].
+    const del = document.createElement('button');
+    del.type = 'button';
     del.className = 'box-delete';
-    del.textContent = '×';
-    del.setAttribute('role', 'button');
-    del.setAttribute('tabindex', '0');
-    del.setAttribute('aria-label', 'Удалить рамку');
-    del.dataset.tooltip = 'Удалить';
+    setIcon(del, 'close');
+    del.setAttribute('aria-label', t('boxes.delete.box'));
+    del.setAttribute('data-i18n-aria-label', 'boxes.delete.box');
+    del.dataset.tooltip = t('common.delete');
+    del.setAttribute('data-i18n-tooltip', 'common.delete');
     del.addEventListener('mousedown', e => e.stopPropagation());
     del.addEventListener('click', e => { e.stopPropagation(); deleteBox(i); });
+    // Native activation (Enter/Space) owns the delete; only stop the event from
+    // reaching the document, where Space pans and Enter accepts the next image.
     del.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); deleteBox(i); }
+      if (e.key === 'Enter' || e.key === ' ' || e.code === 'Space') e.stopPropagation();
     });
     div.appendChild(del);
     ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].forEach(h => {
@@ -8185,13 +7837,8 @@ function _createBoxElement(b, i) {
       hd.dataset.handle = h;
       div.appendChild(hd);
     });
-  } else {
-    const fr = document.createElement('span');
-    fr.className = 'box-freeze-badge';
-    fr.setAttribute('aria-hidden', 'true');
-    fr.textContent = '🔒';
-    div.appendChild(fr);
   }
+  // Frozen state is carried by `.box.frozen` (dashed border, grey label).
 
   // V11.6.0: При фокусе с клавиатуры — автоматически выделяем рамку
   div.addEventListener('focus', () => {
@@ -8204,24 +7851,14 @@ function _createBoxElement(b, i) {
 
   return div;
 }
-function renderBoxes(opts = {}) {
+function renderBoxes() {
   const layer = document.getElementById('boxes');
   layer.innerHTML = '';
-  const animateIndices = opts.animateIndices || null;
-  const settlingIdx = (typeof opts.settlingIdx === 'number') ? opts.settlingIdx : -1;
-  const animList = animateIndices ? Array.from(animateIndices) : null;
   boxes.forEach((b, i) => {
     const div = _createBoxElement(b, i);
-    if (animList && animList.includes(i) && !prefersReducedMotion()) {
-      div.classList.add('box-enter');
-      const order = animList.indexOf(i);
-      const total = animList.length;
-      const step = total <= 10 ? 40 : (total <= 25 ? 20 : 8);
-      div.style.animationDelay = Math.min(order * step, 500) + 'ms';
-    }
-    if (i === settlingIdx && !prefersReducedMotion()) div.classList.add('settling');
     layer.appendChild(div);
   });
+  if (samPreview && samPreview.bbox && samPreview.imageId === currentImageId) _renderSamPreview();   // W7: re-append only the preview of the image on screen
   updateDelBoxBtn();
   updateFreezeBtn();
   if (typeof _refreshAttrBar === 'function') _refreshAttrBar();   // V8.3.1
@@ -8239,29 +7876,10 @@ function updateBoxInPlace(idx) {
   el.style.height = (b.h * 640) + 'px';
   el.style.setProperty('--box-color', confColor(b.confidence));
   el.setAttribute('aria-label', _boxAriaLabel(b));
-  if (b.y * 640 < 26) el.classList.add('label-below'); else el.classList.remove('label-below');
-  const lbl = el.querySelector('.box-label');
-  if (lbl) lbl.textContent = confLabelText(b);
-  // V8.3.0: обновляем бейджи.
-  const oldBeh = el.querySelector('.box-beh-badge');
-  if (oldBeh) oldBeh.remove();
-  const oldAid = el.querySelector('.box-aid-badge');
-  if (oldAid) oldAid.remove();
-  if (b.behavior) {
-    const bb = document.createElement('span');
-    bb.className = 'box-beh-badge';
-    bb.dataset.beh = b.behavior;
-    bb.setAttribute('aria-hidden', 'true');
-    bb.textContent = t('behavior.' + b.behavior);
-    el.appendChild(bb);
-  }
-  if (b.animal_id != null) {
-    const ab = document.createElement('span');
-    ab.className = 'box-aid-badge';
-    ab.setAttribute('aria-hidden', 'true');
-    ab.textContent = '#' + b.animal_id;
-    el.appendChild(ab);
-  }
+  el.classList.toggle('chrome-inside', chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom)));
+  // V8.3.0 / W3.3: update the chrome row in place, never rebuild the box.
+  updateBoxChrome(/** @type {HTMLElement|null} */ (el.querySelector('.box-chrome')),
+    { labelText: confLabelText(b), behavior: b.behavior, animalId: b.animal_id, t });
 }
 function updateSelectionClasses() {
   document.querySelectorAll('#boxes .box').forEach((el, i) => {
@@ -8291,8 +7909,8 @@ function updateDelBoxBtn() {
   const ok = freezable.length > 0;
   btn.disabled = !ok; btn.style.opacity = ok ? '' : '0.5';
   btn.innerHTML = (ok && freezable.length > 1)
-    ? `Удалить (${freezable.length}) <kbd>D</kbd>`
-    : `Удалить рамку <kbd>D</kbd>`;
+    ? `${t('boxes.delete.count', { n: freezable.length })} <kbd>D</kbd>`
+    : `${t('boxes.delete.box')} <kbd>D</kbd>`;
 }
 /**
  * V11.2.0: A11y - создание рамки в центре экрана (Shift+N).
@@ -8371,49 +7989,49 @@ async function clearBoxes() {
   State.boxes = []; State.selectedIndex = -1; multiSelected.clear();
   renderBoxes(); pushHistory(); markDirty();
 }
+let _saveQueue = null;
 async function saveAnnotations(opts = {}) {
   if (!currentImageId) return;
-  const savedId = currentImageId;
+  // W3.5: snapshot the payload here, on this image; a queued run may happen
+  // after the user switched images and must not read the live `boxes`.
+  if (skeletonMode) _syncKeypointsToBox();
+  if (!_saveQueue) _saveQueue = createSaveCoordinator({ run: _performSave });
+  return _saveQueue.schedule(currentImageId, boxes, { silent: !!opts.silent });
+}
+async function _performSave(savedId, input) {
+  const _built = input.built;
   try {
-    if (skeletonMode) _syncKeypointsToBox();
-
-    const payload = boxes.map(b => {
-      let safeKps = [];
-      if (Array.isArray(b.keypoints)) {
-        safeKps = b.keypoints.filter(k => k && typeof k.x === 'number' && typeof k.y === 'number').map(k => ({
-          name: String(k.name || ''), x: Number(k.x), y: Number(k.y), visibility: Number(k.visibility ?? 1)
-        }));
-      }
-      return {
-        id: (b.id != null) ? b.id : null,
-        x: b.x, y: b.y, w: b.w, h: b.h,
-        label: b.label, confidence: b.confidence, frozen: b.frozen,
-        behavior: b.behavior || null, animal_id: (b.animal_id ?? null),
-        keypoints: safeKps
-      };
-    });
-
     // send revision for optimistic locking
     const _revMeta = allImages.find(i => i.id === savedId);
     const _revVal = (_revMeta && _revMeta.revision != null) ? _revMeta.revision : null;
     const _url = '/api/images/' + savedId + '/annotations' + (_revVal != null ? '?revision=' + _revVal : '');
     const _r = await api(_url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(_built.payload),
     });
     if (_revMeta && _r && _r.revision != null) _revMeta.revision = _r.revision;
+    // W3.4: adopt the ids the server created, so the next save updates those
+    // rows in place instead of deleting and re-creating them.
+    adoptSavedIds(boxes, _built.refs, _r && _r.ids);
+    // W3.5: stats from what was posted, not from the live `boxes`.
+    _updateImageMeta(savedId, _built.payload);
 
-    markClean(); // V11.0.0
-    _updateImageMeta(savedId); // Сначала обновляем данные
-    if (!opts.silent) {
-      markSavedWithPulse();
-      applyFiltersAndRender();
-      _refreshRowMeta(savedId, { flash: true });
-      setStatus(t('toast.savedN', { n: boxes.length }));
+    // W3.5: only the image on screen owns the dirty flag, pulse and status.
+    if (isCurrentSave(savedId, currentImageId)) {
+      markClean(); // V11.0.0
+      if (!input.silent) {
+        markSavedWithPulse();
+        applyFiltersAndRender();
+        _refreshRowMeta(savedId);
+        setStatus(_built.dropped > 0 ? droppedMessage(_built.dropped) : t('toast.savedN', { n: _built.payload.length }));
+      }
     }
+    return { saved: true };
   } catch (e) {
-    // 409 conflict → предложить перезагрузку
+    const _isCurrent = isCurrentSave(savedId, currentImageId);
     if (e && e.status === 409) {
+      if (_saveQueue) _saveQueue.drop(savedId, { saved: false, conflict: true });   // a replay would overwrite the server
+      if (!_isCurrent) return { saved: false, conflict: true };   // background: no modal
       const _rl = await showConfirm(t('confirm.conflict.title'),
         t('confirm.conflict.text'),
         { okText: t('common.reload') });
@@ -8421,8 +8039,10 @@ async function saveAnnotations(opts = {}) {
         try { await selectImage(savedId, { skipDirtyCheck: true }); }
         catch (_e) { /* ignore */ }
       }
-      return;
+      return { saved: false, conflict: true };
     }
+    // A fire-and-forget save of an image the user left: no toast, no rejection.
+    if (!_isCurrent) { console.warn('background annotation save failed', savedId, e); return { saved: false, error: true }; }
     setError(t('msg_b1f375') + String(e.message).slice(0, 140));
     throw e; // V11.0.0: пробрасываем ошибку для selectImage
   }
@@ -8456,36 +8076,25 @@ async function runAutolabel() {
       // V8.2.1: сервер сам сохранил — клиент только отображает,
       // сохраняем confidence/label/frozen как пришли.
       const _prevAutoBoxes = snapshot();   // V8.2.2: before
-      const targetBoxes = (r.saved_boxes || []).map(d => {
-        const ob = _prevAutoBoxes.find(x => (Math.abs(x.x - d.x) < 0.1 && Math.abs(x.y - d.y) < 0.1));
-        return {
-          x: d.x, y: d.y, w: d.w, h: d.h,
-          label: d.label || currentObjectClass(),
-          confidence: (typeof d.confidence === 'number') ? d.confidence : null,
-          frozen: !!d.frozen,
-          keypoints: (ob && ob.keypoints) ? ob.keypoints : [],
-          behavior: (ob && ob.behavior) ? ob.behavior : null,
-          animal_id: (ob && ob.animal_id) ? ob.animal_id : null
-        };
-      });
+      // W1.1: keep the server ids — the next save is an upsert that deletes omissions.
+      const targetBoxes = mapSavedBoxes(r.saved_boxes || [], _prevAutoBoxes, currentObjectClass());
       State.boxes = targetBoxes;
       State.selectedIndex = -1; multiSelected.clear();
-      const nonTarget = allDets.filter(d => !d.is_target);
-      _renderDebugBoxes(nonTarget);
-      const animateIndices = new Set(boxes.map((_, i) => i));
-      renderBoxes({ animateIndices });
+      // W8: paint non-targets plus the target boxes the threshold dropped.
+      _renderDebugBoxes(debugDetections(allDets, r.threshold));
+      renderBoxes();
       // V8.2.1: НЕ POST'им — сервер уже сохранил всё сам.
       // V8.2.2: не resetHistory, а push в историю.
       _restoreHistoryAfterAutolabel(_prevAutoBoxes);
       markSavedWithPulse();
       _updateImageMeta(currentImageId);
       applyFiltersAndRender();
-      _refreshRowMeta(currentImageId, { flash: true });
-      let msg = `Debug: всего ${r.total}, целевых ${r.target_count}`;
+      _refreshRowMeta(currentImageId);
+      let msg = t('autolabel.debug.summary', { total: r.total, target: r.target_count });
       if (mode === 'add') {
-        msg += ` · +${r.added || 0} новых` + (r.skipped ? `, ${r.skipped} пропущено` : '');
+        msg += ' ' + t('autolabel.debug.added', { n: r.added || 0 }) + (r.skipped ? t('autolabel.debug.skipped', { n: r.skipped }) : '');
       }
-      setStatus(msg + ' (сохранено)', 6000, 'success');
+      setStatus(msg + ' ' + t('autolabel.debug.saved'), 6000, 'success');
       haptic('success');
     } catch (e) {
       haptic('error');
@@ -8502,7 +8111,6 @@ async function runAutolabel() {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ tta: getTta(), mode: _mode }),
     });
-    const _oldLen = boxes.length;
     const _prevAutoBoxes = snapshot();   // V8.2.2: before
 
         if (r.boxes) {
@@ -8515,25 +8123,20 @@ async function runAutolabel() {
         }
         State.boxes = r.boxes || [];
     State.selectedIndex = -1; multiSelected.clear();
-    const animateIndices = new Set(
-      _mode === 'add'
-        ? boxes.map((_, i) => i).filter(i => i >= _oldLen)
-        : boxes.map((_, i) => i)
-    );
-    renderBoxes({ animateIndices });
+    renderBoxes();
     // V8.2.2: не resetHistory, а push в историю (Ctrl+Z откатит).
     _restoreHistoryAfterAutolabel(_prevAutoBoxes);
     markSavedWithPulse();
     _updateImageMeta(currentImageId);
     applyFiltersAndRender();
-    _refreshRowMeta(currentImageId, { flash: true });
+    _refreshRowMeta(currentImageId);
     if (_mode === 'add') {
       const added = r.added || 0;
       const skipped = r.skipped || 0;
       if (added === 0) {
         setStatus(skipped
-          ? `Авторазметка: ничего нового (${skipped} ${plural(skipped, 'дубликат', 'дубликата', 'дубликатов')})`
-          : 'Авторазметка: ничего не найдено');
+          ? t('autolabel.noneNew', { n: skipped })
+          : t('autolabel.noneFound'));
       } else {
         setStatus(t('msg.autolabelAdded', { n: added }) + (skipped ? ', ' + t('msg.skippedCount', { n: skipped }) : '') + ' ' + t('msg.saved'));
       }
@@ -8543,7 +8146,7 @@ async function runAutolabel() {
   } catch (e) {
     haptic('error');
     if (e.status === 501) setStatus(t('toast.noModelAutolabel'), 8000);
-    else if (e.status === 422) setStatus(String(e.detail || 'Класс не поддерживается активной моделью'), 8000);
+    else if (e.status === 422) setStatus(String(e.detail || t('autolabel.classUnsupported')), 8000);
     else setError(t('msg_fdc06f') + String(e.message).slice(0, 160), 5000);
   }
 }
@@ -8662,8 +8265,6 @@ function updateSaveIndicator() {
   if (!el) return;
   el.classList.remove('clean', 'dirty');
   el.classList.add(isDirty ? 'dirty' : 'clean');
-  el.setAttribute('aria-label', isDirty ? 'Есть несохранённые изменения' : 'Все изменения сохранены');
-  el.setAttribute('title', isDirty ? t('msg_155aee') : 'Все изменения сохранены');
 }
 function pulseSaveIndicator() {
   const el = document.getElementById('saveIndicator');
@@ -8679,53 +8280,60 @@ function markSavedWithPulse() { markClean(); pulseSaveIndicator(); haptic('succe
 // V8.2.2: применяет результат авторазметки, НЕ стирая историю.
 // prevBoxes — состояние ДО авторазметки (snapshot() до State.boxes = ...).
 // Если состояние не изменилось — история не трогается.
+// V16 W2.1: store.replaceAndPush compares boxes only; blur rides along.
 function _restoreHistoryAfterAutolabel(prevBoxes) {
-  const after = JSON.parse(JSON.stringify(boxes));
-  if (JSON.stringify(prevBoxes) === JSON.stringify(after)) {
+  const after = stateSnapshot();
+  if (JSON.stringify(prevBoxes) === JSON.stringify(after.boxes)) {
     // Авторазметка не дала изменений — Ctrl+Z должен откатывать
     // предыдущее действие, а не авторазметку.
     return;
   }
-  // Обрезаем redo-ветку
-  if (historyIndex < history.length - 1) {
-    history = history.slice(0, historyIndex + 1);
-  }
-  // Инвариант: history[historyIndex] = prevBoxes. Если он нарушен
-  // (например, из-за resetHistory() где-то выше) — сохраним явно.
-  const cur = history[historyIndex];
-  if (!cur || JSON.stringify(cur) !== JSON.stringify(prevBoxes)) {
-    history.push(JSON.parse(JSON.stringify(prevBoxes)));
-  }
-  history.push(after);
-  while (history.length > HISTORY_LIMIT) history.shift();
-  historyIndex = history.length - 1;
+  historyStore.replaceAndPush(currentImageId, { boxes: prevBoxes, blur: after.blur }, after);
 }
 
 function snapshot() { return JSON.parse(JSON.stringify(boxes)); }
-function resetHistory() {
-  const imgId = currentImageId;
-  if (!imgId) { history = [snapshot()]; historyIndex = 0; return; }
-  let h = _historyMap.get(imgId);
-  if (!h || h.length === 0) {
-    h = [snapshot()];
-    _historyMap.set(imgId, h);
-  }
-  history = h;
-  historyIndex = history.length - 1;
-} // V11.8.3
-function pushHistory() {
-  const snap = snapshot();
-  if (historyIndex >= 0 && JSON.stringify(history[historyIndex]) === JSON.stringify(snap)) return;
-  if (historyIndex < history.length - 1) history = history.slice(0, historyIndex + 1);
-  history.push(snap);
-  if (history.length > HISTORY_LIMIT) history.shift();
-  historyIndex = history.length - 1;
-  if (currentImageId) _historyMap.set(currentImageId, history); // V11.8.3
+function stateSnapshot() {
+  return {
+    boxes: snapshot(),
+    blur: JSON.parse(JSON.stringify(window._currentBlurRegions || [])),
+  };
 }
-function undo() {
-  if (historyIndex <= 0) return;
-  historyIndex--;
-  State.boxes = JSON.parse(JSON.stringify(history[historyIndex]));
+function resetHistory() { historyStore.enter(currentImageId, stateSnapshot()); }
+function pushHistory() { historyStore.push(currentImageId, stateSnapshot()); }
+
+// V16 W2.1: one writer for the blur list — live state, overlay, server, cache.
+// V16 S2/W2: `persist` queues the write; state and overlay stay synchronous.
+// V16 S2.1: every blur path (draw, blur selected, clear, undo, redo) is a
+// replace-all through this queue; the local list is the source of truth.
+const _blurQueue = createBlurWriter({ api });
+let _blurSeq = 0;
+function _reloadBlurImage(imgId) {
+  const imgEl = document.getElementById('image');
+  if (!imgEl || !imgEl.src || !imgId || imgId !== window.currentImageId) return;
+  imgEl.src = `/api/images/${imgId}/file?t=${Date.now()}`;
+}
+// Reload the server-rendered image once its queued write lands (open image only).
+function applyBlurState(regions, { persist = false, errorKey = 'msg_9144e6' } = {}) {
+  const list = Array.isArray(regions) ? JSON.parse(JSON.stringify(regions)) : [];
+  const changed = JSON.stringify(window._currentBlurRegions || []) !== JSON.stringify(list);
+  window._currentBlurRegions = list;
+  if (window._renderBlurOverlay) window._renderBlurOverlay();
+  if (!changed) return;
+  const imgId = window.currentImageId;
+  if (!persist || !imgId) { _reloadBlurImage(imgId); return; }
+  // One visible error per burst: only the newest write reports.
+  const seq = ++_blurSeq;
+  _blurQueue.enqueue(imgId, list)
+    .then(() => { if (seq === _blurSeq) _reloadBlurImage(imgId); })
+    .catch((e) => {
+      if (seq !== _blurSeq) return;
+      window.setError && window.setError(t(errorKey) + String(e.message).slice(0, 160));
+    });
+}
+
+function _restoreHistoryState(s) {
+  const boxesChanged = JSON.stringify(State.boxes) !== JSON.stringify(s.boxes);
+  State.boxes = s.boxes;
   // V8.5.5: НЕ сбрасываем selectedIndex — иначе keypoints скелета
   // теряют привязку к рамке. Чистим только выходящие за пределы.
   if (selectedIndex >= boxes.length) State.selectedIndex = -1;
@@ -8737,24 +8345,20 @@ function undo() {
   _reloadKeypointsFromBox();
   renderBoxes();
   updateSelectionClasses();
-  markDirty();
+  // A blur-only step persists at once; it does not dirty the annotations.
+  if (boxesChanged) markDirty();
+  applyBlurState(s.blur, { persist: true });
+}
+function undo() {
+  const s = historyStore.undo(currentImageId);
+  if (!s) { setStatus(t('undo.nothing')); return; }
+  _restoreHistoryState(s);
   setStatus(t('toast.undone')); haptic('selection');
 }
 function redo() {
-  if (historyIndex >= history.length - 1) return;
-  historyIndex++;
-  State.boxes = JSON.parse(JSON.stringify(history[historyIndex]));
-  // V8.5.5: как в undo — не теряем выделение.
-  if (selectedIndex >= boxes.length) State.selectedIndex = -1;
-  if (multiSelected.size) {
-    const _keep = new Set();
-    multiSelected.forEach(_i => { if (_i < boxes.length) _keep.add(_i); });
-    State.multiSelected = _keep;
-  }
-  _reloadKeypointsFromBox();
-  renderBoxes();
-  updateSelectionClasses();
-  markDirty();
+  const s = historyStore.redo(currentImageId);
+  if (!s) { setStatus(t('redo.nothing')); return; }
+  _restoreHistoryState(s);
   setStatus(t('toast.redone')); haptic('selection');
 }
 window.addEventListener('beforeunload', (e) => {
@@ -8796,8 +8400,8 @@ function _installDropZone() {
       <polyline points="17 8 12 3 7 8"/>
       <line x1="12" y1="3" x2="12" y2="15"/>
     </svg>
-    <div class="drop-overlay-text">Отпусти файлы, чтобы добавить</div>
-    <div class="drop-overlay-hint">Изображения или .zip с разметкой</div>
+    <div class="drop-overlay-text">${t('drop.overlay.text')}</div>
+    <div class="drop-overlay-hint">${t('drop.overlay.hint')}</div>
   `;
   main.appendChild(overlay);
   let dragCounter = 0;
@@ -8850,9 +8454,9 @@ async function _uploadFilesViaDrag(files) {
     } catch (e) { failed++; }
   }
   await loadImages();
-  const parts = [`Загружено: ${added}`];
-  if (dup) parts.push(`дубликатов: ${dup}`);
-  if (failed) parts.push(`ошибок: ${failed}`);
+  const parts = [t('upload.added', { n: added })];
+  if (dup) parts.push(t('upload.dups', { n: dup }));
+  if (failed) parts.push(t('upload.failed', { n: failed }));
   setStatus(parts.join(', '), 6000);
   if (added > 0) haptic('success');
 }
@@ -8865,7 +8469,7 @@ async function _importZipViaDrag(file) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) { setError(t('msg_ba991a') + (data.detail || '')); return; }
     await loadImages();
-    setSuccess(`Импорт: +${data.imported_images || 0} фото, ${data.added_annotations || 0} рамок`, 6000);
+    setSuccess(t('import.zip.success', { images: data.imported_images || 0, boxes: data.added_annotations || 0 }), 6000);
     haptic('success');
   } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); }
 }
@@ -8917,7 +8521,7 @@ let _devPanel = null;
 let _devPanelTimer = null;
 
 function _buildCurlString() {
-  if (!currentImageId) return '# нет выбранного изображения';
+  if (!currentImageId) return t('dev.curl.noImage');
   const payload = (State.boxes || []).map(b => ({
     x: b.x, y: b.y, w: b.w, h: b.h,
     label: b.label, confidence: b.confidence, frozen: b.frozen,
@@ -8973,9 +8577,9 @@ function _startDevPanel() {
   header.style.cssText =
     'display:flex;align-items:center;justify-content:space-between;'
     + 'padding:10px 12px;border-bottom:1px solid rgba(255,255,255,0.1);';
-  header.innerHTML = '<b>🛠 Dev Mode</b>';
+  header.innerHTML = '<b>Dev Mode</b>';
   const btnClose = document.createElement('button');
-  btnClose.textContent = '✕';
+  btnClose.textContent = '×';
   btnClose.setAttribute('aria-label', 'Close');
   btnClose.style.cssText = 'background:none;border:none;color:#f5f5f7;cursor:pointer;font-size:14px;';
   btnClose.onclick = () => {
@@ -9005,7 +8609,7 @@ function _startDevPanel() {
     'display:flex;gap:6px;padding:8px 12px;border-top:1px solid rgba(255,255,255,0.1);';
 
   const btnCurl = document.createElement('button');
-  btnCurl.textContent = '📋 Скопировать cURL';
+  btnCurl.textContent = t('dev.copyCurl');
   btnCurl.setAttribute('aria-label', (typeof window.t === 'function' ? window.t('dev.copyCurl') : 'Copy cURL'));
   btnCurl.style.cssText =
     'flex:1;padding:6px 10px;border-radius:6px;'
@@ -9013,8 +8617,8 @@ function _startDevPanel() {
   btnCurl.onclick = async () => {
     try {
       await navigator.clipboard.writeText(_buildCurlString());
-      btnCurl.textContent = '✓ Скопировано';
-      setTimeout(() => { btnCurl.textContent = '📋 Скопировать cURL'; }, 1500);
+      btnCurl.textContent = t('dev.copied');
+      setTimeout(() => { btnCurl.textContent = t('dev.copyCurl'); }, 1500);
     } catch (e) {
       setError(t('msg_7357ef') + (e.message || e));
     }
@@ -9022,8 +8626,7 @@ function _startDevPanel() {
   actions.appendChild(btnCurl);
 
   const btnRefresh = document.createElement('button');
-  btnRefresh.textContent = '↻';
-  btnRefresh.title = 'Обновить';
+  setIconWithLabel(btnRefresh, 'refresh', t('common.refresh'));
   btnRefresh.style.cssText =
     'padding:6px 10px;border-radius:6px;'
     + 'background:rgba(255,255,255,0.1);color:#f5f5f7;border:none;cursor:pointer;font-size:11px;';
@@ -9033,7 +8636,7 @@ function _startDevPanel() {
   const btnDl = document.createElement('button');
   btnDl.textContent = '⤓ JSON';
   btnDl.setAttribute('aria-label', 'Download full state as JSON');
-  btnDl.title = 'Скачать полный state в JSON';
+  btnDl.title = t('dev.downloadState');
   btnDl.style.cssText =
     'padding:6px 10px;border-radius:6px;'
     + 'background:rgba(255,255,255,0.1);color:#f5f5f7;border:none;cursor:pointer;font-size:11px;';
@@ -9284,7 +8887,6 @@ window.renderTagChips = renderTagChips;
 window.renderTagFilter = renderTagFilter;
 window.renderTagsManager = renderTagsManager;
 window.renderTrainState = renderTrainState;
-window.renderVersions = renderVersions;
 window.resetHistory = resetHistory;
 window.restoreImage = restoreImage;
 window.restoreProject = restoreProject;
@@ -9320,12 +8922,12 @@ window.subscribeBatchEvents = subscribeBatchEvents;
 window.subscribeBootstrapEvents = subscribeBootstrapEvents;
 window.subscribeTrainEvents = subscribeTrainEvents;
 async function auditBehaviorCurrent() {
-  if (!currentImageId) return;
+  if (!requireImage() || !requireBox()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/behavior_audit`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
     });
-    const msg = `Согласие: ${r.agree}/${r.total} (${(r.agreement * 100).toFixed(1)}%)`;
+    const msg = t('audit.agreement', { agree: r.agree, total: r.total, pct: (r.agreement * 100).toFixed(1) });
     if (r.rows.length) { console.table(r.rows); setStatus(msg, 6000); }
     else { setStatus(t('msg_1e6370'), 4000); }
   } catch (e) { setError(t('msg_98927b') + String(e.message).slice(0, 160)); }
@@ -9450,13 +9052,13 @@ window.showBehaviorThresholds = async () => {
     const wrap = document.createElement('div');
     wrap.style.cssText = 'font-size:0.875rem; line-height:1.8; background:var(--bg-hover); padding:12px; border-radius:8px;';
     wrap.innerHTML = `
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>drink_thr (нос внизу):</span> <b>${tv.drink_thr}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>active_delta (сдвиг):</span> <b>${tv.active_delta}</b></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.drink')}:</span> <b>${tv.drink_thr}</b></div>
+      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.activeDelta')}:</span> <b>${tv.active_delta}</b></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>active_per_frame:</span> <b>${tv.active_per_frame}</b></div>
       <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>active_bbox_ratio:</span> <b>${tv.active_bbox_ratio}</b></div>
     `;
     _openCustomDialog({
-      title: 'Текущие пороги поведения',
+      title: t('behavior.thresholds.title'),
       selectorEl: wrap,
       okText: 'OK'
     });
@@ -9594,7 +9196,7 @@ window.setError = setError;
 // get/set замыкаются на локальные let-переменные — всегда в синхроне.
 (function () {
   const _defs = [
-    ['historyIndex',       () => historyIndex,       v => { historyIndex = v; }],
+    ['historyIndex',       () => historyStore.index(currentImageId), null],
     ['_listUndoStack',     () => _listUndoStack,     null],
     ['_listRedoStack',     () => _listRedoStack,     null],
     ['_cachedProjectsList',() => _cachedProjectsList,null],
@@ -9626,19 +9228,27 @@ window.setError = setError;
 
 
 /* ==== V11.10.0: Onboarding Tour ==== */
+/** Step 6 targets the open inspector, else its toolbar toggle (W11.1). */
+const _tourInspectorTarget = () => {
+  const pane = document.getElementById('inspector');
+  const open = document.documentElement.dataset.inspectorOpen === '1';
+  return pane && open && pane.getClientRects().length ? pane : document.getElementById('inspectorToggleBtn');
+};
+/** A tooltip that only fades: no transform travel while reduced motion is on. */
+const _tourReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const TOUR_STEPS = [
   { el: '#projectsSectionTitle', title: 'tour.step1.title', text: 'tour.step1.text', pos: 'right' },
   { el: '#uploadSection', title: 'tour.step2.title', text: 'tour.step2.text', pos: 'right' },
   { el: '#sectionTitle', title: 'tour.step3.title', text: 'tour.step3.text', pos: 'right' },
   { el: '[data-action="autolabel"]', title: 'tour.step4.title', text: 'tour.step4.text', pos: 'bottom' },
-  { el: '#skeletonModeBtn', title: 'tour.step5.title', text: 'tour.step5.text', pos: 'bottom' },
-  { el: '#canvasHost', title: 'tour.step6.title', text: 'tour.step6.text', pos: 'top' },
+  { el: '#canvasHost', title: 'tour.step5.title', text: 'tour.step5.text', pos: 'top' },
+  { el: _tourInspectorTarget, title: 'tour.step6.title', text: 'tour.step6.text', textClosed: 'tour.step6.textClosed', pos: 'left' },
   { el: '[data-action="saveAnnotations"]', title: 'tour.step7.title', text: 'tour.step7.text', pos: 'bottom' },
+  { el: '#exportBtn', title: 'tour.step8.title', text: 'tour.step8.text', pos: 'bottom' },
+  { el: '[data-action="openCommandPalette"]', title: 'tour.step9.title', text: 'tour.step9.text', pos: 'right' },
 ];
 let _tourIdx = 0;
-let _tourOverlay = null;
-let _tourSpotlight = null;
-let _tourTooltip = null;
+let _tourOverlay = null, _tourSpotlight = null, _tourTooltip = null;
 
 function _tourInitDOM() {
   if (_tourOverlay) return;
@@ -9656,16 +9266,12 @@ function _tourInitDOM() {
 }
 
 function _tourRender(animate = true) {
-  const step = TOUR_STEPS[_tourIdx];
-  const el = document.querySelector(step.el);
+  const step = TOUR_STEPS[_tourIdx]; if (!step) return;
+  const el = typeof step.el === 'function' ? step.el() : document.querySelector(step.el);
   if (!el) { _tourIdx++; if (_tourIdx < TOUR_STEPS.length) _tourRender(); else _tourEnd(); return; }
-  if (el.id === 'attrBar' && el.style.display === 'none') {
-    el.style.display = 'flex';
-    el.dataset.tourForced = '1';
-  }
+  const textKey = step.textClosed && !el.matches('#inspector') ? step.textClosed : step.text;
   const rect = el.getBoundingClientRect();
-  _tourSpotlight.style.transition = animate ? 'all 400ms cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none';
-  _tourTooltip.style.transition = animate ? 'all 400ms cubic-bezier(0.25, 0.1, 0.25, 1)' : 'none';
+  _tourTooltip.style.transition = !animate ? 'none' : _tourReducedMotion() ? 'opacity var(--dur-fast) linear' : 'opacity var(--dur-slow) var(--ease-out), transform var(--dur-slow) var(--ease-emphasized)';
   _tourSpotlight.style.left = (rect.left - 6) + 'px';
   _tourSpotlight.style.top = (rect.top - 6) + 'px';
   _tourSpotlight.style.width = (rect.width + 12) + 'px';
@@ -9674,6 +9280,7 @@ function _tourRender(animate = true) {
   let tx = rect.left, ty = rect.bottom + 16;
   if (step.pos === 'right') { tx = rect.right + 16; ty = rect.top; }
   if (step.pos === 'top') { tx = rect.left; ty = rect.top - 180; }
+  if (step.pos === 'left') { tx = rect.left - 336; ty = rect.top; }
   if (tx + 320 > window.innerWidth) tx = window.innerWidth - 336;
   if (tx < 16) tx = 16;
   if (ty + 160 > window.innerHeight) ty = window.innerHeight - 176;
@@ -9687,7 +9294,7 @@ function _tourRender(animate = true) {
 
   _tourTooltip.innerHTML = `
     <h3>${t(step.title)}</h3>
-    <p>${t(step.text)}</p>
+    <p>${t(textKey)}</p>
     <div class="tour-tooltip-actions">
       <div class="tour-tooltip-dots">${dots}</div>
       <div style="display:flex;gap:8px;">
@@ -9709,16 +9316,8 @@ function _tourRender(animate = true) {
   _tourTooltip.classList.add('active');
 }
 
-window._tourNext = () => {
-  _tourIdx++;
-  if (_tourIdx >= TOUR_STEPS.length) _tourEnd();
-  else _tourRender();
-};
-window._tourPrev = () => {
-  _tourIdx--;
-  if (_tourIdx < 0) _tourIdx = 0;
-  _tourRender();
-};
+window._tourNext = () => { _tourIdx++; if (_tourIdx >= TOUR_STEPS.length) _tourEnd(); else _tourRender(); };
+window._tourPrev = () => { _tourIdx = Math.max(0, _tourIdx - 1); _tourRender(); };
 window._tourEnd = () => {
   if (_tourOverlay) _tourOverlay.classList.remove('active');
   try { localStorage.setItem('pdb_tour_done', '1'); } catch (e) {}
@@ -9779,10 +9378,9 @@ function _setStageChip(stage, status, msg) {
   const el = document.getElementById('pipelineStage_' + stage + '_chip');
   if (!el) return;
   el.className = 'pipeline-stage ' + status;
-  const icon = {pending: '⏳', running: '⏵', done: '✓', skipped: '⏸', error: '✗', disabled: '—'}[status] || '⏳';
-  const label = {autolabel: 'Рамки', pose: 'Скелеты', track: 'Трекинг', behavior: 'Поведение'}[stage] || stage;
-  el.innerHTML = `<span class="pipeline-stage-icon">${icon}</span> <span>${label}</span>` +
-    (msg ? `<span class="pipeline-stage-msg">${escapeHtml(String(msg).slice(0, 80))}</span>` : '');
+  const label = t('pipeline.chip.' + stage) || stage;
+  // Status is carried by the tinted class; W7 adds the sprite icon.
+  el.innerHTML = `<span>${label}</span>` + (msg ? `<span class="pipeline-stage-msg">${escapeHtml(String(msg).slice(0, 80))}</span>` : '');
 }
 
 async function _pipelineStart() {
@@ -9843,9 +9441,7 @@ function _renderPipelineState(s) {
   if (fillEl) fillEl.style.width = (s.progress || 0) + '%';
   if (msgEl) msgEl.textContent = s.message || '';
   if (statusEl) {
-    const map = {idle: 'Ожидание', running: 'Работает', stopping: 'Остановка…',
-                 done: '✓ Готово', error: '✗ Ошибка', stopped: '⏸ Остановлено'};
-    statusEl.textContent = map[s.status] || s.status;
+    statusEl.textContent = ['idle','running','stopping','done','error','stopped'].includes(s.status) ? t('pipeline.status.' + s.status) : s.status;
   }
   const stageNames = ['autolabel','pose','track','behavior'];
   const sr = s.stage_results || {};
@@ -9886,7 +9482,7 @@ function _renderPipelineState(s) {
   }
 
   if (s.status === 'done') setSuccess(t('msg_485965'), 6000);
-  else if (s.status === 'error') setError(t('msg_5eb74f'), 8000);
+  else if (s.status === 'error') setError(t('msg_5eb74f', { error: s.message || t('common.error') }), 8000);
   else if (s.status === 'stopped') setStatus(t('msg_85b761'), 4000);
 
   if (s.status === 'done' || s.status === 'error' || s.status === 'stopped') {
@@ -10015,7 +9611,7 @@ async function _loadKeypointSchemaForProject(projectId) {
   } catch (e) {
     console.warn('load keypoint_schema failed:', e);
     const host = document.getElementById('kpschemaEditor');
-    if (host) host.innerHTML = '<div style="padding:8px;color:var(--text-secondary);font-size:0.75rem;">Не удалось загрузить схему</div>';
+    if (host) host.innerHTML = '<div style="padding:8px;color:var(--text-secondary);font-size:0.75rem;">' + t('kpschema.loadFailed') + '</div>';
   }
 }
 
@@ -10056,7 +9652,7 @@ function _renderKeypointSchemaEditor() {
     badge.appendChild(b);
   }
   if (count) {
-    count.textContent = _kpschemaCurrentSchema.length + ' точек';
+    count.textContent = t('kpschema.count', { n: _kpschemaCurrentSchema.length });
   }
 }
 
@@ -10078,8 +9674,8 @@ function _appendKeypointRow(tbody, pt, idx) {
   const del = document.createElement('button');
   del.type = 'button';
   del.className = 'kpschema-del';
-  del.textContent = '×';
-  del.setAttribute('aria-label', 'Удалить точку');
+  setIcon(del, 'close');
+  del.setAttribute('aria-label', t('kpschema.deletePoint'));
   del.onclick = () => {
     _kpschemaCurrentSchema.splice(idx, 1);
     _renderKeypointSchemaEditor();
@@ -10131,7 +9727,7 @@ async function _resetKeypointSchema() {
   if (!_kpschemaProjectId) return;
   const ok = await window.showConfirm(
     window.t('kpschema.reset'),
-    'Сбросить схему к дефолтной 17-точечной?',
+    window.t('kpschema.resetConfirm'),
     { okText: window.t('kpschema.reset'), danger: true }
   );
   if (!ok) return;
@@ -10151,7 +9747,7 @@ async function _resetKeypointSchema() {
 async function _refreshClassifierMeta(projectId) {
   const el = document.getElementById('projectClassifierStatus');
   if (!el || !projectId) return;
-  el.innerHTML = '<span style="color:var(--text-secondary);">Загрузка…</span>';
+  el.innerHTML = '<span style="color:var(--text-secondary);">' + window.t('common.loading') + '</span>';
   try {
     const r = await api(`/api/projects/${projectId}/behavior/classifier_meta`);
     el.innerHTML = '';
@@ -10334,7 +9930,7 @@ function _applyAuthVisibility() {
   const isLocal = (mode === 'local');
   document.querySelectorAll('[data-hide-in-local]').forEach(el => {
     if (isLocal) el.style.display = 'none';
-    else el.style.display = '';
+    else if (!el.hasAttribute('data-requires')) el.style.display = ''; // RBAC-owned: applyPermissionsToDOM
   });
   const ub = document.getElementById('usersBtn');
   if (ub) {
@@ -10351,19 +9947,6 @@ window.addEventListener('pdb-auth-loaded', _applyAuthVisibility);
 document.addEventListener('DOMContentLoaded', async () => {
   initEventDelegation();
   _installTooltipObserver();
-
-
-
-
-
-
-
-
-
-
-
-
-
 
   setTimeout(makeModalsDraggable, 100);
 
@@ -10391,7 +9974,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
         const _le = document.getElementById('loginError');
         if (_le) {
-          _le.textContent = 'Требуется первичная настройка: POST /api/setup/admin {username, password}';
+          _le.textContent = t('auth.setupRequired');
           _le.style.display = 'block';
         }
         window.openModal('loginModal');
@@ -10410,9 +9993,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   installCanvasListeners();
   installKeyboardListeners();
   _installTooltipObserver();
-  _installThemeRadiogroup();
   _installDropZone();
-  _installLangSegment();
   if (window.applyI18nToDOM) window.applyI18nToDOM();
   applyTheme();
   applyUIMode();
@@ -10438,19 +10019,6 @@ document.addEventListener('DOMContentLoaded', async () => {
   }).catch(() => {});
 
   document.getElementById('selectAllCheck').addEventListener('change', toggleSelectAll);
-  document.getElementById('themeSegment').addEventListener('click', (e) => {
-    const b = e.target.closest('button[data-mode]');
-    if (!b) return;
-    setThemeMode(b.dataset.mode);
-  });
-  const _uiModeSeg = document.getElementById('uiModeSegment');
-  if (_uiModeSeg) {
-    _uiModeSeg.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-mode]');
-      if (!b) return;
-      setUIMode(b.dataset.mode);
-    });
-  }
   document.getElementById('hideHintsToggle').addEventListener('change', (e) => setHideHints(e.target.checked));
       // Developer Mode
       const _devCbInit = document.getElementById('developerModeToggle');
@@ -10656,6 +10224,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     _projectDefaultZoom = v === '' ? null : parseFloat(v);
     _validateProjectForm();
   });
+  // W8: slider + reset live in js/features/confidence-threshold.js.
+  bindConfidenceSlider(document, (v) => { _projectMinConfidence = v; _validateProjectForm(); });
 
   document.getElementById('newTagNameInline').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); createTagInline(); }
@@ -10723,8 +10293,10 @@ document.addEventListener('pointerdown', (e) => {
 
   // Игнорируем клики внутри холста (canvas.js сам справится)
   if (el.closest('#canvasViewport')) return;
-  // Игнорируем панели, работающие с рамками
-  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar')) return;
+  // Игнорируем панели, работающие с рамками, и портальные меню, оторванные
+  // от своего триггера (иначе выбор поведения снимает выделение рамки — W3.2).
+  if (el.closest('.toolbar') || el.closest('.attr-bar') || el.closest('.tag-chips-bar') || el.closest('#inspector') || el.closest('#inspectorScrim') ||
+      el.closest('.custom-select-menu') || el.closest('.c-popover') || el.closest('.color-picker-menu') || el.closest('.class-search-menu') || el.closest('.model-actions-menu')) return;
   // Игнорируем модалки и меню
   if (el.closest('.modal-backdrop.open, .sort-menu.open, .custom-select.open, .class-search-menu, .command-palette-backdrop, #global-tooltip, .tour-overlay')) return;
 
@@ -10740,11 +10312,18 @@ document.addEventListener('pointerdown', (e) => {
 window._currentBlurRegions = [];
 
 window._loadBlurRegions = async function() {
-  if (!window.currentImageId) return;
+  const imgId = window.currentImageId;
+  if (!imgId) return;
+  // A queued write is about to replace the list; read after it lands, so the
+  // overlay never paints a list the server is already abandoning.
+  await _blurQueue.idle();
+  if (imgId !== window.currentImageId) return;
   try {
-    const r = await api(`/api/images/${window.currentImageId}/blur_regions`);
+    const r = await api(`/api/images/${imgId}/blur_regions`);
+    if (imgId !== window.currentImageId) return;
     window._currentBlurRegions = Array.isArray(r) ? r : [];
   } catch (e) {
+    if (imgId !== window.currentImageId) return;
     window._currentBlurRegions = [];
   }
   window._renderBlurOverlay();
@@ -10768,7 +10347,9 @@ window._renderBlurOverlay = function() {
   });
 };
 
-window.blurSelectedRegions = async function() {
+// V16 S2.1: the local list is the source of truth; the write is queued, so it
+// cannot land after a later action (undo, redo, clear, draw).
+window.blurSelectedRegions = function() {
   if (!window.currentImageId) { window.setStatus && window.setStatus(t('msg_b08acd')); return; }
   const idx = (window.getSelectedIndices ? window.getSelectedIndices() : [])
               .filter(i => window.AppState.boxes[i]);
@@ -10780,44 +10361,20 @@ window.blurSelectedRegions = async function() {
     const b = window.AppState.boxes[i];
     return { x: b.x, y: b.y, w: b.w, h: b.h };
   });
-  try {
-    const cur = await api(`/api/images/${window.currentImageId}/blur_regions`);
-    const merged = (Array.isArray(cur) ? cur : []).concat(regions);
-    await api(`/api/images/${window.currentImageId}/blur_regions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(merged),
-    });
-    await window._loadBlurRegions();
-    window.setStatus && window.setStatus(t('msg.blurredRegions', { n: merged.length }));
-    if (window.haptic) window.haptic('success');
-    // Force reload image to show blurred version
-    const imgEl = document.getElementById('image');
-    if (imgEl && imgEl.src) {
-      const t = Date.now();
-      imgEl.src = `/api/images/${window.currentImageId}/file?t=${t}`;
-    }
-  } catch (e) {
-    window.setError && window.setError(t('msg_9144e6') + String(e.message).slice(0, 160));
-  }
+  const merged = (window._currentBlurRegions || []).concat(regions);
+  // V16 W2.1: blur is a history step; the queued write persists it.
+  applyBlurState(merged, { persist: true });
+  pushHistory();
+  window.setStatus && window.setStatus(t('msg.blurredRegions', { n: merged.length }));
+  if (window.haptic) window.haptic('success');
 };
 
-window.clearBlurRegions = async function() {
-  if (!window.currentImageId) return;
-  try {
-    await api(`/api/images/${window.currentImageId}/blur_regions`, { method: 'DELETE' });
-    window._currentBlurRegions = [];
-    window._renderBlurOverlay();
-    const imgEl = document.getElementById('image');
-    if (imgEl && imgEl.src) {
-      const t = Date.now();
-      imgEl.src = `/api/images/${window.currentImageId}/file?t=${t}`;
-    }
-    window.setStatus && window.setStatus(t('msg_b606cb'));
-    if (window.haptic) window.haptic('selection');
-  } catch (e) {
-    window.setError && window.setError(t('msg_41ce88') + String(e.message).slice(0, 160));
-  }
+window.clearBlurRegions = function() {
+  if (!requireImage()) return;
+  applyBlurState([], { persist: true, errorKey: 'msg_41ce88' });
+  pushHistory();   // V16 W2.1: undo restores the list on the server
+  window.setStatus && window.setStatus(t('msg_b606cb'));
+  if (window.haptic) window.haptic('selection');
 };
 
 
@@ -10832,26 +10389,12 @@ window.createVersionSnapshot = async function() {
       method: 'POST',
       headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' },
     });
-    window.setSuccess && window.setSuccess(`Snapshot: ${r.hash.slice(0, 12)}… (${r.image_count} фото, ${r.annotation_count} рамок)`, 6000);
+    window.setSuccess && window.setSuccess(t('versions.snapshot.created', { hash: r.hash.slice(0, 12), images: r.image_count, boxes: r.annotation_count }), 6000);
     if (window.haptic) window.haptic('success');
   } catch (e) {
     window.setError && window.setError(t('msg_04b249') + String(e.message).slice(0, 160));
   }
 };
-
-
-window.addEventListener('DOMContentLoaded', () => {
-  setTimeout(() => {
-    if (typeof window.selectImage !== 'function' || window.selectImage.__stage3Hooked) return;
-    const orig = window.selectImage;
-    const wrapped = async function(...args) {
-      await orig.apply(this, args);
-      try { await window._loadBlurRegions(); } catch (e) {}
-    };
-    wrapped.__stage3Hooked = true;
-    window.selectImage = wrapped;
-  }, 200);
-});
 
 
 // ============================================================================
@@ -10864,11 +10407,12 @@ window._blurDrawMode = false;
 window._blurDrawing = null;
 
 window.toggleBlurMode = function () {
+  if (!requireImage()) return;
   window._blurDrawMode = !window._blurDrawMode;
   const btn = document.getElementById('attrBlurBtn');
   if (btn) {
     btn.classList.toggle('active', window._blurDrawMode);
-    btn.textContent = window._blurDrawMode ? '🔒 blur ON' : '🔒 blur mode';
+    btn.textContent = window._blurDrawMode ? 'blur ON' : 'blur mode';
   }
   const vp = document.getElementById('canvasViewport');
   if (vp) {
@@ -10883,92 +10427,9 @@ window.toggleBlurMode = function () {
   );
 };
 
-(function _initBlurDrawHandlers() {
-  const vp = document.getElementById('canvasViewport');
-  if (!vp || vp.__blurBound) return;
-  vp.__blurBound = true;
-
-  vp.addEventListener('pointerdown', (e) => {
-    if (!window._blurDrawMode) return;
-    if (e.button !== 0) return;
-    if (!window.currentImageId) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const rect = vp.getBoundingClientRect();
-    const x = (e.clientX - rect.left) / rect.width;
-    const y = (e.clientY - rect.top) / rect.height;
-    window._blurDrawing = { startX: x, startY: y, curX: x, curY: y };
-    let preview = document.getElementById('blurPreview');
-    if (!preview) {
-      preview = document.createElement('div');
-      preview.id = 'blurPreview';
-      preview.style.cssText =
-        'position:absolute;background:rgba(0,0,0,0.55);border:2px dashed #fff;' +
-        'pointer-events:none;z-index:9999;border-radius:4px;';
-      vp.appendChild(preview);
-    }
-    preview.style.display = 'block';
-    preview.style.left = (x * 100) + '%';
-    preview.style.top = (y * 100) + '%';
-    preview.style.width = '0';
-    preview.style.height = '0';
-  }, { capture: true });
-
-  vp.addEventListener('pointermove', (e) => {
-    if (!window._blurDrawing) return;
-    const rect = vp.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const y = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    window._blurDrawing.curX = x;
-    window._blurDrawing.curY = y;
-    const x1 = Math.min(window._blurDrawing.startX, x);
-    const y1 = Math.min(window._blurDrawing.startY, y);
-    const x2 = Math.max(window._blurDrawing.startX, x);
-    const y2 = Math.max(window._blurDrawing.startY, y);
-    const p = document.getElementById('blurPreview');
-    if (p) {
-      p.style.left = (x1 * 100) + '%';
-      p.style.top = (y1 * 100) + '%';
-      p.style.width = ((x2 - x1) * 100) + '%';
-      p.style.height = ((y2 - y1) * 100) + '%';
-    }
-  }, { capture: true });
-
-  vp.addEventListener('pointerup', async (e) => {
-    if (!window._blurDrawing) return;
-    const d = window._blurDrawing;
-    window._blurDrawing = null;
-    const p = document.getElementById('blurPreview');
-    if (p) p.style.display = 'none';
-    const x1 = Math.min(d.startX, d.curX);
-    const y1 = Math.min(d.startY, d.curY);
-    const w = Math.abs(d.curX - d.startX);
-    const h = Math.abs(d.curY - d.startY);
-    if (w < 0.01 || h < 0.01) return;
-    try {
-      const cur = await api(
-        '/api/images/' + window.currentImageId + '/blur_regions'
-      );
-      const merged = (Array.isArray(cur) ? cur : []).concat([{ x: x1, y: y1, w: w, h: h }]);
-      await api(
-        '/api/images/' + window.currentImageId + '/blur_regions',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(merged),
-        }
-      );
-      const imgEl = document.getElementById('image');
-      if (imgEl && imgEl.src) {
-        imgEl.src = '/api/images/' + window.currentImageId + '/file?t=' + Date.now();
-      }
-      window.setStatus && window.setStatus(t('msg_86e795'));
-      window.haptic && window.haptic('success');
-    } catch (err) {
-      window.setError && window.setError('Blur: ' + String(err.message).slice(0, 140));
-    }
-  }, { capture: true });
-})();
+// V16 W7: the pointer wiring moved to js/features/blur-draw.js. The drag is
+// converted to the 640 space with the display crop, not to viewport fractions.
+installBlurDraw({ applyBlurState });
 
 
 // ============================================================================
@@ -11085,11 +10546,9 @@ window.toggleBlurMode = function () {
       if (moved) return;
 
       // Чистый клик — ставим точку
-      const rect = vp.getBoundingClientRect();
-      const vx = ev.clientX - rect.left;
-      const vy = ev.clientY - rect.top;
-      const nx = ((vx - window.AppState.panX) / window.AppState.zoom) / 640;
-      const ny = ((vy - window.AppState.panY) / window.AppState.zoom) / 640;
+      const p = window.getRel(ev);
+      const nx = p.x;
+      const ny = p.y;
       if (nx < 0 || nx > 1 || ny < 0 || ny > 1) return;
       if (typeof window._placeNextKeypoint === 'function') {
         window._placeNextKeypoint(nx, ny, 1.0);
@@ -11218,7 +10677,7 @@ window.runAsyncAutolabel = async function () {
       fill.classList.add('batch');
     }
     if (label) label.textContent = 'Async Autolabel';
-    if (text) text.textContent = 'Запуск...';
+    if (text) text.textContent = t('asyncAutolabel.starting');
     if (bar) bar.setAttribute('aria-valuenow', '0');
 
     let tries = 0;
@@ -11236,16 +10695,16 @@ window.runAsyncAutolabel = async function () {
           clearInterval(poll);
           if (btn) btn.disabled = false;
 
-          window.setSuccess && window.setSuccess(`Async autolabel готов (${st.result?.images || '?'} фото)`);
+          window.setSuccess && window.setSuccess(t('asyncAutolabel.done', { n: st.result?.images || '?' }));
 
           if (fill) fill.style.width = '100%';
-          if (label) label.textContent = 'Готово';
-          if (text) text.textContent = `Размечено: ${st.result?.images || '?'}`;
+          if (label) label.textContent = t('train.status.done');
+          if (text) text.textContent = t('asyncAutolabel.labeled', { n: st.result?.images || '?' });
 
           // Сбрасываем полоску через 3 секунды
           setTimeout(() => {
             if (fill) { fill.style.width = '0%'; fill.classList.remove('batch'); }
-            if (label) label.textContent = 'Размечено';
+            if (label) label.textContent = t('stats.annotated');
             if (typeof window.loadImages === 'function') window.loadImages();
             if (typeof window.updateProgress === 'function') window.updateProgress();
           }, 3000);
@@ -11253,9 +10712,9 @@ window.runAsyncAutolabel = async function () {
         } else if (st.status === 'error') {
           clearInterval(poll);
           if (btn) btn.disabled = false;
-          window.setError && window.setError(t('msg_bb3cc6'));
+          window.setError && window.setError(t('msg_bb3cc6', { error: st.message || t('common.error') }));
           if (fill) fill.classList.remove('batch');
-          if (label) label.textContent = 'Размечено';
+          if (label) label.textContent = t('stats.annotated');
           if (typeof window.updateProgress === 'function') window.updateProgress();
         } else if (tries > 900) {
           // Таймаут 30 минут
@@ -11304,7 +10763,7 @@ window.openDatasetVersionsModal = async function () {
     body.innerHTML = '';
 
     if (!items.length) {
-      body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;">Версий пока нет. Нажми «💾 snapshot» в панели атрибутов.</p>';
+      body.innerHTML = '<p style="color:var(--text-secondary);font-size:0.8125rem;text-align:center;padding:24px 0;">' + window.t('versions.empty') + '</p>';
       return;
     }
 
@@ -11337,9 +10796,8 @@ window.openDatasetVersionsModal = async function () {
       hashLine.textContent = v.hash;
       const metaLine = document.createElement('div');
       metaLine.className = 'ver-meta';
-      metaLine.textContent = v.image_count + ' фото · ' +
-                              v.annotation_count + ' рамок · ' +
-                              fmtDate(v.created_at);
+      metaLine.textContent = t('versions.meta', { images: `${v.image_count} ${pluralImages(v.image_count)}`,
+                              boxes: v.annotation_count, date: fmtDate(v.created_at) });
       info.appendChild(hashLine);
       info.appendChild(metaLine);
       row.appendChild(info);
@@ -11429,7 +10887,7 @@ async function _compareVersions(pid, body) {
     if (d.is_identical) {
       const msg = document.createElement('div');
       msg.style.cssText = 'font-weight:600; padding:6px 0;';
-      msg.textContent = '✓ ' + window.t('versions.diff.identical');
+      msg.textContent = window.t('versions.diff.identical');
       wrap.appendChild(msg);
     } else {
       const rows = [
@@ -11530,12 +10988,12 @@ window.refreshWebhooksList = async function () {
   const list = document.getElementById('webhooksList');
   if (!pid || !list) return;
 
-  list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;padding:8px;">Загрузка…</div>';
+  list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;padding:8px;">' + t('common.loading') + '</div>';
   try {
     const rows = await api('/api/projects/' + pid + '/webhooks');
     const items = Array.isArray(rows) ? rows : [];
     if (!items.length) {
-      list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;text-align:center;padding:20px 0;">Подписок пока нет.</div>';
+      list.innerHTML = '<div style="color:var(--text-secondary,#666);font-size:0.8125rem;text-align:center;padding:20px 0;">' + t('webhooks.empty') + '</div>';
       return;
     }
     list.innerHTML = '';
@@ -11544,7 +11002,7 @@ window.refreshWebhooksList = async function () {
       whRow.style.cssText = 'display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:8px;background:rgba(0,0,0,0.04);font-size:0.8125rem;';
       whRow.innerHTML = '<div style="flex:1;min-width:0;overflow:hidden;">' +
         '<div style="font-family:ui-monospace,monospace;font-size:0.75rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-primary,#000);">' + window.escapeHtml(wh.url) + '</div>' +
-        '<div style="font-size:0.6875rem;color:var(--text-secondary,#666);margin-top:2px;">' + window.escapeHtml(String(wh.event_type || '')) + ' · ' + (wh.active ? '✓ active' : '✗ off') + (wh.has_secret ? ' · 🔐 secret' : '') + '</div></div>';
+        '<div style="font-size:0.6875rem;color:var(--text-secondary,#666);margin-top:2px;">' + window.escapeHtml(String(wh.event_type || '')) + ' · ' + (wh.active ? 'active' : 'off') + (wh.has_secret ? ' · secret' : '') + '</div></div>';
 
       const testBtn = document.createElement('button');
       testBtn.className = 'btn btn-ghost btn-sm';
@@ -11556,7 +11014,8 @@ window.refreshWebhooksList = async function () {
 
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-ghost btn-sm';
-      delBtn.textContent = '✕';
+      setIcon(delBtn, 'trash');
+      delBtn.setAttribute('aria-label', t('common.delete')); delBtn.dataset.tooltip = t('common.delete');
       delBtn.style.color = 'var(--danger,#f00)';
       delBtn.onclick = async () => {
         if (!confirm(t('msg_d214d0'))) return;
@@ -11566,7 +11025,7 @@ window.refreshWebhooksList = async function () {
       list.appendChild(whRow);
     });
   } catch (e) {
-    list.innerHTML = '<div style="color:var(--danger,#f00);font-size:0.8125rem;">Ошибка: ' + window.escapeHtml(String(e.message)) + '</div>';
+    list.innerHTML = '<div style="color:var(--danger,#f00);font-size:0.8125rem;">' + t('error.prefix') + window.escapeHtml(String(e.message)) + '</div>';
   }
 };
 
@@ -11586,10 +11045,10 @@ window._computeTrackMetrics = async function () {
     let vid = vids[0].id;
     if (vids.length > 1) {
       const vlist = vids.map(v => `${v.id}: ${v.filename}`).join('\n');
-      const input = await window.showPrompt('ID видео для расчёта метрик', {
+      const input = await window.showPrompt(t('video.metrics.prompt'), {
         defaultValue: String(vid),
-        hint: 'Доступные:\n' + vlist,
-        okText: 'Рассчитать',
+        hint: t('video.metrics.available') + '\n' + vlist,
+        okText: t('video.metrics.ok'),
       });
       if (!input) return;
       vid = parseInt(input, 10);
@@ -11598,15 +11057,15 @@ window._computeTrackMetrics = async function () {
     const m = await api(`/api/videos/${vid}/track/metrics`);
     let msg;
     if (m.mota != null) {
-      msg = `📊 Метрики видео #${vid}\n\n`
+      msg = t('video.metrics.title', { id: vid }) + '\n\n'
           + `MOTA:  ${(m.mota * 100).toFixed(2)}%\n`
           + `IDF1:  ${(m.idf1 * 100).toFixed(2)}%\n`
-          + `GT:    ${m.gt_count} рамок\n`
-          + `Pred:  ${m.pred_count} рамок`;
+          + t('video.metrics.gt', { n: m.gt_count }) + '\n'
+          + t('video.metrics.pred', { n: m.pred_count });
     } else {
-      msg = `⚠ Метрики недоступны\n\n${m.hint || m.reason || 'unknown'}`;
+      msg = t('video.metrics.unavailable') + '\n\n' + (m.hint || m.reason || 'unknown');
     }
-    if (window.showAlert) await window.showAlert('📊 Оценка трекинга', msg);
+    if (window.showAlert) await window.showAlert(t('video.metrics.alertTitle'), msg);
     else alert(msg);
     if (window.haptic) window.haptic('selection');
   } catch (e) {
@@ -11638,15 +11097,14 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window._validateBehavior = async function () {
-  if (!window.currentImageId || !window.currentProjectId) {
-    if (window.setStatus) window.setStatus(t('msg_c9ceb0'));
-    return;
-  }
+  if (!window.currentImageId) { if (window.setStatus) window.setStatus(t('msg_c9ceb0')); return; }
+  if (!window.currentProjectId) { if (window.setStatus) window.setStatus(t('msg.selectProject')); return; }
+  if (!requireBox()) return;
   const trueLabel = await window.showPrompt(
-    'Истинное поведение (Ground Truth)',
+    t('attr.validate.prompt'),
     {
       hint: 'eat / walk / lie / drink / stand / active',
-      okText: 'Проверить',
+      okText: t('attr.validate.ok'),
     }
   );
   if (!trueLabel) return;
@@ -11677,10 +11135,10 @@ window._validateBehavior = async function () {
     }
     if (r.is_match) {
       if (window.setSuccess) window.setSuccess(
-        `✓ Валидация: "${norm}" совпадает с авто (${r.auto_behavior})`);
+        t('attr.validate.match', { norm, auto: r.auto_behavior }));
     } else {
       if (window.setError) window.setError(
-        `✗ Валидация: авто="${r.auto_behavior}", эксперта="${r.true_behavior}"`);
+        t('attr.validate.mismatch', { auto: r.auto_behavior, true: r.true_behavior }));
     }
     if (window.haptic) window.haptic(r.is_match ? 'success' : 'warning');
   } catch (e) {
@@ -11770,12 +11228,12 @@ window.submitLogin = async function () {
   if (err) { err.style.display = 'none'; err.textContent = ''; }
 
   if (!u || !p) {
-    if (err) { err.textContent = 'Введите логин и пароль'; err.style.display = 'block'; }
+    if (err) { err.textContent = t('auth.enterCredentials'); err.style.display = 'block'; }
     return;
   }
 
   const btn = document.querySelector('button[data-action="submitLogin"]');
-  if (btn) { btn.disabled = true; btn.textContent = 'Вход...'; }
+  if (btn) { btn.disabled = true; btn.textContent = t('auth.signingIn'); }
 
   try {
     console.log('[AUTH] Sending login request for:', u);
@@ -11789,7 +11247,7 @@ window.submitLogin = async function () {
     });
     const data = await r.json().catch(() => ({}));
     if (!r.ok) {
-      let msg = 'Ошибка входа';
+      let msg = t('auth.loginFailed');
       if (data && data.detail) {
         msg = typeof data.detail === 'string' ? data.detail : (data.detail.fallback || data.detail.key || msg);
       }
@@ -11803,7 +11261,7 @@ window.submitLogin = async function () {
   } catch (e) {
     console.error('[AUTH] Login error:', e);
     if (err) { err.textContent = String(e.message || e); err.style.display = 'block'; }
-    if (btn) { btn.disabled = false; btn.textContent = 'Войти'; }
+    if (btn) { btn.disabled = false; btn.textContent = t('login.submit'); }
   }
 };
 window.logout = async function () {
@@ -11827,7 +11285,7 @@ document.addEventListener('DOMContentLoaded', () => {
                   const loginBtn = document.getElementById('loginBtn');
                   if (loginBtn) {
                     loginBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`;
-                    loginBtn.setAttribute('title', `Выйти (${u.username})`);
+                    loginBtn.setAttribute('title', t('auth.logoutTitle', { name: u.username }));
                     loginBtn.removeAttribute('data-action');
                     const newBtn = loginBtn.cloneNode(true);
                     loginBtn.parentNode.replaceChild(newBtn, loginBtn);
@@ -11847,7 +11305,7 @@ document.addEventListener('DOMContentLoaded', () => {
 // [/HOTFIX:auth-logic]
 
 window.addEventListener('keydown', (e) => {
-  if ((e.code === 'KeyS' || e.key === 's' || e.key === 'ы') && !e.ctrlKey && !e.metaKey && !e.altKey) {
+  if ((e.code === 'KeyS' || e.key === 's' || e.key === '\u044b') && !e.ctrlKey && !e.metaKey && !e.altKey) { // RU layout alias for S
     const tag = (e.target && e.target.tagName || '').toLowerCase();
     if (tag === 'input' || tag === 'textarea' || tag === 'select') return;
     e.preventDefault();
@@ -11888,11 +11346,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const newPw = document.getElementById('cpNewPw').value;
     const newPw2 = document.getElementById('cpNewPw2').value;
     if (newPw.length < 8) {
-      err.textContent = 'Пароль минимум 8 символов';
+      err.textContent = t('auth.passwordMin');
       err.style.display = 'block'; return;
     }
     if (newPw !== newPw2) {
-      err.textContent = 'Пароли не совпадают';
+      err.textContent = t('auth.passwordMismatch');
       err.style.display = 'block'; return;
     }
     try {
@@ -12000,9 +11458,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const err = document.getElementById('assignError');
     if (err) err.style.display = 'none';
     const ids = Array.from(window.selectedForDelete || []);
-    if (!ids.length) { if (err) { err.textContent = 'Нет выбранных кадров'; err.style.display = 'block'; } return; }
+    if (!ids.length) { if (err) { err.textContent = t('assign.noFrames'); err.style.display = 'block'; } return; }
     const pid = window.currentProjectId;
-    if (!pid) { if (err) { err.textContent = 'Нет проекта'; err.style.display = 'block'; } return; }
+    if (!pid) { if (err) { err.textContent = t('assign.noProject'); err.style.display = 'block'; } return; }
 
     const mode = document.getElementById('assignModeSelect').value;
     const single = parseInt(document.getElementById('assignUserSelect').value, 10);
@@ -12015,7 +11473,7 @@ document.addEventListener('DOMContentLoaded', () => {
         url = `/api/projects/${pid}/assign/round_robin`;
         body = { image_ids: ids, user_ids: uids };
       } else {
-        if (isNaN(single)) throw new Error('Выберите пользователя');
+        if (isNaN(single)) throw new Error(t('assign.pickUser'));
         url = `/api/projects/${pid}/assign`;
         body = { image_ids: ids, user_id: single };
       }
@@ -12026,7 +11484,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify(body),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || 'Ошибка назначения');
+      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || t('assign.error'));
       if (window.setSuccess) window.setSuccess(t('msg_a12c76') + (data.assigned || 0));
       window.closeAssignModal();
       if (window.loadImages) window.loadImages();
@@ -12046,7 +11504,7 @@ document.addEventListener('DOMContentLoaded', () => {
       body: '{}',
     });
     const data = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error((data.detail && data.detail.fallback) || 'Ошибка');
+    if (!r.ok) throw new Error((data.detail && data.detail.fallback) || t('common.error'));
     return data;
   }
 
@@ -12072,8 +11530,8 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       if (window.showPrompt) {
         comment = await window.showPrompt(t('prompt.rejectImage.title'),
-          { text: 'Причина (необязательно)', defaultValue: '',
-            okText: 'Вернуть' });
+          { text: t('prompt.rejectImage.text'), defaultValue: '',
+            okText: t('prompt.rejectImage.ok') });
       }
     } catch (e) {}
     try {
@@ -12086,7 +11544,7 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({ comment: comment || null }),
       });
       const data = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || 'Ошибка');
+      if (!r.ok) throw new Error((data.detail && data.detail.fallback) || t('common.error'));
       if (window.setStatus) window.setStatus(t('msg_089b68'));
       if (window.loadImages) window.loadImages();
     } catch (e) { if (window.setError) window.setError(String(e.message || e)); }
@@ -12102,9 +11560,10 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!menu) return;
       if (menu.querySelector('[data-action="openAssignModal"]')) return;
       const btn = document.createElement('button');
-      btn.setAttribute('data-action', 'openAssignModal');
-      btn.innerHTML = '<span>Назначить на пользователя…</span>';
+      btn.setAttribute('data-action', 'openAssignModal'); btn.setAttribute('data-hide-in-local', '1'); btn.setAttribute('data-requires', 'project.manage');
+      btn.innerHTML = '<span>' + t('assign.menuItem') + '</span>';
       menu.appendChild(btn);
+      _applyAuthVisibility(); if (typeof window.applyPermissionsToDOM === 'function') window.applyPermissionsToDOM(); // local: hide, team: RBAC (data-requires)
     }, 900);
   }
 })();
@@ -12139,12 +11598,12 @@ window.submitProfile = async function () {
   err.style.display = 'none';
 
   if (newPw && newPw !== newPw2) {
-    err.textContent = 'Пароли не совпадают'; err.style.display = 'block'; return;
+    err.textContent = t('auth.passwordMismatch'); err.style.display = 'block'; return;
   }
   const payload = {};
   if (un) payload.username = un;
   if (newPw) {
-    if (!oldPw) { err.textContent = 'Введите текущий пароль'; err.style.display = 'block'; return; }
+    if (!oldPw) { err.textContent = t('auth.currentPasswordRequired'); err.style.display = 'block'; return; }
     payload.password = newPw;
     payload.old_password = oldPw;
   }
@@ -12161,13 +11620,13 @@ window.submitProfile = async function () {
 window._refreshUsersList = async function () {
   const list = document.getElementById('usersList');
   if (!list) return;
-  list.innerHTML = '<div style="color:var(--text-secondary);padding:8px;">Загрузка…</div>';
+  list.innerHTML = '<div style="color:var(--text-secondary);padding:8px;">' + t('common.loading') + '</div>';
   try {
     const r = await window.api('/api/users');
     const items = (r && r.items) || [];
     list.innerHTML = '';
     if (!items.length) {
-      list.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:12px 0;">Пользователей пока нет</div>';
+      list.innerHTML = '<div style="color:var(--text-secondary);text-align:center;padding:12px 0;">' + t('users.empty') + '</div>';
       return;
     }
     items.forEach(u => {
@@ -12178,31 +11637,32 @@ window._refreshUsersList = async function () {
 
       const nameRow = document.createElement('div');
       const fullName = u.full_name ? `<b>${window.escapeHtml(u.full_name)}</b> ` : '';
-      nameRow.innerHTML = (u.is_active ? '🟢' : '🔴') + ' ' + fullName + `<span style="color:var(--text-secondary);font-size:0.75rem;">(@${window.escapeHtml(u.username)} · ${window.escapeHtml(u.role)})</span>`;
+      nameRow.innerHTML = fullName + `<span style="color:var(--text-secondary);font-size:0.75rem;">(@${window.escapeHtml(u.username)} · ${window.escapeHtml(u.role)})</span>`;
       info.appendChild(nameRow);
 
       const passRow = document.createElement('div');
       passRow.style.cssText = 'font-size:0.75rem; color:var(--text-secondary); margin-top:4px;';
       // Безопасное создание элемента без innerHTML
       if (u.temp_password) {
-        passRow.innerHTML = 'Пароль: ';
+        passRow.innerHTML = t('users.passwordLabel');
         const span = document.createElement('span');
         span.className = 'temp-pw';
-        span.title = 'Нажмите, чтобы показать';
+        span.title = t('users.showPassword');
         span.textContent = u.temp_password;
         span.addEventListener('click', function() {
           this.classList.toggle('revealed');
         });
         passRow.appendChild(span);
       } else {
-        passRow.innerHTML = 'Пароль: <span style="opacity:0.5;">изменён пользователем</span>';
+        passRow.innerHTML = t('users.passwordLabel') + '<span style="opacity:0.5;">' + t('users.passwordChanged') + '</span>';
       }
       info.appendChild(passRow);
 
       row.appendChild(info);
       const delBtn = document.createElement('button');
       delBtn.className = 'btn btn-ghost btn-sm';
-      delBtn.textContent = '✕';
+      setIcon(delBtn, 'trash');
+      delBtn.setAttribute('aria-label', t('common.delete')); delBtn.dataset.tooltip = t('common.delete');
       delBtn.style.color = 'var(--danger)';
       delBtn.onclick = async () => {
         const _okDel = await window.showConfirm(t('confirm.deleteUser.title'), 'Пользователь ' + u.username + ' будет удалён.'); if (!_okDel) return;
@@ -12215,7 +11675,7 @@ window._refreshUsersList = async function () {
       list.appendChild(row);
     });
   } catch (e) {
-    list.innerHTML = '<div style="color:var(--danger);padding:8px;">Ошибка: ' + window.escapeHtml(String(e.message)) + '</div>';
+    list.innerHTML = '<div style="color:var(--danger);padding:8px;">' + t('error.prefix') + window.escapeHtml(String(e.message)) + '</div>';
   }
 };
 
@@ -12238,8 +11698,8 @@ window.createUserBtn = async function () {
     await window._refreshUsersList();
   } catch (e) {
     let msg = String(e.message);
-    if (msg.includes('409') || msg.includes('already exists') || msg.includes('Это имя уже занято')) {
-      msg = 'Пользователь с таким логином уже существует.';
+    if (e.status === 409 || msg.includes('already exists')) {
+      msg = t('users.error.usernameTaken');
     }
     window.setError(msg.slice(0, 160));
   }
@@ -12258,7 +11718,7 @@ let _fullImportEventSource = null;
 
 window.openFullBackupModal = function () {
   if (!window.currentProjectId) {
-    window.setStatus && window.setStatus('Сначала выберите проект');
+    window.setStatus && window.setStatus(t('toast.pickProject'));
     return;
   }
   document.getElementById('fullBackupForm').style.display = '';
@@ -12298,7 +11758,7 @@ window.startFullBackup = async function () {
     if (r.status !== 'started') throw new Error(r.detail || 'Start failed');
     _subscribeFullBackup();
   } catch (e) {
-    window.setError && window.setError('Экспорт: ' + String(e.message).slice(0, 200));
+    window.setError && window.setError(t('export.statusPrefix') + String(e.message).slice(0, 200));
     document.getElementById('fb_start_btn').style.display = '';
   }
 };
@@ -12321,7 +11781,7 @@ function _subscribeFullBackup() {
       try { es.close(); } catch (e) {}
       _fullBackupEventSource = null;
     } else if (s.status === 'error') {
-      window.setError && window.setError(s.message || 'Ошибка экспорта');
+      window.setError && window.setError(s.message || t('export.failed'));
       document.getElementById('fb_start_btn').style.display = '';
       try { es.close(); } catch (e) {}
       _fullBackupEventSource = null;
@@ -12346,9 +11806,9 @@ window.downloadFullBackup = async function () {
     a.href = url; a.download = name;
     document.body.appendChild(a); a.click();
     setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
-    window.setSuccess && window.setSuccess('Скачано: ' + name);
+    window.setSuccess && window.setSuccess(t('export.downloaded', { name }));
   } catch (e) {
-    window.setError && window.setError('Скачивание: ' + String(e.message));
+    window.setError && window.setError(t('export.downloadError', { msg: String(e.message) }));
   }
 };
 
@@ -12371,7 +11831,7 @@ window.closeFullImportModal = function () {
 
 window.startFullImport = async function () {
   const f = document.getElementById('fi_file').files[0];
-  if (!f) { window.setStatus && window.setStatus('Выберите файл'); return; }
+  if (!f) { window.setStatus && window.setStatus(t('fullImport.pickFile')); return; }
   const fd = new FormData();
   fd.append('file', f);
 
@@ -12390,7 +11850,7 @@ window.startFullImport = async function () {
     if (!res.ok) throw new Error(data.detail || 'Start failed');
     _subscribeFullImport();
   } catch (e) {
-    window.setError && window.setError('Импорт: ' + String(e.message).slice(0, 200));
+    window.setError && window.setError(t('import.prefix') + String(e.message).slice(0, 200));
     document.getElementById('fi_start_btn').style.display = '';
   }
 };
@@ -12408,11 +11868,11 @@ function _subscribeFullImport() {
       (s.progress || 0) + '%';
     if (s.warnings && s.warnings.length) {
       document.getElementById('fi_warnings').textContent =
-        'Предупреждения: ' + s.warnings.slice(0, 5).join('; ');
+        t('fullImport.warnings', { list: s.warnings.slice(0, 5).join('; ') });
     }
     if (s.status === 'done') {
       const pid = s.result && s.result.project_id;
-      window.setSuccess && window.setSuccess('Импорт завершён (project #' + pid + ')');
+      window.setSuccess && window.setSuccess(t('fullImport.done', { id: pid }));
       try { es.close(); } catch (e) {}
       _fullImportEventSource = null;
       if (pid) {
@@ -12424,7 +11884,7 @@ function _subscribeFullImport() {
         }, 800);
       }
     } else if (s.status === 'error') {
-      window.setError && window.setError(s.message || 'Ошибка импорта');
+      window.setError && window.setError(s.message || t('error.importFailed'));
       document.getElementById('fi_start_btn').style.display = '';
       try { es.close(); } catch (e) {}
       _fullImportEventSource = null;

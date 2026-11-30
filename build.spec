@@ -5,8 +5,10 @@ from PyInstaller.utils.hooks import collect_all, copy_metadata, collect_data_fil
 datas = [
     ("index.html", "."),
     ("style.css", "."),
+    ("css", "css"),  # V16: component kit (css/components.css)
     ("i18n.js", "."),
     ("js", "js"),  # Фронтенд (модули)
+    ("fonts", "fonts"),  # Inter Variable (OFL), self-hosted
     ("icon.ico", "."),
     ("icon.png", "."),
 ]

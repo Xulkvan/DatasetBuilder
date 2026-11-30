@@ -104,6 +104,9 @@ class ProjectSettingsIn(BaseModel):
     data_retention_days: Optional[int] = None
     thumbnail_size: Optional[int] = None
     default_zoom: Optional[float] = None
+    # V16 W8: per-project autolabel confidence. None + clear_* = keep, clear = inherit.
+    min_confidence: Optional[float] = None
+    clear_min_confidence: bool = False
     clear_ttl_override: bool = False
     clear_thumbnail_size: bool = False
     clear_default_zoom: bool = False
@@ -116,8 +119,18 @@ class SamPoint(BaseModel):
     y: float
     positive: bool = True
 
+# W7: one correlation id shape for the predict request and its cancel. Bounded
+# and restricted so an id can be logged and paired without escaping anything.
+_SAM_REQUEST_ID_RE = r"^[A-Za-z0-9_-]{1,64}$"
+
 class SamPredictIn(BaseModel):
     points: list[SamPoint] = Field(default_factory=list)
+    # W7: optional correlation id so the client can cancel a prediction it no
+    # longer wants. Older clients omit it and behave exactly as before.
+    request_id: Optional[str] = Field(None, max_length=64, pattern=_SAM_REQUEST_ID_RE)
+
+class SamCancelIn(BaseModel):
+    request_id: str = Field(..., min_length=1, max_length=64, pattern=_SAM_REQUEST_ID_RE)
 
 class MigrateIn(BaseModel):
     target_path: Optional[str] = None

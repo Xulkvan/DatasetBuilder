@@ -23,7 +23,7 @@ def test_expert_only_buttons_have_attribute():
         assert 'data-expert-only="true"' in match.group(0), \
             f"Кнопка {btn_id} не имеет data-expert-only"
 
-    # Отдельно — кнопка ⚡ (без ID, только data-action)
+    # Отдельно — кнопка zap (без ID, только data-action)
     import re
     match = re.search(r'<button[^>]*data-action="runAsyncAutolabel"[^>]*>', html)
     assert match, "Не найден тег button для runAsyncAutolabel"

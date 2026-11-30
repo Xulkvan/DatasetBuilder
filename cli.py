@@ -70,6 +70,8 @@ def _cmd_run_pipeline(args: argparse.Namespace) -> int:
         for fp in frame_paths:
             try:
                 pil = Image.open(fp).convert("RGB")
+                # original_* describe the source frame before the letterbox.
+                original_w, original_h = pil.size
                 pil = letterbox(pil, FIXED_SIZE, LETTERBOX_FILL)
                 fname = f"{uuid.uuid4().hex}.jpg"
                 dest = os.path.join(UPLOAD_DIR, fname)
@@ -85,6 +87,8 @@ def _cmd_run_pipeline(args: argparse.Namespace) -> int:
                 im = ImageModel(project_id=project.id,
                                 filename=os.path.basename(fp),
                                 path=dest, width=FIXED_SIZE[0], height=FIXED_SIZE[1],
+                                original_width=original_w,
+                                original_height=original_h,
                                 is_deleted=False, phash=ph or None,
                                 is_hard=False, created_at=_now(), file_size=fsize)
                 db.add(im); db.commit()

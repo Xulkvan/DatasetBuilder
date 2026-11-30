@@ -37,6 +37,7 @@ import zipfile
 import tempfile
 import threading
 import subprocess
+import mimetypes
 # Windows: не показывать консольные окна для дочерних процессов (ffmpeg, yolo, mysqldump)
 _SUBPROC_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
 
@@ -50,7 +51,7 @@ import urllib.error
 import uvicorn
 from services.url_safety import is_safe_external_url
 
-from services.project_access import check_project_access
+from services.project_access import check_image_access, check_project_access
 
 
 import xml.etree.ElementTree as ET
@@ -60,7 +61,7 @@ from contextlib import asynccontextmanager, contextmanager
 from datetime import datetime
 from functools import lru_cache
 from io import StringIO
-from typing import Optional, Any
+from typing import Optional, Any, cast
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Form, Depends, Body, Request
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse, Response, JSONResponse
@@ -161,6 +162,7 @@ from services.ml_service import (
     _is_duplicate_box, _load_boxes_xywh, _load_annotations,
     _count_annotations_with_skeleton,
     _resolve_target_class_ids,
+    project_conf,
     _get_model_classes_cached, _invalidate_model_classes_cache,
     _is_pose_model_name, _is_single_model_mode,
 )
@@ -263,6 +265,7 @@ _MIGRATIONS = [
     ("projects", "trash_ttl_days_override", "INT NULL"),
     ("projects", "thumbnail_size", "INT NULL"),
     ("projects", "default_zoom", "FLOAT NULL"),
+    ("projects", "min_confidence", "FLOAT NULL"),
     ("images", "video_id", "INT NULL"),
     ("images", "frame_index", "INT NULL"),
     ("images", "created_at", "DATETIME NULL"),
@@ -468,7 +471,7 @@ except ImportError:
 try:
     import cv2
 except ImportError:
-    cv2 = None
+    cv2 = None  # type: ignore[assignment]
 
 # ---------------------------------------------------------------------------
 # Логирование
@@ -974,7 +977,33 @@ class NoCacheStaticFiles(StarletteStaticFiles):
             response.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
         return response
 
+class CachedStaticFiles(StarletteStaticFiles):
+    """Long-lived assets whose URL rarely changes (self-hosted fonts)."""
+    async def get_response(self, path, scope):
+        response = await super().get_response(path, scope)
+        if response.status_code == 200:
+            response.headers["Cache-Control"] = "public, max-age=86400"
+        return response
+
 app.mount("/js", NoCacheStaticFiles(directory=_js_dir), name="js")
+
+# V16.0.0: component kit (css/components.css) — same no-cache policy as JS.
+_css_dir = os.path.join(BASE_DIR, "css")
+if os.path.isdir(_css_dir):
+    app.mount("/css", NoCacheStaticFiles(directory=_css_dir), name="css")
+else:
+    log.warning(
+        "component kit missing: %s not found — /css/components.css will 404",
+        _css_dir,
+    )
+
+# V16.0.0: self-hosted type (Inter Variable, OFL — see fonts/Inter-LICENSE.txt).
+# Assets ship with the build; no runtime CDN. Fonts are cached for a day:
+# the file name is stable, so a face update needs a rename or a query version.
+mimetypes.add_type("font/woff2", ".woff2")
+_fonts_dir = os.path.join(BASE_DIR, "fonts")
+if os.path.isdir(_fonts_dir):
+    app.mount("/fonts", CachedStaticFiles(directory=_fonts_dir), name="fonts")
 
 # Stage 5.4 — request_id + contextvar.
 def _ensure_request_id(request: Request) -> str:
@@ -1087,8 +1116,8 @@ def health_check(db: Session = Depends(get_db)):
     model_ok = False
     try:
         if _health_os.path.isdir(MODEL_DIR):
-            for _f in _health_os.listdir(MODEL_DIR):
-                if _f.endswith(".pt") or _f.endswith(".onnx"):
+            for _name in _health_os.listdir(MODEL_DIR):
+                if _name.endswith(".pt") or _name.endswith(".onnx"):
                     model_ok = True
                     break
     except Exception:
@@ -1725,14 +1754,24 @@ def predict_behavior(image_id: int,
 def autolabel_debug(
     image_id: int,
     payload: AutolabelIn = Body(default_factory=AutolabelIn),
+    user: dict = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
     Прогоняет YOLO без фильтра по классам, возвращает все детекции с именем класса.
     Клиент сам решает: отрисовать всё, сохранить только target-класс.
-    На сервере ничего не сохраняется.
+    На сервере сохраняются только target-детекции не ниже порога проекта.
+
+    `mode=replace` follows the same rule as the regular autolabel
+    (`services.ml_service._save_autolabel_no_commit`): frozen annotations and
+    their keypoints survive, only the editable ones are replaced. The settings
+    hint already promises that, and debug is a shipped toggle, not a dev tool.
     """
     _rate_limit(_limiter_autolabel, "local", "Слишком много авторазметок.")
+
+    # Fail-closed: the caller must be allowed to see this image's project
+    # before any model work happens (IDOR, V16 release fix).
+    check_image_access(db, image_id, user)
 
     model_path = get_active_model_path(db)
     if not model_path:
@@ -1753,11 +1792,24 @@ def autolabel_debug(
 
     target_label = project.object_class or DEFAULT_OBJECT_CLASS
     target_ids = _resolve_target_class_ids(model, target_label)
+    # Same contract as `_autolabel_image_with_model` and `POST /api/images/{id}/
+    # autolabel`: an unsupported class is a 422 *before* any annotation is read
+    # or replaced. Otherwise `mode=replace` would delete every editable box
+    # while saving nothing (V16 release fix).
+    if not target_ids:
+        raise HTTPException(
+            422,
+            f"Класс «{target_label}» не поддерживается активной моделью.",
+        )
 
     W = img.width or 640
     H = img.height or 640
+    # V16 W8: the project threshold decides what is saved; debug may display
+    # lower-confidence detections down to DEBUG_CONF_FLOOR, but never saves them.
+    threshold = project_conf(project)
+    debug_floor = min(threshold, DEBUG_CONF_FLOOR)
     try:
-        results = model(img.path, conf=CONF_THRESHOLD, verbose=False)
+        results = model(img.path, conf=debug_floor, verbose=False)
     except Exception as e:
         log.exception("autolabel_debug: model predict failed")
         raise HTTPException(500, f"Модель не смогла обработать: {_safe_error_message(e)}")
@@ -1765,6 +1817,7 @@ def autolabel_debug(
     names = getattr(model, "names", {}) or {}
     detections = []
     target_detections = []
+    below_threshold = 0
 
     for r in results:
         for box in r.boxes:
@@ -1782,6 +1835,10 @@ def autolabel_debug(
             except Exception:
                 bconf = None
 
+            is_target = bool(target_ids) and (cls_id in target_ids)
+            # A detection without a confidence cannot be compared; it is kept,
+            # like a manual box (confidence is null).
+            below = bool(is_target and bconf is not None and bconf < threshold)
             det = {
                 "x": max(0.0, min(1.0, x1 / W)),
                 "y": max(0.0, min(1.0, y1 / H)),
@@ -1790,10 +1847,13 @@ def autolabel_debug(
                 "label": cls_name,
                 "confidence": bconf,
                 "class_id": cls_id,
-                "is_target": bool(target_ids) and (cls_id in target_ids),
+                "is_target": is_target,
+                "below_threshold": below,
             }
             detections.append(det)
-            if det["is_target"]:
+            if below:
+                below_threshold += 1
+            elif is_target:
                 target_detections.append({
                     "x": det["x"], "y": det["y"], "w": det["w"], "h": det["h"],
                     "label": target_label,
@@ -1832,22 +1892,16 @@ def autolabel_debug(
             db.commit()
         added = len(unique_new)
     else:
-        db.query(Annotation).filter(
-            Annotation.image_id == img.id
-        ).delete(synchronize_session=False)
-        db.add_all([
-            Annotation(image_id=img.id, x=a["x"], y=a["y"],
-                       w=a["w"], h=a["h"], label=target_label,
-                       confidence=a["confidence"], is_frozen=False,
-                       behavior=None, animal_id=None)
-            for a in target_dedup
-        ])
+        # One implementation of "replace" for both autolabel paths: it deletes
+        # the editable annotations with their keypoints and keeps the frozen
+        # ones (and their skeletons) untouched.
+        _save_autolabel_no_commit(db, cast(int, img.id), target_dedup, cast(str, target_label))
         db.commit()
         added = len(target_dedup)
         skipped = 0
 
-    log.info("[autolabel_debug] image=%s mode=%s existing=%d new=%d skipped=%d",
-             img.id, mode, len(existing_full), added, skipped)
+    log.info("[autolabel_debug] image=%s mode=%s existing=%d new=%d skipped=%d threshold=%.2f below=%d",
+             img.id, mode, len(existing_full), added, skipped, threshold, below_threshold)
 
     return {
         "target_class": target_label,
@@ -1858,6 +1912,9 @@ def autolabel_debug(
         "added": added,
         "skipped": skipped,
         "mode": mode,
+        "threshold": threshold,
+        "debug_floor": debug_floor,
+        "below_threshold": below_threshold,
     }
 
 # ---------------------------------------------------------------------------
@@ -3333,7 +3390,7 @@ def delete_user(user_id: int, db: Session = Depends(get_db),
     try:
         from models import Session as _SessModel
     except Exception:
-        _SessModel = None
+        _SessModel = None  # type: ignore[assignment]
     u = db.query(_User).filter(_User.id == user_id).first()
     if not u:
         raise HTTPException(404, {"key": "error.userNotFound",

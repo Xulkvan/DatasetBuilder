@@ -95,8 +95,23 @@ export function closeModal(id) {
     }
   } else {
     setTimeout(() => {
-      if (returnFocus && document.contains(returnFocus) && !returnFocus.closest('.modal-backdrop:not(.open)')) {
-        try { returnFocus.focus({ preventScroll: true }); } catch (e) {}
+      // The captured trigger can be hidden by the time the dialog closes (a rail
+      // panel or the inspector overlay closed first, a photo row's kebab sitting
+      // at the `.img-action` rest rule, or the dialog was opened from a shortcut
+      // with focus on body). A hidden element cannot take focus, so fall back to
+      // the workspace itself instead of dropping focus to body. `visibility:
+      // hidden` keeps layout, so the layout checks above still pass for a
+      // `visibility: hidden` trigger and `focus()` is a silent no-op; hence the
+      // computed visibility test last.
+      const visible = returnFocus
+        && returnFocus !== document.body
+        && document.contains(returnFocus)
+        && !returnFocus.closest('.modal-backdrop:not(.open)')
+        && (returnFocus.offsetParent !== null || returnFocus.getClientRects().length > 0)
+        && getComputedStyle(returnFocus).visibility === 'visible';
+      const target = visible ? returnFocus : document.getElementById('mainContent');
+      if (target) {
+        try { target.focus({ preventScroll: true }); } catch (e) {}
       }
     }, 60);
   }
@@ -116,7 +131,10 @@ export function trapFocus(modalEl) {
         'select:not([disabled]), textarea:not([disabled]), ' +
         '[tabindex]:not([tabindex="-1"])'
       )
-    ).filter(el => el.offsetParent !== null || el === document.activeElement);
+    // `[href]` also matches SVG <use>; for SVG offsetParent is undefined (not
+    // null), which made a hidden icon the "last" focusable and let Tab escape.
+    ).filter(el => el instanceof HTMLElement
+      && (el.offsetParent !== null || el === document.activeElement));
     if (!focusables.length) return;
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
@@ -227,7 +245,7 @@ export function _openCustomDialog({ title, bodyText, selectorEl, okText }) {
     okBtn.onclick = () => _closeDialog(true);
     const cancelBtn = document.getElementById('dialogCancel');
     cancelBtn.style.display = '';
-    cancelBtn.textContent = 'Отмена';
+    cancelBtn.textContent = window.t('common.cancel');
     cancelBtn.onclick = () => _closeDialog(null);
     openModal('dialogModal');
   });

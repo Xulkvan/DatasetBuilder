@@ -11,7 +11,7 @@ from services.project_access import (
 )
 
 from models import Project, ImageModel, Annotation, Keypoint
-from schemas import AutolabelIn, BatchAutolabelIn, SamPredictIn, PoseAutolabelIn, PredictBehaviorIn
+from schemas import AutolabelIn, BatchAutolabelIn, SamPredictIn, SamCancelIn, PoseAutolabelIn, PredictBehaviorIn
 from logger import log_status
 from services.rate_limiter import _limiter_autolabel, _rate_limit
 from services.behavior_service import predict_behavior_from_keypoints
@@ -23,6 +23,7 @@ from services.ml_service import (
 from services.sam_service import (
     get_sam_model_name, _get_sam_model, _run_sam_predict, _clear_sam_cache,
     _SAM_CACHE, VALID_SAM_MODELS,
+    mark_sam_cancelled, is_sam_cancelled, clear_sam_cancelled, forget_sam_last_image,
 )
 from config import SETTING_SAM_MODEL
 from services.errors import _safe_error_message
@@ -108,6 +109,11 @@ def sam_predict(image_id: int, payload: SamPredictIn, user: dict = Depends(get_c
     if len(pts) > 8: raise HTTPException(400, {"key": "error.samTooManyPoints", "fallback": "Максимум 8 точек"})
     img = db.query(ImageModel).filter(ImageModel.id == image_id).first()
     if not img: raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
+    rid = payload.request_id or None
+    # W7: the client cancelled before the model was even loaded — spend nothing.
+    if rid and is_sam_cancelled(rid):
+        clear_sam_cancelled(rid)
+        return {"found": False, "cancelled": True}
     name = get_sam_model_name(db)
     try:
         model = _get_sam_model(name)
@@ -122,9 +128,30 @@ def sam_predict(image_id: int, payload: SamPredictIn, user: dict = Depends(get_c
         res = _run_sam_predict(model, img.path, points_px, labels)
     except Exception as e:
         raise HTTPException(500, {"key": "error.samPredictFailed", "fallback": f"SAM predict: {e}", "params": {"err": _safe_error_message(e)}})
+    # W7: the cancel may have arrived while ultralytics was running. The GPU time
+    # is spent either way; the answer is dropped so the client never receives it.
+    if rid and is_sam_cancelled(rid):
+        clear_sam_cancelled(rid)
+        forget_sam_last_image()
+        return {"found": False, "cancelled": True}
+    if rid: clear_sam_cancelled(rid)
     if not res: return {"found": False}
     x1, y1, x2, y2 = res["bbox_px"]
     return {"found": True, "bbox": {"x": max(0.0, min(1.0, x1 / W)), "y": max(0.0, min(1.0, y1 / H)), "w": max(0.0, min(1.0, (x2 - x1) / W)), "h": max(0.0, min(1.0, (y2 - y1) / H))}, "score": res["score"], "mask": res["mask_b64"], "model": name}
+
+@router.post("/api/images/{image_id}/sam_cancel", dependencies=[Depends(require_permission("model.inference"))])
+def sam_cancel(image_id: int, payload: SamCancelIn, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Mark one `/sam_predict` request as abandoned. Idempotent, no compute.
+
+    `check_image_access` owns the 404 (missing image) and the 403 (a project the
+    user cannot reach), exactly as `sam_predict` does. No rate limit: a cancel
+    is a control message, and sharing the inference bucket would let a burst of
+    cancels starve the next predict.
+    """
+    check_image_access(db, image_id, user)
+    mark_sam_cancelled(payload.request_id)
+    log_status("info", "sam", f"SAM cancel: image {image_id}, request {payload.request_id}")
+    return {"cancelled": True}
 
 
 @router.post("/api/images/{image_id}/behavior_audit")

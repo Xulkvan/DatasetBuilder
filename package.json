@@ -1,6 +1,6 @@
 {
   "name": "pig_dataset_builder",
-  "version": "15.8.0",
+  "version": "16.0.0",
   "description": "DatasetBuilder — self-hosted dataset annotation with YOLO autolabeling",
   "main": "index.html",
   "directories": {
@@ -9,7 +9,15 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint js/"
+    "typecheck:features": "tsc --noEmit -p tsconfig.features.json",
+    "test:js": "node --test \"tests/js/*.test.mjs\"",
+    "test:e2e": "node tests/e2e/drag-trash.mjs",
+    "test:e2e:shell": "node tests/e2e/shell-behavior.mjs",
+    "test:e2e:fixes": "node tests/e2e/v16-fixes.mjs",
+    "lint": "eslint js/",
+    "check:ui": "python scripts/check_ui_rules.py",
+    "check:i18n": "python scripts/check_i18n.py",
+    "check:design": "pytest -q tests/test_design_tokens.py tests/test_i18n_contract.py tests/test_ui_rules.py"
   },
   "repository": {
     "type": "git",

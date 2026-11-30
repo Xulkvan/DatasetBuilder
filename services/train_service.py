@@ -3,6 +3,7 @@ import os
 import csv
 import json
 import logging
+from typing import Any
 import random
 import shutil
 from config import KEYPOINT_SCHEMA, KEYPOINT_FLIP_IDX
@@ -32,7 +33,7 @@ log = logging.getLogger("db")
 
 def _ann_keypoints_as_list(db, ann_id, n_points, name_to_idx):
     rows = db.query(Keypoint).filter(Keypoint.annotation_id == ann_id).all()
-    arr = [None] * n_points
+    arr: list[tuple[float, float, int] | None] = [None] * n_points
     for kp in rows:
         idx = name_to_idx.get(kp.name)
         if idx is None: continue
@@ -248,7 +249,7 @@ _SUBPROC_FLAGS = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" e
 _CREATE_NEW_PROCESS_GROUP = getattr(
     subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
 
-TRAIN_STATE = {
+TRAIN_STATE: dict[str, Any] = {
     "status": "idle", "progress": 0.0, "current_epoch": 0, "total_epochs": 0,
     "message": "", "log_lines": [], "model_name": None,
     "project_id": None, "started_at": None, "finished_at": None, "run_id": None,
@@ -456,12 +457,12 @@ def run_training_thread(args, run_dir, run_id, custom_name):
                 last_len = cur_len
                 last_time = time.time()
             elif time.time() - last_time > 15:
-                _handle_train_line("[train] ⏳ Ожидание вывода от YOLO (сканирование/кэширование датасета)...")
+                _handle_train_line("[train] Ожидание вывода от YOLO (сканирование/кэширование датасета)...")
                 last_time = time.time()
 
     try:
-        _handle_train_line("[train] 🚀 Запуск процесса обучения...")
-        _handle_train_line("[train] ⏳ Если вы используете CPU, сканирование датасета может занять 5-10 минут.")
+        _handle_train_line("[train] Запуск процесса обучения...")
+        _handle_train_line("[train] Если вы используете CPU, сканирование датасета может занять 5-10 минут.")
         log.info("Starting training subprocess: %s", args)
         proc = subprocess.Popen(
             args,

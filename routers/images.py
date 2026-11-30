@@ -8,7 +8,7 @@ from datetime import timedelta
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Depends, Body, Form, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case, or_, text
 
@@ -23,7 +23,7 @@ from models import UserProjectAccess
 from models import Project, ImageModel, Annotation, Keypoint, ImageTag
 from schemas import AnnotationIn
 from logger import utcnow, log_status
-from config import UPLOAD_DIR, KEYPOINT_VALID, get_keypoint_schema_for_project
+from config import UPLOAD_DIR, KEYPOINT_VALID, get_keypoint_schema_for_project, UI_DISPLAY_CROP
 from services.settings_service import get_trash_ttl_days
 from services.image_service import (
 
@@ -137,7 +137,7 @@ def list_images(project_id: int, request: Request, offset: int = 0, limit: int =
     tag_map = defaultdict(list)
     for it in db.query(ImageTag.image_id, ImageTag.tag_id).filter(ImageTag.image_id.in_(ids)).all(): tag_map[it.image_id].append(it.tag_id)
 
-    items = [{"id": r.id, "filename": r.filename, "width": r.width, "height": r.height, "annotation_count": stats.get(r.id, {}).get("cnt", 0), "is_deleted": False, "is_hard": bool(r.is_hard), "min_confidence": stats.get(r.id, {}).get("min_conf"), "avg_confidence": stats.get(r.id, {}).get("avg_conf"), "low_conf_count": stats.get(r.id, {}).get("low_cnt", 0), "tag_ids": tag_map.get(r.id, []), "video_id": r.video_id, "frame_index": r.frame_index, "created_at": r.created_at.isoformat() if r.created_at else None, "file_size": r.file_size, "timestamp_sec": r.timestamp_sec, "revision": int(getattr(r, "revision", 1) or 1), "behaviors": sorted(list(behaviors_map.get(r.id, [])))} for r in rows]
+    items = [{"id": r.id, "filename": r.filename, "width": r.width, "height": r.height, "original_width": r.original_width if UI_DISPLAY_CROP else None, "original_height": r.original_height if UI_DISPLAY_CROP else None, "annotation_count": stats.get(r.id, {}).get("cnt", 0), "is_deleted": False, "is_hard": bool(r.is_hard), "min_confidence": stats.get(r.id, {}).get("min_conf"), "avg_confidence": stats.get(r.id, {}).get("avg_conf"), "low_conf_count": stats.get(r.id, {}).get("low_cnt", 0), "tag_ids": tag_map.get(r.id, []), "video_id": r.video_id, "frame_index": r.frame_index, "created_at": r.created_at.isoformat() if r.created_at else None, "file_size": r.file_size, "timestamp_sec": r.timestamp_sec, "revision": int(getattr(r, "revision", 1) or 1), "behaviors": sorted(list(behaviors_map.get(r.id, [])))} for r in rows]
 
     if limit == 0: return items
     return {"items": items, "total": filtered_total, "offset": offset, "limit": limit, "project_total": project_total, "annotated_total": annotated_total}
@@ -171,6 +171,7 @@ def upload_image(project_id: int, file: UploadFile = File(...), user: dict = Dep
     if not fmt: raise HTTPException(400, {"key": "error.unsupportedFormat", "fallback": "Unsupported image format"})
 
     img = _open_image_safe(data).convert("RGB")
+    org_w, org_h = img.size
     img = letterbox(img, FIXED_SIZE, LETTERBOX_FILL)
     fname = f"{uuid.uuid4().hex}.jpg"
     path = os.path.join(UPLOAD_DIR, fname)
@@ -189,7 +190,7 @@ def upload_image(project_id: int, file: UploadFile = File(...), user: dict = Dep
     try: fsize = os.path.getsize(path)
     except OSError: fsize = len(data)
 
-    im = ImageModel(project_id=project_id, filename=unique_name, path=path, width=FIXED_SIZE[0], height=FIXED_SIZE[1], is_deleted=False, phash=ph or None, is_hard=False, created_at=utcnow(), file_size=fsize)
+    im = ImageModel(project_id=project_id, filename=unique_name, path=path, width=FIXED_SIZE[0], height=FIXED_SIZE[1], original_width=org_w, original_height=org_h, is_deleted=False, phash=ph or None, is_hard=False, created_at=utcnow(), file_size=fsize)
     db.add(im); db.commit(); db.refresh(im)
     try:
         _images_uploaded_router.inc()
@@ -202,7 +203,7 @@ def upload_image(project_id: int, file: UploadFile = File(...), user: dict = Dep
     except Exception:
         pass
 
-    return {"id": im.id, "filename": im.filename, "width": im.width, "height": im.height, "annotation_count": 0, "is_deleted": False, "is_hard": False, "renamed_from": original_name if unique_name != original_name else None}
+    return {"id": im.id, "filename": im.filename, "width": im.width, "height": im.height, "original_width": org_w, "original_height": org_h, "annotation_count": 0, "is_deleted": False, "is_hard": False, "renamed_from": original_name if unique_name != original_name else None}
 
 @router.post("/api/images/{image_id}/rename")
 def rename_image(image_id: int, filename: str = Form(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -243,28 +244,132 @@ def reveal_image(image_id: int, user: dict = Depends(get_current_user), db: Sess
 
 @router.get("/api/images/{image_id}/thumb",
             dependencies=[Depends(require_permission("annotation.write"))])
-def get_image_thumb(image_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+def get_image_thumb(image_id: int, request: Request, v: int = 1, size: int = 64,
+                    user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     check_image_access(db, image_id, user)
     row = db.query(ImageModel).filter(ImageModel.id == image_id).first()
     if not row: raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
-    # serve blurred thumb if blur regions exist
+    if v == 2 and UI_DISPLAY_CROP:
+        return _serve_square_thumb(image_id, row, size, request, db)
+    # Privacy is fail-closed (V16 release fix): the unblurred thumbnail may only
+    # be served when the blur-region query succeeded and found nothing.
+    from services.display_image_service import BlurRegionError, _blur_regions
     try:
-        # cast SQLAlchemy Column → runtime int/str
-        # (row.id/row.path типизируются mypy как Column[int]/Column[str],
-        #  хотя в рантайме это int/str; baseline для старого ensure_thumb
-        #  уже есть, этот вызов новый — приводим явно)
-        from typing import cast as _cast_blur
-        from services.image_service import ensure_blurred_thumb as _ebt
-        _bp = _ebt(_cast_blur(int, row.id),
-                   _cast_blur(str, row.path), db)
+        regions = _blur_regions(db, int(row.id))
+    except BlurRegionError:
+        raise _privacy_render_error()
+    if regions:
+        try:
+            from typing import cast as _cast_blur
+            from services.image_service import ensure_blurred_thumb as _ebt
+            _bp = _ebt(_cast_blur(int, row.id),
+                       _cast_blur(str, row.path), db)
+        except Exception:
+            _bp = ""
         if _bp and os.path.exists(_bp):
             return FileResponse(_bp, media_type="image/jpeg",
                                 headers={"Cache-Control": "public, max-age=86400"})
-    except Exception:
-        pass
+        raise _privacy_render_error()
     p = ensure_thumb(row.id, row.path)
     if not p or not os.path.exists(p): raise HTTPException(500, "Cannot generate thumbnail")
     return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "public, max-age=86400"})
+
+
+def _privacy_render_error() -> HTTPException:
+    """503: we know privacy regions may exist but could not render them."""
+    return HTTPException(503, {"key": "error.privacyRenderFailed",
+                               "fallback": "Could not render the privacy-blurred image"})
+
+
+def _serve_square_thumb(image_id: int, row, size: int, request: Request, db: Session):
+    """v2 square thumb: content crop, no letterbox fill (W5)."""
+    import io as _io
+    from config import DISPLAY_THUMB_SIZES
+    from services.display_image_service import (
+        BlurRegionError, _blur_regions, ensure_square_thumb,
+    )
+    from PIL import Image as _PILImage
+
+    requested = min(DISPLAY_THUMB_SIZES,
+                    key=lambda s: (abs(s - max(1, int(size))), -s))
+    if not row.path or not os.path.exists(row.path):
+        raise HTTPException(404, {"key": "error.fileMissing", "fallback": "Файл отсутствует"})
+    try:
+        path = ensure_square_thumb(
+            int(row.id), str(row.path), db,
+            original=(row.original_width, row.original_height),
+        )
+    except BlurRegionError:
+        raise _privacy_render_error()
+    if not path or not os.path.exists(path):
+        # Fail-closed: the model asset may only be served when a successful
+        # query confirmed there are no privacy regions to blur.
+        try:
+            regions = _blur_regions(db, int(row.id))
+        except BlurRegionError:
+            raise _privacy_render_error()
+        if regions:
+            raise _privacy_render_error()
+        return FileResponse(row.path, media_type="image/jpeg",
+                            headers={"Cache-Control": "no-cache"})
+    try:
+        mtime = os.path.getmtime(path)
+    except OSError:
+        mtime = 0
+    etag = f'"v2s-{row.id}-{requested}-{int(mtime)}"'
+    # The URL does not change when blur regions do; revalidate so the client
+    # never keeps an unblurred thumb for 24h. A repeat view is a cheap 304.
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    if requested == 128:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    else:
+        with _PILImage.open(path) as src:
+            im = src.convert("RGB").resize(
+                (requested, requested), _PILImage.Resampling.LANCZOS)
+            buf = _io.BytesIO()
+            im.save(buf, "JPEG", quality=82)
+            data = buf.getvalue()
+    return Response(content=data, media_type="image/jpeg", headers=headers)
+
+
+@router.get("/api/images/{image_id}/display",
+            dependencies=[Depends(require_permission("annotation.write"))])
+def get_image_display(image_id: int, request: Request,
+                      w: int = 1200,
+                      user: dict = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    """Cropped, aspect-preserving display asset (W5).
+
+    Clamped and rounded to the cache steps; the model asset and annotation
+    coordinates are untouched.
+    """
+    from services.display_image_service import BlurRegionError, render_display
+    check_image_access(db, image_id, user)
+    row = db.query(ImageModel).filter(ImageModel.id == image_id).first()
+    if not row: raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
+    if not row.path or not os.path.exists(row.path):
+        raise HTTPException(404, {"key": "error.fileMissing", "fallback": "Файл отсутствует"})
+    try:
+        data, etag = render_display(
+            int(row.id), str(row.path), db,
+            original=((row.original_width, row.original_height)
+                      if UI_DISPLAY_CROP else (None, None)),
+            width=w,
+        )
+    except BlurRegionError:
+        raise _privacy_render_error()
+    # Any render failure is privacy-ambiguous: regions may exist and we could not
+    # blur them, so answer 503 instead of falling back to the raw model asset.
+    except Exception:
+        raise _privacy_render_error()
+    # Not a versioned URL: the crop and blur state can change behind it.
+    headers = {"ETag": etag, "Cache-Control": "no-cache"}
+    if request.headers.get("if-none-match") == etag:
+        return Response(status_code=304, headers=headers)
+    return Response(content=data, media_type="image/jpeg", headers=headers)
 
 _BLUR_CACHE: dict = {}
 _BLUR_CACHE_LOCK = __import__('threading').Lock()
@@ -501,7 +606,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
     try:
         db.execute(text("SELECT id FROM images WHERE id=:iid FOR UPDATE"), {"iid": image_id})
     except Exception:
-        pass  # MySQL only; SQLite ignores FOR UPDATE, atomicity handled by WAL
+        pass  # MySQL only; SQLite ignores FOR UPDATE, its write lock serialises
 
     # When REQUIRE_ANNOTATION_REVISION=1 (typical for team mode), clients
     # MUST send `revision` to avoid silent overwrites of concurrent edits.
@@ -516,14 +621,32 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             "fallback": "Field 'revision' is required (REQUIRE_ANNOTATION_REVISION=1)",
         })
 
-    # optimistic locking via revision
+    # Optimistic locking via revision (W3.5). The check and the bump are one
+    # conditional UPDATE: reading `img.revision` first and comparing it later
+    # raced, so under MySQL REPEATABLE READ two saves of the same revision both
+    # passed and each created a row for every box that had lost its id. With the
+    # UPDATE the loser matches 0 rows and gets a 409 on MySQL and SQLite alike;
+    # on MySQL the row lock is held until commit, which serialises the writers.
     if revision is not None:
-        _current_rev = int(getattr(img, "revision", 1) or 1)
-        if _current_rev != int(revision):
+        _bump = db.execute(
+            text("UPDATE images SET revision = revision + 1 WHERE id = :iid AND revision = :rev"),
+            {"iid": image_id, "rev": int(revision)},
+        )
+        # A raw text() statement is typed as Result, which does not declare
+        # rowcount; the runtime object is a cursor result that does. The 0
+        # default keeps a missing count fail-closed: no match means 409.
+        if getattr(_bump, "rowcount", 0) != 1:
+            db.rollback()
             raise HTTPException(409, {
                 "key": "error.staleRevision",
                 "fallback": "Конфликт: кадр изменён другим клиентом",
             })
+    else:
+        db.execute(text("UPDATE images SET revision = revision + 1 WHERE id = :iid"),
+                   {"iid": image_id})
+    new_revision = int(db.execute(
+        text("SELECT revision FROM images WHERE id = :iid"), {"iid": image_id}
+    ).scalar() or 1)
 
     schema = get_keypoint_schema_for_project(db, img.project_id)
     valid_names = frozenset(k[0] for k in schema)
@@ -558,6 +681,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
     incoming_ids = set()
     created = 0
     updated = 0
+    saved_ids = []
 
     for a in annotations:
         new_kps = _validate_kps(getattr(a, "keypoints", []))
@@ -575,6 +699,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             ann.behavior_source = getattr(a, "behavior_source", None)
             incoming_ids.add(a.id)
             updated += 1
+            saved_ids.append(int(a.id))
 
             # Delete all + re-add to avoid SQLAlchemy identity
             # map collision when SQLite reuses autoincrement IDs within
@@ -597,6 +722,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             )
             db.add(ann)
             db.flush()
+            saved_ids.append(int(ann.id))
             for nm, x, y, vis in new_kps:
                 db.add(Keypoint(annotation_id=ann.id, name=nm,
                                 x=x, y=y, visibility=vis))
@@ -611,11 +737,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             db.delete(old_ann)
             removed += 1
 
-    # increment revision
-    try:
-        img.revision = int(getattr(img, "revision", 1) or 1) + 1
-    except Exception:
-        pass
+    # revision was reserved by the conditional UPDATE above; commit the rows.
     db.commit()
     _invalidate_stats_cache(img.project_id)
     # fire-and-forget webhook (не блокирует save_annotations)
@@ -637,7 +759,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
         pass
     return {"status": "ok", "count": len(annotations),
             "created": created, "updated": updated, "removed": removed,
-            "revision": int(getattr(img, "revision", 1) or 1)}
+            "ids": saved_ids, "revision": new_revision}
 
 
 @router.post("/api/projects/{project_id}/tracks/merge")

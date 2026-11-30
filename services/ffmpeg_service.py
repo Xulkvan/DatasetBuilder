@@ -6,6 +6,7 @@ import shutil
 import subprocess
 import threading
 import logging
+from typing import cast
 from config import SETTING_FFMPEG_PATH, MAX_VIDEO_FRAMES
 
 log = logging.getLogger("db")
@@ -142,7 +143,7 @@ def _extract_frames(video_path: str, out_dir: str, fps: float, progress_cb=None)
     with _FFMPEG_LOCK:
         ffmpeg = _FFMPEG_PATHS["ffmpeg"]
     cmd = [
-        ffmpeg, "-hide_banner", "-loglevel", "error",
+        cast(str, ffmpeg), "-hide_banner", "-loglevel", "error",
         "-i", video_path,
         "-vf", f"fps={fps}",
         "-q:v", "3",

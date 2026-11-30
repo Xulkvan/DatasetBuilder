@@ -1,5 +1,7 @@
 // @ts-check
 // V11.10.4: Total Rewrite (Fixed SyntaxError & Modal Traps)
+import { keepListScope } from './features/list-undo-focus.js';
+
 export function installKeyboardListeners() {
   document.addEventListener('keydown', e => {
     // Перехват зума браузера
@@ -60,10 +62,18 @@ export function installKeyboardListeners() {
       }
     }
 
-    if (window.samPreview && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
+    // The SAM preview is module state in main.js, but the rendered box is the
+    // truth the key handler can see: `_renderSamPreview` creates exactly one
+    // `#samPreview`, `_clearSamPreview` removes it and `renderBoxes` puts it
+    // back (W7). A text field owns its own keys (the bail-out below), and an
+    // open dialog keeps both keys for itself.
+    const _samPreviewEl = document.getElementById('samPreview');
+    const _samTyping = ['input', 'textarea', 'select'].includes(String((e.target && e.target.tagName) || '').toLowerCase());
+    const _samOwns = _samPreviewEl && !_samTyping && !(window.MODAL_STACK && window.MODAL_STACK.length);
+    if (_samOwns && (e.code === 'Enter' || e.code === 'NumpadEnter')) {
       e.preventDefault(); e.stopPropagation(); window._confirmSamPreview(); return;
     }
-    if (window.samPreview && e.code === 'Escape') {
+    if (_samOwns && e.code === 'Escape') {
       e.preventDefault(); e.stopPropagation(); window._clearSamPreview(); return;
     }
 
@@ -75,9 +85,6 @@ export function installKeyboardListeners() {
     }
     if (window.isModalOpen('commandPaletteModal')) return;
 
-    if (isMod && e.shiftKey && e.code === 'KeyZ' && window.MODAL_STACK.length === 0) {
-      e.preventDefault(); window.redoListAction(); return;
-    }
     if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
       if (e.code === 'ArrowRight') { e.preventDefault(); window._navigateWithAid('next'); return; }
       if (e.code === 'ArrowLeft')  { e.preventDefault(); window._navigateWithAid('prev'); return; }
@@ -89,18 +96,26 @@ export function installKeyboardListeners() {
     {
       const _t = (e.target && e.target.tagName || '').toLowerCase();
       const _inInput = (_t === 'input' || _t === 'textarea' || _t === 'select');
+      // V16 W2.2: undo/redo are scoped by where the focus is — the image and
+      // project lists own their delete stacks, the canvas owns annotation
+      // history. No shared redo branch may shadow the general one.
+      const _inList = !!(e.target && typeof e.target.closest === 'function'
+        && e.target.closest('#imageListInner, #projects'));
       if (isMod && !_inInput) {
         if (e.code === 'KeyZ' && !e.shiftKey) {
           e.preventDefault();
-          if (window.historyIndex > 0) window.undo();
-          else if (window._listUndoStack.length) window.undoListAction();
-          else window.undo();
+          if (_inList && window._listUndoStack.length) {
+            const top = window._listUndoStack[window._listUndoStack.length - 1];
+            keepListScope(window.undoListAction(), top && top.ids);
+          } else window.undo();
           return;
         }
         if (e.code === 'KeyY' || (e.shiftKey && e.code === 'KeyZ')) {
           e.preventDefault();
-          if (window._listRedoStack.length) window.redoListAction();
-          else window.redo();
+          if (_inList && window._listRedoStack.length) {
+            const top = window._listRedoStack[window._listRedoStack.length - 1];
+            keepListScope(window.redoListAction(), top && top.ids);
+          } else window.redo();
           return;
         }
       }
@@ -115,8 +130,12 @@ export function installKeyboardListeners() {
       if (e.key === 'Escape') {
         const popover = document.querySelector('.sort-menu.open, .custom-select.open, .color-picker-menu.open, .class-search.open');
         if (popover) { e.preventDefault(); window.closeAllPopovers(null); return; }
+        // A field inside a dialog must still close that dialog (defect #6).
+        // Let the modal branch below own the event; block every other key.
+        if (!(window.MODAL_STACK && window.MODAL_STACK.length)) return;
+      } else {
+        return;
       }
-      return;
     }
 
     const isHKey = e.code === 'KeyH';
@@ -224,7 +243,7 @@ export function installKeyboardListeners() {
       if (code === 'Equal' || code === 'NumpadAdd') { e.preventDefault(); window.zoomToCenter(1.25); return; }
       if (code === 'Minus' || code === 'NumpadSubtract') { e.preventDefault(); window.zoomToCenter(0.8); return; }
       if (code === 'Escape') {
-        if (window.samPreview) { e.preventDefault(); window._clearSamPreview(); return; }
+        if (_samPreviewEl) { e.preventDefault(); e.stopPropagation(); window._clearSamPreview(); return; }
         if (window.samMode) { e.preventDefault(); window.setSamMode(false); return; }
         if (window.State) window.State.selectedIndex = -1;
         if (window.AppState) window.AppState.multiSelected.clear();
@@ -244,6 +263,7 @@ export function installKeyboardListeners() {
         if (code === 'ArrowDown') dy = step;
         if (code === 'ArrowUp') dy = -step;
         const _keepAttrs = (b) => ({
+            id: b.id,
             behavior: b.behavior || null,
             animal_id: (b.animal_id != null) ? b.animal_id : null,
             keypoints: Array.isArray(b.keypoints) ? b.keypoints : []

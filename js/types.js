@@ -11,6 +11,7 @@
 
 /**
  * @typedef {Object} BoxData
+ * @property {number} [id] server `Annotation.id`; absent until the box is saved
  * @property {number} x
  * @property {number} y
  * @property {number} w
@@ -43,6 +44,14 @@
  */
 
 /**
+ * @typedef {Object} Crop
+ * @property {number} padX
+ * @property {number} padY
+ * @property {number} width
+ * @property {number} height
+ */
+
+/**
  * @typedef {Object} AppState
  * @property {BoxData[]} boxes
  * @property {number} selectedIndex
@@ -51,6 +60,7 @@
  * @property {number} zoom
  * @property {number} panX
  * @property {number} panY
+ * @property {Crop} crop
  */
 
 export {};

@@ -8,31 +8,68 @@
 // V11.8.0: Extracted Canvas & Pointer logic
 import { haptic } from './utils.js';
 import { hideTooltip } from './ui.js';
+import { clampPanFor, clampRectToCrop, cropFromOriginal, stageTranslate, toNormalized } from './features/display-crop.js';
+import { nearestKeypointIndex } from './features/keypoint-hit.js';
+
+export { cropFromOriginal };
 
 const ZOOM_MIN = 0.5, ZOOM_MAX = 8;
 const viewport = document.getElementById('canvasViewport');
+const FULL_CROP = { padX: 0, padY: 0, width: 640, height: 640 };
+
+/**
+ * @returns {import('./types.js').Crop}
+ */
+function _crop() {
+  return (window.AppState && window.AppState.crop) || FULL_CROP;
+}
+
 let preDragSnapshot = null;
 const _activePointers = new Map();
 let _pinchStart = null;
-let _drawDotEl = null;
-let _drawDotTimer = null;
 
 export function getRel(e) {
   const vp = viewport.getBoundingClientRect();
-  const vx = e.clientX - vp.left, vy = e.clientY - vp.top;
-  return {
-    x: Math.min(Math.max(((vx - window.AppState.panX) / window.AppState.zoom) / 640, 0), 1),
-    y: Math.min(Math.max(((vy - window.AppState.panY) / window.AppState.zoom) / 640, 0), 1)
-  };
+  return toNormalized(
+    e.clientX - vp.left, e.clientY - vp.top,
+    _crop(), window.AppState.panX, window.AppState.panY, window.AppState.zoom,
+  );
 }
 
+/**
+ * Keep a point inside the visible photo, not in the letterbox padding the UI
+ * crops away (W8 / D4). The draw paths use this for the corners of a new box.
+ * @param {{ x: number, y: number }} p
+ * @returns {{ x: number, y: number }}
+ */
+function _clampToCrop(p) {
+  const c = _crop();
+  const minX = c.padX / 640, maxX = (c.padX + c.width) / 640;
+  const minY = c.padY / 640, maxY = (c.padY + c.height) / 640;
+  return { x: Math.min(maxX, Math.max(minX, p.x)), y: Math.min(maxY, Math.max(minY, p.y)) };
+}
+
+/**
+ * Normalise an edited box.
+ *
+ * Two things matter beyond 0..1 geometry:
+ *   * the server `id` must survive every edit — it is what makes the save an
+ *     upsert instead of delete+create, and losing it duplicated rows;
+ *   * the whole box stays inside the visible photo (W3.2): move, resize and
+ *     the keyboard nudge may not push a box into the cropped-away letterbox.
+ *     A box that is larger than the crop is squeezed to the crop.
+ * @param {BoxData} b
+ * @returns {BoxData}
+ */
 export function clampBox(b) {
-  let w = Math.min(Math.max(b.w, 0.005), 1);
-  let h = Math.min(Math.max(b.h, 0.005), 1);
-  let x = Math.max(0, Math.min(1 - w, b.x));
-  let y = Math.max(0, Math.min(1 - h, b.y));
-  return {
-    x, y, w, h,
+  const rect = clampRectToCrop({
+    x: b.x,
+    y: b.y,
+    w: Math.min(Math.max(b.w, 0.005), 1),
+    h: Math.min(Math.max(b.h, 0.005), 1),
+  }, _crop());
+  const out = {
+    x: rect.x, y: rect.y, w: rect.w, h: rect.h,
     label: b.label || window.currentObjectClass(),
     confidence: (b.confidence ?? null),
     frozen: !!b.frozen,
@@ -40,15 +77,25 @@ export function clampBox(b) {
     animal_id: (b.animal_id != null) ? b.animal_id : null,
     keypoints: Array.isArray(b.keypoints) ? b.keypoints : [],
   };
+  // Only a saved box carries an id; omitting the key keeps a no-op drag from
+  // looking like an edit to the history snapshot.
+  if (b.id != null) out.id = b.id;
+  return out;
 }
 
 export function applyTransform() {
   const stage = document.getElementById('canvasStage');
-  stage.style.transform = `translate(${window.AppState.panX}px, ${window.AppState.panY}px) scale(${window.AppState.zoom})`;
+  const crop = _crop();
+  const offset = stageTranslate(
+    window.AppState.panX, window.AppState.panY, crop, window.AppState.zoom);
+  viewport.style.width = crop.width + 'px';
+  viewport.style.height = crop.height + 'px';
+  stage.style.transform = `translate(${offset.x}px, ${offset.y}px) scale(${window.AppState.zoom})`;
   stage.style.setProperty('--inv-zoom', (1 / window.AppState.zoom).toFixed(4));
   const badge = document.getElementById('zoomBadge');
   badge.textContent = Math.round(window.AppState.zoom * 100) + '%';
-  badge.setAttribute('aria-label', `Масштаб ${Math.round(window.AppState.zoom * 100)}%`);
+  badge.setAttribute('aria-label',
+    `${window.t('canvas.zoom.badge')} ${Math.round(window.AppState.zoom * 100)}%`);
   _updateCanvasCursor();
 }
 
@@ -60,14 +107,10 @@ function _updateCanvasCursor() {
 }
 
 export function clampPan() {
-  const vpSize = 640, stageSize = 640 * window.AppState.zoom;
-  if (stageSize <= vpSize) {
-    window.AppState.panX = (vpSize - stageSize) / 2;
-    window.AppState.panY = (vpSize - stageSize) / 2;
-  } else {
-    window.AppState.panX = Math.min(0, Math.max(vpSize - stageSize, window.AppState.panX));
-    window.AppState.panY = Math.min(0, Math.max(vpSize - stageSize, window.AppState.panY));
-  }
+  const next = clampPanFor(
+    window.AppState.panX, window.AppState.panY, _crop(), window.AppState.zoom);
+  window.AppState.panX = next.x;
+  window.AppState.panY = next.y;
 }
 
 export function zoomAt(vx, vy, factor) {
@@ -79,7 +122,10 @@ export function zoomAt(vx, vy, factor) {
   window.AppState.zoom = nz; clampPan(); applyTransform();
 }
 
-export function zoomToCenter(f) { zoomAt(320, 320, f); }
+export function zoomToCenter(f) {
+  const crop = _crop();
+  zoomAt(crop.width / 2, crop.height / 2, f);
+}
 export function zoomReset() { window.AppState.zoom = 1; window.AppState.panX = 0; window.AppState.panY = 0; clampPan(); applyTransform(); }
 export function zoomFit() { zoomReset(); }
 
@@ -99,39 +145,18 @@ export function zoomToSelection() {
   const bboxH = y2 - y1;
   if (bboxW <= 0 || bboxH <= 0) return;
   const PAD = 0.15;
-  const targetW = bboxW * (1 + 2 * PAD);
-  const targetH = bboxH * (1 + 2 * PAD);
-  const newZoom = Math.max(Math.min(Math.min(1 / targetW, 1 / targetH), ZOOM_MAX), ZOOM_MIN);
+  const crop = _crop();
+  const targetW = bboxW * 640 * (1 + 2 * PAD);
+  const targetH = bboxH * 640 * (1 + 2 * PAD);
+  const newZoom = Math.max(Math.min(Math.min(crop.width / targetW, crop.height / targetH), ZOOM_MAX), ZOOM_MIN);
   const cx = ((x1 + x2) / 2) * 640;
   const cy = ((y1 + y2) / 2) * 640;
   window.AppState.zoom = newZoom;
-  window.AppState.panX = 320 - cx * window.AppState.zoom;
-  window.AppState.panY = 320 - cy * window.AppState.zoom;
+  window.AppState.panX = crop.width / 2 - (cx - crop.padX) * window.AppState.zoom;
+  window.AppState.panY = crop.height / 2 - (cy - crop.padY) * window.AppState.zoom;
   clampPan();
   applyTransform();
   haptic('selection');
-}
-
-function flashDrawDot(x, y) {
-  if (window.prefersReducedMotion()) return;
-  const boxesEl = document.getElementById('boxes');
-  if (!boxesEl) return;
-  if (!_drawDotEl || !_drawDotEl.parentNode) {
-    _drawDotEl = document.createElement('div');
-    _drawDotEl.className = 'draw-dot';
-    _drawDotEl.setAttribute('aria-hidden', 'true');
-    boxesEl.appendChild(_drawDotEl);
-  }
-  _drawDotEl.style.left = (x * 640) + 'px';
-  _drawDotEl.style.top = (y * 640) + 'px';
-  _drawDotEl.style.animation = 'none';
-  void _drawDotEl.offsetWidth;
-  _drawDotEl.style.animation = '';
-  clearTimeout(_drawDotTimer);
-  _drawDotTimer = setTimeout(() => {
-    if (_drawDotEl && _drawDotEl.parentNode) _drawDotEl.parentNode.removeChild(_drawDotEl);
-    _drawDotEl = null;
-  }, 180);
 }
 
 function _distTwoPointers() {
@@ -183,6 +208,11 @@ export function installCanvasListeners() {
     if (e.target.closest && e.target.closest('.zoom-controls')) return;
     if (e.target.closest && e.target.closest('.zoom-badge')) return;
     if (e.pointerType === 'mouse' && e.button !== 0 && e.button !== 1) return;
+    // W3.1: the delete control and the behaviour chip own their clicks. Bailing
+    // before preventDefault() lets the native click fire; the chip is a
+    // tooltip-only target and must not select or move the box.
+    const t = e.target;
+    if (t.closest && (t.closest('.box-delete') || t.closest('.box-beh-badge'))) return;
     e.preventDefault();
     _activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (_activePointers.size === 2) {
@@ -193,10 +223,6 @@ export function installCanvasListeners() {
       return;
     }
     if (_activePointers.size > 2) return;
-
-    const t = e.target;
-    const isDelete = t.classList && t.classList.contains('box-delete');
-    if (isDelete) return;
 
     if (window.samMode) {
       const p = getRel(e);
@@ -251,35 +277,11 @@ export function installCanvasListeners() {
     const isEdge = t.classList && t.classList.contains('box-edge');
     const boxEl = t.closest ? t.closest('.box') : null;
     const isEmpty = !boxEl;
-
-    // V13.3.2: Клик ВНУТРЬ рамки (не по краю/ручке) — выделяет и двигает её
-    if (boxEl && !isHandle && !isEdge && !(t.classList && t.classList.contains('box-delete'))) {
-      const idx = +boxEl.dataset.idx;
-      if (e.ctrlKey || e.metaKey) {
-        if (window.State.selectedIndex >= 0 && window.State.selectedIndex !== idx) {
-          window.State.multiSelected.add(window.State.selectedIndex);
-        }
-        if (window.State.multiSelected.has(idx)) window.State.multiSelected.delete(idx);
-        else window.State.multiSelected.add(idx);
-        window.State.selectedIndex = idx;
-      } else {
-        window.State.selectedIndex = idx;
-        window.State.multiSelected.clear();
-      }
-      if (window.AppState.boxes[idx].frozen) {
-        window.updateSelectionClasses();
-        return;
-      }
-      const p = getRel(e);
-      const o = window.AppState.boxes[idx];
-      window.dragState = {
-        mode: 'move', idx, startX: p.x, startY: p.y,
-        orig: { x: o.x, y: o.y, w: o.w, h: o.h },
-        moveAll: window.State.multiSelected.size > 0
-      };
-      try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
-      window.updateSelectionClasses();
-      return;
+    // W3.1: a frame or handle click moves keyboard focus to the viewport, so
+    // the image row in the sidebar stops owning the key events. No visible
+    // ring: pointer focus on a scroll container is not a keyboard affordance.
+    if (isHandle || isEdge) {
+      try { viewport.focus({ preventScroll: true }); } catch (_) {}
     }
 
     const shouldPan = window.spacePressed || e.button === 1 || (window.AppState.zoom > 1 && isEmpty && !e.shiftKey);
@@ -362,7 +364,6 @@ export function installCanvasListeners() {
     prev.setAttribute('aria-hidden', 'true');
     document.getElementById('boxes').appendChild(prev);
     window.dragState.previewEl = prev;
-    flashDrawDot(p.x, p.y);
     try { viewport.setPointerCapture(e.pointerId); } catch (_) {}
   });
 
@@ -393,6 +394,7 @@ export function installCanvasListeners() {
         indices.forEach(i => {
           const so = snap[i];
           window.AppState.boxes[i] = clampBox({
+            id: so.id,
             x: so.x + dx, y: so.y + dy, w: so.w, h: so.h,
             label: so.label, confidence: so.confidence, frozen: so.frozen,
             behavior: so.behavior || null, animal_id: (so.animal_id != null) ? so.animal_id : null,
@@ -403,6 +405,7 @@ export function installCanvasListeners() {
       } else {
         const b = window.AppState.boxes[window.dragState.idx];
         window.AppState.boxes[window.dragState.idx] = clampBox({
+          id: b.id,
           x: o.x + dx, y: o.y + dy, w: o.w, h: o.h,
           label: b.label, confidence: b.confidence, frozen: b.frozen,
           behavior: b.behavior || null, animal_id: (b.animal_id != null) ? b.animal_id : null,
@@ -423,25 +426,30 @@ export function installCanvasListeners() {
       if (h.includes('s')) y2 = o.y + o.h + dy;
       if (x1 > x2) { const t = x1; x1 = x2; x2 = t; }
       if (y1 > y2) { const t = y1; y1 = y2; y2 = t; }
-      x1 = Math.max(0, x1); y1 = Math.max(0, y1);
-      x2 = Math.min(1, x2); y2 = Math.min(1, y2);
+      // W3.2: the whole frame stops at the visible photo, never in the letterbox.
+      const rect = clampRectToCrop(
+        { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, _crop());
       const b = window.AppState.boxes[window.dragState.idx];
-      window.AppState.boxes[window.dragState.idx] = {
-        x: x1, y: y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1),
+      const resized = {
+        x: rect.x, y: rect.y, w: rect.w, h: rect.h,
         label: b.label, confidence: b.confidence, frozen: b.frozen,
         behavior: b.behavior || null, animal_id: (b.animal_id != null) ? b.animal_id : null,
         keypoints: Array.isArray(b.keypoints) ? b.keypoints : [],
       };
+      if (b.id != null) resized.id = b.id;
+      window.AppState.boxes[window.dragState.idx] = resized;
       window.updateBoxInPlace(window.dragState.idx);
       return;
     }
     if (window.dragState.mode === 'draw') {
       const prev = window.dragState.previewEl;
       if (!prev) return;
-      const x = Math.min(window.dragState.startX, p.x);
-      const y = Math.min(window.dragState.startY, p.y);
-      const w = Math.abs(p.x - window.dragState.startX);
-      const h = Math.abs(p.y - window.dragState.startY);
+      const start = _clampToCrop({ x: window.dragState.startX, y: window.dragState.startY });
+      const end = _clampToCrop(p);
+      const x = Math.min(start.x, end.x);
+      const y = Math.min(start.y, end.y);
+      const w = Math.abs(end.x - start.x);
+      const h = Math.abs(end.y - start.y);
       prev.style.transform = `translate(${x * 640}px, ${y * 640}px)`;
       prev.style.width = (w * 640) + 'px';
       prev.style.height = (h * 640) + 'px';
@@ -483,26 +491,21 @@ export function installCanvasListeners() {
     if (window.isPanning) { window.isPanning = false; viewport.classList.remove('panning'); return; }
     if (!window.dragState) return;
     let changed = false;
-    let settlingIdx = -1;
     if (window.dragState.mode === 'draw') {
       if (window.dragState.previewEl) { window.dragState.previewEl.remove(); window.dragState.previewEl = null; }
-      const p = getRel(e);
-      const x = Math.min(window.dragState.startX, p.x);
-      const y = Math.min(window.dragState.startY, p.y);
-      const w = Math.abs(p.x - window.dragState.startX);
-      const h = Math.abs(p.y - window.dragState.startY);
+      const start = _clampToCrop({ x: window.dragState.startX, y: window.dragState.startY });
+      const end = _clampToCrop(getRel(e));
+      const x = Math.min(start.x, end.x);
+      const y = Math.min(start.y, end.y);
+      const w = Math.abs(end.x - start.x);
+      const h = Math.abs(end.y - start.y);
       if (w > 0.01 && h > 0.01) {
         window.AppState.boxes.push({ x, y, w, h, label: window.currentObjectClass(), confidence: null, frozen: false, behavior: null, animal_id: null, keypoints: [] });
         window.State.selectedIndex = window.AppState.boxes.length - 1;
         window.State.multiSelected.clear();
         changed = true;
-        settlingIdx = window.AppState.boxes.length - 1;
         const layer = document.getElementById('boxes');
-        const newBoxEl = window._createBoxElement(window.AppState.boxes[settlingIdx], settlingIdx);
-        if (!window.prefersReducedMotion()) {
-          newBoxEl.classList.add('settling', 'box-enter');
-          setTimeout(() => newBoxEl.classList.remove('settling', 'box-enter'), 400);
-        }
+        const newBoxEl = window._createBoxElement(window.AppState.boxes[window.AppState.boxes.length - 1], window.AppState.boxes.length - 1);
         layer.appendChild(newBoxEl);
         window.updateSelectionClasses(); window.updateDelBoxBtn(); window.updateFreezeBtn();
       }
@@ -543,29 +546,17 @@ export function installCanvasListeners() {
     e.preventDefault();
 
     const kps = Array.isArray(window.keypoints) ? window.keypoints : [];
-    const vp = viewport.getBoundingClientRect();
-    const vx = e.clientX - vp.left;
-    const vy = e.clientY - vp.top;
     const zoom = window.AppState.zoom || 1;
 
-    // Координаты клика в системе 640x640 (без учёта zoom/pan).
-    const px = (vx - window.AppState.panX) / zoom;
-    const py = (vy - window.AppState.panY) / zoom;
+    // Click point in the 640 space through the same crop/pan/zoom mapping the
+    // drawing uses. The old (vx - panX) / zoom ignored crop.padX/padY, so a
+    // non-square photo deleted the wrong keypoint (V16 release fix).
+    const click = getRel(e);
 
-    // Порог 12px на экране; на увеличенном фото попасть проще.
-    const threshold640 = 12 / zoom;
+    // Threshold 12px on screen; on a zoomed-in photo it is easier to hit.
+    const threshold = (12 / zoom) / 640;
 
-    let bestIdx = -1;
-    let bestDist = threshold640;
-    for (let i = 0; i < kps.length; i++) {
-      const dx = kps[i].x * 640 - px;
-      const dy = kps[i].y * 640 - py;
-      const dist = Math.hypot(dx, dy);
-      if (dist < bestDist) {
-        bestDist = dist;
-        bestIdx = i;
-      }
-    }
+    const bestIdx = nearestKeypointIndex(click.x, click.y, kps, threshold);
 
     if (bestIdx >= 0 && typeof window._removeKeypoint === 'function') {
       window._removeKeypoint(bestIdx);

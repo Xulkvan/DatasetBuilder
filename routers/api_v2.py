@@ -335,6 +335,8 @@ def v2_upload_image(project_id: int, request: Request,
         raise HTTPException(400, {"key": "error.invalidImage",
                                  "fallback": "Invalid image format"})
     img = _open_image_safe(data).convert("RGB")
+    # original_* describe the source frame before the letterbox (V16 release fix).
+    original_w, original_h = img.size
     img = letterbox(img, FIXED_SIZE, LETTERBOX_FILL)
     fname = f"{_uuid.uuid4().hex}.jpg"
     path = _os.path.join(UPLOAD_DIR, fname)
@@ -358,6 +360,7 @@ def v2_upload_image(project_id: int, request: Request,
         fsize = len(data)
     im = ImageModel(project_id=project_id, filename=unique_name, path=path,
                     width=FIXED_SIZE[0], height=FIXED_SIZE[1],
+                    original_width=original_w, original_height=original_h,
                     is_deleted=False, phash=ph or None, is_hard=False,
                     created_at=utcnow(), file_size=fsize)
     db.add(im)

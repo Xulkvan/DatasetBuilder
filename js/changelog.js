@@ -1,461 +1,947 @@
+// @ts-check
+/**
+ * Release content. Category headings carry an icon id from the `index.html`
+ * sprite; `docs/design/icons.md` fixes the mapping so the changelog keeps one
+ * icon per group instead of one per line.
+ *
+ * @typedef {{ category: string, icon: string }} ChangeCategory
+ * @typedef {string | ChangeCategory} ChangeLine
+ * @typedef {{
+ *   version: string,
+ *   current?: boolean,
+ *   changes: ChangeLine[],
+ *   changesEn?: ChangeLine[],
+ * }} VersionEntry
+ */
+
+/** @type {VersionEntry[]} */
 export const VERSION_HISTORY = [
-  { version: 'V15.8.0', current: true, changes: [
-    '🎛 В настройках появился переключатель «Простой / Экспертный» режим интерфейса.',
-    '🎨 Панель атрибутов стала компактнее: три аккуратных ряда вместо сплошной ленты.',
-    '📋 Поведение теперь выбирается из выпадающего списка — шесть отдельных кнопок убраны.',
+  { version: 'V16.0.0', current: true, changes: [
+    { category: 'Интерфейс', icon: 'layers' },
+    'Новый облик боковой панели, панели инструментов и инспектора: единый тулбар в одну строку, свёрнутая боковая панель и инспектор справа с запоминаемой шириной.',
+    'Панели больше не уезжают за край экрана: прокручивается только область с изображением; на ширинах 1024–1920 панели не перекрываются и команды не теряются.',
+    'Настройки открываются по центру, закрываются по Esc и возвращают фокус; экспорт, импорт, сортировка, фильтры, обучение и выпадающие списки собраны на новых компонентах.',
+    'Командная палитра ищет по всему приложению — команды, изображения, проекты, теги, настройки, шаги руководства и горячие клавиши — и полностью управляется с клавиатуры.',
+    'Модальные окна и панели стали непрозрачными; подложка — затемнение с размытием, крупные окна въезжают сверху, предупреждения появляются масштабом.',
+    'Боковая панель шире, три плитки загрузки стоят в один ряд; инспектор без заголовка прокручивается вместе с тегами.',
+    'Приложение запускается быстрее.',
+    'Активный переключатель в меню «Ещё» больше не выглядит выключенным.',
+    'Разделитель инспектора проще захватить; на узких ширинах первый кадр сразу показывает свёрнутую панель — без вспышки широкой панели.',
+    { category: 'Разметка', icon: 'target' },
+    'Порог уверенности задаётся у проекта: 5–95% с шагом 1%, пустое поле — глобальные 25%; порог действует в одиночной, пакетной и полной разметке, а также в debug-режиме.',
+    'Поведение показывается иконкой без цветовых кодов, а у рамки одна строка: уверенность, иконка поведения и номер животного.',
+    'Отмена и повтор работают для рамок и размытия отдельно на каждом изображении; удаление списка отменяется в уведомлении.',
+    'Debug-разметка больше не теряет сохранённые аннотации и сохраняет замороженные рамки с их скелетами в режиме «Заменять».',
+    'Состояние приватности не откатывается после быстрых отмен и повторов — сервер получает последнее состояние.',
+    'Enter подтверждает предпросмотр SAM и оставляет режим SAM включённым.',
+    'Новые рамки нельзя нарисовать в скрытую полосу по краям изображения; сохранённые координаты не смещаются.',
+    'Рамки больше не дублируются при быстром сохранении: перемещение, изменение размера и сдвиг стрелками сохраняют идентификатор рамки, одновременные сохранения выстраиваются в очередь и сохраняется только одно, а перетащить или растянуть рамку в серую полосу по краям изображения нельзя.',
+    'Отладочная авторазметка и пакетный запуск проверяют доступ к проекту и к каждому изображению: чужие и смешанные ID отклоняются до запуска, а неподдерживаемый моделью класс возвращает 422 и не удаляет разметку.',
+    'Ручная зона размытия сохраняется в координатах 640×640 с учётом кадрирования, зума и панорамирования; правый клик по скелету удаляет точку под курсором и на неквадратном фото.',
+    'Если зоны приватности есть, а размытие или производная миниатюра не построились, сервер отвечает 503 и не отдаёт чистый исходник.',
+    '«Поровну» снова принимает нескольких пользователей: дополнительных можно выбрать Ctrl/Cmd+кликом.',
+    'Проверка поведения без проекта просит выбрать проект, а не изображение.',
+    { category: 'Фотографии и корзина', icon: 'image' },
+    'Фотографии в списке, на холсте и в просмотре показываются в исходных пропорциях, без серых полей; после выхода из корзины пропорции сохраняются, разметка не смещается.',
+    'Загрузка через API v2, CLI и RTSP сохраняет исходные размеры кадра до letterbox, поэтому пропорции и экспортные метаданные верны для новых файлов.',
+    'Фото и проекты можно перетащить в корзину: крышка открывается, отмена — в уведомлении; Delete и Shift+Delete работают с клавиатуры.',
+    'Перетаскивание строки больше не срывается в системное: призрак появляется сразу, не раскрывает кнопки действий, не обрезает имя файла и не перекрывает счётчик корзины.',
+    'Призрак перетаскивания встаёт под корзину и следует за ней при прокрутке; за миниатюру больше не запускается системное перетаскивание картинки.',
+    'Корзина остаётся в шапке «Проекты», призрак не выходит за экран, открытая крышка не обрезается, а тур из корзины не запускается и объясняет почему.',
+    'Окончательное удаление изображения убирает и его производные миниатюры.',
+    'У строки изображения — меню из трёх точек: переименовать, показать на диске, удалить; имя файла стало шире, у миниатюры есть подсказка с именем.',
+    'Корзина получила компактные строки, пустое состояние и доступные действия.',
+    { category: 'Доступность и языки', icon: 'keyboard' },
+    'Списки проектов и изображений полностью управляются с клавиатуры — Tab, стрелки, Home/End, Enter.',
+    'Кнопки, иконки и чекбоксы стало проще нажать: область нажатия увеличена.',
+    'Форма входа получила настоящие подписи полей и отправку по Enter.',
+    'Подсказки и доступные имена переведены на английский вместе с русским; эмодзи убраны из интерфейса и истории версий.',
+    'Кнопки плеера видео и навигации по треку получили общие значки и названия для экранного диктора.',
+    'Панель инструментов, свёрнутая панель и инспектор размечены как группы с подписями; панели закрываются по Esc и возвращают фокус, ловушка фокуса остаётся только у модальных окон.',
+    'У всех модальных окон есть доступное имя; после закрытия фокус не теряется, даже если кнопка, открывшая окно, скрыта.',
+    'Кольцо фокуса стало заметнее и соответствует контрасту 3:1 в светлой и тёмной темах.',
+    'Подписи, счётчики, подсказки палитры и кнопка «Полная разметка» читаются в обеих темах.',
+    'Меню строки изображения обновляет подписи и названия при смене языка.',
+    { category: 'Движение', icon: 'move' },
+    'Командная палитра открывается сразу, без анимации появления: она вызывается с клавиатуры много раз в день.',
+    'Движение приведено к правилам Apple: панели и меню — короткие фейды, переключатели без пружины, данные и строки не анимируются; reduced motion даёт полноценный статичный интерфейс.',
+  ], changesEn: [
+    { category: 'Interface', icon: 'layers' },
+    'A new look for the sidebar, toolbar and inspector: one single-row toolbar, a collapsed sidebar and a trailing inspector that remembers its width.',
+    'Panes no longer slide off the screen: only the image area scrolls; from 1024 to 1920 panes never overlap and no command is lost.',
+    'Settings open centered, close on Esc and return focus; export, import, sort, filters, training and dropdowns are built on the new components.',
+    'The command palette searches the whole app — commands, images, projects, tags, settings, guide steps and shortcuts — and is fully keyboard-driven.',
+    'Modals and panes are solid now; the scrim is a dim with a blur, large dialogs drop in from the top and alerts scale in.',
+    'The sidebar is wider, the three upload tiles sit in one row, and the headerless inspector scrolls with its tags.',
+    'The app starts faster.',
+    'An active toggle inside the "More" menu no longer looks switched off.',
+    'The inspector divider is easier to grab; on narrow widths the first frame already shows the collapsed sidebar — no wide-pane flash.',
+    { category: 'Annotation', icon: 'target' },
+    'The confidence threshold belongs to the project: 5–95% in 1% steps, an empty field falls back to the global 25%; it applies to single, batch and full labeling and to debug mode.',
+    'Behaviour is shown as an icon with no colour coding, and a box carries one row: confidence, behaviour icon and animal ID.',
+    'Undo and redo cover boxes and blur per image; a list delete is undone from the toast.',
+    'Debug labeling no longer loses saved annotations and keeps frozen boxes with their skeletons in "Replace" mode.',
+    'The privacy state no longer reverts after rapid undo and redo — the server receives the last state.',
+    'Enter confirms the SAM preview and keeps SAM mode on.',
+    'New boxes cannot be drawn into the hidden band at the image edges; stored coordinates do not move.',
+    'Boxes no longer duplicate on a fast save: moving, resizing and nudging keep the annotation ID, overlapping saves are queued so only one runs and one wins, and a box can no longer be dragged or grown into the grey band at the image edges.',
+    'Debug labeling and the batch run now check access to the project and to every image: foreign and mixed IDs are rejected before the run, and a class the active model does not support returns 422 without deleting annotations.',
+    'A manual blur region is stored in the 640 space through the display crop, zoom and pan; right-clicking the skeleton deletes the point under the pointer, even on a non-square photo.',
+    'When privacy regions exist but the blur or the derived thumbnail could not be built, the server answers 503 instead of serving the clean source.',
+    '"Split evenly" accepts several users again: extra users are picked with Ctrl/Cmd+click.',
+    'Behaviour validation with no project asks for a project, not for an image.',
+    { category: 'Photos and trash', icon: 'image' },
+    'Photos in the list, canvas and preview keep their original proportions with no grey bars; they keep them after leaving the trash, and annotations do not move.',
+    'Uploads through API v2, the CLI and RTSP store the source frame size before the letterbox, so proportions and export metadata are right for new files.',
+    'Photos and projects can be dragged to the trash: the lid opens, undo is in the toast; Delete and Shift+Delete work from the keyboard.',
+    'A slow row drag no longer falls back to the browser drag: the ghost appears immediately, does not reveal action buttons, does not truncate the file name and does not cover the trash counter.',
+    'The drag ghost parks under the bin and follows it while the list scrolls; dragging by the thumbnail no longer starts the browser native image drag.',
+    'The bin stays in the Projects header, the drag ghost never leaves the viewport, the open lid is not clipped, and the tour refuses to start from Trash with a reason.',
+    'Permanent image deletion also removes its derived thumbnails.',
+    'An image row has a three-dot menu: rename, show on disk, delete; the file name is wider and the thumbnail carries a tooltip with the file name.',
+    'Trash has compact rows, an empty state and accessible actions.',
+    { category: 'Accessibility and languages', icon: 'keyboard' },
+    'Project and image lists are fully keyboard-driven — Tab, arrows, Home/End, Enter.',
+    'Buttons, icons and checkboxes are easier to hit: the target area is larger.',
+    'The sign-in form has real field labels and submits on Enter.',
+    'Tooltips and accessible names are translated into English alongside Russian; emoji are gone from the interface and version history.',
+    'Video player and track navigation buttons now use the shared icon set and have screen-reader names.',
+    'The toolbar, collapsed sidebar and inspector are labelled groups; panels close on Esc and return focus, while the focus trap stays limited to modal dialogs.',
+    'Every modal has an accessible name; focus is not lost after it closes, even when the trigger is hidden.',
+    'The focus ring is more visible and meets the 3:1 contrast in both light and dark themes.',
+    'Labels, counters, palette hints and the "Full pipeline" button are readable in both themes.',
+    'The image-row menu updates its labels and names on a language switch.',
+    { category: 'Motion', icon: 'move' },
+    'The command palette opens instantly, with no entrance animation: it is a keyboard action used many times a day.',
+    'Motion now follows the Apple rules: panes and menus are short fades, switches have no spring, rows and data never animate, and reduced motion is a complete static interface.',
+  ]},
+  { version: 'V15.8.0', current: false, changes: [
+    'В настройках появился переключатель «Простой / Экспертный» режим интерфейса.',
+    'Панель атрибутов стала компактнее: три аккуратных ряда вместо сплошной ленты.',
+    'Поведение теперь выбирается из выпадающего списка — шесть отдельных кнопок убраны.',
+  ], changesEn: [
+    'Settings now have a “Simple / Expert” interface mode toggle.',
+    'The attributes panel is more compact: three tidy rows instead of one continuous strip.',
+    'Behavior is now picked from a dropdown — the six separate buttons are gone.',
   ]},
   { version: 'V15.7.0', current: false, changes: [
-    '🛡 SSRF: защита от DNS rebinding через pin-IP (services/safe_http_client.py).',
-    '🛡 Массовое копирование/перемещение стало атомарным: при ошибке БД и файлы откатываются.',
-    '🌍 Английский интерфейс стал чище.',
-    '⚡ Полный бэкап и хэш датасета больше не грузят всё в память — работают на больших проектах.',
-    '⚡ Батч-авторазметка передаёт изображения в YOLO пачкой, а не по одному.',
-    '🛡 Supply-chain: SHA256 YOLO-моделей — хэш фиксируется при первом скачивании в models/checksums.json и проверяется при повторных.',
+    'SSRF: защита от DNS rebinding через pin-IP (services/safe_http_client.py).',
+    'Массовое копирование/перемещение стало атомарным: при ошибке БД и файлы откатываются.',
+    'Английский интерфейс стал чище.',
+    'Полный бэкап и хэш датасета больше не грузят всё в память — работают на больших проектах.',
+    'Батч-авторазметка передаёт изображения в YOLO пачкой, а не по одному.',
+    'Supply-chain: SHA256 YOLO-моделей — хэш фиксируется при первом скачивании в models/checksums.json и проверяется при повторных.',
+  ], changesEn: [
+    'SSRF: protection against DNS rebinding via pin-IP (services/safe_http_client.py).',
+    'Bulk copy/move is now atomic: if the DB fails, the files are rolled back too.',
+    'The English interface is cleaner.',
+    'Full backup and dataset hashing no longer load everything into memory — they work on large projects.',
+    'Batch auto-labeling passes images to YOLO as a batch instead of one at a time.',
+    'Supply chain: SHA256 of YOLO models — the hash is recorded on the first download in models/checksums.json and verified on later ones.',
   ]},
   { version: 'V15.6.1', current: false, changes: [
-    '🔐 Полный бэкап: RTSP-URL с логином/паролем (`rtsp://user:pass@…`) теперь очищаются при экспорте. '
-    + 'Такой бэкап наконец можно импортировать — раньше импорт отклонялся с ошибкой. '
-    + 'При восстановлении введите креды стрима заново.',
-    '📝 Новая опция `REQUIRE_ANNOTATION_REVISION=1` для team mode: '
-    + 'клиенты и SDK обязаны передавать `revision` при сохранении разметки '
-    + '(защита от случайной перезаписи параллельных правок). Включайте, когда все клиенты обновлены '
-    + '— иначе старые будут получать ошибку 400.',
-    '🔐 /api/metrics: в .env.example теперь METRICS_AUTH=basic (рекомендуется в production).',
-    '🔔 Webhooks: circuit breaker — 5 неудач подряд блокируют URL на 15 минут.',
+    'Полный бэкап: RTSP-URL с логином/паролем (`rtsp://user:pass@…`) теперь очищаются при экспорте. Такой бэкап наконец можно импортировать — раньше импорт отклонялся с ошибкой. При восстановлении введите креды стрима заново.',
+    'Новая опция `REQUIRE_ANNOTATION_REVISION=1` для team mode: клиенты и SDK обязаны передавать `revision` при сохранении разметки (защита от случайной перезаписи параллельных правок). Включайте, когда все клиенты обновлены — иначе старые будут получать ошибку 400.',
+    '/api/metrics: в .env.example теперь METRICS_AUTH=basic (рекомендуется в production).',
+    'Webhooks: circuit breaker — 5 неудач подряд блокируют URL на 15 минут.',
+  ], changesEn: [
+    'Full backup: RTSP URLs with a login/password (`rtsp://user:pass@…`) are now stripped on export. Such a backup can finally be imported — previously the import was rejected with an error. On restore, enter the stream credentials again.',
+    'New option `REQUIRE_ANNOTATION_REVISION=1` for team mode: clients and the SDK must send `revision` when saving annotations (protection against accidentally overwriting concurrent edits). Enable it once all clients are updated — otherwise the old ones will get a 400 error.',
+    '/api/metrics: .env.example now has METRICS_AUTH=basic (recommended in production).',
+    'Webhooks: circuit breaker — 5 failures in a row block the URL for 15 minutes.',
   ]},
   { version: 'V15.6.0', current: false, changes: [
-    '🔐 B2B API v2: закрыт IDOR — один API-ключ больше не даёт доступ ко всем проектам инстанса.'
-    + 'Ключ можно ограничить списком проектов через JSON map (API_KEY); plain-string работает как раньше — глобальный доступ.',
-    '🐛 Исправлено: понятные сообщения об ошибке при неудачной загрузке модели, pose-модели или SAM (раньше — 500 NameError).',
-    '💾 Фоновый импорт бэкапа больше не копит временные архивы на диске.',
-    '🔐 Статус и скачивание полного бэкапа видны только владельцу проекта — посторонний сотрудник их не получит.',
+    'B2B API v2: закрыт IDOR — один API-ключ больше не даёт доступ ко всем проектам инстанса.Ключ можно ограничить списком проектов через JSON map (API_KEY); plain-string работает как раньше — глобальный доступ.',
+    'Исправлено: понятные сообщения об ошибке при неудачной загрузке модели, pose-модели или SAM (раньше — 500 NameError).',
+    'Фоновый импорт бэкапа больше не копит временные архивы на диске.',
+    'Статус и скачивание полного бэкапа видны только владельцу проекта — посторонний сотрудник их не получит.',
+  ], changesEn: [
+    'B2B API v2: IDOR closed — one API key no longer gives access to all projects of the instance. The key can be limited to a list of projects via a JSON map (API_KEY); a plain string works as before — global access.',
+    'Fixed: clear error messages when a model, pose model or SAM fails to load (previously a 500 NameError).',
+    'Background backup import no longer piles up temporary archives on disk.',
+    'Full backup status and download are visible only to the project owner — an unrelated employee will not get them.',
   ]},
   { version: 'V15.5.2', current: false, changes: [
-    '📊 Модалка «Метрики» снова показывает графики mAP/loss и сравнение моделей — '
-    + 'раньше открывалась пустой из-за заглушки в API.',
-    '🧹 Чистка: удалён устаревший дубль кода миграции и неиспользуемые импорты — проект стал немного легче.',
+    'Модалка «Метрики» снова показывает графики mAP/loss и сравнение моделей — раньше открывалась пустой из-за заглушки в API.',
+    'Чистка: удалён устаревший дубль кода миграции и неиспользуемые импорты — проект стал немного легче.',
+  ], changesEn: [
+    'The “Metrics” modal shows mAP/loss charts and model comparison again — previously it opened empty because of a stub in the API.',
+    'Cleanup: removed an outdated duplicate block of migration code and unused imports — the project is a little lighter.',
   ]},
   { version: 'V15.5.1', current: false, changes: [
-    '🔄 В окне «Импорт из источника» теперь можно доскроллить до всех '
-    + 'сервисов — раньше последние пункты обрезались.',
-    '⚡ «Полный бэкап» из окна «Источник» запускается сразу после '
-    + 'выбора архива — без лишнего шага подтверждения.',
-    '✏️ Исправлено: при переименовании проекта кнопка «Сохранить» '
-    + 'теперь активируется, как только вы что-то ввели.',
-    '🔧 Исправлено: загрузка фото, импорт архивов, извлечение кадров из '
-    + 'видео и восстановление бэкапа больше не прерываются ошибкой.',
+    'В окне «Импорт из источника» теперь можно доскроллить до всех сервисов — раньше последние пункты обрезались.',
+    '«Полный бэкап» из окна «Источник» запускается сразу после выбора архива — без лишнего шага подтверждения.',
+    'Исправлено: при переименовании проекта кнопка «Сохранить» теперь активируется, как только вы что-то ввели.',
+    'Исправлено: загрузка фото, импорт архивов, извлечение кадров из видео и восстановление бэкапа больше не прерываются ошибкой.',
+  ], changesEn: [
+    'In the “Import from source” window you can now scroll to all services — previously the last items were cut off.',
+    '“Full backup” from the “Source” window starts right after the archive is selected — without an extra confirmation step.',
+    'Fixed: when renaming a project, the “Save” button now becomes active as soon as you enter something.',
+    'Fixed: photo upload, archive import, frame extraction from video and backup restore no longer break with an error.',
   ]},
   { version: 'V15.5.0', current: false, changes: [
-    '📦 Полный бэкап проекта: zip со всеми данными (изображения, видео, '
-    + 'рамки, скелеты, поведение, animal_id, теги, версии, blur, валидации).',
-    '📥 Импорт полного бэкапа: создание нового проекта из архива с '
-    + 'корректным маппингом ID, транзакционно, с валидацией.',
-    '🔒 Безопасность: secret_key вебхуков и credentials в URL стримов '
-    + 'не переносятся; при попытке импорта такого архива — отказ.',
-    '🚀 SSE-прогресс экспорта и импорта.',
-    '🔌 Endpoint /api/projects/{id}/backup помечен deprecated в OpenAPI — оставлен для SDK/CI и pipeline rollback.',
-    '🤖 Умный импорт: если в «Импорт» выбрать архив полного бэкапа, '
-    + 'приложение само создаст новый проект и переключится на него — '
-    + 'руками ничего выбирать не нужно.',
+    'Полный бэкап проекта: zip со всеми данными (изображения, видео, рамки, скелеты, поведение, animal_id, теги, версии, blur, валидации).',
+    'Импорт полного бэкапа: создание нового проекта из архива с корректным маппингом ID, транзакционно, с валидацией.',
+    'Безопасность: secret_key вебхуков и credentials в URL стримов не переносятся; при попытке импорта такого архива — отказ.',
+    'SSE-прогресс экспорта и импорта.',
+    'Endpoint /api/projects/{id}/backup помечен deprecated в OpenAPI — оставлен для SDK/CI и pipeline rollback.',
+    'Умный импорт: если в «Импорт» выбрать архив полного бэкапа, приложение само создаст новый проект и переключится на него — руками ничего выбирать не нужно.',
+  ], changesEn: [
+    'Full project backup: a zip with all the data (images, videos, boxes, skeletons, behavior, animal_id, tags, versions, blur, validations).',
+    'Full backup import: creating a new project from an archive with correct ID mapping, transactionally, with validation.',
+    'Security: webhook secret_key and credentials in stream URLs are not carried over; importing such an archive is refused.',
+    'SSE progress for export and import.',
+    'The /api/projects/{id}/backup endpoint is marked deprecated in OpenAPI — kept for the SDK/CI and pipeline rollback.',
+    'Smart import: if you pick a full backup archive in “Import”, the app creates a new project itself and switches to it — nothing has to be selected by hand.',
   ]},
   { version: 'V15.4.0', current: false, changes: [
-    '🔐 Усилена безопасность командной работы: системные маршруты и данные теперь надежно защищены от несанкционированного доступа.',
-    '🛡 Скачиваемые нейросети (YOLO) теперь автоматически проверяются на подлинность — защита от подмены файлов.',
-    '👥 Исправлен редкий сбой при одновременном создании пользователей: вместо непонятной ошибки система корректно сообщает, что логин уже занят.',
-    '⚙️ Нейросеть для авто-размытия больше не скачивается «втихую» в фоновом режиме, если её нет на диске.',
-    '🩺 Обновлена страница «Здоровья сервера»: теперь она детально проверяет свободное место на диске, работу видео-движка и наличие моделей.',
-    '📚 Обновлена документация: добавлены подробные инструкции по безопасному развертыванию (особенно для работы за HTTPS).',
-    '🧹 Генеральная уборка: удален устаревший мусор из корня проекта, а внутренние проверки перед обновлениями стали строже.',
+    'Усилена безопасность командной работы: системные маршруты и данные теперь надежно защищены от несанкционированного доступа.',
+    'Скачиваемые нейросети (YOLO) теперь автоматически проверяются на подлинность — защита от подмены файлов.',
+    'Исправлен редкий сбой при одновременном создании пользователей: вместо непонятной ошибки система корректно сообщает, что логин уже занят.',
+    'Нейросеть для авто-размытия больше не скачивается «втихую» в фоновом режиме, если её нет на диске.',
+    'Обновлена страница «Здоровья сервера»: теперь она детально проверяет свободное место на диске, работу видео-движка и наличие моделей.',
+    'Обновлена документация: добавлены подробные инструкции по безопасному развертыванию (особенно для работы за HTTPS).',
+    'Генеральная уборка: удален устаревший мусор из корня проекта, а внутренние проверки перед обновлениями стали строже.',
+  ], changesEn: [
+    'Team mode security hardened: system routes and data are now reliably protected from unauthorized access.',
+    'Downloaded neural networks (YOLO) are now automatically verified for authenticity — protection against file substitution.',
+    'Fixed a rare failure when creating users at the same time: instead of an unclear error, the system correctly reports that the login is already taken.',
+    'The auto-blur neural network is no longer downloaded quietly in the background if it is not on disk.',
+    'The “Server health” page has been updated: it now checks free disk space, the video engine and the presence of models in detail.',
+    'Documentation updated: detailed instructions for secure deployment added (especially for running behind HTTPS).',
+    'General cleanup: removed outdated junk from the project root, and internal pre-update checks are stricter.',
   ]},
   { version: 'V15.3.0', current: false, changes: [
-    '📋 Кнопки в окне «Скопировать разметку из похожего» больше не пропадают после закрытия — диалог всегда открывается корректно.',
-    '🌍 Английский интерфейс стал чище: убраны случайно попавшие русские фразы в окнах версий, метриках и подсказках.',
-    '💬 Всплывающие подсказки теперь появляются у всех иконок в тулбаре, включая новые кнопки.',
-    '📅 Даты и числа отображаются в привычном локальном формате (15.01.2026 вместо 2026-01-15).',
-    '🎨 Меньше лишних анимаций для тех, кто в системе включил «уменьшить движение».',
-    '♿ Элементы интерфейса лучше читаются скринридерами — добавлены понятные подписи.',
-    '🛠 Устранены «висящие» русские подписи в статусах, подтверждениях и диалогах — интерфейс теперь переводится корректнее.',
+    'Кнопки в окне «Скопировать разметку из похожего» больше не пропадают после закрытия — диалог всегда открывается корректно.',
+    'Английский интерфейс стал чище: убраны случайно попавшие русские фразы в окнах версий, метриках и подсказках.',
+    'Всплывающие подсказки теперь появляются у всех иконок в тулбаре, включая новые кнопки.',
+    'Даты и числа отображаются в привычном локальном формате (15.01.2026 вместо 2026-01-15).',
+    'Меньше лишних анимаций для тех, кто в системе включил «уменьшить движение».',
+    'Элементы интерфейса лучше читаются скринридерами — добавлены понятные подписи.',
+    'Устранены «висящие» русские подписи в статусах, подтверждениях и диалогах — интерфейс теперь переводится корректнее.',
+  ], changesEn: [
+    'The buttons in the “Copy annotations from a similar image” window no longer disappear after closing — the dialog always opens correctly.',
+    'The English interface is cleaner: stray Russian phrases removed from the versions windows, metrics and tooltips.',
+    'Tooltips now appear on all toolbar icons, including the new buttons.',
+    'Dates and numbers are shown in the familiar local format (15.01.2026 instead of 2026-01-15).',
+    'Fewer unnecessary animations for those who have enabled “reduce motion” in the system.',
+    'UI elements are read better by screen readers — clear labels added.',
+    'Lingering Russian labels removed from statuses, confirmations and dialogs — the interface is now translated more correctly.',
   ]},
   { version: 'V15.2.0', current: false, changes: [
-    '🎥 Извлечение кадров из длинных видео больше не подвисает на середине — процесс корректно доходит до конца.',
-    '📡 RTSP-стримы устойчивее к сбоям камеры: короткий обрыв связи не «подвешивает» стрим навсегда.',
-    '🚀 Полная разметка сохраняет прогресс на ходу — при внезапном сбое не потеряется всё сделанное.',
-    '📤 Экспорт в SQL больше не падает по памяти на проектах с десятками тысяч рамок.',
-    '⚡️ Импорт архивов и поиск дубликатов работают быстрее на больших датасетах.',
-    '🖱 Интерфейс стал отзывчивее при перетаскивании рамок.',
-    '🛠 Приложение запускается быстрее на больших проектах; внутренний код почищен.',
+    'Извлечение кадров из длинных видео больше не подвисает на середине — процесс корректно доходит до конца.',
+    'RTSP-стримы устойчивее к сбоям камеры: короткий обрыв связи не «подвешивает» стрим навсегда.',
+    'Полная разметка сохраняет прогресс на ходу — при внезапном сбое не потеряется всё сделанное.',
+    'Экспорт в SQL больше не падает по памяти на проектах с десятками тысяч рамок.',
+    'Импорт архивов и поиск дубликатов работают быстрее на больших датасетах.',
+    'Интерфейс стал отзывчивее при перетаскивании рамок.',
+    'Приложение запускается быстрее на больших проектах; внутренний код почищен.',
+  ], changesEn: [
+    'Extracting frames from long videos no longer hangs halfway — the process correctly reaches the end.',
+    'RTSP streams are more resilient to camera failures: a short connection drop no longer hangs the stream forever.',
+    'Full annotation saves progress as it goes — a sudden failure will not lose everything that was done.',
+    'SQL export no longer runs out of memory on projects with tens of thousands of boxes.',
+    'Archive import and duplicate search are faster on large datasets.',
+    'The interface is more responsive when dragging boxes.',
+    'The app starts faster on large projects; internal code cleaned up.',
   ]},
   { version: 'V15.1.0', current: false, changes: [
-    '🎯 Трекинг видео стал стабильнее: номера животных больше не сдвигаются, если часть кадров отсутствует на диске. Повторное нажатие «🎯 Трекинг» не запускает второй процесс — показывается понятное сообщение «уже идёт».',
-    '📥 Экспорт YOLO и COCO больше не падает, если какое-то изображение пропало с диска — остальные файлы выгружаются, в лог пишется предупреждение. Параллельные экспорты не перезаписывают друг друга.',
-    '🔄 Восстановление проекта из бэкапа стало надёжнее: при сбое посередине разметка не превращается в «полу-сломанную». После восстановления статистика и поиск дубликатов сразу показывают свежие данные.',
-    '🧹 Статистика и поиск дубликатов обновляются моментально после копирования или перемещения фото между проектами, а также после удаления видео — без устаревших данных.',
-    '🔒 Авторазмытие больше не создаёт дублирующиеся области на одном и том же объекте — каждая приватная зона размывается один раз.',
-    '🗂 Импорт ZIP-архивов с большим числом вложенных папок больше не упирается в лимит файлов — каталоги не считаются отдельными файлами.',
-    '🛠 Миграция MySQL → SQLite корректно откатывается: даже если не удаётся сразу удалить частично созданный файл, оригинальная база восстанавливается из резервной копии.',
+    'Трекинг видео стал стабильнее: номера животных больше не сдвигаются, если часть кадров отсутствует на диске. Повторное нажатие «Трекинг» не запускает второй процесс — показывается понятное сообщение «уже идёт».',
+    'Экспорт YOLO и COCO больше не падает, если какое-то изображение пропало с диска — остальные файлы выгружаются, в лог пишется предупреждение. Параллельные экспорты не перезаписывают друг друга.',
+    'Восстановление проекта из бэкапа стало надёжнее: при сбое посередине разметка не превращается в «полу-сломанную». После восстановления статистика и поиск дубликатов сразу показывают свежие данные.',
+    'Статистика и поиск дубликатов обновляются моментально после копирования или перемещения фото между проектами, а также после удаления видео — без устаревших данных.',
+    'Авторазмытие больше не создаёт дублирующиеся области на одном и том же объекте — каждая приватная зона размывается один раз.',
+    'Импорт ZIP-архивов с большим числом вложенных папок больше не упирается в лимит файлов — каталоги не считаются отдельными файлами.',
+    'Миграция MySQL → SQLite корректно откатывается: даже если не удаётся сразу удалить частично созданный файл, оригинальная база восстанавливается из резервной копии.',
+  ], changesEn: [
+    'Video tracking is more stable: animal numbers no longer shift if some frames are missing on disk. Pressing “Tracking” again does not start a second process — a clear “already running” message is shown.',
+    'YOLO and COCO export no longer fail if an image has disappeared from disk — the remaining files are exported and a warning is written to the log. Parallel exports do not overwrite each other.',
+    'Project restore from backup is more reliable: if it fails midway, the annotations do not turn into a half-broken state. After a restore, statistics and duplicate search immediately show fresh data.',
+    'Statistics and duplicate search update instantly after copying or moving photos between projects, and after deleting a video — no stale data.',
+    'Auto-blur no longer creates duplicate regions on the same object — each private zone is blurred once.',
+    'Importing ZIP archives with many nested folders no longer hits the file limit — directories are not counted as separate files.',
+    'MySQL → SQLite migration rolls back correctly: even if the partially created file cannot be deleted right away, the original database is restored from the backup copy.',
   ]},
   { version: 'V15.0.1', current: false, changes: [
-    '🛡 Безопасность: усилена защита от подделки запросов — первый POST в локальном режиме снова проходит, в командном double-submit работает как раньше.',
-    '🔐 Безопасность: cookie сессии корректно помечаются как Secure при работе за HTTPS-прокси; при запуске в командном режиме без HTTPS выводится предупреждение.',
-    '🛡 Безопасность: сообщения об ошибках и статусы больше не могут выполняться как HTML.',
-    '🛡 Безопасность: RTSP/HTTP-стримы и импорт из локальной папки проверяются на безопасность — потоки с private IP, file:// и символические ссылки отклоняются.',
-    '🛡 Безопасность: пароли, токены и API-ключи маскируются в журнале статусов; фоновое обучение модели больше не наследует секреты окружения.',
-    '🔐 Защита от подбора пароля теперь честно возвращает ошибку при нескольких воркерах вместо тихого пропуска. Смена пароля и профиля защищена от спама.',
-    '📊 Метрики Prometheus можно закрыть Basic-авторизацией — по умолчанию открыты, как и раньше.',
-    '👥 Разметчик видит только свои назначенные кадры и ещё не назначенные — чужие задачи больше не видны.',
-    '🔒 Миниатюры учитывают области размытия — на превью не видно приватных зон.',
-    '🛠 Developer Mode больше не показывает сырые данные разметки — только безопасную сводку; полный JSON скачивается отдельной кнопкой.',
+    'Безопасность: усилена защита от подделки запросов — первый POST в локальном режиме снова проходит, в командном double-submit работает как раньше.',
+    'Безопасность: cookie сессии корректно помечаются как Secure при работе за HTTPS-прокси; при запуске в командном режиме без HTTPS выводится предупреждение.',
+    'Безопасность: сообщения об ошибках и статусы больше не могут выполняться как HTML.',
+    'Безопасность: RTSP/HTTP-стримы и импорт из локальной папки проверяются на безопасность — потоки с private IP, file:// и символические ссылки отклоняются.',
+    'Безопасность: пароли, токены и API-ключи маскируются в журнале статусов; фоновое обучение модели больше не наследует секреты окружения.',
+    'Защита от подбора пароля теперь честно возвращает ошибку при нескольких воркерах вместо тихого пропуска. Смена пароля и профиля защищена от спама.',
+    'Метрики Prometheus можно закрыть Basic-авторизацией — по умолчанию открыты, как и раньше.',
+    'Разметчик видит только свои назначенные кадры и ещё не назначенные — чужие задачи больше не видны.',
+    'Миниатюры учитывают области размытия — на превью не видно приватных зон.',
+    'Developer Mode больше не показывает сырые данные разметки — только безопасную сводку; полный JSON скачивается отдельной кнопкой.',
+  ], changesEn: [
+    'Security: request forgery protection hardened — the first POST in local mode works again, while double-submit in team mode works as before.',
+    'Security: session cookies are correctly marked Secure when running behind an HTTPS proxy; a warning is shown when team mode starts without HTTPS.',
+    'Security: error messages and statuses can no longer be executed as HTML.',
+    'Security: RTSP/HTTP streams and local folder import are checked for security — streams with private IPs, file:// and symbolic links are rejected.',
+    'Security: passwords, tokens and API keys are masked in the status log; background model training no longer inherits environment secrets.',
+    'Brute-force protection now honestly returns an error with several workers instead of silently skipping. Password and profile changes are protected from spam.',
+    'Prometheus metrics can be closed with Basic auth — open by default, as before.',
+    'An annotator sees only their assigned frames and the not yet assigned ones — other people\'s tasks are no longer visible.',
+    'Thumbnails take blur regions into account — private zones are not visible in previews.',
+    'Developer Mode no longer shows raw annotation data — only a safe summary; the full JSON is downloaded with a separate button.',
   ]},
   { version: 'V15.0.0', current: false, changes: [
-    '🏗 Глобальное обновление архитектуры: серверная часть полностью реорганизована. Код разбит на логические модули, что делает систему гораздо стабильнее и быстрее.',
-    '⚡ Улучшен запуск: проверка моделей, сканирование поврежденных файлов и фоновые задачи теперь запускаются параллельно и не задерживают старт сервера.',
-    '🌍 Локализация: проведён масштабный аудит интерфейса. Множество системных сообщений, подсказок и ошибок теперь корректно переводятся на английский язык.',
-    '🧹 Генеральная уборка: удалены устаревшие функции, неиспользуемые файлы и дублирующийся код. Проект стал заметно легче.',
-    '🛡 Надёжность: улучшена типизация внутренних данных, что исключает появление скрытых ошибок при бэкапах, импорте и массовых операциях.',
-    '📚 Документация: добавлены базовые файлы для разработчиков (CONTRIBUTING, SECURITY) и архитектурные заметки.',
+    'Глобальное обновление архитектуры: серверная часть полностью реорганизована. Код разбит на логические модули, что делает систему гораздо стабильнее и быстрее.',
+    'Улучшен запуск: проверка моделей, сканирование поврежденных файлов и фоновые задачи теперь запускаются параллельно и не задерживают старт сервера.',
+    'Локализация: проведён масштабный аудит интерфейса. Множество системных сообщений, подсказок и ошибок теперь корректно переводятся на английский язык.',
+    'Генеральная уборка: удалены устаревшие функции, неиспользуемые файлы и дублирующийся код. Проект стал заметно легче.',
+    'Надёжность: улучшена типизация внутренних данных, что исключает появление скрытых ошибок при бэкапах, импорте и массовых операциях.',
+    'Документация: добавлены базовые файлы для разработчиков (CONTRIBUTING, SECURITY) и архитектурные заметки.',
+  ], changesEn: [
+    'Global architecture update: the server side is fully reorganized. The code is split into logical modules, which makes the system much more stable and faster.',
+    'Improved startup: model checks, corrupted file scanning and background tasks now start in parallel and do not delay server start.',
+    'Localization: a large-scale interface audit was carried out. Many system messages, tooltips and errors are now correctly translated into English.',
+    'General cleanup: removed outdated features, unused files and duplicate code. The project is noticeably lighter.',
+    'Reliability: internal data typing improved, which rules out hidden errors in backups, imports and bulk operations.',
+    'Documentation: base files for developers (CONTRIBUTING, SECURITY) and architecture notes added.',
   ]},
   { version: 'V14.5.4', current: false, changes: [
-    '🐛 Исправлено: «Аудит поведения» снова работает — при нажатии на кнопку проверки страница больше не падает с ошибкой.',
-    '🔐 Исправлено: смена пароля через профиль в командном режиме больше не ломается при нестабильной сессии.',
-    '🧪 Качество: автоматических тестов стало больше (294) — теперь под контролем вебхуки, CSV-выгрузки, экспорт датасета, отмена импорта, полная разметка и работа без видео.',
-    '🛡 Стабильность: усилена автоматическая проверка кода.',
+    'Исправлено: «Аудит поведения» снова работает — при нажатии на кнопку проверки страница больше не падает с ошибкой.',
+    'Исправлено: смена пароля через профиль в командном режиме больше не ломается при нестабильной сессии.',
+    'Качество: автоматических тестов стало больше (294) — теперь под контролем вебхуки, CSV-выгрузки, экспорт датасета, отмена импорта, полная разметка и работа без видео.',
+    'Стабильность: усилена автоматическая проверка кода.',
+  ], changesEn: [
+    'Fixed: “Behavior audit” works again — pressing the check button no longer crashes the page with an error.',
+    'Fixed: changing the password via the profile in team mode no longer breaks with an unstable session.',
+    'Quality: more automated tests (294) — webhooks, CSV exports, dataset export, import cancellation, full annotation and operation without video are now covered.',
+    'Stability: automated code checking hardened.',
   ]},
   { version: 'V14.5.3', current: false, changes: [
-    '💚 Мониторинг: появилась страница с метриками для подключения к Grafana и другим системам наблюдения.',
-    '📝 Логи: все события теперь пишутся в структурированном виде — их проще искать, фильтровать и анализировать.',
-    '💚 Здоровье сервера: проверка состояния теперь показывает свободное место на диске, работу видео-движка и наличие моделей.',
-    '🛡 Безопасность: ежедневная автоматическая проверка библиотек на известные уязвимости.',
-    '🧪 Качество кода: введён постоянный контроль типов, чтобы новые ошибки не проникали в проект.',
+    'Мониторинг: появилась страница с метриками для подключения к Grafana и другим системам наблюдения.',
+    'Логи: все события теперь пишутся в структурированном виде — их проще искать, фильтровать и анализировать.',
+    'Здоровье сервера: проверка состояния теперь показывает свободное место на диске, работу видео-движка и наличие моделей.',
+    'Безопасность: ежедневная автоматическая проверка библиотек на известные уязвимости.',
+    'Качество кода: введён постоянный контроль типов, чтобы новые ошибки не проникали в проект.',
+  ], changesEn: [
+    'Monitoring: a metrics page is available for connecting Grafana and other observability systems.',
+    'Logs: all events are now written in a structured form — easier to search, filter and analyze.',
+    'Server health: the status check now shows free disk space, the video engine and the presence of models.',
+    'Security: a daily automatic check of libraries for known vulnerabilities.',
+    'Code quality: continuous type checking introduced so new errors do not slip into the project.',
   ]},
   { version: 'V14.5.2', current: false, changes: [
-    '📤 Экспорт в CVAT теперь открывается в настоящем CVAT без ошибок — скелеты сохраняются в стандартном формате CVAT 1.1.',
-    '⏹ Отмена импорта больше не выглядит как ошибка — показывается аккуратное сообщение «Импорт отменён».',
-    '🎥 Загрузка видео стала устойчивее: если один кадр оказался битым, остальные всё равно сохраняются.',
-    '🖼 Слишком большие изображения (свыше 8000 px по стороне) отклоняются с понятной ошибкой — сервер больше не «съедает» всю память.',
-    '🎓 Обучение модели больше не «зависает» при старте — если что-то пойдёт не так, процесс корректно завершится.',
-    '🦴 Кастомные схемы скелета правильно учитываются при обучении позам — модель учится с корректным отражением левых и правых точек.',
-    '🔍 Аудит поведения теперь использует настройки конкретного проекта, а не общие — оценка совпадений с экспертом стала точнее.',
-    '⚡ Миниатюры не генерируются дважды — прокрутка больших датасетов ощутимо быстрее и меньше нагружает процессор.',
-    '⚡ Версии датасета и полная разметка работают быстрее на больших проектах — меньше лишней нагрузки на сервер.',
+    'Экспорт в CVAT теперь открывается в настоящем CVAT без ошибок — скелеты сохраняются в стандартном формате CVAT 1.1.',
+    'Отмена импорта больше не выглядит как ошибка — показывается аккуратное сообщение «Импорт отменён».',
+    'Загрузка видео стала устойчивее: если один кадр оказался битым, остальные всё равно сохраняются.',
+    'Слишком большие изображения (свыше 8000 px по стороне) отклоняются с понятной ошибкой — сервер больше не «съедает» всю память.',
+    'Обучение модели больше не «зависает» при старте — если что-то пойдёт не так, процесс корректно завершится.',
+    'Кастомные схемы скелета правильно учитываются при обучении позам — модель учится с корректным отражением левых и правых точек.',
+    'Аудит поведения теперь использует настройки конкретного проекта, а не общие — оценка совпадений с экспертом стала точнее.',
+    'Миниатюры не генерируются дважды — прокрутка больших датасетов ощутимо быстрее и меньше нагружает процессор.',
+    'Версии датасета и полная разметка работают быстрее на больших проектах — меньше лишней нагрузки на сервер.',
+  ], changesEn: [
+    'CVAT export now opens in real CVAT without errors — skeletons are saved in the standard CVAT 1.1 format.',
+    'Import cancellation no longer looks like an error — a tidy “Import cancelled” message is shown.',
+    'Video upload is more robust: if one frame turns out to be corrupt, the others are still saved.',
+    'Images that are too large (over 8000 px per side) are rejected with a clear error — the server no longer eats all the memory.',
+    'Model training no longer hangs at start — if something goes wrong, the process finishes correctly.',
+    'Custom skeleton schemas are correctly taken into account in pose training — the model trains with correct mirroring of left and right points.',
+    'Behavior audit now uses the settings of the specific project rather than the global ones — the agreement score with the expert is more accurate.',
+    'Thumbnails are not generated twice — scrolling large datasets is noticeably faster and uses less CPU.',
+    'Dataset versions and full annotation work faster on large projects — less unnecessary server load.',
   ]},
   { version: 'V14.5.1', current: false, changes: [
-    '📤 Сохранение разметки больше не ждёт веб-хуков — если у проекта настроены подписки на события, отклик всё равно мгновенный.',
-    '🗑 Удаление проекта навсегда больше не падает, если у него были веб-хуки, версии датасета, RTSP-стримы или назначенные сотрудники.',
-    '📊 Экспорт CSV расширен: в меню «Экспорт» появились выгрузки статистики, списка файлов и всех рамок проекта.',
-    '🕰 Автоудаление данных заработало: настройка «хранить N дней» действительно удаляет старые снимки — автоматически раз в сутки и при старте сервера.',
-    '🔌 API v2: экспорт датасета теперь скачивается напрямую по токену — раньше клиенту возвращалась ссылка, недоступная без cookie.',
-    '🎓 API v2: запуск обучения снова работает и корректно подбирает базовую модель под задачу (детекция или скелет).',
-    '🔄 Полная разметка в режиме «Заменять»: перед очисткой автоматически сохраняется бэкап. Если что-то пойдёт не так — в интерфейсе есть откат к состоянию до запуска.',
+    'Сохранение разметки больше не ждёт веб-хуков — если у проекта настроены подписки на события, отклик всё равно мгновенный.',
+    'Удаление проекта навсегда больше не падает, если у него были веб-хуки, версии датасета, RTSP-стримы или назначенные сотрудники.',
+    'Экспорт CSV расширен: в меню «Экспорт» появились выгрузки статистики, списка файлов и всех рамок проекта.',
+    'Автоудаление данных заработало: настройка «хранить N дней» действительно удаляет старые снимки — автоматически раз в сутки и при старте сервера.',
+    'API v2: экспорт датасета теперь скачивается напрямую по токену — раньше клиенту возвращалась ссылка, недоступная без cookie.',
+    'API v2: запуск обучения снова работает и корректно подбирает базовую модель под задачу (детекция или скелет).',
+    'Полная разметка в режиме «Заменять»: перед очисткой автоматически сохраняется бэкап. Если что-то пойдёт не так — в интерфейсе есть откат к состоянию до запуска.',
+  ], changesEn: [
+    'Saving annotations no longer waits for webhooks — if the project has event subscriptions, the response is still instant.',
+    'Permanently deleting a project no longer fails if it had webhooks, dataset versions, RTSP streams or assigned employees.',
+    'CSV export extended: the “Export” menu now has downloads for statistics, the file list and all project boxes.',
+    'Automatic data deletion works: the “keep N days” setting really deletes old images — automatically once a day and at server start.',
+    'API v2: dataset export now downloads directly with a token — previously the client got a link that was inaccessible without a cookie.',
+    'API v2: starting training works again and correctly picks the base model for the task (detection or skeleton).',
+    'Full annotation in “Replace” mode: a backup is saved automatically before clearing. If something goes wrong, the interface has a rollback to the state before the run.',
   ]},
   { version: 'V14.5.0', current: false, changes: [
-    '🛡 Безопасность: API v2 больше не работает «вслепую» — без настроенного токена доступа он просто отключён, а не открыт всем подряд.',
-    '🔐 Профиль: после смены пароля все остальные сессии выходят автоматически — если пароль утёк, злоумышленник больше не сможет остаться в системе.',
-    '🔐 Защита от подделки запросов работает и в локальном режиме — сохранение разметки стало надёжнее.',
-    '⚡ Защита от подбора пароля больше не «течёт» памятью на сервере и корректно сообщает о своей работе за прокси.',
-    '👥 Командный режим: массовое переименование файлов теперь доступно только тем, у кого есть право на удаление — разметчики больше не могут случайно переименовать весь проект.',
-    '💾 Одновременная работа: если два человека сохраняют один кадр, второй получит предложение перезагрузить кадр — вместо тихой перезаписи чужих правок.',
-    '🛡 Импорт и вебхуки за прокси: появилась настройка, позволяющая серверу правильно определять адрес клиента — лимиты и аудит снова работают за nginx/traefik.',
-    '📚 Документация: добавлено архитектурное решение о том, почему API v2 теперь выключается при пустом ключе.',
+    'Безопасность: API v2 больше не работает «вслепую» — без настроенного токена доступа он просто отключён, а не открыт всем подряд.',
+    'Профиль: после смены пароля все остальные сессии выходят автоматически — если пароль утёк, злоумышленник больше не сможет остаться в системе.',
+    'Защита от подделки запросов работает и в локальном режиме — сохранение разметки стало надёжнее.',
+    'Защита от подбора пароля больше не «течёт» памятью на сервере и корректно сообщает о своей работе за прокси.',
+    'Командный режим: массовое переименование файлов теперь доступно только тем, у кого есть право на удаление — разметчики больше не могут случайно переименовать весь проект.',
+    'Одновременная работа: если два человека сохраняют один кадр, второй получит предложение перезагрузить кадр — вместо тихой перезаписи чужих правок.',
+    'Импорт и вебхуки за прокси: появилась настройка, позволяющая серверу правильно определять адрес клиента — лимиты и аудит снова работают за nginx/traefik.',
+    'Документация: добавлено архитектурное решение о том, почему API v2 теперь выключается при пустом ключе.',
+  ], changesEn: [
+    'Security: API v2 no longer works blindly — without a configured access token it is simply disabled, not open to everyone.',
+    'Profile: after a password change all other sessions log out automatically — if the password leaked, an attacker can no longer stay in the system.',
+    'Request forgery protection also works in local mode — saving annotations is more reliable.',
+    'Brute-force protection no longer leaks memory on the server and correctly reports its operation behind a proxy.',
+    'Team mode: bulk file renaming is now available only to those who have delete permission — annotators can no longer accidentally rename the whole project.',
+    'Concurrent work: if two people save the same frame, the second gets a prompt to reload the frame — instead of silently overwriting someone else\'s edits.',
+    'Import and webhooks behind a proxy: a setting lets the server determine the client address correctly — limits and audit work behind nginx/traefik again.',
+    'Documentation: an architecture decision added on why API v2 is now disabled with an empty key.',
   ]},
   { version: 'V14.4.16', current: false, changes: [
-    '🧹 Чистка: логика экспорта в YOLO/COCO вынесена в отдельный модуль — код стал проще и надёжнее.',
-    '📚 Документация: добавлены архитектурные решения (ADR).',
-    '🛡 Надёжность: включена строгая проверка типов. Найдено и исправлено ~40 скрытых проблем, включая потенциальное падение при импорте CVAT XML без координат.',
-    '🧹 Чистка: удалены устаревшие комментарии и мёртвый код — проект стал легче.',
+    'Чистка: логика экспорта в YOLO/COCO вынесена в отдельный модуль — код стал проще и надёжнее.',
+    'Документация: добавлены архитектурные решения (ADR).',
+    'Надёжность: включена строгая проверка типов. Найдено и исправлено ~40 скрытых проблем, включая потенциальное падение при импорте CVAT XML без координат.',
+    'Чистка: удалены устаревшие комментарии и мёртвый код — проект стал легче.',
+  ], changesEn: [
+    'Cleanup: YOLO/COCO export logic moved to a separate module — the code is simpler and more reliable.',
+    'Documentation: architecture decisions (ADR) added.',
+    'Reliability: strict type checking enabled. Found and fixed ~40 hidden issues, including a potential crash when importing CVAT XML without coordinates.',
+    'Cleanup: removed outdated comments and dead code — the project is lighter.',
   ]},
   { version: 'V14.4.15', current: false, changes: [
-    '🛡 Безопасность: сервер больше не падает от «архивных бомб» — zip с миллионом файлов или гигантским изображением отклоняется.',
-    '🛡 Безопасность: импорт по ссылке и из внешних сервисов больше не может скачать файл неограниченного размера.',
-    '🛡 Безопасность: усилена защита от подмены адреса при импорте — повторная проверка домена не даёт обмануть фильтр.',
-    '🧪 Тесты: добавлены регрессионные проверки безопасности импорта.',
+    'Безопасность: сервер больше не падает от «архивных бомб» — zip с миллионом файлов или гигантским изображением отклоняется.',
+    'Безопасность: импорт по ссылке и из внешних сервисов больше не может скачать файл неограниченного размера.',
+    'Безопасность: усилена защита от подмены адреса при импорте — повторная проверка домена не даёт обмануть фильтр.',
+    'Тесты: добавлены регрессионные проверки безопасности импорта.',
+  ], changesEn: [
+    'Security: the server no longer crashes on archive bombs — a zip with a million files or a gigantic image is rejected.',
+    'Security: link import and import from external services can no longer download a file of unlimited size.',
+    'Security: address spoofing protection on import hardened — re-checking the domain does not let the filter be tricked.',
+    'Tests: regression checks for import security added.',
   ]},
   { version: 'V14.4.14', current: false, changes: [
-    '🛡 Безопасность: проверка зависимостей на уязвимости теперь блокирует релиз, а не просто предупреждает.',
-    '🐛 Исправлено: сброс «Автоудаление данных» и сохранение настроек Auto-blur в настройках проекта снова работают.',
-    '🧪 Тесты: защита от регрессий — проверка CSRF, артефактов сборки и двух найденных JS-багов.',
+    'Безопасность: проверка зависимостей на уязвимости теперь блокирует релиз, а не просто предупреждает.',
+    'Исправлено: сброс «Автоудаление данных» и сохранение настроек Auto-blur в настройках проекта снова работают.',
+    'Тесты: защита от регрессий — проверка CSRF, артефактов сборки и двух найденных JS-багов.',
+  ], changesEn: [
+    'Security: the dependency vulnerability check now blocks a release instead of just warning.',
+    'Fixed: resetting “Automatic data deletion” and saving Auto-blur settings in project settings work again.',
+    'Tests: regression protection — checks for CSRF, build artifacts and the two JS bugs found.',
   ]},
   { version: 'V14.4.13', current: false, changes: [
-    '🛡 Безопасность: защита от SSRF и path traversal теперь покрыта автотестами — вебхук не уйдёт во внутреннюю сеть, а zip-архив не сможет записать файл за пределы папки проекта.',
-    '🧪 CI: ошибки в коде теперь блокируют слияние — приложение не поедет в релиз со сломанной сборкой.',
-    '💚 Мониторинг: новый эндпоинт /api/health сообщает о состоянии сервера и базы — Docker сам перезапустит контейнер, если что-то упало.',
-    '🔍 Отладка: у каждого запроса появился короткий код X-Request-ID — по нему легко найти все связанные записи в журнале.',
+    'Безопасность: защита от SSRF и path traversal теперь покрыта автотестами — вебхук не уйдёт во внутреннюю сеть, а zip-архив не сможет записать файл за пределы папки проекта.',
+    'CI: ошибки в коде теперь блокируют слияние — приложение не поедет в релиз со сломанной сборкой.',
+    'Мониторинг: новый эндпоинт /api/health сообщает о состоянии сервера и базы — Docker сам перезапустит контейнер, если что-то упало.',
+    'Отладка: у каждого запроса появился короткий код X-Request-ID — по нему легко найти все связанные записи в журнале.',
+  ], changesEn: [
+    'Security: SSRF and path traversal protection is now covered by automated tests — a webhook will not reach the internal network, and a zip archive cannot write a file outside the project folder.',
+    'CI: code errors now block a merge — the app will not go to release with a broken build.',
+    'Monitoring: a new /api/health endpoint reports server and database status — Docker will restart the container itself if something goes down.',
+    'Debugging: every request now has a short X-Request-ID code — it is easy to find all related log records by it.',
   ]},
   { version: 'V14.4.12', current: false, changes: [
-    '🧹 Чистка: логика обучения собрана в одном модуле — стабильнее запуск и меньше зависимостей между частями приложения.',
-    '🧹 Чистка: удалены неиспользуемый файл и лишние импорты — сборка в .exe и Docker проходит быстрее.',
-    '🐛 Исправлено: фоновые задачи (скачивание модели, обучение) корректно освобождают память после завершения.',
+    'Чистка: логика обучения собрана в одном модуле — стабильнее запуск и меньше зависимостей между частями приложения.',
+    'Чистка: удалены неиспользуемый файл и лишние импорты — сборка в .exe и Docker проходит быстрее.',
+    'Исправлено: фоновые задачи (скачивание модели, обучение) корректно освобождают память после завершения.',
+  ], changesEn: [
+    'Cleanup: training logic gathered in one module — more stable startup and fewer dependencies between parts of the app.',
+    'Cleanup: removed an unused file and extra imports — building the .exe and Docker is faster.',
+    'Fixed: background tasks (model download, training) correctly free memory when finished.',
   ]},
   { version: 'V14.4.11', current: false, changes: [
-    '🎛 Калибровка поведения: новые пороги теперь применяются сразу — после калибровки или сброса не нужно ждать до минуты, пока обновится кэш.',
-    '🐛 Исправлено: полная разметка в режиме «Заменять (с нуля)» больше не оставляет в базе «висячие» скелеты от удалённых рамок.',
-    '🐛 Исправлено: если миграция с MySQL на SQLite прерывается на середине, приложение больше не оставляет полу-скопированный файл базы — частичный файл удаляется, а старая база восстанавливается.',
+    'Калибровка поведения: новые пороги теперь применяются сразу — после калибровки или сброса не нужно ждать до минуты, пока обновится кэш.',
+    'Исправлено: полная разметка в режиме «Заменять (с нуля)» больше не оставляет в базе «висячие» скелеты от удалённых рамок.',
+    'Исправлено: если миграция с MySQL на SQLite прерывается на середине, приложение больше не оставляет полу-скопированный файл базы — частичный файл удаляется, а старая база восстанавливается.',
+  ], changesEn: [
+    'Behavior calibration: new thresholds now apply immediately — after calibration or reset you no longer wait up to a minute for the cache to refresh.',
+    'Fixed: full annotation in “Replace (from scratch)” mode no longer leaves dangling skeletons from deleted boxes in the database.',
+    'Fixed: if the MySQL to SQLite migration is interrupted midway, the app no longer leaves a half-copied database file — the partial file is deleted and the old database is restored.',
   ]},
   { version: 'V14.4.10', current: false, changes: [
-    '🛡 Безопасность: устранены уязвимости XSS в модалках версий, диалогах копирования и списке вебхуков. Теперь все имена файлов и сообщения об ошибках надежно экранируются.',
-    '🛡 Безопасность: подключен DOMPurify — локальная библиотека для дополнительной очистки HTML-кода перед отображением.',
-    '🐛 Исправлено: SQL-дамп проекта теперь корректно сохраняет файлы со спецсимволами (кавычками и обратным слэшем) в именах.',
-    '🧹 Чистка: переименован внутренний флаг для вставки HTML в уведомления (защита от случайного появления новых XSS-уязвимостей в будущем).',
+    'Безопасность: устранены уязвимости XSS в модалках версий, диалогах копирования и списке вебхуков. Теперь все имена файлов и сообщения об ошибках надежно экранируются.',
+    'Безопасность: подключен DOMPurify — локальная библиотека для дополнительной очистки HTML-кода перед отображением.',
+    'Исправлено: SQL-дамп проекта теперь корректно сохраняет файлы со спецсимволами (кавычками и обратным слэшем) в именах.',
+    'Чистка: переименован внутренний флаг для вставки HTML в уведомления (защита от случайного появления новых XSS-уязвимостей в будущем).',
+  ], changesEn: [
+    'Security: XSS vulnerabilities fixed in the versions modals, copy dialogs and the webhook list. All file names and error messages are now reliably escaped.',
+    'Security: DOMPurify connected — a local library for additional HTML sanitization before display.',
+    'Fixed: the project SQL dump now correctly saves files with special characters (quotes and backslash) in their names.',
+    'Cleanup: renamed the internal flag for inserting HTML into notifications (protection against accidentally introducing new XSS vulnerabilities in the future).',
   ]},
   { version: 'V14.4.9', current: false, changes: [
-    '🛡 Безопасность: пароли теперь хранятся только в современном и надежном формате. Устаревшие и слабые хэши из старых версий больше не принимаются.',
-    '🛡 Безопасность: усилен контроль доступа при импорте данных. Теперь невозможно случайно или намеренно загрузить файлы в чужой проект — проверка срабатывает на всех этапах.',
-    '🧹 Чистка: внутренняя логика проверки прав и входа приведена к единому стандарту. Один источник правды исключает случайные баги с доступом.',
+    'Безопасность: пароли теперь хранятся только в современном и надежном формате. Устаревшие и слабые хэши из старых версий больше не принимаются.',
+    'Безопасность: усилен контроль доступа при импорте данных. Теперь невозможно случайно или намеренно загрузить файлы в чужой проект — проверка срабатывает на всех этапах.',
+    'Чистка: внутренняя логика проверки прав и входа приведена к единому стандарту. Один источник правды исключает случайные баги с доступом.',
+  ], changesEn: [
+    'Security: passwords are now stored only in a modern, reliable format. Outdated and weak hashes from older versions are no longer accepted.',
+    'Security: access control on data import hardened. It is now impossible to upload files into someone else\'s project, accidentally or deliberately — the check runs at every stage.',
+    'Cleanup: internal permission and login logic brought to a single standard. One source of truth rules out accidental access bugs.',
   ]},
   { version: 'V14.4.8', current: false, changes: [
-    '🔐 Доступ: разметчик и проверяющий теперь видят только свои проекты и те, где им назначены кадры.',
-    '🔐 Доступ: проверка распространена на фото, файлы, статистику, версии, экспорт и импорт — всё валидируется на сервере.',
-    '🔐 Доступ: назначение задач и проверка (Approve / Reject) работают только внутри доступного проекта.',
-    '📥 Импорт: все способы импорта проверяют доступ к проекту.',
-    '🗑 Корзина: восстановление и окончательное удаление проектов больше не блокируются проверкой доступа.',
+    'Доступ: разметчик и проверяющий теперь видят только свои проекты и те, где им назначены кадры.',
+    'Доступ: проверка распространена на фото, файлы, статистику, версии, экспорт и импорт — всё валидируется на сервере.',
+    'Доступ: назначение задач и проверка (Approve / Reject) работают только внутри доступного проекта.',
+    'Импорт: все способы импорта проверяют доступ к проекту.',
+    'Корзина: восстановление и окончательное удаление проектов больше не блокируются проверкой доступа.',
+  ], changesEn: [
+    'Access: annotators and reviewers now see only their own projects and those where frames are assigned to them.',
+    'Access: the check extended to photos, files, statistics, versions, export and import — everything is validated on the server.',
+    'Access: task assignment and review (Approve / Reject) work only within an accessible project.',
+    'Import: all import methods check project access.',
+    'Trash: restoring and permanently deleting projects are no longer blocked by the access check.',
   ]},
   { version: 'V14.4.7', current: false, changes: [
-    '🛡 Данные: массовые операции (очистка проекта, импорт, авторазметка) больше не оставляют «битых» скелетов в базе — чистка полная.',
-    '🔗 Стабильность ID: номера рамок больше не меняются при каждом сохранении — интерполяция кадров, плеер видео и API v2 работают корректно.',
-    '📦 Копирование фото: при переносе между проектами сохраняются исходные размеры картинки и таймкоды кадров.',
-    '⏹ Отмена импорта: работает для всех источников — включая загрузку по прямой ссылке.',
-    '🔐 Безопасность: защита от подделки запросов (CSRF), пароли только в современном формате (argon2), импорт из локальных папок ограничен, скачивание файлов чужих проектов заблокировано.',
-    '🧹 Чистка: единая точка правды для путей к данным и кэша моделей, разорван цикл между модулями — меньше багов при доработках.',
-    '👤 Личный кабинет: появилась кнопка профиля — можно сменить логин и пароль (с подтверждением текущего).',
-    '🔑 Пароли: если админ создал аккаунт без пароля, он теперь может посмотреть сгенерированный пароль в списке пользователей (по клику).',
-    '🔒 Безопасность интерфейса: неавторизованные пользователи не могут открывать модалки и нажимать кнопки — доступно только «Войти», «Версии» и «Руководство».',
+    'Данные: массовые операции (очистка проекта, импорт, авторазметка) больше не оставляют «битых» скелетов в базе — чистка полная.',
+    'Стабильность ID: номера рамок больше не меняются при каждом сохранении — интерполяция кадров, плеер видео и API v2 работают корректно.',
+    'Копирование фото: при переносе между проектами сохраняются исходные размеры картинки и таймкоды кадров.',
+    'Отмена импорта: работает для всех источников — включая загрузку по прямой ссылке.',
+    'Безопасность: защита от подделки запросов (CSRF), пароли только в современном формате (argon2), импорт из локальных папок ограничен, скачивание файлов чужих проектов заблокировано.',
+    'Чистка: единая точка правды для путей к данным и кэша моделей, разорван цикл между модулями — меньше багов при доработках.',
+    'Личный кабинет: появилась кнопка профиля — можно сменить логин и пароль (с подтверждением текущего).',
+    'Пароли: если админ создал аккаунт без пароля, он теперь может посмотреть сгенерированный пароль в списке пользователей (по клику).',
+    'Безопасность интерфейса: неавторизованные пользователи не могут открывать модалки и нажимать кнопки — доступно только «Войти», «Версии» и «Руководство».',
+  ], changesEn: [
+    'Data: bulk operations (project cleanup, import, auto-labeling) no longer leave broken skeletons in the database — the cleanup is complete.',
+    'ID stability: box numbers no longer change on every save — frame interpolation, the video player and API v2 work correctly.',
+    'Photo copying: the original image dimensions and frame timecodes are preserved when moving between projects.',
+    'Import cancellation: works for all sources — including upload by direct link.',
+    'Security: request forgery protection (CSRF), passwords only in a modern format (argon2), local folder import restricted, downloads of other projects\' files blocked.',
+    'Cleanup: a single source of truth for data paths and the model cache, a cycle between modules broken — fewer bugs during further work.',
+    'Account page: a profile button is available — you can change the login and password (with current password confirmation).',
+    'Passwords: if an admin created an account without a password, they can now view the generated password in the user list (on click).',
+    'Interface security: unauthorized users cannot open modals or press buttons — only “Sign in”, “Versions” and “Guide” are available.',
   ]},
   { version: 'V14.4.6', current: false, changes: [
-    '⚡ Производительность: проект больше не «съедает» всю память на больших датасетах (10k+ фото) — стабильно работает экспорт, бэкап и импорт архивов.',
-    '⚡ Ускорено: экспорт YOLO/COCO, бэкап проекта, импорт с поиском дубликатов, очередь «Неуверенные (Active Learning)» — заметно быстрее на больших проектах.',
-    '⚡ Список изображений и похожие кадры работают плавнее — не подгружают всё в память одним куском.',
-    '⚡ Импорт из локальной папки и поиск дубликатов при загрузке zip больше не буксуют на тысячах файлов.',
-    '🧹 Чистка: убран неиспользуемый код и дубли внутренних модулей — меньше багов при доработках.',
-    '🛠 Стабильнее фоновые задачи: трекинг по видео и «Полная разметка» больше не конфликтуют друг с другом и не мешают работе сервера.',
-    '🛠 Единая логика путей к данным — файлы датасета не теряются и не «пропадают» при переносе проекта в другую папку.',
+    'Производительность: проект больше не «съедает» всю память на больших датасетах (10k+ фото) — стабильно работает экспорт, бэкап и импорт архивов.',
+    'Ускорено: экспорт YOLO/COCO, бэкап проекта, импорт с поиском дубликатов, очередь «Неуверенные (Active Learning)» — заметно быстрее на больших проектах.',
+    'Список изображений и похожие кадры работают плавнее — не подгружают всё в память одним куском.',
+    'Импорт из локальной папки и поиск дубликатов при загрузке zip больше не буксуют на тысячах файлов.',
+    'Чистка: убран неиспользуемый код и дубли внутренних модулей — меньше багов при доработках.',
+    'Стабильнее фоновые задачи: трекинг по видео и «Полная разметка» больше не конфликтуют друг с другом и не мешают работе сервера.',
+    'Единая логика путей к данным — файлы датасета не теряются и не «пропадают» при переносе проекта в другую папку.',
+  ], changesEn: [
+    'Performance: the project no longer consumes all the memory on large datasets (10k+ photos) — export, backup and archive import work stably.',
+    'Faster: YOLO/COCO export, project backup, import with duplicate search, the “Uncertain (Active Learning)” queue — noticeably faster on large projects.',
+    'The image list and similar frames are smoother — they do not load everything into memory in one chunk.',
+    'Local folder import and duplicate search when uploading a zip no longer stall on thousands of files.',
+    'Cleanup: removed unused code and duplicates of internal modules — fewer bugs during further work.',
+    'More stable background tasks: video tracking and “Full annotation” no longer conflict with each other and do not interfere with the server.',
+    'Single data path logic — dataset files are not lost or missing when a project is moved to another folder.',
   ]},
   { version: 'V14.4.5', current: false, changes: [
-    '🛡 Безопасность: внедрена усиленная защита от подделки запросов (CSRF) — сессии и действия в командном режиме теперь в полной безопасности.',
-    '🛡 Безопасность: закрыт доступ к чужим файлам и разметке в командном режиме (IDOR) — разметчик больше не может случайно открыть чужой проект.',
-    '🛡 Безопасность: убраны слабые пароли по умолчанию для баз данных и устаревшие алгоритмы хеширования паролей.',
-    '🛡 Безопасность: импорт из локальных папок больше не позволяет прочитать системные файлы сервера.',
-    '🐛 Исправлено: при массовом удалении разметки или очистке проектов в базе больше не остаются «битые» данные (осиротевшие скелеты).',
-    '🐛 Исправлено: импорт архивов с одинаковыми именами файлов (например, a.jpg и a.png) больше не пропускает их.',
-    '🐛 Исправлено: кнопка «Отменить» теперь корректно останавливает импорт из всех источников (Roboflow, Labelbox, Scale AI и др.).',
-    '🐛 Исправлено: фоновое обучение ML-классификатора поведения больше не падает с ошибкой.',
-    '🐛 Исправлено: при копировании фото между проектами больше не теряются исходные размеры изображения и таймкоды кадров.',
+    'Безопасность: внедрена усиленная защита от подделки запросов (CSRF) — сессии и действия в командном режиме теперь в полной безопасности.',
+    'Безопасность: закрыт доступ к чужим файлам и разметке в командном режиме (IDOR) — разметчик больше не может случайно открыть чужой проект.',
+    'Безопасность: убраны слабые пароли по умолчанию для баз данных и устаревшие алгоритмы хеширования паролей.',
+    'Безопасность: импорт из локальных папок больше не позволяет прочитать системные файлы сервера.',
+    'Исправлено: при массовом удалении разметки или очистке проектов в базе больше не остаются «битые» данные (осиротевшие скелеты).',
+    'Исправлено: импорт архивов с одинаковыми именами файлов (например, a.jpg и a.png) больше не пропускает их.',
+    'Исправлено: кнопка «Отменить» теперь корректно останавливает импорт из всех источников (Roboflow, Labelbox, Scale AI и др.).',
+    'Исправлено: фоновое обучение ML-классификатора поведения больше не падает с ошибкой.',
+    'Исправлено: при копировании фото между проектами больше не теряются исходные размеры изображения и таймкоды кадров.',
+  ], changesEn: [
+    'Security: hardened request forgery (CSRF) protection introduced — sessions and actions in team mode are now fully safe.',
+    'Security: access to other people\'s files and annotations in team mode closed (IDOR) — an annotator can no longer accidentally open someone else\'s project.',
+    'Security: removed weak default passwords for databases and outdated password hashing algorithms.',
+    'Security: local folder import no longer allows reading server system files.',
+    'Fixed: bulk annotation deletion or project cleanup no longer leave broken data (orphaned skeletons) in the database.',
+    'Fixed: importing archives with identical file names (for example, a.jpg and a.png) no longer skips them.',
+    'Fixed: the “Cancel” button now correctly stops import from all sources (Roboflow, Labelbox, Scale AI and others).',
+    'Fixed: background training of the behavior ML classifier no longer fails with an error.',
+    'Fixed: copying photos between projects no longer loses the original image dimensions and frame timecodes.',
   ]},
   { version: 'V14.4.4', current: false, changes: [
-    '🧹 Чистка: убраны дубли в коде — одна точка правды для констант, авторизации и проверки прав.',
-    '🐛 Исправлено: поиск похожих кадров вёл себя не так, как задумано;',
-    '🐛 Исправлено: «Активность» снова определяется по движению — при быстром перемещении объекта поведение теперь корректно классифицируется как active, а не walk. Регрессия возникла ещё в V13.1.0, когда добавили третий критерий (смещение относительно размера рамки), но забыли его прокинуть в эвристику.',
-    '⚡ Ускорено: поведение по кадрам (пороги и ML-классификатор), а также отдача размытых изображений при просмотре — за счёт кэшей.',
-    '🔐 Права: матрица ролей теперь приходит с сервера. При добавлении новой роли или права интерфейс подхватит её автоматически, без правки JS. В local-режиме доступно всё, в team-режиме — только права роли.',
-    '🎛 Вход, первичная настройка и статус сразу отдают список прав — интерфейс не «прыгает» после загрузки и корректно скрывает недоступные кнопки с первой секунды.',
-    '🧪 Тесты: 10 наборов регрессионных тестов — SSRF, Setup Wizard, API v2, ffmpeg, импорт папок, аудит, версии, валидатор, матрица прав и детектор активности по движению.',
-    '🤖 CI: добавлена автоматическая проверка на GitHub — линтер и полный прогон тестов при push и PR.',
-    '🛠 Dev-окружение: в dev-зависимости добавлены линтер и анализатор безопасности.',
-    '📦 package.json: приведён в порядок (версия, описание, main, скрипты lint и typecheck).',
-    '🧪 Тесты: устранена плавающая нестабильность на in-memory базе.',
+    'Чистка: убраны дубли в коде — одна точка правды для констант, авторизации и проверки прав.',
+    'Исправлено: поиск похожих кадров вёл себя не так, как задумано;',
+    'Исправлено: «Активность» снова определяется по движению — при быстром перемещении объекта поведение теперь корректно классифицируется как active, а не walk. Регрессия возникла ещё в V13.1.0, когда добавили третий критерий (смещение относительно размера рамки), но забыли его прокинуть в эвристику.',
+    'Ускорено: поведение по кадрам (пороги и ML-классификатор), а также отдача размытых изображений при просмотре — за счёт кэшей.',
+    'Права: матрица ролей теперь приходит с сервера. При добавлении новой роли или права интерфейс подхватит её автоматически, без правки JS. В local-режиме доступно всё, в team-режиме — только права роли.',
+    'Вход, первичная настройка и статус сразу отдают список прав — интерфейс не «прыгает» после загрузки и корректно скрывает недоступные кнопки с первой секунды.',
+    'Тесты: 10 наборов регрессионных тестов — SSRF, Setup Wizard, API v2, ffmpeg, импорт папок, аудит, версии, валидатор, матрица прав и детектор активности по движению.',
+    'CI: добавлена автоматическая проверка на GitHub — линтер и полный прогон тестов при push и PR.',
+    'Dev-окружение: в dev-зависимости добавлены линтер и анализатор безопасности.',
+    'package.json: приведён в порядок (версия, описание, main, скрипты lint и typecheck).',
+    'Тесты: устранена плавающая нестабильность на in-memory базе.',
+  ], changesEn: [
+    'Cleanup: removed code duplicates — one source of truth for constants, authorization and permission checks.',
+    'Fixed: similar frame search did not behave as intended;',
+    'Fixed: “Active” is determined by movement again — when an object moves quickly, the behavior is now correctly classified as active rather than walk. The regression dates back to V13.1.0, when a third criterion was added (displacement relative to box size) but was not passed into the heuristic.',
+    'Faster: per-frame behavior (thresholds and the ML classifier), as well as serving blurred images during viewing — thanks to caches.',
+    'Permissions: the role matrix now comes from the server. When a new role or permission is added, the interface picks it up automatically, without editing JS. In local mode everything is available; in team mode, only the role\'s permissions.',
+    'Login, initial setup and status return the permission list right away — the interface does not jump after loading and correctly hides unavailable buttons from the first second.',
+    'Tests: 10 regression test suites — SSRF, Setup Wizard, API v2, ffmpeg, folder import, audit, versions, validator, permission matrix and the motion-based activity detector.',
+    'CI: automatic checks added on GitHub — the linter and a full test run on push and PR.',
+    'Dev environment: linter and security analyzer added to the dev dependencies.',
+    'package.json: tidied up (version, description, main, lint and typecheck scripts).',
+    'Tests: fixed flaky instability on the in-memory database.',
   ]},
   { version: 'V14.4.3', current: false, changes: [
-    '🛡 Безопасность: сервер больше не ходит по ссылкам во внутреннюю сеть — импорт из URL, Webhooks и внешние коннекторы (Roboflow, Supervisely, Labelbox, Scale AI, V7 Darwin) блокируют обращения к localhost и приватным адресам.',
-    '🛡 Безопасность: импорт из локальной папки разрешён только внутри каталогов приложения — нельзя случайно (или специально) вытащить файлы с сервера.',
-    '🛡 Безопасность: миграция на SQLite больше не может перезаписать произвольный файл — только внутри папки данных.',
-    '🛡 Безопасность: указать путь к ffmpeg теперь можно только на настоящий ffmpeg — приложение проверяет, что запускаемый файл действительно им является.',
-    '🛡 Безопасность: Docker-образ работает от непривилегированного пользователя — даже при утечке через модель или видео нельзя получить полный контроль над контейнером.',
-    '🔌 API v2: защищён от спама — при превышении лимита загрузок, авторазметки или запусков обучения возвращается понятная ошибка вместо «падения».',
-    '📋 Логи: ключи API и токены больше не попадают в журнал при сетевых ошибках — параметры ссылок маскируются.',
-    '🐳 Docker Compose: профиль team теперь корректно переключается на PostgreSQL (или MySQL) через .env — принудительный SQLite убран.',
+    'Безопасность: сервер больше не ходит по ссылкам во внутреннюю сеть — импорт из URL, Webhooks и внешние коннекторы (Roboflow, Supervisely, Labelbox, Scale AI, V7 Darwin) блокируют обращения к localhost и приватным адресам.',
+    'Безопасность: импорт из локальной папки разрешён только внутри каталогов приложения — нельзя случайно (или специально) вытащить файлы с сервера.',
+    'Безопасность: миграция на SQLite больше не может перезаписать произвольный файл — только внутри папки данных.',
+    'Безопасность: указать путь к ffmpeg теперь можно только на настоящий ffmpeg — приложение проверяет, что запускаемый файл действительно им является.',
+    'Безопасность: Docker-образ работает от непривилегированного пользователя — даже при утечке через модель или видео нельзя получить полный контроль над контейнером.',
+    'API v2: защищён от спама — при превышении лимита загрузок, авторазметки или запусков обучения возвращается понятная ошибка вместо «падения».',
+    'Логи: ключи API и токены больше не попадают в журнал при сетевых ошибках — параметры ссылок маскируются.',
+    'Docker Compose: профиль team теперь корректно переключается на PostgreSQL (или MySQL) через .env — принудительный SQLite убран.',
+  ], changesEn: [
+    'Security: the server no longer follows links into the internal network — URL import, Webhooks and external connectors (Roboflow, Supervisely, Labelbox, Scale AI, V7 Darwin) block requests to localhost and private addresses.',
+    'Security: local folder import is allowed only inside the application directories — files cannot be pulled from the server, accidentally or on purpose.',
+    'Security: migration to SQLite can no longer overwrite an arbitrary file — only inside the data folder.',
+    'Security: an ffmpeg path can now point only to a real ffmpeg — the app checks that the executable really is ffmpeg.',
+    'Security: the Docker image runs as an unprivileged user — even with a leak through a model or video, full control over the container cannot be gained.',
+    'API v2: protected from spam — when the limits for uploads, auto-labeling or training runs are exceeded, a clear error is returned instead of a crash.',
+    'Logs: API keys and tokens no longer get into the log on network errors — link parameters are masked.',
+    'Docker Compose: the team profile now correctly switches to PostgreSQL (or MySQL) via .env — the forced SQLite is gone.',
   ]},
   { version: 'V14.4.2', current: false, changes: [
-    '📋 Версии: сравнение теперь показывает изменения по скелетам и разметке поведения.',
-    '📤 Экспорт YOLO: имена в keypoints.csv совпадают с папкой images/ (раньше для оригинальных имён добавлялся суффикс (1)).',
-    '📤 Экспорт COCO: правильная длина скелета при кастомной схеме точек.',
-    '⚙️ Настройки проекта: «Автоудаление данных» теперь сохраняется независимо от настройки корзины.',
-    '🚀 Полная разметка: режим «Заменять» теперь перезаписывает и существующие скелеты.',
-    '⚡ Ускорен экспорт больших проектов — меньше запросов к базе при сборке архива.',
+    'Версии: сравнение теперь показывает изменения по скелетам и разметке поведения.',
+    'Экспорт YOLO: имена в keypoints.csv совпадают с папкой images/ (раньше для оригинальных имён добавлялся суффикс (1)).',
+    'Экспорт COCO: правильная длина скелета при кастомной схеме точек.',
+    'Настройки проекта: «Автоудаление данных» теперь сохраняется независимо от настройки корзины.',
+    'Полная разметка: режим «Заменять» теперь перезаписывает и существующие скелеты.',
+    'Ускорен экспорт больших проектов — меньше запросов к базе при сборке архива.',
+  ], changesEn: [
+    'Versions: comparison now shows changes to skeletons and behavior annotations.',
+    'YOLO export: names in keypoints.csv match the images/ folder (previously a (1) suffix was added for original names).',
+    'COCO export: correct skeleton length with a custom point schema.',
+    'Project settings: “Automatic data deletion” is now saved regardless of the trash setting.',
+    'Full annotation: “Replace” mode now overwrites existing skeletons too.',
+    'Export of large projects is faster — fewer database queries when building the archive.',
   ]},
   { version: 'V14.4.1', current: false, changes: [
-    '🎨 Исправлена форма настроек проекта: кнопка «Сохранить» теперь корректно активируется и деактивируется.',
-    '👥 Кнопка «Назначить» снова работает — менеджер может назначать выбранные кадры на сотрудников.',
-    '🔐 Первичная настройка Team Edition починена — Setup Wizard корректно создаёт администратора.',
-    '🪟 Модалки «Похожие кадры» и «Качество датасета» теперь закрываются кнопкой и Esc.',
-    '🌍 Английский интерфейс: убраны русские строки в истории версий.',
-    '🔍 Фильтр «Мои задачи» теперь действительно фильтрует кадры по назначенному пользователю.',
-    '📋 Сортировка по имени корректна на больших проектах — natural sort больше не ломается из-за пагинации.',
-    '⌨️ Enter в диалогах срабатывает как клик по основной кнопке (включая скачивание бэкапа).',
-    '🖱 Убрано перетаскивание картинки мышью — больше не мешает работе с холстом.',
+    'Исправлена форма настроек проекта: кнопка «Сохранить» теперь корректно активируется и деактивируется.',
+    'Кнопка «Назначить» снова работает — менеджер может назначать выбранные кадры на сотрудников.',
+    'Первичная настройка Team Edition починена — Setup Wizard корректно создаёт администратора.',
+    'Модалки «Похожие кадры» и «Качество датасета» теперь закрываются кнопкой и Esc.',
+    'Английский интерфейс: убраны русские строки в истории версий.',
+    'Фильтр «Мои задачи» теперь действительно фильтрует кадры по назначенному пользователю.',
+    'Сортировка по имени корректна на больших проектах — natural sort больше не ломается из-за пагинации.',
+    '⌨Enter в диалогах срабатывает как клик по основной кнопке (включая скачивание бэкапа).',
+    'Убрано перетаскивание картинки мышью — больше не мешает работе с холстом.',
+  ], changesEn: [
+    'Fixed the project settings form: the “Save” button now correctly enables and disables.',
+    'The “Assign” button works again — a manager can assign the selected frames to employees.',
+    'Team Edition initial setup fixed — Setup Wizard correctly creates an administrator.',
+    'The “Similar frames” and “Dataset quality” modals now close with a button and Esc.',
+    'English interface: Russian strings removed from the version history.',
+    'The “My tasks” filter now really filters frames by the assigned user.',
+    'Sorting by name is correct on large projects — natural sort no longer breaks because of pagination.',
+    'Enter in dialogs works as a click on the primary button (including backup download).',
+    'Removed mouse dragging of the image — it no longer interferes with working on the canvas.',
   ]},
   { version: 'V14.4.0', current: false, changes: [
-    '🛡 Безопасность: RBAC теперь реально применяется на сервере — на каждый роут проверяется право роли. Annotator физически не может удалить модель, проект, разметку или скачать бэкап.',
-    '📝 Аудит: события пользователей пишутся в БД (`audit_logs`) с user_id и username. В «Истории статусов» появился рабочий фильтр по пользователю.',
-    '🔐 Логин: защита от brute-force — лимиты на IP (20/5мин) и на username (5/5мин).',
-    '🔌 API v2: Bearer-авторизация снова работает в team-режиме — `/api/v2/*` больше не блокируется cookie-middleware.',
-    '🚀 Bootstrap: починен импорт `app.py` (отсутствовал `def _split_images`), восстановлены недостающие импорты (`get_keypoint_schema_for_project`, `create_engine`, `sessionmaker`, `text`).',
-    '🎯 Трекинг видео: успешное завершение больше не помечается ошибкой (`track_to_aid`).',
-    '📥 Импорт: `local_folder` и `labelbox` больше не падают с `NameError: cancel_event`.',
-    '📡 RTSP: новые треки в стриме не падают (`_global_pool_not_empty`).',
-    '📋 save_annotations: `behavior_source` (heuristic / manual / classifier) теперь сохраняется в БД.',
-    '📊 get_logs: фильтр по пользователю реально работает, а не роняет endpoint 500-й.',
+    'Безопасность: RBAC теперь реально применяется на сервере — на каждый роут проверяется право роли. Annotator физически не может удалить модель, проект, разметку или скачать бэкап.',
+    'Аудит: события пользователей пишутся в БД (`audit_logs`) с user_id и username. В «Истории статусов» появился рабочий фильтр по пользователю.',
+    'Логин: защита от brute-force — лимиты на IP (20/5мин) и на username (5/5мин).',
+    'API v2: Bearer-авторизация снова работает в team-режиме — `/api/v2/*` больше не блокируется cookie-middleware.',
+    'Bootstrap: починен импорт `app.py` (отсутствовал `def _split_images`), восстановлены недостающие импорты (`get_keypoint_schema_for_project`, `create_engine`, `sessionmaker`, `text`).',
+    'Трекинг видео: успешное завершение больше не помечается ошибкой (`track_to_aid`).',
+    'Импорт: `local_folder` и `labelbox` больше не падают с `NameError: cancel_event`.',
+    'RTSP: новые треки в стриме не падают (`_global_pool_not_empty`).',
+    'save_annotations: `behavior_source` (heuristic / manual / classifier) теперь сохраняется в БД.',
+    'get_logs: фильтр по пользователю реально работает, а не роняет endpoint 500-й.',
+  ], changesEn: [
+    'Security: RBAC is now actually enforced on the server — the role permission is checked on every route. An Annotator physically cannot delete a model, project or annotation or download a backup.',
+    'Audit: user events are written to the DB (`audit_logs`) with user_id and username. “Status history” now has a working filter by user.',
+    'Login: brute-force protection — limits per IP (20/5min) and per username (5/5min).',
+    'API v2: Bearer authorization works in team mode again — `/api/v2/*` is no longer blocked by the cookie middleware.',
+    'Bootstrap: fixed importing `app.py` (`def _split_images` was missing), restored missing imports (`get_keypoint_schema_for_project`, `create_engine`, `sessionmaker`, `text`).',
+    'Video tracking: successful completion is no longer marked as an error (`track_to_aid`).',
+    'Import: `local_folder` and `labelbox` no longer fail with `NameError: cancel_event`.',
+    'RTSP: new tracks in a stream no longer crash (`_global_pool_not_empty`).',
+    'save_annotations: `behavior_source` (heuristic / manual / classifier) is now saved to the DB.',
+    'get_logs: the user filter really works instead of crashing the endpoint with a 500.',
   ]},
   { version: 'V14.3.0', current: false, changes: [
-    '🔐 Безопасность: вход в систему (логин/пароль) с безопасными сессиями (HttpOnly Cookie). В локальном режиме вход по-прежнему не требуется.',
-    '👥 Роли и права: Администратор, Менеджер, Разметчик, Проверяющий. Сервер блокирует запрещенные действия (403), а интерфейс скрывает недоступные кнопки (экспорт, обучение, удаление).',
-    '📋 Раздача задач: Менеджер теперь может выделять кадры и назначать их на конкретных сотрудников. Для разметчиков появился фильтр «Мои задачи».',
-    '🔒 Блокировка кадров: Исправлена ошибка 500 при пролистывании фото. Если кадр открыт другим пользователем, поверх холста появится плашка «Кадр редактирует...», а изменения будут заблокированы.',
-    '📝 Аудит: В «Историю статусов» теперь записывается ID и логин пользователя, который совершил действие (кто удалил фото, кто обучил модель и т.д.).',
+    'Безопасность: вход в систему (логин/пароль) с безопасными сессиями (HttpOnly Cookie). В локальном режиме вход по-прежнему не требуется.',
+    'Роли и права: Администратор, Менеджер, Разметчик, Проверяющий. Сервер блокирует запрещенные действия (403), а интерфейс скрывает недоступные кнопки (экспорт, обучение, удаление).',
+    'Раздача задач: Менеджер теперь может выделять кадры и назначать их на конкретных сотрудников. Для разметчиков появился фильтр «Мои задачи».',
+    'Блокировка кадров: Исправлена ошибка 500 при пролистывании фото. Если кадр открыт другим пользователем, поверх холста появится плашка «Кадр редактирует...», а изменения будут заблокированы.',
+    'Аудит: В «Историю статусов» теперь записывается ID и логин пользователя, который совершил действие (кто удалил фото, кто обучил модель и т.д.).',
+  ], changesEn: [
+    'Security: sign-in (login/password) with secure sessions (HttpOnly Cookie). In local mode a sign-in is still not required.',
+    'Roles and permissions: Administrator, Manager, Annotator, Reviewer. The server blocks forbidden actions (403) and the interface hides unavailable buttons (export, training, deletion).',
+    'Task distribution: a Manager can now select frames and assign them to specific employees. A “My tasks” filter is available for annotators.',
+    'Frame locking: fixed a 500 error when paging through photos. If a frame is opened by another user, a “Frame is being edited...” badge appears over the canvas and changes are blocked.',
+    'Audit: “Status history” now records the ID and login of the user who performed the action (who deleted a photo, who trained a model, etc.).',
   ]},
   { version: 'V14.2.2', current: false, changes: [
-    '🔒 Безопасность: убран небезопасный fallback на SHA256 для хранения паролей. Теперь для хеширования строго требуется argon2-cffi.',
-    '🔐 Исправлен вход для новых пользователей: логика авторизации в API приведена в соответствие с общим сервисом аутентификации.',
-    '🧹 Очистка: удален дублирующийся код в js/main.js и мертвый код в роутерах авторизации.',
+    'Безопасность: убран небезопасный fallback на SHA256 для хранения паролей. Теперь для хеширования строго требуется argon2-cffi.',
+    'Исправлен вход для новых пользователей: логика авторизации в API приведена в соответствие с общим сервисом аутентификации.',
+    'Очистка: удален дублирующийся код в js/main.js и мертвый код в роутерах авторизации.',
+  ], changesEn: [
+    'Security: removed the insecure SHA256 fallback for password storage. Hashing now strictly requires argon2-cffi.',
+    'Fixed login for new users: the authorization logic in the API is aligned with the shared authentication service.',
+    'Cleanup: removed duplicate code in js/main.js and dead code in the authorization routers.',
   ]},
   { version: 'V14.2.1', current: false, changes: [
-    '🔐 Глобальный фикс авторизации: устранена проблема, из-за которой сессия сбрасывалась при клике на любую кнопку (ошибки 401 при создании пользователя и др.).',
-    '🍪 Безопасные сессии: логин теперь использует HTTPOnly Cookie с флагом SameSite=Lax, что защищает от XSS и корректно работает в браузерах.',
-    '🛠 Починена кнопка «Войти»: устранен баг с «мертвой» кнопкой из-за раннего прерывания инициализации скриптов.',
-    '👥 Синхронизация ролей: выпадающий список ролей в интерфейсе (Админ, Менеджер, Разметчик, Проверяющий) приведен в полное соответствие с бэкендом. Ошибка "role must be one of..." исчезла.',
-    '🖱 Восстановлены кастомные тултипы: инициализация подсказок перенесена в начало загрузки страницы, теперь они снова работают вместо стандартных браузерных.',
-    '🧹 Рефакторинг бэкенда: старая запутанная система middleware удалена и заменена на один прозрачный и надежный слой проверки доступа.',
+    'Глобальный фикс авторизации: устранена проблема, из-за которой сессия сбрасывалась при клике на любую кнопку (ошибки 401 при создании пользователя и др.).',
+    'Безопасные сессии: логин теперь использует HTTPOnly Cookie с флагом SameSite=Lax, что защищает от XSS и корректно работает в браузерах.',
+    'Починена кнопка «Войти»: устранен баг с «мертвой» кнопкой из-за раннего прерывания инициализации скриптов.',
+    'Синхронизация ролей: выпадающий список ролей в интерфейсе (Админ, Менеджер, Разметчик, Проверяющий) приведен в полное соответствие с бэкендом. Ошибка "role must be one of..." исчезла.',
+    'Восстановлены кастомные тултипы: инициализация подсказок перенесена в начало загрузки страницы, теперь они снова работают вместо стандартных браузерных.',
+    'Рефакторинг бэкенда: старая запутанная система middleware удалена и заменена на один прозрачный и надежный слой проверки доступа.',
+  ], changesEn: [
+    'Global authorization fix: fixed the issue where the session was reset when clicking any button (401 errors when creating a user, etc.).',
+    'Secure sessions: login now uses an HTTPOnly Cookie with the SameSite=Lax flag, which protects against XSS and works correctly in browsers.',
+    'Fixed the “Sign in” button: fixed the dead-button bug caused by early interruption of script initialization.',
+    'Role sync: the role dropdown in the interface (Admin, Manager, Annotator, Reviewer) is now in full alignment with the backend. The "role must be one of..." error is gone.',
+    'Custom tooltips restored: tooltip initialization moved to the start of page load, so they work again instead of the browser defaults.',
+    'Backend refactoring: the old convoluted middleware system removed and replaced with one transparent and reliable access check layer.',
   ]},
   { version: 'V14.2.0', current: false, changes: [
-    '📝 История изменений: теперь в журнале видно, кто и что сделал (кто удалил проект, кто сохранил разметку).',
-    '🔍 Фильтр по пользователю в «Истории статусов» — доступен администратору.',
-    '🐘 Поддержка PostgreSQL для командного режима (docker compose --profile team).',
-    '🚀 EXE-версия теперь явно сообщает, что team-режим доступен только через Docker.',
-    '✅ Добавлены автотесты: логин, роли, назначение кадров, блокировки, полный цикл команды.',
+    'История изменений: теперь в журнале видно, кто и что сделал (кто удалил проект, кто сохранил разметку).',
+    'Фильтр по пользователю в «Истории статусов» — доступен администратору.',
+    'Поддержка PostgreSQL для командного режима (docker compose --profile team).',
+    'EXE-версия теперь явно сообщает, что team-режим доступен только через Docker.',
+    'Добавлены автотесты: логин, роли, назначение кадров, блокировки, полный цикл команды.',
+  ], changesEn: [
+    'Change history: the log now shows who did what (who deleted a project, who saved annotations).',
+    'Filter by user in “Status history” — available to the administrator.',
+    'PostgreSQL support for team mode (docker compose --profile team).',
+    'The EXE build now explicitly states that team mode is available only via Docker.',
+    'Added automated tests: login, roles, frame assignment, locks, full team cycle.',
   ]},
   { version: 'V14.1.0', current: false, changes: [
-    '🔒 Одновременная работа: если кадр открыт другим пользователем, показывается предупреждение и редактирование блокируется.',
-    '⏱ Блокировка снимается автоматически через 5 минут бездействия или при закрытии кадра.',
-    '👀 Оверлей «Кадр редактирует …» — понятно, кто занял кадр.',
-    '🛡 Защита от потери изменений: два человека не смогут одновременно править один кадр.',
+    'Одновременная работа: если кадр открыт другим пользователем, показывается предупреждение и редактирование блокируется.',
+    'Блокировка снимается автоматически через 5 минут бездействия или при закрытии кадра.',
+    'Оверлей «Кадр редактирует …» — понятно, кто занял кадр.',
+    'Защита от потери изменений: два человека не смогут одновременно править один кадр.',
+  ], changesEn: [
+    'Concurrent work: if a frame is opened by another user, a warning is shown and editing is blocked.',
+    'The lock is released automatically after 5 minutes of inactivity or when the frame is closed.',
+    '“Frame is being edited by …” overlay — it is clear who took the frame.',
+    'Protection against losing changes: two people cannot edit the same frame at the same time.',
   ]},
   { version: 'V14.0.0', current: false, changes: [
-    '🔐 Вход в систему: логин и пароль, сессии, выход. В локальном режиме (SQLite) вход по-прежнему не требуется.',
-    '👥 Роли и права: Администратор, Менеджер, Разметчик, Проверяющий. Интерфейс скрывает недоступные кнопки, сервер проверяет права.',
-    '🛠 Первичная настройка: при первом запуске в командном режиме создаётся аккаунт администратора.',
-    '👤 Управление пользователями: администратор создаёт сотрудников с временным паролем, при первом входе просит сменить пароль.',
-    '🚪 Смена пароля в профиле, выход из системы.',
-    '📌 В локальном режиме (SQLite) всё работает как раньше — без логина и ролей.',
-    '📋 Назначение кадров: менеджер выбирает кадры и назначает их разметчику (или распределяет поровну между несколькими).',
-    '✅ Статусы кадров: не назначен → назначен → в работе → на проверке → одобрен / возвращён.',
-    '🔍 Фильтр «Мои задачи» для разметчика — видит только свои кадры.',
-    '👍 Проверяющий может одобрить кадр или вернуть на доработку с комментарием.',
-    '📊 Статистика по назначениям: кто сколько сделал (для менеджера).',
+    'Вход в систему: логин и пароль, сессии, выход. В локальном режиме (SQLite) вход по-прежнему не требуется.',
+    'Роли и права: Администратор, Менеджер, Разметчик, Проверяющий. Интерфейс скрывает недоступные кнопки, сервер проверяет права.',
+    'Первичная настройка: при первом запуске в командном режиме создаётся аккаунт администратора.',
+    'Управление пользователями: администратор создаёт сотрудников с временным паролем, при первом входе просит сменить пароль.',
+    'Смена пароля в профиле, выход из системы.',
+    'В локальном режиме (SQLite) всё работает как раньше — без логина и ролей.',
+    'Назначение кадров: менеджер выбирает кадры и назначает их разметчику (или распределяет поровну между несколькими).',
+    'Статусы кадров: не назначен → назначен → в работе → на проверке → одобрен / возвращён.',
+    'Фильтр «Мои задачи» для разметчика — видит только свои кадры.',
+    'Проверяющий может одобрить кадр или вернуть на доработку с комментарием.',
+    'Статистика по назначениям: кто сколько сделал (для менеджера).',
+  ], changesEn: [
+    'Sign-in: login and password, sessions, sign-out. In local mode (SQLite) a sign-in is still not required.',
+    'Roles and permissions: Administrator, Manager, Annotator, Reviewer. The interface hides unavailable buttons, the server checks permissions.',
+    'Initial setup: on the first start in team mode an administrator account is created.',
+    'User management: the administrator creates employees with a temporary password and asks them to change it on first sign-in.',
+    'Password change in the profile, sign-out.',
+    'In local mode (SQLite) everything works as before — without login and roles.',
+    'Frame assignment: a manager selects frames and assigns them to an annotator (or distributes them evenly among several).',
+    'Frame statuses: unassigned → assigned → in progress → in review → approved / returned.',
+    '“My tasks” filter for annotators — they see only their own frames.',
+    'A reviewer can approve a frame or return it for revision with a comment.',
+    'Assignment statistics: who did how much (for the manager).',
   ]},
   { version: 'V13.9.2', current: false, changes: [
-    '📊 Версии датасета: Сравнение теперь корректно отображает не только добавленные, но и удаленные скелеты и поведения. Исправлена ошибка загрузки (500) и добавлены недостающие переводы.',
-    '🧪 Валидатор разметки: Добавлены карточки «Блюр» (motion blur) и «Окклюзия» (occluded keypoints). Общая плашка «Всего проблем» стала кликабельной и сбрасывает активные фильтры.',
-    '🔐 UI/UX: Поля ввода логина и пароля (включая создание пользователя) больше не обрезают текст и имеют корректную минимальную ширину.',
-    '🛠 Developer Mode: Исправлена опечатка в идентификаторе (ID) чекбокса, из-за которой панель разработчика не появлялась.',
-    '🐛 Стабильность: Исправлены ошибки структуры кода (IndentationError) и миграции базы данных для новых полей.',
+    'Версии датасета: Сравнение теперь корректно отображает не только добавленные, но и удаленные скелеты и поведения. Исправлена ошибка загрузки (500) и добавлены недостающие переводы.',
+    'Валидатор разметки: Добавлены карточки «Блюр» (motion blur) и «Окклюзия» (occluded keypoints). Общая плашка «Всего проблем» стала кликабельной и сбрасывает активные фильтры.',
+    'UI/UX: Поля ввода логина и пароля (включая создание пользователя) больше не обрезают текст и имеют корректную минимальную ширину.',
+    'Developer Mode: Исправлена опечатка в идентификаторе (ID) чекбокса, из-за которой панель разработчика не появлялась.',
+    'Стабильность: Исправлены ошибки структуры кода (IndentationError) и миграции базы данных для новых полей.',
+  ], changesEn: [
+    'Dataset versions: comparison now correctly shows not only added but also deleted skeletons and behaviors. Fixed a loading error (500) and added missing translations.',
+    'Annotation validator: “Blur” (motion blur) and “Occlusion” (occluded keypoints) cards added. The overall “Total issues” badge is now clickable and resets active filters.',
+    'UI/UX: login and password input fields (including user creation) no longer clip text and have a correct minimum width.',
+    'Developer Mode: fixed a typo in the checkbox ID that prevented the developer panel from appearing.',
+    'Stability: fixed code structure errors (IndentationError) and the database migration for new fields.',
   ]},
   { version: 'V13.9.1', current: false, changes: [
-    '🔐 Вход в систему: поля ввода выровнены по ширине.',
-    '🛠 Настройки (Отладка): порядок элементов исправлен — тумблер YOLO, описание, затем Developer Mode.',
-    '🧪 Валидатор разметки: добавлены кликабельные карточки для фильтрации по ошибкам.',
-    '👥 Пользователи: удаление пользователя использует кастомное окно подтверждения.',
-    '📊 Diff версий: сравнение теперь учитывает добавленные скелеты и разметку поведения.',
+    'Вход в систему: поля ввода выровнены по ширине.',
+    'Настройки (Отладка): порядок элементов исправлен — тумблер YOLO, описание, затем Developer Mode.',
+    'Валидатор разметки: добавлены кликабельные карточки для фильтрации по ошибкам.',
+    'Пользователи: удаление пользователя использует кастомное окно подтверждения.',
+    'Diff версий: сравнение теперь учитывает добавленные скелеты и разметку поведения.',
+  ], changesEn: [
+    'Sign-in: input fields aligned in width.',
+    'Settings (Debug): element order fixed — the YOLO toggle, the description, then Developer Mode.',
+    'Annotation validator: clickable cards added for filtering by error.',
+    'Users: deleting a user uses a custom confirmation window.',
+    'Version diff: comparison now takes added skeletons and behavior annotations into account.',
   ]},
   { version: 'V13.9.0', current: false, changes: [
-    '🎯 Валидация разметки экспертом: в панели атрибутов появилась кнопка «✅ валидация» — эксперт вводит истинное поведение, а приложение сразу показывает, совпало оно с авто-разметкой или нет.',
-    '📊 Общий процент согласия: для каждого проекта можно узнать, насколько авто-разметка поведения совпадает с мнением экспертов, с учётом случайных совпадений.',
-    '📡 Edge-модуль: готовый пакет для запуска модели на NVIDIA Jetson — работает с RTSP-камерами и отдаёт распознанные объекты в реальном времени.',
-    '📦 Скачивание Edge-пакета: в меню каждой модели появилась кнопка «Скачать Edge-пакет» — одним архивом уходят модель, серверная обвязка и Dockerfile для Jetson.',
+    'Валидация разметки экспертом: в панели атрибутов появилась кнопка «валидация» — эксперт вводит истинное поведение, а приложение сразу показывает, совпало оно с авто-разметкой или нет.',
+    'Общий процент согласия: для каждого проекта можно узнать, насколько авто-разметка поведения совпадает с мнением экспертов, с учётом случайных совпадений.',
+    'Edge-модуль: готовый пакет для запуска модели на NVIDIA Jetson — работает с RTSP-камерами и отдаёт распознанные объекты в реальном времени.',
+    'Скачивание Edge-пакета: в меню каждой модели появилась кнопка «Скачать Edge-пакет» — одним архивом уходят модель, серверная обвязка и Dockerfile для Jetson.',
+  ], changesEn: [
+    'Expert annotation validation: a “validate” button appeared in the attributes panel — the expert enters the true behavior and the app immediately shows whether it matched the auto-labeling.',
+    'Overall agreement percentage: for each project you can see how much the auto-labeled behavior agrees with the experts, accounting for chance agreement.',
+    'Edge module: a ready package for running the model on an NVIDIA Jetson — works with RTSP cameras and serves recognized objects in real time.',
+    'Edge package download: a “Download Edge package” button appeared in each model\'s menu — the model, the server wrapper and the Dockerfile for Jetson go out as a single archive.',
   ]},
   { version: 'V13.8.0', current: false, changes: [
-    '📊 Оценка трекинга: в окне «Треки» появилась кнопка «Рассчитать метрики» — она сравнивает автоматическую разметку с ручной и показывает точность трекинга в процентах.',
-    '📤 Экспорт событий поведения: новый пункт в меню «Экспорт» — выгружает CSV с таймкодами, номерами животных, типами поведения, длительностью и уверенностью. Формат подходит для агротех-платформ.',
-    '👥 Командная работа: в шапке появилась кнопка управления пользователями (видна только администратору). Можно добавлять и удалять пользователей с ролями Admin / CV Engineer / Annotator.',
+    'Оценка трекинга: в окне «Треки» появилась кнопка «Рассчитать метрики» — она сравнивает автоматическую разметку с ручной и показывает точность трекинга в процентах.',
+    'Экспорт событий поведения: новый пункт в меню «Экспорт» — выгружает CSV с таймкодами, номерами животных, типами поведения, длительностью и уверенностью. Формат подходит для агротех-платформ.',
+    'Командная работа: в шапке появилась кнопка управления пользователями (видна только администратору). Можно добавлять и удалять пользователей с ролями Admin / CV Engineer / Annotator.',
+  ], changesEn: [
+    'Tracking evaluation: a “Calculate metrics” button appeared in the “Tracks” window — it compares automatic annotation with manual and shows tracking accuracy as a percentage.',
+    'Behavior event export: a new item in the “Export” menu — downloads a CSV with timecodes, animal numbers, behavior types, duration and confidence. The format suits agritech platforms.',
+    'Team work: a user management button appeared in the header (visible only to the administrator). Users with the Admin / CV Engineer / Annotator roles can be added and deleted.',
   ]},
   { version: 'V13.7.0', current: false, changes: [
-    '📦 Экспорт теперь может прикладывать файл с информацией о том, как каждая картинка была обрезана под 640×640 — полезно, если нужно пересчитать координаты обратно в исходный размер. Включается галочкой в окне экспорта.',
-    '🎛 Режим разработчика в настройках: открывает панельку с текущим состоянием разметки и кнопкой «скопировать команду для API».',
-    '🔒 Автоудаление данных: у каждого проекта теперь можно задать, через сколько дней удалять старые данные (0 — не удалять).',
-    '🖼 При загрузке видео и импорте архивов теперь запоминаются исходные размеры картинок до обрезки.',
+    'Экспорт теперь может прикладывать файл с информацией о том, как каждая картинка была обрезана под 640×640 — полезно, если нужно пересчитать координаты обратно в исходный размер. Включается галочкой в окне экспорта.',
+    'Режим разработчика в настройках: открывает панельку с текущим состоянием разметки и кнопкой «скопировать команду для API».',
+    'Автоудаление данных: у каждого проекта теперь можно задать, через сколько дней удалять старые данные (0 — не удалять).',
+    'При загрузке видео и импорте архивов теперь запоминаются исходные размеры картинок до обрезки.',
+  ], changesEn: [
+    'Export can now attach a file with information about how each image was cropped to 640×640 — useful if coordinates need to be recalculated back to the original size. Enabled with a checkbox in the export window.',
+    'Developer mode in settings: opens a panel with the current annotation state and a “copy API command” button.',
+    'Automatic data deletion: each project now has a setting for after how many days old data is deleted (0 — do not delete).',
+    'When uploading videos and importing archives, the original image dimensions before cropping are now remembered.',
   ]},
   { version: 'V13.6.2', current: false, changes: [
-    '✨ UI/UX: Действия с моделями (переименовать, ONNX, показать на диске, удалить) спрятаны в аккуратное выпадающее меню «⋮».',
-    '⚙️ Группировка: Чекбокс «Группировать по разделам» (Размечено/Не размечено) теперь корректно работает и сохраняется между сессиями.',
-    '🌍 i18n: Добавлен английский перевод для всех новых элементов интерфейса (меню моделей, модалка качества, версии).',
+    'UI/UX: Действия с моделями (переименовать, ONNX, показать на диске, удалить) спрятаны в аккуратное выпадающее меню «⋮».',
+    'Группировка: Чекбокс «Группировать по разделам» (Размечено/Не размечено) теперь корректно работает и сохраняется между сессиями.',
+    'i18n: Добавлен английский перевод для всех новых элементов интерфейса (меню моделей, модалка качества, версии).',
+  ], changesEn: [
+    'UI/UX: model actions (rename, ONNX, show on disk, delete) are hidden in a tidy “⋮” dropdown.',
+    'Grouping: the “Group by sections” checkbox (Annotated/Unannotated) now works correctly and persists between sessions.',
+    'i18n: English translation added for all new interface elements (model menu, quality modal, versions).',
   ]},
   { version: 'V13.6.1', current: false, changes: [
-    '🐛 Критические фиксы: Исправлена ошибка, когда модель не знала класс проекта, но всё равно размечала чужие объекты под этим ярлыком.',
-    '⌨️ Хоткеи: Ctrl+A теперь корректно выделяет все рамки. Ctrl+0 сбрасывает зум холста, не вызывая зум браузера. Shift+Click заменен на Ctrl+Click (мультивыбор без сброса предыдущего).',
-    '✨ UI/UX: Тулбар перегруппирован по логическим блокам (разделители). Имена файлов больше не обрезаются, а кнопки действий плавно выезжают при наведении. Палитра команд (Ctrl+K) дополнена системными и экспортными командами.',
-    '🧠 Модели: Для ONNX и PT моделей добавлена кнопка «Показать на диске». Убраны лишние подсказки в выборе предобучения (OpenImages V7 / COCO).'
+    'Критические фиксы: Исправлена ошибка, когда модель не знала класс проекта, но всё равно размечала чужие объекты под этим ярлыком.',
+    '⌨Хоткеи: Ctrl+A теперь корректно выделяет все рамки. Ctrl+0 сбрасывает зум холста, не вызывая зум браузера. Shift+Click заменен на Ctrl+Click (мультивыбор без сброса предыдущего).',
+    'UI/UX: Тулбар перегруппирован по логическим блокам (разделители). Имена файлов больше не обрезаются, а кнопки действий плавно выезжают при наведении. Палитра команд (Ctrl+K) дополнена системными и экспортными командами.',
+    'Модели: Для ONNX и PT моделей добавлена кнопка «Показать на диске». Убраны лишние подсказки в выборе предобучения (OpenImages V7 / COCO).',
+  ], changesEn: [
+    'Critical fixes: fixed the bug where a model did not know the project\'s class but still labeled foreign objects under that label.',
+    'Hotkeys: Ctrl+A now correctly selects all boxes. Ctrl+0 resets the canvas zoom without triggering browser zoom. Shift+Click replaced with Ctrl+Click (multi-select without resetting the previous selection).',
+    'UI/UX: the toolbar is regrouped into logical blocks (separators). File names are no longer clipped, and action buttons slide in smoothly on hover. The command palette (Ctrl+K) is extended with system and export commands.',
+    'Models: a “Show on disk” button added for ONNX and PT models. Removed extra tooltips in the pretraining selection (OpenImages V7 / COCO).',
   ]},
   { version: 'V13.6.0', current: false, changes: [
-    '🧠 Модели: Полноценная поддержка ONNX (и для рамок, и для скелетов) — загрузка, активация, переименование и удаление. В меню скачивания и обучения добавлена YOLO26 и расширен ряд размеров (n, s, m, l, x).',
-    '📊 Качество датасета: В модалке починен клик по кадру (мгновенный переход в редактор). Списки кадров можно раскрывать полностью. Закрывается кликом по фону. Обновлено руководство пользователя (добавлено 6 шагов).',
-    '⌨️ Хоткеи: Решен конфликт 0 (0 — присвоить ID, Ctrl+0 — сброс зума). Мультивыбор рамок теперь через Ctrl+Click (с сохранением единого цвета). Добавлен Ctrl+A — выделить все. Меню горячих клавиш полностью переписано.',
-    '🔍 Поиск и UI: Палитра команд (Ctrl+K) дополнена. В сайдбаре появилась настройка отключения группировки (Размечено/Не размечено).',
-    '🐛 Фиксы: Автосохранение теперь мгновенно обновляет статус кадра в сайдбаре. Длинные имена файлов больше не обрезаются, если кнопки действий скрыты. Добавлен эндпоинт для нового animal_id (ошибка Not Found). Увеличен порог клика скелета до 8px.',
-    '🧹 Мелкие правки: Убраны лишние подсказки в предобучении датасетов, удален дубликат кода в tracker_service.'
+    'Модели: Полноценная поддержка ONNX (и для рамок, и для скелетов) — загрузка, активация, переименование и удаление. В меню скачивания и обучения добавлена YOLO26 и расширен ряд размеров (n, s, m, l, x).',
+    'Качество датасета: В модалке починен клик по кадру (мгновенный переход в редактор). Списки кадров можно раскрывать полностью. Закрывается кликом по фону. Обновлено руководство пользователя (добавлено 6 шагов).',
+    '⌨Хоткеи: Решен конфликт 0 (0 — присвоить ID, Ctrl+0 — сброс зума). Мультивыбор рамок теперь через Ctrl+Click (с сохранением единого цвета). Добавлен Ctrl+A — выделить все. Меню горячих клавиш полностью переписано.',
+    'Поиск и UI: Палитра команд (Ctrl+K) дополнена. В сайдбаре появилась настройка отключения группировки (Размечено/Не размечено).',
+    'Фиксы: Автосохранение теперь мгновенно обновляет статус кадра в сайдбаре. Длинные имена файлов больше не обрезаются, если кнопки действий скрыты. Добавлен эндпоинт для нового animal_id (ошибка Not Found). Увеличен порог клика скелета до 8px.',
+    'Мелкие правки: Убраны лишние подсказки в предобучении датасетов, удален дубликат кода в tracker_service.',
+  ], changesEn: [
+    'Models: full ONNX support (both for boxes and skeletons) — upload, activation, renaming and deletion. YOLO26 added to the download and training menu, and the size range extended (n, s, m, l, x).',
+    'Dataset quality: fixed clicking a frame in the modal (instant jump to the editor). Frame lists can be fully expanded. Closes on background click. User guide updated (6 steps added).',
+    'Hotkeys: resolved the 0 conflict (0 — assign ID, Ctrl+0 — reset zoom). Multi-select of boxes is now via Ctrl+Click (keeping a single color). Ctrl+A added — select all. The hotkey menu is fully rewritten.',
+    'Search and UI: the command palette (Ctrl+K) extended. A setting to disable grouping (Annotated/Unannotated) appeared in the sidebar.',
+    'Fixes: autosave now instantly updates the frame status in the sidebar. Long file names are no longer clipped when action buttons are hidden. Added an endpoint for a new animal_id (Not Found error). Skeleton click threshold increased to 8px.',
+    'Minor fixes: removed extra tooltips in dataset pretraining, removed duplicate code in tracker_service.',
   ]},
   { version: 'V13.5.0', current: false, changes: [
-    '🔌 API v2: Swagger-описания (summary + description) для всех эндпоинтов + универсальный GET /projects/{id}/export?format=yolo_pose|coco|parquet — отдаёт download_url.',
-    '🧪 Валидатор: motion_blur (cv2.Laplacian < 100) и occluded_keypoint (visibility < 0.5). В UI — кнопка «📊 Качество датасета» с агрегированными карточками. Diff версий теперь таблицей с +зелёным / −красным.',
-    '🎥 Кросс-камерный ReID: глобальный пул GLOBAL_TRACKS (LRU, 500). Потерянные треки (misses > 5) сохраняются; новые детекции матчатся по cos_dist < 0.15 перед выдачей нового animal_id. next_aid корректно растёт.',
-    '📤 YOLO-pose: force_pose + kpt_shape/flip_idx в data.yaml + force_pad — валидный pose-архив даже на проектах без скелетов.',
-    '🛡 Аудит + Webhooks: модель AuditLog + middleware логирует POST/PUT/DELETE (IP, статус, длительность — fire-and-forget). Webhook dataset.exported после yolo/coco — в фоновом потоке, не блокирует скачивание.',
-    '⚡ Оптимизации: blurry-проверка только при deep=true, batch-запрос Keypoint (было N×M), fast-path ReID при пустом GLOBAL_TRACKS, dedup _crop_embed в tracker_service.',
+    'API v2: Swagger-описания (summary + description) для всех эндпоинтов + универсальный GET /projects/{id}/export?format=yolo_pose|coco|parquet — отдаёт download_url.',
+    'Валидатор: motion_blur (cv2.Laplacian < 100) и occluded_keypoint (visibility < 0.5). В UI — кнопка «Качество датасета» с агрегированными карточками. Diff версий теперь таблицей с +зелёным / −красным.',
+    'Кросс-камерный ReID: глобальный пул GLOBAL_TRACKS (LRU, 500). Потерянные треки (misses > 5) сохраняются; новые детекции матчатся по cos_dist < 0.15 перед выдачей нового animal_id. next_aid корректно растёт.',
+    'YOLO-pose: force_pose + kpt_shape/flip_idx в data.yaml + force_pad — валидный pose-архив даже на проектах без скелетов.',
+    'Аудит + Webhooks: модель AuditLog + middleware логирует POST/PUT/DELETE (IP, статус, длительность — fire-and-forget). Webhook dataset.exported после yolo/coco — в фоновом потоке, не блокирует скачивание.',
+    'Оптимизации: blurry-проверка только при deep=true, batch-запрос Keypoint (было N×M), fast-path ReID при пустом GLOBAL_TRACKS, dedup _crop_embed в tracker_service.',
+  ], changesEn: [
+    'API v2: Swagger descriptions (summary + description) for all endpoints + a universal GET /projects/{id}/export?format=yolo_pose|coco|parquet — returns download_url.',
+    'Validator: motion_blur (cv2.Laplacian < 100) and occluded_keypoint (visibility < 0.5). In the UI — a “Dataset quality” button with aggregated cards. Version diff now as a table with +green / −red.',
+    'Cross-camera ReID: a global GLOBAL_TRACKS pool (LRU, 500). Lost tracks (misses > 5) are kept; new detections are matched by cos_dist < 0.15 before a new animal_id is issued. next_aid grows correctly.',
+    'YOLO-pose: force_pose + kpt_shape/flip_idx in data.yaml + force_pad — a valid pose archive even on projects without skeletons.',
+    'Audit + Webhooks: an AuditLog model + middleware logs POST/PUT/DELETE (IP, status, duration — fire-and-forget). Webhook dataset.exported after yolo/coco — in a background thread, does not block the download.',
+    'Optimizations: blurry check only with deep=true, batch Keypoint query (was N×M), ReID fast-path with an empty GLOBAL_TRACKS, dedup of _crop_embed in tracker_service.',
   ]},
   { version: 'V13.4.2', current: false, changes: [
-    '🎓 Обучение (UI): Наведен порядок в меню выбора модели. Пункт «Дообучение» перенесен в блок «Семейство», а размер и предобучение теперь блокируются, если он выбран.',
-    '🎓 Обучение (UI): Названия моделей (YOLOv8n / YOLO11n) теперь меняются динамически. OpenImages V7 скрывается для YOLO11 и Pose. В плейсхолдере имени модели для Pose добавлен суффикс _pose.',
-    '🔧 Обучение (Логи): Починен вывод логов в UI (теперь виден прогресс кэширования датасета). Исправлен баг в EXE-версии, из-за которого открывалось второе окно при запуске обучения.',
-    '🧹 Мелкие фиксы: Устранены предупреждения SQLAlchemy и исправлены ошибки импортов/отступов в app.py.',
+    'Обучение (UI): Наведен порядок в меню выбора модели. Пункт «Дообучение» перенесен в блок «Семейство», а размер и предобучение теперь блокируются, если он выбран.',
+    'Обучение (UI): Названия моделей (YOLOv8n / YOLO11n) теперь меняются динамически. OpenImages V7 скрывается для YOLO11 и Pose. В плейсхолдере имени модели для Pose добавлен суффикс _pose.',
+    'Обучение (Логи): Починен вывод логов в UI (теперь виден прогресс кэширования датасета). Исправлен баг в EXE-версии, из-за которого открывалось второе окно при запуске обучения.',
+    'Мелкие фиксы: Устранены предупреждения SQLAlchemy и исправлены ошибки импортов/отступов в app.py.',
+  ], changesEn: [
+    'Training (UI): tidied up the model selection menu. The “Fine-tune” item moved to the “Family” block, and size and pretraining are now locked if it is selected.',
+    'Training (UI): model names (YOLOv8n / YOLO11n) now change dynamically. OpenImages V7 is hidden for YOLO11 and Pose. The _pose suffix added to the model name placeholder for Pose.',
+    'Training (Logs): fixed log output in the UI (dataset caching progress is now visible). Fixed a bug in the EXE build that opened a second window when training started.',
+    'Minor fixes: SQLAlchemy warnings resolved and import/indentation errors in app.py fixed.',
   ]},
   { version: 'V13.4.1', current: false, changes: [
-    '⚡ Производительность (Frontend): Добавлен батчинг уведомлений в Store (queueMicrotask) — перетаскивание группы рамок больше не вызывает лишние ре-рендеры.',
-    '⚡ Производительность (Load): Добавлен modulepreload для JS-модулей, интерфейс загружается на 30–50% быстрее.',
-    '⚡ Производительность (Memory): Очистка массива allImages при переключении проектов (сборщик мусора освобождает память).',
-    '🚀 База данных & API: Включена серверная сортировка и пагинация для name/type (снята нагрузка с CPU клиента). Жесткий лимит 2000 фото за запрос (защита от OOM).',
-    '🧠 ML & CPU: Для фоновых задач (RTSP и Auto-Blur) установлен torch.set_num_threads(1). Нейросети больше не забирают все ядра, интерфейс не фризит.',
-    '📡 RTSP: Внедрен лимит одновременных стримов (макс. 2 на проект). При превышении выдается понятная ошибка.',
-    '🎥 Видео & Диск: FFmpeg переведен на Popen с парсингом прогресса (out_time_ms). Добавлена проверка свободного места на диске перед извлечением кадров.',
-    '💾 Оптимизация места: Качество сохраняемых JPEG-кадров снижено до 85 (визуально незаметно, но экономия ~30% дискового пространства).',
-    '🔧 Фиксы UI: Исправлено поведение кнопки «Готово» в окне Pipeline (устранен ложный возврат кнопки «Запустить» после завершения).'
+    'Производительность (Frontend): Добавлен батчинг уведомлений в Store (queueMicrotask) — перетаскивание группы рамок больше не вызывает лишние ре-рендеры.',
+    'Производительность (Load): Добавлен modulepreload для JS-модулей, интерфейс загружается на 30–50% быстрее.',
+    'Производительность (Memory): Очистка массива allImages при переключении проектов (сборщик мусора освобождает память).',
+    'База данных & API: Включена серверная сортировка и пагинация для name/type (снята нагрузка с CPU клиента). Жесткий лимит 2000 фото за запрос (защита от OOM).',
+    'ML & CPU: Для фоновых задач (RTSP и Auto-Blur) установлен torch.set_num_threads(1). Нейросети больше не забирают все ядра, интерфейс не фризит.',
+    'RTSP: Внедрен лимит одновременных стримов (макс. 2 на проект). При превышении выдается понятная ошибка.',
+    'Видео & Диск: FFmpeg переведен на Popen с парсингом прогресса (out_time_ms). Добавлена проверка свободного места на диске перед извлечением кадров.',
+    'Оптимизация места: Качество сохраняемых JPEG-кадров снижено до 85 (визуально незаметно, но экономия ~30% дискового пространства).',
+    'Фиксы UI: Исправлено поведение кнопки «Готово» в окне Pipeline (устранен ложный возврат кнопки «Запустить» после завершения).',
+  ], changesEn: [
+    'Performance (Frontend): notification batching added in the Store (queueMicrotask) — dragging a group of boxes no longer causes extra re-renders.',
+    'Performance (Load): modulepreload added for JS modules, the interface loads 30–50% faster.',
+    'Performance (Memory): the allImages array is cleared when switching projects (the garbage collector frees memory).',
+    'Database & API: server-side sorting and pagination enabled for name/type (CPU load taken off the client). A hard limit of 2000 photos per request (OOM protection).',
+    'ML & CPU: torch.set_num_threads(1) set for background tasks (RTSP and Auto-Blur). Neural networks no longer take all the cores, the interface does not freeze.',
+    'RTSP: a limit on concurrent streams introduced (max 2 per project). A clear error is returned when exceeded.',
+    'Video & Disk: FFmpeg switched to Popen with progress parsing (out_time_ms). Added a free disk space check before frame extraction.',
+    'Space optimization: the quality of saved JPEG frames reduced to 85 (visually imperceptible, but saves ~30% of disk space).',
+    'UI fixes: fixed the behavior of the “Done” button in the Pipeline window (removed the false return to the “Run” button after completion).',
   ]},
   { version: 'V13.4.0', current: false, changes: [
-    '🏗 Архитектура: Provider Pattern (services/model_provider.py) — абстракции BaseDetector / BasePose / BaseTracker с Ultralytics-реализациями. Позволяет подменить YOLO без правок в сервисах.',
-    '💻 CLI: headless-скрипт cli.py run-pipeline для запуска разметки без веб-интерфейса (--input, --project, --autolabel, --export-yolo).',
-    '📦 ONNX: экспорт моделей в .onnx (opset=12, simplify, dynamic). Функция export_to_onnx в services/train_service.py, эндпоинт POST /api/models/{name}/export_onnx. В UI — кнопка ONNX у каждой модели в Настройках.',
-    '🔬 Data Versioning: сравнение двух версий датасета — calculate_dataset_diff (delta images/annotations + is_identical), эндпоинт GET /versions/diff?hash1=&hash2=. В модалке «📋 Версии» — чекбоксы + кнопка «Сравнить» + inline diff.',
-    '🦴 Кастомные схемы скелета: модель ProjectKeypointSchema, эндпоинты GET/PUT/DELETE /api/projects/{id}/keypoint_schema. В Настройках проекта — table-editor (name / label_ru / label_en / parent) с добавлением и сбросом к дефолтной 17-точечной.',
-    '🎯 Active Learning Queue: get_uncertainty_queue прогоняет активную YOLO по неразмеченным кадрам (conf=0.10) и ранжирует по max_conf в диапазоне [0.3, 0.6]. В UI — фильтр «Неуверенные (Active Learning)» в меню фильтров.',
-    '🧠 ML-классификатор поведения: train_behavior_classifier обучает RandomForest из скелетных признаков (углы, расстояния), сохраняет в models/behavior_clf.pkl. predict_behavior_from_keypoints автоматически использует его вместо эвристики. В UI — кнопка «Обучить ML-классификатор» в блоке калибровки.',
-    '📡 RTSP-стримы: модель Stream, services/stream_service.py с cv2.VideoCapture @1 FPS и YOLO-инференсом. ImageModel.is_stream_frame для кадров из стрима. В тулбаре — кнопка, в модалке — CRUD, статус active/inactive и остановка воркера.',
-    '🔌 API v2 расширен: POST /projects/{id}/images (multipart upload, dedup по pHash), GET /projects/{id}/annotations (COCO JSON с keypoints/behavior/animal_id), POST /projects/{id}/export/{yolo|coco} (возвращает download_url).',
-    '📖 OpenAPI: docs_url="/api/docs", redoc_url="/api/redoc", openapi_tags по роутерам (api_v2, projects, images, ml, system, webhooks).',
-    '🐍 SDK async: sdk/client.py переписан на httpx.AsyncClient — класс AsyncDatasetBuilderClient с upload_batch (asyncio.gather), get_dataset_coco, start_training, export_dataset. sdk/setup.py для pip install ./sdk.',
-    '🔧 Фиксы бэкенда: POST /api/projects/{id}/streams/{sid}/stop — корректная остановка фонового воркера без убийства процесса.',
+    'Архитектура: Provider Pattern (services/model_provider.py) — абстракции BaseDetector / BasePose / BaseTracker с Ultralytics-реализациями. Позволяет подменить YOLO без правок в сервисах.',
+    'CLI: headless-скрипт cli.py run-pipeline для запуска разметки без веб-интерфейса (--input, --project, --autolabel, --export-yolo).',
+    'ONNX: экспорт моделей в .onnx (opset=12, simplify, dynamic). Функция export_to_onnx в services/train_service.py, эндпоинт POST /api/models/{name}/export_onnx. В UI — кнопка ONNX у каждой модели в Настройках.',
+    'Data Versioning: сравнение двух версий датасета — calculate_dataset_diff (delta images/annotations + is_identical), эндпоинт GET /versions/diff?hash1=&hash2=. В модалке «Версии» — чекбоксы + кнопка «Сравнить» + inline diff.',
+    'Кастомные схемы скелета: модель ProjectKeypointSchema, эндпоинты GET/PUT/DELETE /api/projects/{id}/keypoint_schema. В Настройках проекта — table-editor (name / label_ru / label_en / parent) с добавлением и сбросом к дефолтной 17-точечной.',
+    'Active Learning Queue: get_uncertainty_queue прогоняет активную YOLO по неразмеченным кадрам (conf=0.10) и ранжирует по max_conf в диапазоне [0.3, 0.6]. В UI — фильтр «Неуверенные (Active Learning)» в меню фильтров.',
+    'ML-классификатор поведения: train_behavior_classifier обучает RandomForest из скелетных признаков (углы, расстояния), сохраняет в models/behavior_clf.pkl. predict_behavior_from_keypoints автоматически использует его вместо эвристики. В UI — кнопка «Обучить ML-классификатор» в блоке калибровки.',
+    'RTSP-стримы: модель Stream, services/stream_service.py с cv2.VideoCapture @1 FPS и YOLO-инференсом. ImageModel.is_stream_frame для кадров из стрима. В тулбаре — кнопка, в модалке — CRUD, статус active/inactive и остановка воркера.',
+    'API v2 расширен: POST /projects/{id}/images (multipart upload, dedup по pHash), GET /projects/{id}/annotations (COCO JSON с keypoints/behavior/animal_id), POST /projects/{id}/export/{yolo|coco} (возвращает download_url).',
+    'OpenAPI: docs_url="/api/docs", redoc_url="/api/redoc", openapi_tags по роутерам (api_v2, projects, images, ml, system, webhooks).',
+    'SDK async: sdk/client.py переписан на httpx.AsyncClient — класс AsyncDatasetBuilderClient с upload_batch (asyncio.gather), get_dataset_coco, start_training, export_dataset. sdk/setup.py для pip install ./sdk.',
+    'Фиксы бэкенда: POST /api/projects/{id}/streams/{sid}/stop — корректная остановка фонового воркера без убийства процесса.',
+  ], changesEn: [
+    'Architecture: Provider Pattern (services/model_provider.py) — BaseDetector / BasePose / BaseTracker abstractions with Ultralytics implementations. Allows swapping YOLO without changes in the services.',
+    'CLI: headless script cli.py run-pipeline for running labeling without a web interface (--input, --project, --autolabel, --export-yolo).',
+    'ONNX: model export to .onnx (opset=12, simplify, dynamic). The export_to_onnx function in services/train_service.py, endpoint POST /api/models/{name}/export_onnx. In the UI — an ONNX button for each model in Settings.',
+    'Data Versioning: comparison of two dataset versions — calculate_dataset_diff (delta images/annotations + is_identical), endpoint GET /versions/diff?hash1=&hash2=. In the “Versions” modal — checkboxes + a “Compare” button + inline diff.',
+    'Custom skeleton schemas: a ProjectKeypointSchema model, endpoints GET/PUT/DELETE /api/projects/{id}/keypoint_schema. In project Settings — a table editor (name / label_ru / label_en / parent) with adding and resetting to the default 17-point one.',
+    'Active Learning Queue: get_uncertainty_queue runs the active YOLO over unlabeled frames (conf=0.10) and ranks by max_conf in the [0.3, 0.6] range. In the UI — an “Uncertain (Active Learning)” filter in the filters menu.',
+    'Behavior ML classifier: train_behavior_classifier trains a RandomForest from skeleton features (angles, distances) and saves it to models/behavior_clf.pkl. predict_behavior_from_keypoints automatically uses it instead of the heuristic. In the UI — a “Train ML classifier” button in the calibration block.',
+    'RTSP streams: a Stream model, services/stream_service.py with cv2.VideoCapture @1 FPS and YOLO inference. ImageModel.is_stream_frame for frames from a stream. In the toolbar — a button, in the modal — CRUD, active/inactive status and worker stop.',
+    'API v2 extended: POST /projects/{id}/images (multipart upload, dedup by pHash), GET /projects/{id}/annotations (COCO JSON with keypoints/behavior/animal_id), POST /projects/{id}/export/{yolo|coco} (returns download_url).',
+    'OpenAPI: docs_url="/api/docs", redoc_url="/api/redoc", openapi_tags by router (api_v2, projects, images, ml, system, webhooks).',
+    'Async SDK: sdk/client.py rewritten to httpx.AsyncClient — the AsyncDatasetBuilderClient class with upload_batch (asyncio.gather), get_dataset_coco, start_training, export_dataset. sdk/setup.py for pip install ./sdk.',
+    'Backend fixes: POST /api/projects/{id}/streams/{sid}/stop — correct stopping of a background worker without killing the process.',
   ]},
   { version: 'V13.3.0', current: false, changes: [
-    '🏗 Архитектура: Provider Pattern (services/model_provider.py) и Headless CLI (cli.py run-pipeline) для запуска разметки без веб-интерфейса.',
-    '👁 Трекинг: ReID на базе torchreid/resnet18 с L2-нормализацией, умное восстановление потерянных ID по косинусному расстоянию. Добавлен eval_tracker.py (метрики MOTA/IDF1).',
-    '📦 Data Versioning: хеширование датасета (SHA-256), модель DatasetVersion, генерация dataset_info.json при экспорте. В UI — кнопки «💾 snapshot» и «📋 версии».',
-    '🔔 Webhooks: HMAC-SHA256 подпись, retry-логика и события annotation.saved / training.completed. В тулбаре появилась кнопка 🔔 с полным CRUD-интерфейсом.',
-    '🔌 API v2: эндпоинты с Bearer-авторизацией (API_KEY), поддержка фоновых задач (Async Autolabel) с отслеживанием прогресса через task_id. В UI — кнопка «⚡» с полоской прогресса в тулбаре.',
-    '📤 Расширенный экспорт: в меню «Экспорт» добавлены CVAT XML 1.1 (со скелетами и сохранением регистра классов), Dataset Card (README.md), Parquet + CSV и SQL dump.',
-    '🐍 SDK: папка sdk/ с Python-клиентом DatasetBuilderClient (upload, autolabel, export) для интеграции с внешними пайплайнами.',
-    '🔒 Анонимизация: серверный GaussianBlur и модель BlurRegion. В UI — режим «🔒 blur mode» для рисования приватных областей (фон, люди) и кнопка «🧹» для их очистки.',
-    '🐳 Docker: Dockerfile и docker-compose.yml для быстрого развёртывания бэкенда без внешних зависимостей.',
-    '⏩ Интерполяция: теперь автоматически находит предыдущий кадр по animal_id. Не нужно вручную искать и вводить to_ann_id.',
-    '🧠 Скелет: умный клик при zoom > 1 (клик ставит точку, drag — панорамирует). Исправлен баг, когда клики мимо холста ставили точки.',
-    '🧹 Удалено: кнопка «Авторазметить все» (дублировала функционал полной разметки) и промежуточная кнопка «exportPlus».',
-    '🔧 Фиксы бэкенда: random_seed (42) прокинут в PyTorch/numpy при обучении. Автомиграция колонки random_seed для существующих SQLite-баз.',
+    'Архитектура: Provider Pattern (services/model_provider.py) и Headless CLI (cli.py run-pipeline) для запуска разметки без веб-интерфейса.',
+    'Трекинг: ReID на базе torchreid/resnet18 с L2-нормализацией, умное восстановление потерянных ID по косинусному расстоянию. Добавлен eval_tracker.py (метрики MOTA/IDF1).',
+    'Data Versioning: хеширование датасета (SHA-256), модель DatasetVersion, генерация dataset_info.json при экспорте. В UI — кнопки «snapshot» и «версии».',
+    'Webhooks: HMAC-SHA256 подпись, retry-логика и события annotation.saved / training.completed. В тулбаре появилась кнопка с полным CRUD-интерфейсом.',
+    'API v2: эндпоинты с Bearer-авторизацией (API_KEY), поддержка фоновых задач (Async Autolabel) с отслеживанием прогресса через task_id. В UI — кнопка «» с полоской прогресса в тулбаре.',
+    'Расширенный экспорт: в меню «Экспорт» добавлены CVAT XML 1.1 (со скелетами и сохранением регистра классов), Dataset Card (README.md), Parquet + CSV и SQL dump.',
+    'SDK: папка sdk/ с Python-клиентом DatasetBuilderClient (upload, autolabel, export) для интеграции с внешними пайплайнами.',
+    'Анонимизация: серверный GaussianBlur и модель BlurRegion. В UI — режим «blur mode» для рисования приватных областей (фон, люди) и кнопка очистки.',
+    'Docker: Dockerfile и docker-compose.yml для быстрого развёртывания бэкенда без внешних зависимостей.',
+    'Интерполяция: теперь автоматически находит предыдущий кадр по animal_id. Не нужно вручную искать и вводить to_ann_id.',
+    'Скелет: умный клик при zoom > 1 (клик ставит точку, drag — панорамирует). Исправлен баг, когда клики мимо холста ставили точки.',
+    'Удалено: кнопка «Авторазметить все» (дублировала функционал полной разметки) и промежуточная кнопка «exportPlus».',
+    'Фиксы бэкенда: random_seed (42) прокинут в PyTorch/numpy при обучении. Автомиграция колонки random_seed для существующих SQLite-баз.',
+  ], changesEn: [
+    'Architecture: Provider Pattern (services/model_provider.py) and Headless CLI (cli.py run-pipeline) for running labeling without a web interface.',
+    'Tracking: ReID based on torchreid/resnet18 with L2 normalization, smart recovery of lost IDs by cosine distance. eval_tracker.py added (MOTA/IDF1 metrics).',
+    'Data Versioning: dataset hashing (SHA-256), a DatasetVersion model, dataset_info.json generated on export. In the UI — “snapshot” and “versions” buttons.',
+    'Webhooks: HMAC-SHA256 signature, retry logic and annotation.saved / training.completed events. A button with a full CRUD interface appeared in the toolbar.',
+    'API v2: endpoints with Bearer authorization (API_KEY), background task support (Async Autolabel) with progress tracking via task_id. In the UI — the “” button with a progress bar in the toolbar.',
+    'Extended export: CVAT XML 1.1 added to the “Export” menu (with skeletons and class case preservation), Dataset Card (README.md), Parquet + CSV and SQL dump.',
+    'SDK: an sdk/ folder with the Python client DatasetBuilderClient (upload, autolabel, export) for integration with external pipelines.',
+    'Anonymization: server-side GaussianBlur and a BlurRegion model. In the UI — a “blur mode” for drawing private areas (background, people) and a clear button.',
+    'Docker: Dockerfile and docker-compose.yml for quick backend deployment without external dependencies.',
+    'Interpolation: now automatically finds the previous frame by animal_id. No need to manually search for and enter to_ann_id.',
+    'Skeleton: smart click at zoom > 1 (a click places a point, a drag pans). Fixed a bug where clicks outside the canvas placed points.',
+    'Removed: the “Auto-label all” button (duplicated the full annotation functionality) and the intermediate “exportPlus” button.',
+    'Backend fixes: random_seed (42) passed to PyTorch/numpy during training. Automatic column migration for random_seed for existing SQLite databases.',
   ]},
-{ version: 'V13.2.0', current: false, changes: [
-    'Feat: кнопка 🚀 Полная разметка в тулбаре — прогоняет весь проект по 4 этапам (autolabel → pose → track → behavior) за один клик.',
+  { version: 'V13.2.0', current: false, changes: [
+    'Feat: кнопка Полная разметка в тулбаре — прогоняет весь проект по 4 этапам (autolabel → pose → track → behavior) за один клик.',
     'Feat: режимы «Добавлять» и «Заменять (с нуля)» — в replace сначала удаляется вся разметка проекта, затем всё размечается заново.',
     'Feat: выбор активных этапов чекбоксами — можно отключить, например, трекинг если видео нет.',
     'Feat: серверный оркестратор — pipeline продолжит работать даже если закрыть вкладку. При возврате — модалка восстанавливается автоматически.',
     'Feat: живой прогресс через SSE с чипами стадий, общим прогресс-баром и логом.',
     'Feat: кнопка «Остановить» прерывает pipeline между итерациями (по кадрам/видео).',
+  ], changesEn: [
+    'Feat: a Full annotation button in the toolbar — runs the whole project through 4 stages (autolabel → pose → track → behavior) in one click.',
+    'Feat: “Append” and “Replace (from scratch)” modes — in replace, all project annotations are deleted first, then everything is labeled again.',
+    'Feat: active stages selected with checkboxes — you can disable, for example, tracking if there is no video.',
+    'Feat: server-side orchestrator — the pipeline keeps running even if the tab is closed. On return, the modal is restored automatically.',
+    'Feat: live progress via SSE with stage chips, an overall progress bar and a log.',
+    'Feat: the “Stop” button interrupts the pipeline between iterations (per frames/video).',
   ]},
   { version: 'V13.1.3', current: false, changes: [
     'Feat: калибровка поведения теперь сохраняется отдельно для каждого проекта (у свиней и коров могут быть разные пороги).',
     'Fix: блок калибровки перенесён из глобальных настроек в окно «Настройки проекта» (иконка шестерёнки рядом с проектом).',
     'UI: кнопка «Показать пороги» теперь открывает аккуратное модальное окно с текущими значениями (drink_thr, active_delta и др.).',
     'i18n: добавлен перевод для нового блока калибровки в настройках проекта.',
+  ], changesEn: [
+    'Feat: behavior calibration is now saved separately for each project (pigs and cows can have different thresholds).',
+    'Fix: the calibration block moved from global settings to the “Project settings” window (the gear icon next to the project).',
+    'UI: the “Show thresholds” button now opens a tidy modal window with the current values (drink_thr, active_delta and others).',
+    'i18n: translation added for the new calibration block in project settings.',
   ]},
   { version: 'V13.1.2', current: false, changes: [
     'Fix: рамки в видео-плеере больше не растягиваются, а точно совпадают с пропорциями исходного видео (учтены черные полосы).',
@@ -463,6 +949,12 @@ export const VERSION_HISTORY = [
     'Fix: кнопки в управлении треками больше не сжимаются и не обрезают текст.',
     'Fix: удалены дублирующиеся шаги из руководства пользователя.',
     'Feat: добавлена кнопка «Показать пороги» в блок калибровки поведения.',
+  ], changesEn: [
+    'Fix: boxes in the video player no longer stretch but match the original video proportions exactly (black bars taken into account).',
+    'Fix: in settings, the “Model is training...” text returned to its place (under the training button).',
+    'Fix: buttons in track management no longer shrink or clip text.',
+    'Fix: removed duplicate steps from the user guide.',
+    'Feat: a “Show thresholds” button added in the behavior calibration block.',
   ]},
   { version: 'V13.1.1', current: false, changes: [
     'Fix: исправлен расчет таймкода для рамок в видео-плеере (используется extract_fps). Рамки больше не висят одной штукой на всё видео.',
@@ -473,6 +965,15 @@ export const VERSION_HISTORY = [
     'Fix: полностью восстановлен и исправлен i18n.js — все новые меню корректно переводятся на английский.',
     'Refactor: кнопки калибровки перенесены из окна Статистики в Настройки.',
     'Docs: руководство пользователя расширено до 9 шагов (включая трекинг, валидацию, обучение).',
+  ], changesEn: [
+    'Fix: fixed timecode calculation for boxes in the video player (extract_fps is used). Boxes no longer hang as a single one for the whole video.',
+    'Fix: clicking the video itself pauses or resumes playback.',
+    'Fix: in the custom player, the timing text color is fixed (it was black on a black background).',
+    'Fix: buttons in the track manager are no longer clipped.',
+    'Fix: the “Video” button now opens the first video of the project even if no photo is open.',
+    'Fix: i18n.js fully restored and fixed — all new menus are correctly translated into English.',
+    'Refactor: calibration buttons moved from the Statistics window to Settings.',
+    'Docs: the user guide extended to 9 steps (including tracking, validation, training).',
   ]},
   { version: 'V13.1.0', current: false, changes: [
     'Feat: полностью кастомный плеер видео (play/pause, шаг на 1 кадр, seek-бар, скорость 0.5x-4x).',
@@ -482,6 +983,14 @@ export const VERSION_HISTORY = [
     'Feat: улучшенная детекция «активности» — пороги нормализованы по времени между кадрами и размеру bbox.',
     'Feat: расширенная статистика — распределение поведений, источники, статистика треков.',
     'i18n: полный перевод всех новых элементов.',
+  ], changesEn: [
+    'Feat: a fully custom video player (play/pause, step by 1 frame, seek bar, speed 0.5x-4x).',
+    'Feat: bbox interpolation in the video player (the “Smooth boxes” checkbox).',
+    'Feat: import progress polling (URL, ZIP, folder) — the progress bar shows the stage and the number of files.',
+    'Feat: behavior calibration in the UI (Grid Search) — finding optimal thresholds for the project\'s manual annotations.',
+    'Feat: improved “activity” detection — thresholds normalized by time between frames and bbox size.',
+    'Feat: extended statistics — behavior distribution, sources, track statistics.',
+    'i18n: full translation of all new elements.',
   ]},
   { version: 'V13.0.1', current: false, changes: [
     'Fix: модалки «Управление треками» и «Плеер видео» закрываются кликом по фону (backdrop).',
@@ -490,13 +999,20 @@ export const VERSION_HISTORY = [
     'Fix: вектор движения — IoU-fallback понижен с 0.30 до 0.10 (чаще матчится по пересечению bbox).',
     'Feat: в статистике проекта появилась карточка «Со скелетом».',
     'i18n: добавлены ключи для новых меню (треки, плеер, аудит).',
+  ], changesEn: [
+    'Fix: the “Track management” and “Video player” modals close on background (backdrop) click.',
+    'Fix: “Active” no longer triggers on slight camera shake (the BEHAVIOR_ACTIVE_DELTA and WALK_DELTA thresholds raised).',
+    'Fix: behavior rule priority rearranged (drink → eat → active → walk → stand/lie). A pig with a lowered snout is now eat, not active.',
+    'Fix: motion vector — IoU fallback lowered from 0.30 to 0.10 (matches more often by bbox intersection).',
+    'Feat: a “With skeleton” card appeared in project statistics.',
+    'i18n: keys added for the new menus (tracks, player, audit).',
   ]},
   { version: 'V13.0.0', current: false, changes: [
     'Feat: поведение по скелету теперь bbox-relative — пороги drink/stand привязаны к рамке, а не к пропорциям кадра (16:9 vs 1:1 дают одинаковый результат).',
     'Feat: predict_behavior_from_keypoints принимает bbox и возвращает diag.bbox_provided + deprecated:true при вызове без bbox (обратная совместимость).',
     'Feat: сравнение эвристики с ручной разметкой (agree/total/agreement по каждой рамке).',
-    'Feat: Cohen\u2019s kappa между ручным поведением и эвристикой по всему проекту.',
-    'Feat: кнопка 🔍 аудит в панели атрибутов — согласие поведения в один клик.',
+    'Feat: Cohen’s kappa между ручным поведением и эвристикой по всему проекту.',
+    'Feat: кнопка аудит в панели атрибутов — согласие поведения в один клик.',
     'Feat: Annotation.behavior_source (heuristic | manual | classifier) — отслеживание источника поведения, миграция для существующих БД.',
     'Feat: валидатор разметки дополнен проверками single_frame_track (трек из 1 кадра) и behavior_jitter (частая смена поведения в треке).',
     'Feat: если эндпоинт /api/projects/{id}/validate отсутствовал — он создаётся автоматически с полным набором проверок (small_box, overlap, out_of_bounds, nested_box, aspect, single_frame_track, behavior_jitter).',
@@ -507,13 +1023,36 @@ export const VERSION_HISTORY = [
     'Feat: модалка «Управление треками» — переназначить, слить, удалить трек; кнопка в тулбаре.',
     'Feat: видео-плеер с оверлеем разметки — /api/videos/{id}/stream с Range-запросами + /api/videos/{id}/frame_annotations для батч-подгрузки кадров.',
     'Feat: интерполяция bbox и keypoints между двумя ключевыми кадрами — POST /api/projects/{id}/interpolate.',
-    'Feat: кнопка «▶ Видео» в плеере трека и в тулбаре; кнопка «⏩ интерполяция» в панели атрибутов.',
+    'Feat: кнопка «▶ Видео» в плеере трека и в тулбаре; кнопка «Интерполяция» в панели атрибутов.',
     'Fix: save_annotations использует SELECT ... FOR UPDATE на MySQL — блокировка от гонки при параллельных сохранениях (на SQLite атомарность через WAL).',
     'Fix: _track_worker коммитит раз в 20 изменений (было 50) — меньше потерь при аварийном завершении трекинга.',
     'Fix: _probe_video таймаут увеличен с 30 до 120 секунд — длинные mp4/mkv больше не отваливаются на ffprobe.',
     'Tests: test_behavior_bbox.py (bbox-relative поведение, fallback, edge-cases), test_tracking_reid.py (embed/cosine), test_interpolation.py (Range + интерполяция), test_validator_extensions.py, test_smoke_full.py (полный цикл через TestClient).',
     'CI: .github/workflows/tests.yml — автоматический прогон pytest на push/PR.',
     'Tests: pytest markers slow / ml для разделения быстрых и тяжёлых тестов.',
+  ], changesEn: [
+    'Feat: skeleton-based behavior is now bbox-relative — the drink/stand thresholds are tied to the box rather than to frame proportions (16:9 vs 1:1 give the same result).',
+    'Feat: predict_behavior_from_keypoints accepts a bbox and returns diag.bbox_provided + deprecated:true when called without a bbox (backward compatibility).',
+    'Feat: comparison of the heuristic with manual annotation (agree/total/agreement per box).',
+    'Feat: Cohen\'s kappa between manual behavior and the heuristic across the whole project.',
+    'Feat: an audit button in the attributes panel — behavior agreement in one click.',
+    'Feat: Annotation.behavior_source (heuristic | manual | classifier) — tracking the behavior source, migration for existing DBs.',
+    'Feat: the annotation validator extended with single_frame_track (a 1-frame track) and behavior_jitter (frequent behavior changes in a track) checks.',
+    'Feat: if the /api/projects/{id}/validate endpoint was missing, it is created automatically with the full set of checks (small_box, overlap, out_of_bounds, nested_box, aspect, single_frame_track, behavior_jitter).',
+    'Feat: ReID module services/reid_service.py (HSV histogram, L2 norm, LRU cache for 2000 embeddings).',
+    'Feat: ReID recovery of animal_id on occlusion in _track_worker — if the IoU match fails, the lost track is looked up by embedding (cosine threshold 0.85, window of 30 frames).',
+    'Feat: track management — merge / reassign / delete endpoints for manual track cleanup.',
+    'Feat: track “hole” metrics (single-frame, gaps > 3 frames).',
+    'Feat: a “Track management” modal — reassign, merge, delete a track; a button in the toolbar.',
+    'Feat: video player with an annotation overlay — /api/videos/{id}/stream with Range requests + /api/videos/{id}/frame_annotations for batch frame loading.',
+    'Feat: bbox and keypoints interpolation between two keyframes — POST /api/projects/{id}/interpolate.',
+    'Feat: a “▶ Video” button in the track player and in the toolbar; an “Interpolation” button in the attributes panel.',
+    'Fix: save_annotations uses SELECT ... FOR UPDATE on MySQL — locking against races on concurrent saves (on SQLite atomicity via WAL).',
+    'Fix: _track_worker commits every 20 changes (was 50) — less loss on abnormal tracking termination.',
+    'Fix: _probe_video timeout increased from 30 to 120 seconds — long mp4/mkv no longer drop out on ffprobe.',
+    'Tests: test_behavior_bbox.py (bbox-relative behavior, fallback, edge cases), test_tracking_reid.py (embed/cosine), test_interpolation.py (Range + interpolation), test_validator_extensions.py, test_smoke_full.py (full cycle via TestClient).',
+    'CI: .github/workflows/tests.yml — automatic pytest run on push/PR.',
+    'Tests: slow / ml pytest markers to separate fast and heavy tests.',
   ]},
   { version: 'V12.4.2', current: false, changes: [
     'Memory Fix: Устранена утечка дискового пространства при загрузке длинных видео (лишние кадры удаляются).',
@@ -521,7 +1060,14 @@ export const VERSION_HISTORY = [
     'Safety: Копирование проектов (_bulk_transfer) защищено от утечки файлов при ошибках БД.',
     'Cleanup: Добавлен фоновый сборщик мусора для старых папок обучения (runs/).',
     'Cleanup: Удалены дубликаты мертвого кода (_check_motion_batch, PoseAutolabelIn).',
-    'Architecture: Флаг отмены импорта (IMPORT_CANCEL) теперь изолирован по project_id.'
+    'Architecture: Флаг отмены импорта (IMPORT_CANCEL) теперь изолирован по project_id.',
+  ], changesEn: [
+    'Memory Fix: fixed a disk space leak when uploading long videos (extra frames are deleted).',
+    'Perf Fix: cache invalidation for statistics and pHash added when deleting/restoring photos.',
+    'Safety: project copying (_bulk_transfer) protected from file leaks on DB errors.',
+    'Cleanup: a background garbage collector added for old training folders (runs/).',
+    'Cleanup: removed duplicate dead code (_check_motion_batch, PoseAutolabelIn).',
+    'Architecture: the import cancel flag (IMPORT_CANCEL) is now isolated per project_id.',
   ]},
   { version: 'V12.4.1', current: false, changes: [
     'Architecture: Созданы services/settings_service.py, behavior_service.py, ffmpeg_service.py, bootstrap_service.py, trash_service.py, train_service.py.',
@@ -530,17 +1076,33 @@ export const VERSION_HISTORY = [
     'Fix: Восстановлены функции bootstrap-загрузки моделей.',
     'Fix: Восстановлены _get_stable_center и predict_behavior_from_keypoints.',
     'Fix: Восстановлены prepare_training_dataset_pose, _save_training_metadata, _summarize_training_results.',
+  ], changesEn: [
+    'Architecture: created services/settings_service.py, behavior_service.py, ffmpeg_service.py, bootstrap_service.py, trash_service.py, train_service.py.',
+    'Fix: restored get_setting, set_setting, get_trash_ttl_days, _validate_object_class, _db_commit_safe, _norm_mode, cleanup_expired_trash, _start_trash_cleaner_thread.',
+    'Fix: restored the FFmpeg helpers (_check_ffmpeg, _probe_video, _extract_frames).',
+    'Fix: restored the bootstrap model loading functions.',
+    'Fix: restored _get_stable_center and predict_behavior_from_keypoints.',
+    'Fix: restored prepare_training_dataset_pose, _save_training_metadata, _summarize_training_results.',
   ]},
   { version: 'V12.4.0', current: false, changes: [
     'Performance: Внедрен Batch-инференс для пакетной авторазметки (ускорение в 3-5 раз на GPU).',
     'Performance: Размер батча автоматически подстраивается под железо (16 на GPU, 4 на CPU).',
     'Performance: Трекинг и батч-разметка больше не блокируют интерфейс.',
+  ], changesEn: [
+    'Performance: batch inference introduced for batch auto-labeling (3-5x speedup on GPU).',
+    'Performance: the batch size adapts to the hardware automatically (16 on GPU, 4 on CPU).',
+    'Performance: tracking and batch labeling no longer block the interface.',
   ]},
   { version: 'V12.3.0', current: false, changes: [
     'Architecture: Финальный этап рефакторинга бэкенда. Вся ML-логика вынесена в сервисы.',
     'Architecture: Создан services/sam_service.py (SAM-модели и инференс).',
     'Architecture: Создан services/ml_service.py (YOLO-модели, кэш, авторазметка).',
     'Architecture: Создан routers/ml.py (роуты авторазметки, SAM, object_classes, pose).',
+  ], changesEn: [
+    'Architecture: the final stage of the backend refactoring. All ML logic extracted into services.',
+    'Architecture: created services/sam_service.py (SAM models and inference).',
+    'Architecture: created services/ml_service.py (YOLO models, cache, auto-labeling).',
+    'Architecture: created routers/ml.py (auto-labeling routes, SAM, object_classes, pose).',
   ]},
   { version: 'V12.2.0', current: false, changes: [
     'Architecture: Создан routers/images.py (базовый CRUD, загрузка, список, аннотации).',
@@ -548,6 +1110,12 @@ export const VERSION_HISTORY = [
     'Architecture: Создан services/rate_limiter.py (лимиты запросов).',
     'Architecture: Создан services/file_service.py (работа с именами файлов и магическими байтами).',
     'Architecture: Создан config.py — единый источник всех констант (схема скелета, лимиты, пороги поведения, настройки).',
+  ], changesEn: [
+    'Architecture: created routers/images.py (basic CRUD, upload, list, annotations).',
+    'Architecture: created routers/tags.py (tag management).',
+    'Architecture: created services/rate_limiter.py (request limits).',
+    'Architecture: created services/file_service.py (file name and magic byte handling).',
+    'Architecture: created config.py — a single source of all constants (skeleton schema, limits, behavior thresholds, settings).',
   ]},
   { version: 'V12.1.0', current: false, changes: [
     'Architecture: Логгер (logger.py) и Pydantic-схемы (schemas.py) вынесены из app.py.',
@@ -555,6 +1123,12 @@ export const VERSION_HISTORY = [
     'Architecture: Создан routers/projects.py. Все эндпоинты управления проектами перенесены туда.',
     'Architecture: Создан services/project_service.py. Тяжелая функция _purge_projects вынесена из app.py.',
     'Architecture: Все хелперы для работы с изображениями (pHash, IoU, Thumbnails, Stats, Duplicates Cache) вынесены в services/image_service.py.',
+  ], changesEn: [
+    'Architecture: the logger (logger.py) and Pydantic schemas (schemas.py) moved out of app.py.',
+    'Architecture: the routers/ folder created. Log and version endpoints moved to routers/system.py.',
+    'Architecture: created routers/projects.py. All project management endpoints moved there.',
+    'Architecture: created services/project_service.py. The heavy _purge_projects function moved out of app.py.',
+    'Architecture: all image helpers (pHash, IoU, Thumbnails, Stats, Duplicates Cache) moved to services/image_service.py.',
   ]},
   { version: 'V12.0.0', current: false, changes: [
     'Architecture: Начало глобального рефакторинга бэкенда (Backend Monolith Split).',
@@ -566,15 +1140,32 @@ export const VERSION_HISTORY = [
     'Refactor: Утилиты (escapeHtml, plural, getExt, animateNumber) вынесены из main.js в js/utils.js.',
     'Fix: Устранен баг рассинхронизации State в keyboard.js (window.selectedIndex заменен на window.State.selectedIndex).',
     'Fix: Навигация клавиатурой (Tab + стрелки) больше не сбивает выделение.',
+  ], changesEn: [
+    'Architecture: start of the global backend refactoring (Backend Monolith Split).',
+    'Architecture: database setup (engine, SessionLocal, get_db) moved to database.py.',
+    'Architecture: all ORM models (Project, ImageModel, Annotation, Keypoint, etc.) moved to models.py.',
+    'Stability: safe DB commits for SQLite (protection from database is locked in background threads).',
+    'Stability: VRAM (CUDA) cleanup when unloading YOLO/SAM models from the cache.',
+    'Perf: garbage collector optimized for ML models.',
+    'Refactor: utilities (escapeHtml, plural, getExt, animateNumber) moved from main.js to js/utils.js.',
+    'Fix: fixed the State desync bug in keyboard.js (window.selectedIndex replaced with window.State.selectedIndex).',
+    'Fix: keyboard navigation (Tab + arrows) no longer breaks selection.',
   ]},
   { version: 'V11.10.5', current: false, changes: [
     'Feat: добавлено полноценное текстовое руководство пользователя (кнопка с книгой в шапке).',
     'Fix: руководство пользователя теперь закрывается кликом по фону.',
     'i18n: добавлена локализация в окна проектов, настройки, палитра команд, подсказки.',
+  ], changesEn: [
+    'Feat: a full text user guide added (a book button in the header).',
+    'Fix: the user guide now closes on background click.',
+    'i18n: localization added to project windows, settings, command palette, tooltips.',
   ]},
   { version: 'V11.10.4', current: false, changes: [
     'Fix [ABSOLUTE FINAL]: Клавиатура наконец-то починена. Enter/Esc перехватываются до проверки на input.',
     'Fix [ABSOLUTE FINAL]: closeModal всегда чистит MODAL_STACK и делает blur (лечит залипание после обучения).',
+  ], changesEn: [
+    'Fix [ABSOLUTE FINAL]: the keyboard is finally fixed. Enter/Esc are intercepted before the input check.',
+    'Fix [ABSOLUTE FINAL]: closeModal always clears MODAL_STACK and blurs (fixes the stuck state after the tour).',
   ]},
   { version: 'V11.10.3', current: false, changes: [
     'Fix: скролл ломает позиционирование тура (добавлен ререндер при scroll/resize), (Добавлен capture: true для отлова скролла внутри контейнеров.).',
@@ -585,40 +1176,69 @@ export const VERSION_HISTORY = [
     'Fix: блокировка клавиш и кликов в туре (Esc, Enter).',
     'Fix: кастомные селекты теперь закрывают друг друга.',
     'UX: Блокировка OIV7 в UI при выборе YOLO11 + Детекция.',
+  ], changesEn: [
+    'Fix: scrolling broke the tour positioning (re-render added on scroll/resize), (capture: true added to catch scrolling inside containers.).',
+    'Feat: a quick download button for YOLO11n-pose when the pose model list is empty.',
+    'Fix: loadModelsIntoUI forcibly replaced (the detect/pose sections now appear when the toggle is turned off).',
+    'Fix: the spotlight animation is disabled while scrolling (prevents lag).',
+    'Fix: the tour forces the attributes panel to show (#attrBar).',
+    'Fix: keys and clicks are blocked during the tour (Esc, Enter).',
+    'Fix: custom selects now close each other.',
+    'UX: OIV7 is disabled in the UI when YOLO11 + Detection is selected.',
   ]},
   { version: 'V11.10.2', current: false, changes: [
     'Fix: тур показывает панель атрибутов в углу 0,0 (цель сменена на холст #canvasHost).',
     'Fix: тур блюрит элементы под прожектором (удалён backdrop-filter, повышена контрастность тени).',
+  ], changesEn: [
+    'Fix: the tour showed the attributes panel at the 0,0 corner (target changed to the #canvasHost canvas).',
+    'Fix: the tour blurs the elements under the spotlight (backdrop-filter removed, shadow contrast raised).',
   ]},
   { version: 'V11.10.1', current: false, changes: [
     'Fix: CSP блокирует inline onclick в туре (теперь используются безопасные addEventListener).',
     'Fix: клики по туру сбрасывали выделение рамки (добавлен .tour-overlay в PROTECTED-список deselect).',
     'Fix: ReferenceError: startTour is not defined при инициализации (ошибка области видимости).',
+  ], changesEn: [
+    'Fix: CSP blocked inline onclick in the tour (safe addEventListener is used now).',
+    'Fix: tour clicks cleared the box selection (.tour-overlay added to the deselect PROTECTED list).',
+    'Fix: ReferenceError: startTour is not defined on init (scope error).',
   ]},
-
   { version: 'V11.10.0', current: false, changes: [
     'Feat: интерактивный тур (обучение) по интерфейсу при первом запуске.',
     'Feat: кнопка «Пройти обучение» (?) в шапке для повторного запуска тура.',
     'i18n: замена захардкоженных строк в main.js на вызовы t().',
     'i18n: добавлены недостающие ключи перевода для тура и ошибок.',
+  ], changesEn: [
+    'Feat: an interactive tour (onboarding) of the interface on first launch.',
+    'Feat: a "Take the tour" (?) button in the header to restart the tour.',
+    'i18n: hardcoded strings in main.js replaced with t() calls.',
+    'i18n: missing translation keys added for the tour and errors.',
   ]},
-
   { version: 'V11.9.1', current: false, changes: [
     'Feat: теперь можно переименовывать уже созданные проекты (в настройках проекта).',
     'Feat: в палитру команд добавлены: создание тега, очистка разметки, переименование проекта.',
     'Fix: умный вектор движения. Если у свиньи есть скелет, смещение считается по центру стабильных точек (nose, withers, mid_spine, hip), а не по bbox. Больше не будет ложных срабатываний «walk», если свинью перекрыла другая.',
+  ], changesEn: [
+    'Feat: existing projects can now be renamed (in the project settings).',
+    'Feat: the command palette now includes: create tag, clear annotations, rename project.',
+    'Fix: smart motion vector. If a pig has a skeleton, the displacement is computed from the centre of the stable points (nose, withers, mid_spine, hip) instead of the bbox. No more false "walk" when another pig overlaps it.',
   ]},
-
   { version: 'V11.9.0', current: false, changes: [
     'Feat: переключатель «Использовать одну модель» (по умолчанию). Если включен, одна модель делает и рамки, и скелеты.',
     'Feat: если переключатель выключен, появляются две секции выбора моделей: отдельно для детекции (v8) и отдельно для скелетов (v11).',
     'Feat: при скачивании и обучении можно выбрать семейство YOLOv8 или YOLO11.',
     'Fix: pose-модели, обученные без суффикса, автоматически получают «-pose» для корректного разделения в UI.',
+  ], changesEn: [
+    'Feat: a "Use a single model" toggle (on by default). When enabled, one model does both boxes and skeletons.',
+    'Feat: when the toggle is off, two model selection sections appear: one for detection (v8) and one for skeletons (v11).',
+    'Feat: the YOLOv8 or YOLO11 family can be selected when downloading and training.',
+    'Fix: pose models trained without the suffix automatically get "-pose" so they are separated correctly in the UI.',
   ]},
-
   { version: 'V11.8.5', current: false, changes: [
     'Fix: перетаскивание/ресайз/nudge стрелками рамки больше НЕ сбрасывает скелет.',
     'Фикс: keypoints сохраняются во всех путях перемещения/ресайза и попадают в историю (undo вернёт и скелет).',
+  ], changesEn: [
+    'Fix: dragging/resizing/nudging a box with the arrow keys no longer resets the skeleton.',
+    'Fix: keypoints are saved in every move/resize path and go into history (undo restores the skeleton too).',
   ]},
   { version: 'V11.8.4', current: false, changes: [
     'Fix: ПКМ по точке скелета удаляет ИМЕННО эту точку (раньше клик рядом с точкой ложно срабатывал как «попал в точку» из-за CSS bounding box).',
@@ -627,6 +1247,13 @@ export const VERSION_HISTORY = [
     'Fix: window.keypoints синхронизирован с внутренним массивом — drag точек и удаление конкретной точки работают.',
     'Fix: _removeKeypoint использует module-scope keypoints — не зависит от порядка инициализации window-геттеров.',
     'UX: порог попадания по точке — 12px на экране (не зависит от zoom).',
+  ], changesEn: [
+    'Fix: right-clicking a skeleton point deletes THAT exact point (a click near a point used to count as a hit because of the CSS bounding box).',
+    'Fix: right-clicking empty space deletes the last point.',
+    'Fix: double-clicking a skeleton point toggles visibility again (elementFromPoint is used because of pointer capture).',
+    'Fix: window.keypoints is synced with the internal array — point dragging and deleting a specific point work.',
+    'Fix: _removeKeypoint uses module-scope keypoints — it no longer depends on the window getter init order.',
+    'UX: the point hit radius is 12px on screen (independent of zoom).',
   ]},
   { version: 'V11.8.3', current: false, changes: [
     'Fix: критический фикс удаления моделей (NameError _YOLO_CACHE_LOCK в app.py блокировал удаление).',
@@ -636,12 +1263,25 @@ export const VERSION_HISTORY = [
     'Fix: удаление модели в настройках мгновенно убирает её из списка UI.',
     'Perf: после завершения/остановки обучения в runs/ удаляется временная копия датасета (экономия 100-500+ МБ).',
     'Fix: deleteModel в main.js использует regex — удалённая модель мгновенно исчезает из списка настроек.',
+  ], changesEn: [
+    'Fix: critical fix for model deletion (a NameError on _YOLO_CACHE_LOCK in app.py blocked deletion).',
+    'Fix: optimistic model deletion — the UI hides the model before the server answers.',
+    'Fix: Ctrl+Z works correctly when switching between images (history is keyed by imageId via a Map).',
+    'Fix: the "Metrics" button no longer fails with "Invalid run" (the MouseEvent is ignored).',
+    'Fix: deleting a model in settings removes it from the UI list instantly.',
+    'Perf: after training finishes or is stopped, the temporary dataset copy in runs/ is deleted (saves 100-500+ MB).',
+    'Fix: deleteModel in main.js uses a regex — the deleted model disappears from the settings list instantly.',
   ]},
   { version: 'V11.8.2', current: false, changes: [
     'Fix: режим скелета (Shift+K) снова ставит точки — window.skeletonMode явно синхронизируется из module-scope skeletonMode (canvas.js читал window.skeletonMode, но он был undefined).',
     'Fix: в skeleton-ветке canvas.js window.selectedIndex = _bi → window.State.selectedIndex = _bi (клик по рамке в skeleton-режиме теперь её выделяет).',
     'Fix: V20 deselect защищает canvas в skeleton-режиме (defense in depth — даже при вызове из не-стандартного места не тронет выделение).',
     'Debug: [deselect-trigger] в консоли показывает, какой элемент вызвал deselect (первые 5 срабатываний).',
+  ], changesEn: [
+    'Fix: skeleton mode (Shift+K) places points again — window.skeletonMode is explicitly synced from the module-scope skeletonMode (canvas.js read window.skeletonMode, but it was undefined).',
+    'Fix: in the skeleton branch canvas.js used window.selectedIndex = _bi → window.State.selectedIndex = _bi (clicking a box in skeleton mode now selects it).',
+    'Fix: the V20 deselect guard protects the canvas in skeleton mode (defense in depth — it will not touch the selection even when called from a non-standard place).',
+    'Debug: [deselect-trigger] in the console shows which element triggered deselect (first 5 hits).',
   ]},
   { version: 'V11.8.1', current: false, changes: [
     'Fix: РАДИКАЛЬНЫЙ deselect — выделение теперь корректно снимается кликом как внутри холста, так и вне его (capture-фаза pointerdown + mousedown + click).',
@@ -649,96 +1289,149 @@ export const VERSION_HISTORY = [
     'Fix: В canvas.js window.selectedIndex заменен на State.selectedIndex — корректная синхронизация состояния.',
     'Fix: window.toggleMultiSelect и window.currentImageId теперь определены (ранее Shift+Click падал с TypeError).',
     'Fix: zoom>1 + клик по пустому месту в холсте теперь снимает выделение ДО старта pan.',
+  ], changesEn: [
+    'Fix: RADICAL deselect — a click now clears the selection correctly both inside and outside the canvas (pointerdown + mousedown + click capture phase).',
+    'Fix: direct DOM cleanup of the .selected/.multi-selected classes guarantees the outline is removed even if updateSelectionClasses throws.',
+    'Fix: in canvas.js window.selectedIndex was replaced with State.selectedIndex — state is synced correctly.',
+    'Fix: window.toggleMultiSelect and window.currentImageId are now defined (Shift+Click used to fail with a TypeError).',
+    'Fix: with zoom>1, clicking empty space in the canvas now clears the selection BEFORE pan starts.',
   ]},
-
-{ version: 'V11.8.0', current: false, changes: [
+  { version: 'V11.8.0', current: false, changes: [
     'Fix: Инлайн i18n-fallback вынесен в js/i18n-fallback.js (CSP compliance).',
     'Fix: Удален дубликат объявления currentImageId в main.js (SyntaxError).',
     'Fix: Состояние (historyIndex, undoStack, activeFilter, проекты) проброшено в window — Ctrl+Z и командная палитра работают стабильно.',
     'Debug: window.__deselectHits и window.__deselectDebug() для проверки в консоли.',
+  ], changesEn: [
+    'Fix: the inline i18n fallback moved to js/i18n-fallback.js (CSP compliance).',
+    'Fix: removed the duplicate currentImageId declaration in main.js (SyntaxError).',
+    'Fix: state (historyIndex, undoStack, activeFilter, projects) is exposed on window — Ctrl+Z and the command palette work reliably.',
+    'Debug: window.__deselectHits and window.__deselectDebug() for checking in the console.',
   ]},
-
-{ version: 'V11.7.1', current: false, changes: [
+  { version: 'V11.7.1', current: false, changes: [
     'Stability: добавлена Graceful Degradation при OOM (Out of Memory) YOLO.',
     'UX: плавное появление (fade-in) при переключении фото.',
     'UX: каскадная анимация (stagger) появления точек скелета.',
+  ], changesEn: [
+    'Stability: graceful degradation added for YOLO OOM (Out of Memory).',
+    'UX: smooth fade-in when switching photos.',
+    'UX: staggered animation for skeleton points appearing.',
   ]},
-
-{ version: 'V11.7.0', current: false, changes: [
+  { version: 'V11.7.0', current: false, changes: [
     'Architecture: создан js/types.js (BoxData, ImageData, AppState).',
     'Perf: перетаскивание рамок переведено на requestAnimationFrame (120Hz плавность).',
     'Stability: YOLO и SAM модели теперь используют LRU-кэш с TTL (авто-выгрузка через 10 мин).',
     'Stability: добавлена фоновая очистка памяти от устаревших ML-моделей.',
+  ], changesEn: [
+    'Architecture: js/types.js created (BoxData, ImageData, AppState).',
+    'Perf: box dragging moved to requestAnimationFrame (120Hz smoothness).',
+    'Stability: YOLO and SAM models now use an LRU cache with TTL (auto-unload after 10 min).',
+    'Stability: background cleanup of stale ML models from memory added.',
   ]},
-
-{ version: 'V11.6.0', current: false, changes: [
+  { version: 'V11.6.0', current: false, changes: [
     'Typing: во все JS-модули добавлен // @ts-check и импорты из types.js.',
     'Perf: Поиск дубликатов переведен на Multi-Index Hashing (LSH).',
     'Fix: 100% точность поиска (больше нет пропусков из-за разных префиксов).',
+  ], changesEn: [
+    'Typing: // @ts-check and imports from types.js added to all JS modules.',
+    'Perf: duplicate search moved to Multi-Index Hashing (LSH).',
+    'Fix: 100% search accuracy (no more misses from differing prefixes).',
   ]},
-
-{ version: 'V11.5.0', current: false, changes: [
+  { version: 'V11.5.0', current: false, changes: [
     'A11y: рамки теперь доступны через Tab (синяя обводка при фокусе).',
     'A11y: при фокусе рамки скринридер зачитывает поведение и номер.',
     'A11y: стрелки двигают сфокусированную рамку без клика мышью.',
     'Fix: Исправлено добавление focus-listener для рамок (A11y).',
+  ], changesEn: [
+    'A11y: boxes are now reachable with Tab (blue outline on focus).',
+    'A11y: on box focus the screen reader reads out the behaviour and number.',
+    'A11y: the arrow keys move the focused box without a mouse click.',
+    'Fix: fixed adding the focus listener for boxes (A11y).',
   ]},
-
-{ version: 'V11.4.0', current: false, changes: [
+  { version: 'V11.4.0', current: false, changes: [
     'Security: внедрено Event Delegation (удалены все inline onclick из HTML).',
     'Security: Content Security Policy (CSP) ужесточен (убран "unsafe-inline").',
     'Refactor: инициализация темы вынесена в js/theme-init.js.',
     'Architecture: внедрен Reactive State Store (Zustand-like) в js/store.js.',
     'Fix: устранен риск рассинхронизации данных между main.js и canvas.js.',
     'Refactor: все прямые присваивания (boxes=, currentImageId=) заменены на State.*.',
+  ], changesEn: [
+    'Security: event delegation introduced (all inline onclick removed from the HTML).',
+    'Security: Content Security Policy (CSP) tightened ("unsafe-inline" removed).',
+    'Refactor: theme init moved to js/theme-init.js.',
+    'Architecture: a reactive state store (Zustand-like) introduced in js/store.js.',
+    'Fix: removed the risk of data desync between main.js and canvas.js.',
+    'Refactor: all direct assignments (boxes=, currentImageId=) replaced with State.*.',
   ]},
-
-{ version: 'V11.3.1', current: false, changes: [
+  { version: 'V11.3.1', current: false, changes: [
     'Fix: Устранен SyntaxError из-за дублирования функций зума (getRel, clampBox) в main.js.',
     'Fix: Восстановлена работа интерфейса (createProject, toggleTrash и др.).',
     'Fix: Удален ошибочный импорт в keyboard.js, ломавший загрузку модуля.',
     'Fix: Восстановлена работа всех onclick-обработчиков (createProject, toggleTrash и др.).',
     'Fix: Восстановлен импорт convertTitlesIn в main.js (крашил загрузку).',
     'Fix: Добавлен массовый window-биндинг для всех onclick-функций из HTML.',
+  ], changesEn: [
+    'Fix: removed a SyntaxError from duplicated zoom functions (getRel, clampBox) in main.js.',
+    'Fix: the interface works again (createProject, toggleTrash and others).',
+    'Fix: removed a bad import in keyboard.js that broke module loading.',
+    'Fix: all onclick handlers work again (createProject, toggleTrash and others).',
+    'Fix: restored the convertTitlesIn import in main.js (it crashed loading).',
+    'Fix: added bulk window binding for all onclick functions from the HTML.',
   ]},
-
-{ version: 'V11.3.0', current: false, changes: [
+  { version: 'V11.3.0', current: false, changes: [
     'Perf: N+1 fix в list_project_tracks (2N+1 → 3 SQL-запроса).',
     'Architecture: добавлен tsconfig.json и .editorconfig — фундамент для TS.',
     'Architecture: история версий вынесена в отдельный файл js/changelog.js.',
     'Architecture: app.py теперь использует version.py.',
     'Release: Модульная архитектура (9 JS-модулей реализованы).',
+  ], changesEn: [
+    'Perf: N+1 fix in list_project_tracks (2N+1 → 3 SQL queries).',
+    'Architecture: tsconfig.json and .editorconfig added — the foundation for TS.',
+    'Architecture: version history moved to a separate file, js/changelog.js.',
+    'Architecture: app.py now uses version.py.',
+    'Release: modular architecture (9 JS modules implemented).',
   ]},
-
-{ version: 'V11.2.3', current: false, changes: [
+  { version: 'V11.2.3', current: false, changes: [
     'Architecture: логика Canvas (canvas.js) и горячих клавиш (keyboard.js) вынесена.',
     'Architecture: внедрен единый объект window.AppState для шаринга данных между модулями.',
+  ], changesEn: [
+    'Architecture: canvas logic (canvas.js) and hotkeys (keyboard.js) moved out.',
+    'Architecture: a single window.AppState object introduced to share data between modules.',
   ]},
-
-{ version: 'V11.2.2', current: false, changes: [
+  { version: 'V11.2.2', current: false, changes: [
     'Architecture: логика тем (theme.js) и командной палитры (command_palette.js) вынесена из main.js.',
+  ], changesEn: [
+    'Architecture: theme logic (theme.js) and the command palette (command_palette.js) moved out of main.js.',
   ]},
-
-{ version: 'V11.2.1', current: false, changes: [
+  { version: 'V11.2.1', current: false, changes: [
     'Architecture: UI-компоненты (модалки, диалоги, тултипы) вынесены в js/ui.js.',
     'Refactor: main.js очищен от верстки и логики отображения.',
+  ], changesEn: [
+    'Architecture: UI components (modals, dialogs, tooltips) moved to js/ui.js.',
+    'Refactor: main.js cleaned of markup and display logic.',
   ]},
-
-{ version: 'V11.2.0', current: false, changes: [
+  { version: 'V11.2.0', current: false, changes: [
     'Architecture: сетевой слой (api.js) и утилиты (utils.js) вынесены из main.js.',
     'Refactor: глобальные функции привязаны к window для обратной совместимости.',
     'Cleanup: полностью удален устаревший кэш _kpByIndex.',
     'Security: приложение запрещает использование пароля root для MySQL в production.',
+  ], changesEn: [
+    'Architecture: the network layer (api.js) and utilities (utils.js) moved out of main.js.',
+    'Refactor: global functions bound to window for backward compatibility.',
+    'Cleanup: the deprecated _kpByIndex cache removed completely.',
+    'Security: the app refuses the root password for MySQL in production.',
   ]},
-
-{ version: 'V11.1.0', current: false, changes: [
+  { version: 'V11.1.0', current: false, changes: [
     'Perf: video upload и extract frames больше не блокируют Event Loop.',
     'Perf: добавлен вызов gc.collect() после батч-разметки и трекинга.',
     'A11y: создание рамки с клавиатуры (Shift+N).',
     'UX: горячая клавиша Shift+N (создать рамку) добавлена в список шорткатов.',
+  ], changesEn: [
+    'Perf: video upload and extract frames no longer block the event loop.',
+    'Perf: gc.collect() is called after batch labelling and tracking.',
+    'A11y: create a box from the keyboard (Shift+N).',
+    'UX: the Shift+N shortcut (create box) added to the shortcuts list.',
   ]},
-
-{ version: 'V11.0.0', current: false, changes: [
+  { version: 'V11.0.0', current: false, changes: [
     'UX: Seamless auto-save при переключении изображений (без назойливых confirm).',
     'Backend: все HTTPException переведены на i18n-ключи (error.*).',
     'Fix: устранен баг с затиранием скелетов при возврате на фото.',
@@ -747,9 +1440,17 @@ export const VERSION_HISTORY = [
     'Backend: FastAPI теперь раздает статику из папки /js/.',
     'Typing: добавлена JSDoc-типизация (// @ts-check) для BoxData.',
     'Architecture: подготовлен фундамент для внедрения TypeScript.',
+  ], changesEn: [
+    'UX: seamless auto-save when switching images (no nagging confirms).',
+    'Backend: all HTTPException messages moved to i18n keys (error.*).',
+    'Fix: fixed a bug that wiped skeletons when returning to a photo.',
+    'Architecture: app.js moved to js/main.js (ES modules).',
+    'Architecture: the structure for splitting the code into modules prepared.',
+    'Backend: FastAPI now serves static files from the /js/ folder.',
+    'Typing: JSDoc typing (// @ts-check) added for BoxData.',
+    'Architecture: the foundation for adopting TypeScript prepared.',
   ]},
-
-{ version: 'V10.5.2', current: false, changes: [
+  { version: 'V10.5.2', current: false, changes: [
     'Fix: автосохранение при переключении кадра (не терять несохранённые скелеты).',
     'Fix: панель атрибутов перезаписана без дублей, все иконки на месте.',
     'Fix: кнопки панели переносятся на новую строку, не вылезают за границы.',
@@ -757,27 +1458,43 @@ export const VERSION_HISTORY = [
     'Fix: удаление скелета сохраняется на сервер.',
     'Fix: скелеты больше не берутся из устаревшего кэша _kpByIndex.',
     'Fix: backend get_annotations принудительно возвращает keypoints внутри рамок.',
+  ], changesEn: [
+    'Fix: auto-save when switching frames (no more losing unsaved skeletons).',
+    'Fix: the attributes panel rewritten without duplicates, all icons in place.',
+    'Fix: panel buttons wrap to a new line instead of spilling out of the bounds.',
+    'Fix: deleting a skeleton hides it instantly (without switching frames).',
+    'Fix: skeleton deletion is saved to the server.',
+    'Fix: skeletons are no longer read from the stale _kpByIndex cache.',
+    'Fix: backend get_annotations always returns keypoints inside the boxes.',
   ]},
-
-{ version: 'V10.5.1', changes: [
+  { version: 'V10.5.1', changes: [
     'Fix: скелет больше не прилипает к чужим рамкам (keypoints внутри аннотации).',
     'Feat: кнопка «Удалить скелет» для удаления скелета.',
     'Fix: smart_copy матчит рамки по IoU 0.10 или расстоянию центров.',
+  ], changesEn: [
+    'Fix: a skeleton no longer sticks to other boxes (keypoints inside the annotation).',
+    'Feat: a "Delete skeleton" button to delete a skeleton.',
+    'Fix: smart_copy matches boxes by IoU 0.10 or centre distance.',
   ]},
-
-{ version: 'V10.5.0', changes: [
-    'Feat: единая кнопка «📋 из похожего» — умное копирование (рамки + скелет + ID + поведение).',
+  { version: 'V10.5.0', changes: [
+    'Feat: единая кнопка «из похожего» — умное копирование (рамки + скелет + ID + поведение).',
     'Feat: авто-определение кейса (нет рамок / нет скелетов / смешанный).',
     'Feat: диалог «Заполнить пустые / Заменить скелет / Заменить рамки и скелет» для смешанного случая.',
     'Fix: копирование откатывается через Ctrl+Z (pushHistory).',
-    'Removed: старые кнопки «Похожие кадры» (тулбар) и «🦴 из похожего» (панель).',
+    'Removed: старые кнопки «Похожие кадры» (тулбар) и «из похожего» (панель).',
+  ], changesEn: [
+    'Feat: a single "from similar" button — smart copy (boxes + skeleton + ID + behaviour).',
+    'Feat: automatic case detection (no boxes / no skeletons / mixed).',
+    'Feat: a "Fill empty / Replace skeleton / Replace boxes and skeleton" dialog for the mixed case.',
+    'Fix: copying is undone with Ctrl+Z (pushHistory).',
+    'Removed: the old "Similar frames" (toolbar) and "from similar" (panel) buttons.',
   ]},
-
-{ version: 'V10.4.1', changes: [
+  { version: 'V10.4.1', changes: [
     'Fix: функция отмены оперции сделана для всех долгих (batch-автолейбл, трекинг, импорт zip)).',
+  ], changesEn: [
+    'Fix: the undo function is now in place for all long operations (batch auto-label, tracking, zip import).',
   ]},
-
-{ version: 'V10.4.0', changes: [
+  { version: 'V10.4.0', changes: [
     'Perf: rAF-батчинг рендера — серия вызовов renderBoxes/renderSkeleton склеивается в 1 кадр.',
     'Perf: motion vector — debounce 200 мс (drag рамки не долбит сервер запросами).',
     'Perf: _autoDetectBehavior — параллельные запросы через Promise.all (N×быстрее).',
@@ -785,218 +1502,347 @@ export const VERSION_HISTORY = [
     'Perf: motion_vectors_all — один SQL вместо N+1 (batch по аннотациям текущего и предыдущего кадров).',
     'Perf: list_images при limit=0 — жёсткий cap 5000 (не тянет всё в память).',
     'Perf: трекинг — commit раз в 50 изменений (было 20).',
+  ], changesEn: [
+    'Perf: rAF render batching — a run of renderBoxes/renderSkeleton calls is merged into 1 frame.',
+    'Perf: motion vector — 200 ms debounce (dragging a box no longer hammers the server with requests).',
+    'Perf: _autoDetectBehavior — parallel requests via Promise.all (N× faster).',
+    'Perf: renderSkeleton — no DOM work when the mode is off.',
+    'Perf: motion_vectors_all — one SQL query instead of N+1 (batch over the annotations of the current and previous frames).',
+    'Perf: list_images with limit=0 — a hard cap of 5000 (does not pull everything into memory).',
+    'Perf: tracking — commit every 50 changes (was 20).',
   ]},
-
-{ version: 'V10.3.1', changes: [
+  { version: 'V10.3.1', changes: [
     'Fix: кнопка «→ вектор» теперь явно показывает активное состояние (accent bg + белый текст).',
     'Fix: вектор не рисуется молча — показывается счётчик «N из M» и причина по каждой рамке.',
     'Feat: состояние «вектор включён» сохраняется между перезагрузками (localStorage).',
     'Feat: ответ motion_vectors возвращает reason для каждой рамки (no_prev_frame / no_iou_match / no_prev_boxes).',
     'API: расширенный motion_vectors_all — {items, summary: {total_with_aid, found, missing}}.',
+  ], changesEn: [
+    'Fix: the "→ vector" button now clearly shows its active state (accent bg + white text).',
+    'Fix: the vector no longer fails silently — an "N of M" counter and the reason for each box are shown.',
+    'Feat: the "vector on" state persists across reloads (localStorage).',
+    'Feat: the motion_vectors response returns a reason for each box (no_prev_frame / no_iou_match / no_prev_boxes).',
+    'API: extended motion_vectors_all — {items, summary: {total_with_aid, found, missing}}.',
   ]},
-
-{ version: 'V10.3.0', changes: [
+  { version: 'V10.3.0', changes: [
     'Fix: вектор движения для вручную созданных рамок — fallback по IoU, если animal_id не найден на предыдущем кадре.',
     'Feat: экспорт треков проекта в JSON и CSV (кнопки в модалке треков).',
     'Feat: плеер трека — превью-лента кадров одной animal_id с навигацией.',
     'API: GET /api/projects/{id}/tracks/{aid}/frames — кадры одного трека.',
     'API: GET /api/projects/{id}/tracks/export?format=json|csv — экспорт.',
+  ], changesEn: [
+    'Fix: motion vector for manually created boxes — IoU fallback when the animal_id is not found on the previous frame.',
+    'Feat: project track export to JSON and CSV (buttons in the tracks modal).',
+    'Feat: track player — a preview strip of frames for one animal_id with navigation.',
+    'API: GET /api/projects/{id}/tracks/{aid}/frames — the frames of one track.',
+    'API: GET /api/projects/{id}/tracks/export?format=json|csv — export.',
   ]},
-
-{ version: 'V10.2.1', changes: [
+  { version: 'V10.2.1', changes: [
     'Feat: вектор движения рисуется сразу для ВСЕХ рамок с animal_id, без выделения.',
     'Feat: цвет стрелки = цвет поведения рамки (eat/walk/lie/drink/stand/active).',
     'Feat: batch-эндпоинт /motion_vectors — один запрос вместо N.',
+  ], changesEn: [
+    'Feat: the motion vector is drawn for ALL boxes with an animal_id at once, without selecting.',
+    'Feat: the arrow colour matches the box behaviour colour (eat/walk/lie/drink/stand/active).',
+    'Feat: the /motion_vectors batch endpoint — one request instead of N.',
   ]},
-
-{ version: 'V10.2.0', changes: [
+  { version: 'V10.2.0', changes: [
     'Feat: кнопка «→ вектор» — оверлей стрелки движения на холсте.',
     'Feat: правила walk / active в predict_behavior (сравнение с предыдущим кадром по animal_id).',
     'Feat: движение проверяется ПЕРЕД статикой (active / walk приоритетнее lie / stand).',
     'API: GET /api/images/{id}/motion_vector — центры bbox между кадрами.',
     'API: predict_behavior принимает animal_id — сервер сам считает motion.',
     'Note: пороги delta 0.02 (walk) и 0.06 (active) — будут уточнены по реальным данным.',
+  ], changesEn: [
+    'Feat: a "→ vector" button — a motion arrow overlay on the canvas.',
+    'Feat: walk / active rules in predict_behavior (comparison with the previous frame by animal_id).',
+    'Feat: motion is checked BEFORE the static poses (active / walk take priority over lie / stand).',
+    'API: GET /api/images/{id}/motion_vector — bbox centres between frames.',
+    'API: predict_behavior accepts animal_id — the server computes motion itself.',
+    'Note: the delta thresholds 0.02 (walk) and 0.06 (active) will be tuned on real data.',
   ]},
-
-{ version: 'V10.1.0', changes: [
-    'Feat: кнопка «🔗 с предыдущим» — копирует animal_id с прошлого кадра по IoU.',
+  { version: 'V10.1.0', changes: [
+    'Feat: кнопка «с предыдущим» — копирует animal_id с прошлого кадра по IoU.',
     'Feat: модалка «Треки» со списком треков, превью и переходом к первому кадру.',
     'Feat: Alt+→ / Alt+← — навигация по кадрам одного трека.',
     'API: GET /api/projects/{id}/tracks — список треков с доминирующим поведением.',
     'API: POST /api/images/{id}/link_from_prev — ручное связывание.',
     'API: GET /api/projects/{id}/navigate_with_aid — переход по треку.',
+  ], changesEn: [
+    'Feat: a "from previous" button — copies the animal_id from the previous frame by IoU.',
+    'Feat: a "Tracks" modal with a track list, preview and jump to the first frame.',
+    'Feat: Alt+→ / Alt+← — navigate the frames of one track.',
+    'API: GET /api/projects/{id}/tracks — the track list with the dominant behaviour.',
+    'API: POST /api/images/{id}/link_from_prev — manual linking.',
+    'API: GET /api/projects/{id}/navigate_with_aid — jump along a track.',
   ]},
-
-{ version: 'V10.0.0', changes: [
+  { version: 'V10.0.0', changes: [
     'Feat: трекинг кадров видео через ByteTrack.',
-    'Feat: кнопка 🎯 трекинг в панели атрибутов (когда у фото есть video_id).',
+    'Feat: кнопка трекинг в панели атрибутов (когда у фото есть video_id).',
     'Feat: прогресс через SSE — видно сколько кадров обработано и треков найдено.',
     'Feat: animal_id заполняется автоматически по трекам.',
     'Feat: уже введённые вручную animal_id сохраняются (маппинг track_id → ID).',
     'Feat: работает по кадрам из БД — оригинальный mp4 не нужен.',
     'API: POST/GET /api/videos/{id}/track[/status|/events|/stop].',
+  ], changesEn: [
+    'Feat: video frame tracking via ByteTrack.',
+    'Feat: a tracking button in the attributes panel (when the photo has a video_id).',
+    'Feat: progress via SSE — you can see how many frames are processed and how many tracks are found.',
+    'Feat: animal_id is filled in automatically from the tracks.',
+    'Feat: manually entered animal_ids are kept (track_id → ID mapping).',
+    'Feat: works from the frames in the DB — the original mp4 is not needed.',
+    'API: POST/GET /api/videos/{id}/track[/status|/events|/stop].',
   ]},
-
-{ version: 'V9.5.0', changes: [
+  { version: 'V9.5.0', changes: [
     'Feat: кнопка Авто-скелет — авто-разметка скелета через pose-модель.',
     'Feat: маппинг предсказанных bbox → существующих аннотаций по IoU (порог 0.30).',
     'Feat: уже размеченные скелеты НЕ перезаписываются.',
     'Feat: после авто-скелета автоматически определяется поведение.',
     'API: POST /api/images/{id}/autolabel_pose.',
     'API: helper _get_pose_model_path — поиск pose-модели в models/.',
+  ], changesEn: [
+    'Feat: an Auto-skeleton button — automatic skeleton labelling via the pose model.',
+    'Feat: mapping predicted bboxes → existing annotations by IoU (threshold 0.30).',
+    'Feat: already labelled skeletons are NOT overwritten.',
+    'Feat: behaviour is detected automatically after auto-skeleton.',
+    'API: POST /api/images/{id}/autolabel_pose.',
+    'API: helper _get_pose_model_path — looks up the pose model in models/.',
   ]},
-
-{ version: 'V9.4.0', changes: [
+  { version: 'V9.4.0', changes: [
     'Feat: обучение pose-модели YOLOv8 из UI — переключатель «Детекция / Скелет (pose)».',
     'Feat: датасет генерируется в YOLO-pose формате с kpt_shape [17, 3] и flip_idx.',
     'Feat: `yolo pose train` вместо detect — своя инициализация модели.',
     'Feat: подсчёт скелетов в проекте через /api/projects/{id}/skeletons_count.',
     'Feat: предупреждения в форме обучения о минимуме данных.',
     'Note: pose-модель может дать низкое качество при <100 скелетах.',
+  ], changesEn: [
+    'Feat: training a YOLOv8 pose model from the UI — a "Detection / Skeleton (pose)" toggle.',
+    'Feat: the dataset is generated in YOLO-pose format with kpt_shape [17, 3] and flip_idx.',
+    'Feat: `yolo pose train` instead of detect — its own model initialisation.',
+    'Feat: skeleton counting in the project via /api/projects/{id}/skeletons_count.',
+    'Feat: warnings in the training form about the minimum amount of data.',
+    'Note: a pose model may give poor quality with <100 skeletons.',
   ]},
-
-{ version: 'V9.3.4', changes: [
+  { version: 'V9.3.4', changes: [
     'Fix: «ест» — три независимых критерия вместо одного (tilt / nose / head_top ниже спины).',
     'Fix: стоящая свинья с мордой вперёд-вниз больше не попадает в «ест».',
     'Fix: порог head_tilt поднят 0.15 → 0.20.',
+  ], changesEn: [
+    'Fix: "eating" — three independent criteria instead of one (tilt / nose / head_top below the back).',
+    'Fix: a standing pig with its snout forward and down no longer counts as "eating".',
+    'Fix: the head_tilt threshold raised 0.15 → 0.20.',
   ]},
-
-{ version: 'V9.3.3', changes: [
+  { version: 'V9.3.3', changes: [
     'Fix: после копирования скелета из похожего кадра автоматически определяется поведение.',
     'Fix: цветная точка в списке появляется сразу после копирования скелета.',
+  ], changesEn: [
+    'Fix: behaviour is detected automatically after copying a skeleton from a similar frame.',
+    'Fix: the colour dot in the list appears right after the skeleton is copied.',
   ]},
-
-{ version: 'V9.3.2', changes: [
+  { version: 'V9.3.2', changes: [
     'Fix: критерий «ест» — нос ниже середины спина↔копыта (стоящая свинья больше не путается).',
     'Fix: diag приходит во всех ветвях (было undefined для eat/drink).',
-    'Fix: цветная точка поведения в списке обновляется сразу после 🧠 авто.',
+    'Fix: цветная точка поведения в списке обновляется сразу после авто.',
     'Fix: в режиме скелета работает pan (Space / СКМ / zoom>1 на пустом).',
+  ], changesEn: [
+    'Fix: the "eating" criterion — the nose below the midpoint of back↔hoof (a standing pig is no longer confused).',
+    'Fix: diag is returned in every branch (it was undefined for eat/drink).',
+    'Fix: the behaviour colour dot in the list updates right after auto.',
+    'Fix: pan works in skeleton mode (Space / MMB / zoom>1 on empty space).',
   ]},
-
-{ version: 'V9.3.1', changes: [
+  { version: 'V9.3.1', changes: [
     'Fix: критерий «ест» — комбинированный (head_tilt > 0.15 ИЛИ nose_y ниже спины > 0.15).',
     'Fix: едящая свинья с опущенной макушкой теперь определяется правильно.',
     'Fix: после копирования скелета boxes[i].keypoints раскладываются по всем рамкам — S сохраняет всё.',
+  ], changesEn: [
+    'Fix: the "eating" criterion is combined (head_tilt > 0.15 OR nose_y below the back > 0.15).',
+    'Fix: an eating pig with its head top lowered is now detected correctly.',
+    'Fix: after copying a skeleton, boxes[i].keypoints are spread over all boxes — S saves everything.',
   ]},
-
-{ version: 'V9.3.0', changes: [
-    'Feat: кнопка «🦴 из похожего» — копирование скелета с похожего кадра (по pHash).',
+  { version: 'V9.3.0', changes: [
+    'Feat: кнопка «из похожего» — копирование скелета с похожего кадра (по pHash).',
     'Feat: автоматический матчинг рамок между кадрами по IoU (порог 0.20).',
     'Feat: координаты keypoints трансформируются относительно source-bbox → target-bbox.',
     'Feat: уже размеченные скелеты на target НЕ перезаписываются.',
     'Feat: если источников несколько — диалог выбора с превью.',
     'API: GET /api/images/{id}/similar_with_skeleton — похожие кадры со скелетами.',
     'API: POST /api/images/{target}/copy_skeleton_from/{source} — копирование.',
+  ], changesEn: [
+    'Feat: a "from similar" button — copy a skeleton from a similar frame (by pHash).',
+    'Feat: automatic box matching between frames by IoU (threshold 0.20).',
+    'Feat: keypoint coordinates are transformed from the source bbox → target bbox.',
+    'Feat: already labelled skeletons on the target are NOT overwritten.',
+    'Feat: with several sources — a selection dialog with previews.',
+    'API: GET /api/images/{id}/similar_with_skeleton — similar frames with skeletons.',
+    'API: POST /api/images/{target}/copy_skeleton_from/{source} — copy.',
   ]},
-
-{ version: 'V9.2.8', changes: [
+  { version: 'V9.2.8', changes: [
     'Fix: neck исключён из spine_y — он ниже спины у стоящих и занижал offset.',
-    'Feat: кнопка 🧠 авто работает на все рамки фото без выделения.',
+    'Feat: кнопка авто работает на все рамки фото без выделения.',
     'Feat: авто-режим НЕ перезаписывает уже установленные поведения.',
-    'Fix: панель атрибутов больше не приглушается без выделения — кнопка 🧠 авто всегда кликабельна.',
+    'Fix: панель атрибутов больше не приглушается без выделения — кнопка авто всегда кликабельна.',
     'Fix: diag со всеми цифрами приходит в F12 для отладки.',
+  ], changesEn: [
+    'Fix: neck is excluded from spine_y — it sits below the back on standing pigs and lowered the offset.',
+    'Feat: the auto button works on all boxes in the photo without a selection.',
+    'Feat: auto mode does NOT overwrite behaviours that are already set.',
+    'Fix: the attributes panel is no longer dimmed without a selection — the auto button is always clickable.',
+    'Fix: diag with all the numbers is logged to F12 for debugging.',
   ]},
-
-{ version: 'V9.2.7', changes: [
+  { version: 'V9.2.7', changes: [
     'Fix: lie/stand теперь по 2 признакам: hoof_offset + body_height.',
     'Fix: пограничная зона 0.18..0.30 разрешается по высоте скелета.',
     'Diag: predict_behavior возвращает diag — все ключевые цифры.',
+  ], changesEn: [
+    'Fix: lie/stand now use 2 features: hoof_offset + body_height.',
+    'Fix: the 0.18..0.30 boundary zone is resolved by skeleton height.',
+    'Diag: predict_behavior returns diag — all the key numbers.',
   ]},
-
-{ version: 'V9.2.6', changes: [
+  { version: 'V9.2.6', changes: [
     'Fix: убрана «мёртвая зона» lie/stand — теперь одна граница 0.32.',
     'Fix: лежащая свинья с высунутыми копытами (offset≈0.26) больше не попадает в ambiguous.',
     'Feat: единая константа BEHAVIOR_LIE_STAND_BOUNDARY для настройки.',
+  ], changesEn: [
+    'Fix: the lie/stand dead zone is gone — a single boundary of 0.32 now.',
+    'Fix: a lying pig with its hooves stretched out (offset≈0.26) no longer lands in ambiguous.',
+    'Feat: a single BEHAVIOR_LIE_STAND_BOUNDARY constant for tuning.',
   ]},
-
-{ version: 'V9.2.5', changes: [
+  { version: 'V9.2.5', changes: [
     'Fix: главный критерий «ест» — наклон ГОЛОВЫ (nose vs head_top), а не «нос ниже спины».',
     'Fix: у стоячей свиньи нос тоже ниже спины, старый порог 0.05 ловил ложные «ест».',
     'Fix: порог «лежит» у копыт уточнён (0.25 → 0.20), ложные срабатывания ушли.',
     'Feat: все пороги поведения вынесены в константы BEHAVIOR_*.',
+  ], changesEn: [
+    'Fix: the main "eating" criterion is HEAD tilt (nose vs head_top), not "nose below the back".',
+    'Fix: a standing pig\'s nose is also below the back, so the old 0.05 threshold caught false "eating".',
+    'Fix: the hoof "lying" threshold tuned (0.25 → 0.20), the false positives are gone.',
+    'Feat: all behaviour thresholds moved into BEHAVIOR_* constants.',
   ]},
-
-{ version: 'V9.2.4', changes: [
+  { version: 'V9.2.4', changes: [
     'Fix: правило поведения работает с любым набором видимых точек, а не жёстко требует nose+withers+hip.',
     'Fix: линия спины усредняется по доступным (withers / mid_spine / hip / neck / tail_base).',
     'Fix: для lie/stand достаточно 2 видимых копыт.',
     'Diag: reason теперь указывает какие точки пришли и почему правило не сработало.',
+  ], changesEn: [
+    'Fix: the behaviour rule works with any set of visible points instead of strictly requiring nose+withers+hip.',
+    'Fix: the spine line is averaged over the available points (withers / mid_spine / hip / neck / tail_base).',
+    'Fix: lie/stand need only 2 visible hooves.',
+    'Diag: reason now says which points arrived and why the rule did not fire.',
   ]},
-
-{ version: 'V9.2.3', changes: [
+  { version: 'V9.2.3', changes: [
     'Diag: predict_behavior пишет print вместо log.info (uvicorn перехватывает логгеры).',
     'Diag: console.log вместо console.debug — видно по умолчанию в F12.',
+  ], changesEn: [
+    'Diag: predict_behavior prints instead of log.info (uvicorn captures the loggers).',
+    'Diag: console.log instead of console.debug — visible by default in F12.',
   ]},
-
-{ version: 'V9.2.2', changes: [
+  { version: 'V9.2.2', changes: [
     'Fix: правило поведения ищет точки по синонимам (nose/Нос/Nose).',
     'Diag: predict_behavior логирует имена и видимость входящих точек.',
     'Diag: при ошибке возвращает список полученных имён.',
+  ], changesEn: [
+    'Fix: the behaviour rule looks up points by synonyms (nose/Nose, including the Russian spelling).',
+    'Diag: predict_behavior logs the names and visibility of the incoming points.',
+    'Diag: on error it returns the list of names received.',
   ]},
-
-{ version: 'V9.2.1', changes: [
+  { version: 'V9.2.1', changes: [
     'Fix: авто-определение поведения скелета теперь ищет точки во всех источниках (boxes / _kpByIndex / keypoints).',
     'Fix: различные сообщения для «нет рамки» / «нет точек» / «правило не сработало».',
     'Feat: диагностика в консоли (F12 → [predict-behavior]).',
+  ], changesEn: [
+    'Fix: skeleton behaviour detection now looks for points in all sources (boxes / _kpByIndex / keypoints).',
+    'Fix: distinct messages for "no box" / "no points" / "rule did not fire".',
+    'Feat: diagnostics in the console (F12 → [predict-behavior]).',
   ]},
-
-{ version: 'V9.2.0', changes: [
+  { version: 'V9.2.0', changes: [
     'Feat: YOLO-экспорт автоматически переходит на pose-формат, если у ≥50% рамок есть скелет.',
     'Feat: COCO-экспорт включает keypoints + skeleton + num_keypoints, если у ≥50% рамок есть скелет.',
     'Feat: правила определения поведения по геометрии скелета (eat / drink / lie / stand).',
     'Feat: API POST /api/images/{id}/predict_behavior.',
-    'Feat: кнопка «🧠 авто» в панели атрибутов — определяет поведение выделенной рамки.',
+    'Feat: кнопка «авто» в панели атрибутов — определяет поведение выделенной рамки.',
+  ], changesEn: [
+    'Feat: YOLO export switches to pose format automatically when ≥50% of boxes have a skeleton.',
+    'Feat: COCO export includes keypoints + skeleton + num_keypoints when ≥50% of boxes have a skeleton.',
+    'Feat: rules for detecting behaviour from skeleton geometry (eat / drink / lie / stand).',
+    'Feat: API POST /api/images/{id}/predict_behavior.',
+    'Feat: an "auto" button in the attributes panel — detects the behaviour of the selected box.',
   ]},
-
-{ version: 'V9.1.7', changes: [
+  { version: 'V9.1.7', changes: [
     'Fix: восстановлена пропавшая функция _drawSkeletonForBox — скелет снова рисуется.',
     'Fix: подсказка «Следующая точка» работает после возврата функции.',
+  ], changesEn: [
+    'Fix: restored the missing _drawSkeletonForBox function — the skeleton is drawn again.',
+    'Fix: the "Next point" hint works after the function came back.',
   ]},
-
-{ version: 'V9.1.6', changes: [
+  { version: 'V9.1.6', changes: [
     'Fix: подсказка «Следующая точка» снова работает — скелет больше не пишет чужие keypoints в текущую рамку.',
     'Fix: renderSkeleton синхронизирует keypoints ТОЛЬКО из boxes (не наоборот).',
     'Fix: защита от null-схемы в _nextUnplacedName.',
+  ], changesEn: [
+    'Fix: the "Next point" hint works again — the skeleton no longer writes other keypoints into the current box.',
+    'Fix: renderSkeleton syncs keypoints ONLY from boxes (not the other way round).',
+    'Fix: guard against a null schema in _nextUnplacedName.',
   ]},
-
-{ version: 'V9.1.5', changes: [
+  { version: 'V9.1.5', changes: [
     'Fix: скелеты всех размеченных рамок видны, когда включён режим Skeleton.',
     'Fix: при переключении между рамками keypoints гарантированно синхронизируются с boxes.',
     'Fix: при открытии фото keypoints у всех рамок перезагружаются из сервера.',
     'i18n: все строки скелета переведены на английский.',
+  ], changesEn: [
+    'Fix: the skeletons of all labelled boxes are visible when Skeleton mode is on.',
+    'Fix: when switching between boxes, keypoints are reliably synced with boxes.',
+    'Fix: on opening a photo, keypoints for all boxes are reloaded from the server.',
+    'i18n: all skeleton strings are translated into English.',
   ]},
-
-{ version: 'V9.1.4', changes: [
+  { version: 'V9.1.4', changes: [
     'Fix: Ctrl+Z в режиме скелета откатывает по одной точке, а не весь скелет.',
     'Fix: Ctrl+Y / Ctrl+Shift+Z восстанавливает точки после отката.',
     'UX: статус-бар виснет overlay — больше не сдвигает холст при появлении/исчезновении.',
     'UX: уменьшен вертикальный зазор между тулбаром и холстом (16→12 px).',
+  ], changesEn: [
+    'Fix: Ctrl+Z in skeleton mode undoes one point at a time instead of the whole skeleton.',
+    'Fix: Ctrl+Y / Ctrl+Shift+Z restores points after an undo.',
+    'UX: the status bar sits on top as an overlay — it no longer shifts the canvas when it appears or disappears.',
+    'UX: the vertical gap between the toolbar and the canvas reduced (16→12 px).',
   ]},
-
-{ version: 'V9.1.3', changes: [
+  { version: 'V9.1.3', changes: [
     'Fix: скелет рисуется для ВСЕХ рамок на фото (не только для выделенной).',
     'Fix: при снятии выделения скелет больше не пропадает.',
     'Fix: при повторном выделении рамки точки берутся из живого состояния, а не из устаревшего серверного снимка.',
+  ], changesEn: [
+    'Fix: the skeleton is drawn for ALL boxes in the photo (not only the selected one).',
+    'Fix: the skeleton no longer disappears when the selection is cleared.',
+    'Fix: on reselecting a box, the points come from live state, not from a stale server snapshot.',
   ]},
-
-{ version: 'V9.1.2', changes: [
+  { version: 'V9.1.2', changes: [
     'Fix: Ctrl+Z и Ctrl+Y откатывают действия со скелетом (точки теперь входят в историю).',
     'Fix: правый клик в режиме скелета удаляет последнюю точку.',
     'Fix: выбранный проект сохраняется между перезагрузками страницы.',
     'Fix: navigator.vibrate больше не спамит warning до первого клика.',
     'Feat: двойной клик по точке скелета — переключить видимость (видно ↔ скрыто).',
     'Feat: подсказка снизу напоминает про все действия (Shift, ПКМ, двойной клик).',
+  ], changesEn: [
+    'Fix: Ctrl+Z and Ctrl+Y undo skeleton actions (points are now part of history).',
+    'Fix: right-click in skeleton mode deletes the last point.',
+    'Fix: the selected project persists across page reloads.',
+    'Fix: navigator.vibrate no longer spams a warning before the first click.',
+    'Feat: double-click a skeleton point — toggle visibility (visible ↔ hidden).',
+    'Feat: the hint below reminds you of all the actions (Shift, RMB, double-click).',
   ]},
-
-{ version: 'V9.1.1', changes: [
+  { version: 'V9.1.1', changes: [
     'Fix: в режиме скелета теперь можно выделить рамку кликом — она выбирается, а не ставит точку.',
     'Fix: скелет сохраняется вместе с рамками — была потеря привязки.',
     'Feat: Shift+клик ставит точку со скрытой видимостью (visibility=0) для частей тела, которые не видны на кадре.',
     'UX: серые кружки для точек с visibility < 0.5.',
     'UX: подсказка снизу напоминает про Shift+клик.',
+  ], changesEn: [
+    'Fix: in skeleton mode a box can now be selected with a click — it gets selected instead of placing a point.',
+    'Fix: the skeleton is saved together with the boxes — the link was being lost.',
+    'Feat: Shift+click places a point with hidden visibility (visibility=0) for body parts that are not visible in the frame.',
+    'UX: grey circles for points with visibility < 0.5.',
+    'UX: the hint below reminds you about Shift+click.',
   ]},
-
-{ version: 'V9.1.0', changes: [
+  { version: 'V9.1.0', changes: [
     'Feat: UI-режим «Скелет» — кнопка в тулбаре и Shift+K.',
     'Feat: точки ставятся кликом по холсту, отменяются правым кликом.',
     'Feat: drag точки — перемещение.',
@@ -1005,10 +1851,19 @@ export const VERSION_HISTORY = [
     'Feat: точки сохраняются вместе с рамками (S) в PUT /api/images/{id}/annotations.',
     'Feat: keypoints загружаются при переключении между фото.',
     'API: GET /api/images/{id}/keypoints_by_index — точки для всех аннотаций фото.',
-    'Fix: убрано уточнение «» из текстов и комментариев.',
+    'Fix: убрано уточнение из текстов и комментариев.',
+  ], changesEn: [
+    'Feat: a "Skeleton" UI mode — a toolbar button and Shift+K.',
+    'Feat: points are placed by clicking the canvas and cancelled with a right-click.',
+    'Feat: dragging a point moves it.',
+    'Feat: the wires between points are drawn from the schema.',
+    'Feat: a hint about the next point below the canvas.',
+    'Feat: points are saved together with the boxes (S) in PUT /api/images/{id}/annotations.',
+    'Feat: keypoints load when switching between photos.',
+    'API: GET /api/images/{id}/keypoints_by_index — points for all annotations of the photo.',
+    'Fix: removed the clarification from the texts and comments.',
   ]},
-
-{ version: 'V9.0.0', changes: [
+  { version: 'V9.0.0', changes: [
     'Feat: backend скелета — ORM-таблица keypoints.',
     'Feat: схема скелета из 17 точек в конфиге KEYPOINT_SCHEMA.',
     'API: GET/PUT/DELETE /api/annotations/{id}/keypoints.',
@@ -1016,45 +1871,73 @@ export const VERSION_HISTORY = [
     'Export: keypoints.csv в YOLO-архиве (отдельно от attributes.csv).',
     'Export: boxes.csv — колонка keypoints_count.',
     'Note: UI-режим «Скелет» — в следующем патче (V8.5.1).',
+  ], changesEn: [
+    'Feat: skeleton backend — an ORM keypoints table.',
+    'Feat: a 17-point skeleton schema in the KEYPOINT_SCHEMA config.',
+    'API: GET/PUT/DELETE /api/annotations/{id}/keypoints.',
+    'API: GET /api/keypoint_schema — the schema for the UI.',
+    'Export: keypoints.csv in the YOLO archive (separate from attributes.csv).',
+    'Export: boxes.csv — a keypoints_count column.',
+    'Note: the "Skeleton" UI mode is in the next patch (V8.5.1).',
   ]},
-
-{ version: 'V8.4.2', changes: [
+  { version: 'V8.4.2', changes: [
     'UX: масштабирование фото — Ctrl/Cmd + колесо мыши (как в Google Maps / Figma).',
     'UX: обычное колесо мыши — листает страницу как обычно (не перехватывается).',
     'UX: панорамирование холста — только зажатой ЛКМ + drag (без изменений).',
     'UX: pinch на трекпаде — zoom (браузер эмулирует Ctrl+wheel).',
+  ], changesEn: [
+    'UX: photo zoom — Ctrl/Cmd + mouse wheel (like Google Maps / Figma).',
+    'UX: a plain mouse wheel scrolls the page as usual (not intercepted).',
+    'UX: canvas panning — only with the left button held + drag (unchanged).',
+    'UX: pinch on the trackpad — zoom (the browser emulates Ctrl+wheel).',
   ]},
-
-{ version: 'V8.4.1', changes: [
+  { version: 'V8.4.1', changes: [
     'Fix: перетаскивание рамки больше не сбрасывает behavior и animal_id.',
     'Fix: resize за угол и nudge стрелками тоже сохраняют атрибуты.',
     'Fix: индикатор-точка behaviour в списке обновляется сразу после сохранения, без F5.',
+  ], changesEn: [
+    'Fix: dragging a box no longer resets behaviour and animal_id.',
+    'Fix: corner resize and arrow-key nudging keep the attributes too.',
+    'Fix: the behaviour dot in the list updates right after saving, without F5.',
   ]},
-
-{ version: 'V8.4.0', changes: [
+  { version: 'V8.4.0', changes: [
     'Feat: хоткеи 1..6 для назначения поведения выделенной рамке.',
     'Feat: хоткей 0 — присвоить следующий свободный ID; Shift+0 — сбросить ID.',
     'Feat: кнопка «↧ ко всем» — применить текущее поведение/ID ко всем рамкам фото.',
     'Feat: экспорт YOLO генерирует attributes.csv (behavior + animal_id + timestamp_sec).',
     'Feat: цветная точка-индикатор behaviour в списке изображений (multi — секторами).',
+  ], changesEn: [
+    'Feat: hotkeys 1..6 assign a behaviour to the selected box.',
+    'Feat: hotkey 0 — assign the next free ID; Shift+0 — reset the ID.',
+    'Feat: a "↧ to all" button — apply the current behaviour/ID to all boxes in the photo.',
+    'Feat: YOLO export generates attributes.csv (behavior + animal_id + timestamp_sec).',
+    'Feat: a colour behaviour indicator dot in the image list (multi — as sectors).',
   ]},
-
-{ version: 'V8.3.2', changes: [
+  { version: 'V8.3.2', changes: [
     'Fix: клик по панели атрибутов (поведение, поле ID) больше не сбрасывает выделение рамки.',
     'Fix: чипсы тегов под холстом не сбрасывают выделение рамок.',
     'Fix: глобальный pointerdown игнорирует клики внутри .attr-bar и .tag-chips-bar.',
+  ], changesEn: [
+    'Fix: clicking the attributes panel (behaviour, ID field) no longer clears the box selection.',
+    'Fix: the tag chips under the canvas no longer clear the box selection.',
+    'Fix: the global pointerdown ignores clicks inside .attr-bar and .tag-chips-bar.',
   ]},
-
-{ version: 'V8.3.1', changes: [
+  { version: 'V8.3.1', changes: [
     'Fix: битые ссылки на изображения — get_image_file явно возвращает 404, а не 500.',
     'Fix: placeholder «файл отсутствует» в списке для битых миниатюр.',
     'Feat: диагностика — GET /api/projects/{id}/broken_images и автоскан при старте.',
     'Fix: атрибуты рамки (поведение + номер) применяются ТОЛЬКО к выделенным рамкам.',
     'UX: счётчик выделенных в панели атрибутов + приглушение, когда ничего не выделено.',
     'UX: ручки ресайза и крестик появляются только при наведении (кроме тач-устройств).',
+  ], changesEn: [
+    'Fix: broken image links — get_image_file returns 404 explicitly instead of 500.',
+    'Fix: a "file missing" placeholder in the list for broken thumbnails.',
+    'Feat: diagnostics — GET /api/projects/{id}/broken_images and an auto-scan on startup.',
+    'Fix: box attributes (behaviour + number) apply ONLY to the selected boxes.',
+    'UX: a selected count in the attributes panel + dimming when nothing is selected.',
+    'UX: resize handles and the delete cross appear only on hover (except on touch devices).',
   ]},
-
-{ version: 'V8.3.0', changes: [
+  { version: 'V8.3.0', changes: [
     'Feat: атрибуты рамки — behavior (поведение) и animal_id (номер животного).',
     'Feat: images.timestamp_sec — таймкод кадра из исходного видео.',
     'Feat: панель под холстом — 6 кнопок поведения + поле номера + кнопка «присвоить новый ID».',
@@ -1063,9 +1946,17 @@ export const VERSION_HISTORY = [
     'Feat: CSV-экспорт рамок — добавлены behavior, animal_id, timestamp_sec.',
     'API: POST /api/images/bulk_annotation_attrs — bulk-обновление атрибутов.',
     'API: GET /api/projects/{id}/next_animal_id — следующий свободный номер.',
+  ], changesEn: [
+    'Feat: box attributes — behavior and animal_id (animal number).',
+    'Feat: images.timestamp_sec — the frame timecode from the source video.',
+    'Feat: a panel under the canvas — 6 behaviour buttons + a number field + an "assign new ID" button.',
+    'Feat: colour badges for behaviour and number right on the boxes.',
+    'Feat: bulk applying attributes to the selected boxes.',
+    'Feat: box CSV export — behavior, animal_id, timestamp_sec added.',
+    'API: POST /api/images/bulk_annotation_attrs — bulk attribute update.',
+    'API: GET /api/projects/{id}/next_animal_id — the next free number.',
   ]},
-
-{ version: 'V8.2.3', changes: [
+  { version: 'V8.2.3', changes: [
     'Fix: не все модалки закрывались по Enter — теперь confirm-диалоги (удаление фото, очистка корзины, удаление проекта, очистка разметки, удаление тега) реагируют на Enter.',
     'Fix: dialogModal — Enter при фокусе на «Отмена» вызывает Отмена, а не OK.',
     'Fix: openModal больше не фокусирует скрытые [data-autofocus] элементы (из-за этого фокус оставался на кнопке вне модалки).',
@@ -1073,38 +1964,62 @@ export const VERSION_HISTORY = [
     'Fix: Enter-на-кнопке учитывается только если кнопка внутри активной модалки.',
     'Feat: универсальный Enter в модалках — жмёт главную кнопку (экспорт, обучение, настройки, создание проекта/тега), если фокус не в поле и не на кнопке.',
     'Note: importModal и importSourceModal исключены — там Enter не должен случайно отменять процесс.',
+  ], changesEn: [
+    'Fix: not all modals closed on Enter — the confirm dialogs (delete photo, empty trash, delete project, clear annotations, delete tag) now respond to Enter.',
+    'Fix: dialogModal — Enter with focus on "Cancel" triggers Cancel, not OK.',
+    'Fix: openModal no longer focuses hidden [data-autofocus] elements (which left focus on a button outside the modal).',
+    'Fix: data-autofocus on #dialogInput is managed dynamically — present only while the input field is open.',
+    'Fix: Enter-on-a-button counts only if the button is inside the active modal.',
+    'Feat: universal Enter in modals — presses the primary button (export, training, settings, create project/tag) when focus is not in a field or on a button.',
+    'Note: importModal and importSourceModal are excluded — Enter there must not accidentally cancel the process.',
   ]},
-
-{ version: 'V8.2.2', changes: [
+  { version: 'V8.2.2', changes: [
     'Fix: Ctrl+Z теперь откатывает авторазметку (раньше история стиралась).',
     'Fix: авторазметка добавляет новое состояние в историю, а не заменяет её.',
     'Fix: если авторазметка не дала изменений — Ctrl+Z откатит предыдущее действие.',
+  ], changesEn: [
+    'Fix: Ctrl+Z now undoes auto-labeling (the history used to be wiped).',
+    'Fix: auto-labeling adds a new state to the history instead of replacing it.',
+    'Fix: if auto-labeling produced no changes, Ctrl+Z undoes the previous action.',
   ]},
-
-{ version: 'V8.2.1', changes: [
+  { version: 'V8.2.1', changes: [
     'Fix: debug-авторазметка больше не делает существующие рамки красными — сохранение перенесено на сервер, клиент не POST-ит /annotations.',
     'Fix: существующие рамки сохраняют confidence / label / frozen после авторазметки в любом режиме.',
     'Refactor: bulk_save_objects → add_all (SQLAlchemy 2.0 style).',
+  ], changesEn: [
+    'Fix: debug auto-labeling no longer turns existing boxes red — saving moved to the server, the client no longer POSTs /annotations.',
+    'Fix: existing boxes keep confidence / label / frozen after auto-labeling in any mode.',
+    'Refactor: bulk_save_objects → add_all (SQLAlchemy 2.0 style).',
   ]},
-
-{ version: 'V8.2.0', changes: [
+  { version: 'V8.2.0', changes: [
     'Feat: режим авторазметки «Добавлять» (по умолчанию) — старые рамки не сбрасываются, дорисовываются только уникальные детекции.',
     'Feat: фильтр дубликатов по IoU > 0.5 ИЛИ расстоянию центров < 5%.',
     'Feat: переключатель «Добавлять / Заменять» в настройках (сегмент).',
     'Feat: работает в одиночной, debug и batch авторазметке.',
     'Feat: статус показывает «+N новых, M пропущено».',
+  ], changesEn: [
+    'Feat: "Add" auto-labeling mode (default) — old boxes are not reset, only unique detections are drawn.',
+    'Feat: duplicate filter by IoU > 0.5 OR center distance < 5%.',
+    'Feat: "Add / Replace" toggle in settings (segmented).',
+    'Feat: works in single, debug and batch auto-labeling.',
+    'Feat: the status shows "+N new, M skipped".',
   ]},
-
-{ version: 'V8.1.1', changes: [
+  { version: 'V8.1.1', changes: [
     'Fix: меню горячих клавиш — текст больше не накладывается (CSS grid).',
     'Fix: полный EN-перевод секций «Мышь и жесты» и «Холст».',
     'Fix: сортировка «по имени» — natural sort (свинка_2 перед свинка_10).',
     'Fix: сортировка «по типу» — группирует файлы по расширению.',
     'Fix: Undo/Redo списка изображений — одиночные удаления тоже восстанавливаются.',
     'Fix: Ctrl+Z откатывает удаление изображения, если нет undo для рамок.',
+  ], changesEn: [
+    'Fix: keyboard shortcuts menu — text no longer overlaps (CSS grid).',
+    'Fix: complete EN translation of the "Mouse and gestures" and "Canvas" sections.',
+    'Fix: "by name" sorting — natural sort (pig_2 before pig_10).',
+    'Fix: "by type" sorting — groups files by extension.',
+    'Fix: image list Undo/Redo — single deletions are restored too.',
+    'Fix: Ctrl+Z undoes an image deletion when there is no undo for boxes.',
   ]},
-
-{ version: 'V8.1.0', changes: [
+  { version: 'V8.1.0', changes: [
     'Fix: создание тега из чипс-бара больше не падает (shadowing t()).',
     'Fix: убраны дубликаты маршрутов /i18n.js и атрибутов в index.html.',
     'Fix: версия синхронизирована во всех файлах (единый version.py).',
@@ -1112,7 +2027,7 @@ export const VERSION_HISTORY = [
     'Fix: VACUUM INTO проверяет версию SQLite (>= 3.27).',
     'Fix: миграция MySQL->SQLite делает снимок .env и откатывает при ошибке.',
     'Security: CSRF-защита — write-запросы требуют X-Requested-With.',
-    "Security: CSP (default-src 'self', frame-ancestors 'none').",
+    'Security: CSP (default-src \'self\', frame-ancestors \'none\').',
     'Security: X-Frame-Options: DENY, X-Content-Type-Options: nosniff.',
     'Security: Referrer-Policy: no-referrer, Permissions-Policy.',
     'Perf: pHash-дубликаты — 6-символьный префикс + лимит 400 (от O(n^2)).',
@@ -1131,23 +2046,57 @@ export const VERSION_HISTORY = [
     'Cross-platform: файловый лог и в dev-режиме (app.log).',
     'Build: build.spec чище — убран дубликат collect_data_files(ultralytics).',
     'Docs: README.md переписан под V8.1.0.',
+  ], changesEn: [
+    'Fix: creating a tag from the chips bar no longer crashes (t() shadowing).',
+    'Fix: removed duplicate /i18n.js routes and duplicate attributes in index.html.',
+    'Fix: the version is synchronized across all files (a single version.py).',
+    'Fix: loadImages cancels the previous request via AbortController.',
+    'Fix: VACUUM INTO checks the SQLite version (>= 3.27).',
+    'Fix: the MySQL->SQLite migration snapshots .env and rolls back on error.',
+    'Security: CSRF protection — write requests require X-Requested-With.',
+    'Security: CSP (default-src \'self\', frame-ancestors \'none\').',
+    'Security: X-Frame-Options: DENY, X-Content-Type-Options: nosniff.',
+    'Security: Referrer-Policy: no-referrer, Permissions-Policy.',
+    'Perf: pHash duplicates — 6-character prefix + a limit of 400 (instead of O(n^2)).',
+    'Perf: find_duplicate and _compute_duplicate_ids are limited by LIMIT.',
+    'Perf: _rowTops is recalculated incrementally on pagination.',
+    'Feat: image list Undo/Redo (Ctrl+Shift+Z).',
+    'Feat: "Show on disk" — opens Explorer/Finder.',
+    'Feat: TTA (test-time augmentation) during auto-labeling — a toggle in settings.',
+    'Feat: side-by-side model comparison in the metrics.',
+    'Feat: CSV export of all the project\'s boxes (FileOps).',
+    'Feat: drag-n-drop of images between projects.',
+    'Feat: the command palette searches classes and tags and keeps the last 5 commands.',
+    'i18n: fallback for t() — the app no longer breaks without i18n.js.',
+    'i18n: backend errors return keys, the client translates them.',
+    'Cross-platform: the window icon is picked per OS (icns / ico / png).',
+    'Cross-platform: a file log in dev mode too (app.log).',
+    'Build: build.spec is cleaner — removed the duplicate collect_data_files(ultralytics).',
+    'Docs: README.md rewritten for V8.1.0.',
   ]},
-
-{ version: 'V8.0.0', changes: [
+  { version: 'V8.0.0', changes: [
     'Feat: поддержка i18n — английский интерфейс (переключатель в настройках).',
     'Feat: HTML и JS-строки локализованы, бэкенд возвращает error keys.',
     'Feat: plural-функции учитывают язык (images/image, projects/project).',
     'Feat: автоопределение языка браузера при первом запуске.',
+  ], changesEn: [
+    'Feat: i18n support — English interface (a switch in settings).',
+    'Feat: HTML and JS strings are localized, the backend returns error keys.',
+    'Feat: plural functions respect the language (images/image, projects/project).',
+    'Feat: browser language detection on first launch.',
   ]},
-
-{ version: 'V7.9.4', changes: [
+  { version: 'V7.9.4', changes: [
     'Perf: миниатюры генерируются в фоновом пуле — импорт 1000+ фото не блокируется.',
     'Perf: сохранение разметки обновляет список без сетевого рефетча.',
     'Perf: /api/projects/{id}/stats кэшируется на 30 секунд.',
     'Feat: системное уведомление при завершении обучения (если вкладка свёрнута).',
+  ], changesEn: [
+    'Perf: thumbnails are generated in a background pool — importing 1000+ photos does not block.',
+    'Perf: saving annotations updates the list without a network refetch.',
+    'Perf: /api/projects/{id}/stats is cached for 30 seconds.',
+    'Feat: a system notification when training finishes (if the tab is minimized).',
   ]},
-
-{ version: 'V7.9.3', changes: [
+  { version: 'V7.9.3', changes: [
     'Fix: Escape закрывает диалог подтверждения даже из поля ввода.',
     'Fix: остановка обучения на Linux/macOS убивает всю process group — DataLoader-воркеры не висят.',
     'Fix: launcher.py сохраняет настройки (тема, скрытие подсказок) между запусками.',
@@ -1161,85 +2110,144 @@ export const VERSION_HISTORY = [
     'Fix: валидатор разметки кэшируется — не пересчитывается при каждом открытии.',
     'Feat: /stats.csv учитывает активные фильтры (уверенность, теги, поиск, дубликаты).',
     'Feat: фильтр «Только дубликаты» в списке изображений.',
+  ], changesEn: [
+    'Fix: Escape closes the confirm dialog even from an input field.',
+    'Fix: stopping training on Linux/macOS kills the whole process group — DataLoader workers no longer hang.',
+    'Fix: launcher.py keeps settings (theme, hint visibility) between launches.',
+    'Fix: launcher.py gives a clear error if pywebview is not installed.',
+    'Perf: the active YOLO model warms up in the background at startup — the first class request has no delay.',
+    'Perf: the v7.6.0 backfill moved to the background — importing app.py no longer blocks.',
+    'Perf: /active_learning is not hit on every save — 1.5 s debounce.',
+    'Perf: the similar_images fallback is extended to 5000 records.',
+    'UX: clicking the active image in the list no longer reloads it.',
+    'UI: height: 100dvh for correct scrolling on mobile Safari/Chrome.',
+    'Fix: the annotation validator is cached — it is not recomputed on every open.',
+    'Feat: /stats.csv respects the active filters (confidence, tags, search, duplicates).',
+    'Feat: "Duplicates only" filter in the image list.',
   ]},
-
-{ version: 'V7.9.2', changes: [
+  { version: 'V7.9.2', changes: [
     'Fix: стоп обучения на Windows работает — процесс завершается, а не висит в «stopping».',
     'Fix: статус «Останавливаю обучение…» больше не залипает в тулбаре — показывается спиннер и гаснет сам.',
     'Fix: tooltip «Удалить» корректно исчезает после удаления рамки.',
     'Fix: вручную сдвинутая рамка сразу перекрашивается в красный.',
     'Fix: Ctrl+Z / Ctrl+Y работают всегда — включая после закрытия модалок.',
-]},
-
-{ version: 'V7.9.1', changes: [
-  'Fix: кнопка корзины в сайдбаре больше не проваливается под шапку при hover.',
-  'Fix: live-графики метрик не мигают во время обучения.',
-  'Fix: настройки открываются мгновенно — модели и статусы грузятся в фоне.',
-]},
-
-{ version: 'V7.9.0', changes: [
-  'SAM: кэш эмбеддинга картинки — повторные клики по тому же фото в 10× быстрее.',
-  'Список обучений грузится из кэша по mtime — мгновенное открытие.',
-  'pHash-дедупликация ускорена в 2–3 раза (int вместо парсинга строк).',
-  'YOLO-кэш на 2 модели (LRU) — переключение без перезагрузки с диска.',
-  'Сборка стала на 40–50 % легче: OpenCV headless, чистка torch-зависимостей.',
-  'Пользовательские данные перенесены в системную папку (%LOCALAPPDATA%).',
-  'Автомиграция данных со старого места рядом с exe.',
-]},
-
-{ version: 'V7.8.4', changes: [
-  'Внутренний рефакторинг: единый хелпер onActivate для активации по Enter/Space.',
-  'Плюрализация объединена в одну функцию plural() с чистой формулой.',
-  'Внешние импортёры (Roboflow, Darwin) используют общий скелет временного zip.',
-  'Поведение приложения не изменилось — только чище код.',
-]},
-
-{ version: 'V7.8.3', changes: [
-  'Удалён неиспользуемый код live-tracking видео и интерполяции (~300 строк).',
-  'Удалён мёртвый кэш рядов списка — меньше потребление памяти при длинной сессии.',
-  'Убраны write-only переменные (_activeLearningState, _currentSamModel, _lastRenderIds).',
-  'Удалён импорт CORSMiddleware и no-op listener prefers-reduced-motion.',
-  'SVG-иконки trash и download вынесены в спрайт — HTML стал короче.',
-]},
-
-{ version: 'V7.8.2', changes: [
+  ], changesEn: [
+    'Fix: stopping training on Windows works — the process ends instead of hanging in "stopping".',
+    'Fix: the "Stopping training…" status no longer sticks in the toolbar — a spinner shows and fades out on its own.',
+    'Fix: the "Delete" tooltip disappears correctly after a box is deleted.',
+    'Fix: a manually moved box immediately turns red.',
+    'Fix: Ctrl+Z / Ctrl+Y always work — including after closing modals.',
+  ]},
+  { version: 'V7.9.1', changes: [
+    'Fix: кнопка корзины в сайдбаре больше не проваливается под шапку при hover.',
+    'Fix: live-графики метрик не мигают во время обучения.',
+    'Fix: настройки открываются мгновенно — модели и статусы грузятся в фоне.',
+  ], changesEn: [
+    'Fix: the trash button in the sidebar no longer slips under the header on hover.',
+    'Fix: live metric charts do not flicker during training.',
+    'Fix: settings open instantly — models and statuses load in the background.',
+  ]},
+  { version: 'V7.9.0', changes: [
+    'SAM: кэш эмбеддинга картинки — повторные клики по тому же фото в 10× быстрее.',
+    'Список обучений грузится из кэша по mtime — мгновенное открытие.',
+    'pHash-дедупликация ускорена в 2–3 раза (int вместо парсинга строк).',
+    'YOLO-кэш на 2 модели (LRU) — переключение без перезагрузки с диска.',
+    'Сборка стала на 40–50 % легче: OpenCV headless, чистка torch-зависимостей.',
+    'Пользовательские данные перенесены в системную папку (%LOCALAPPDATA%).',
+    'Автомиграция данных со старого места рядом с exe.',
+  ], changesEn: [
+    'SAM: image embedding cache — repeat clicks on the same photo are 10× faster.',
+    'The training list loads from a cache by mtime — instant opening.',
+    'pHash deduplication is 2–3 times faster (int instead of string parsing).',
+    'YOLO cache of 2 models (LRU) — switching without reloading from disk.',
+    'The build is 40–50 % lighter: OpenCV headless, torch dependency cleanup.',
+    'User data moved to the system folder (%LOCALAPPDATA%).',
+    'Automatic data migration from the old location next to the exe.',
+  ]},
+  { version: 'V7.8.4', changes: [
+    'Внутренний рефакторинг: единый хелпер onActivate для активации по Enter/Space.',
+    'Плюрализация объединена в одну функцию plural() с чистой формулой.',
+    'Внешние импортёры (Roboflow, Darwin) используют общий скелет временного zip.',
+    'Поведение приложения не изменилось — только чище код.',
+  ], changesEn: [
+    'Internal refactor: a single onActivate helper for activation via Enter/Space.',
+    'Pluralization merged into one plural() function with a clean formula.',
+    'External importers (Roboflow, Darwin) use a shared temp zip skeleton.',
+    'App behaviour is unchanged — only cleaner code.',
+  ]},
+  { version: 'V7.8.3', changes: [
+    'Удалён неиспользуемый код live-tracking видео и интерполяции (~300 строк).',
+    'Удалён мёртвый кэш рядов списка — меньше потребление памяти при длинной сессии.',
+    'Убраны write-only переменные (_activeLearningState, _currentSamModel, _lastRenderIds).',
+    'Удалён импорт CORSMiddleware и no-op listener prefers-reduced-motion.',
+    'SVG-иконки trash и download вынесены в спрайт — HTML стал короче.',
+  ], changesEn: [
+    'Removed unused video live-tracking and interpolation code (~300 lines).',
+    'Removed the dead list-row cache — lower memory use in a long session.',
+    'Removed write-only variables (_activeLearningState, _currentSamModel, _lastRenderIds).',
+    'Removed the CORSMiddleware import and the no-op prefers-reduced-motion listener.',
+    'The trash and download SVG icons moved to the sprite — the HTML got shorter.',
+  ]},
+  { version: 'V7.8.2', changes: [
     'Fix: Исправлена работа SAM-режима.',
     'Приложение упаковано в .exe',
     'Fix: обучение не падает на Linux/macOS (CREATE_NEW_PROCESS_GROUP).',
     'Fix: настройка «Размер миниатюр» проекта теперь применяется.',
     'Fix: убран 404-поллинг несуществующего /api/import/status.',
     'Fix: холст помечен как region — скринридеры корректно ходят по интерфейсу.',
+  ], changesEn: [
+    'Fix: fixed the SAM mode.',
+    'The app is packaged as an .exe',
+    'Fix: training does not crash on Linux/macOS (CREATE_NEW_PROCESS_GROUP).',
+    'Fix: the project\'s "Thumbnail size" setting is now applied.',
+    'Fix: removed the 404 polling of the non-existent /api/import/status.',
+    'Fix: the canvas is marked as a region — screen readers navigate the interface correctly.',
   ]},
-
-{ version: 'V7.8.1', changes: [
+  { version: 'V7.8.1', changes: [
     'Fix: Esc при активном SAM-превью отменяет только превью, без других действий.',
     'Fix: сайдбар — секции не наезжают друг на друга, список проектов со своим скроллом.',
     'Fix: путь к ffmpeg принимается с кавычками от Windows Explorer.',
     'Автопоиск ffmpeg в WinGet Links и WinGet Packages (Gyan.FFmpeg).',
     'Сообщение «ffmpeg не найден» больше не дублируется.',
+  ], changesEn: [
+    'Fix: Esc during an active SAM preview cancels only the preview, with no other actions.',
+    'Fix: sidebar — sections no longer overlap, the project list has its own scroll.',
+    'Fix: the ffmpeg path is accepted with quotes from Windows Explorer.',
+    'Automatic ffmpeg discovery in WinGet Links and WinGet Packages (Gyan.FFmpeg).',
+    'The "ffmpeg not found" message is no longer duplicated.',
   ]},
-
-{ version: 'V7.8.0', changes: [
+  { version: 'V7.8.0', changes: [
     'Debug-режим YOLO: тумблер в настройках показывает все классы детекции.',
     'Нецелевые объекты рисуются серыми пунктирными рамками, не сохраняются.',
     'Хоткей ⇧G — быстрое переключение debug-режима.',
+  ], changesEn: [
+    'YOLO debug mode: a toggle in settings shows all detection classes.',
+    'Off-target objects are drawn as grey dashed boxes and are not saved.',
+    'Hotkey ⇧G — quick toggle of debug mode.',
   ]},
-
-{ version: 'V7.7.0', changes: [
+  { version: 'V7.7.0', changes: [
     'Видео упрощено: только извлечение кадров, без timeline и трекинга.',
     'Focus-режим: фото по центру, тулбар над фото полупрозрачный.',
     'Кнопка установки ffmpeg в настройках с инструкцией под ОС.',
     'Фиксы: пустая разметка, SAM-объекты, поля настроек проекта, сайдбар.',
+  ], changesEn: [
+    'Video is simplified: frame extraction only, no timeline and no tracking.',
+    'Focus mode: the photo is centered, the toolbar above it is translucent.',
+    'An ffmpeg install button in settings with per-OS instructions.',
+    'Fixes: empty annotations, SAM objects, project settings fields, sidebar.',
   ]},
-
-{ version: 'V7.6.1', changes: [
+  { version: 'V7.6.1', changes: [
     'Импорт из Labelbox по API key + project_id.',
     'Импорт из Scale AI (Nucleus) по API key + dataset_id.',
     'Импорт из V7 Darwin по API key + team_slug + dataset_slug.',
     'Универсальная конвертация в COCO на лету — попадает в общий pipeline.',
+  ], changesEn: [
+    'Import from Labelbox by API key + project_id.',
+    'Import from Scale AI (Nucleus) by API key + dataset_id.',
+    'Import from V7 Darwin by API key + team_slug + dataset_slug.',
+    'Universal on-the-fly conversion to COCO — flows into the shared pipeline.',
   ]},
-
-{ version: 'V7.6.0', changes: [
+  { version: 'V7.6.0', changes: [
     'Live-графики обучения: mAP / loss обновляются в реальном времени.',
     'Live-трекинг видео через SSE: счётчик кадров, кнопка «Стоп».',
     'Bulk rename по маске: image_{n:04d}.jpg, любой шаблон.',
@@ -1248,80 +2256,132 @@ export const VERSION_HISTORY = [
     'Сортировка списка: по дате и размеру файла.',
     'Экспорт CSV со списком всех файлов проекта.',
     'Импорт из Roboflow, Supervisely, произвольного URL (S3/GCS), локальной папки.',
+  ], changesEn: [
+    'Live training charts: mAP / loss update in real time.',
+    'Live video tracking via SSE: a frame counter, a "Stop" button.',
+    'Bulk rename by mask: image_{n:04d}.jpg, any template.',
+    'Copying and moving images between projects.',
+    'Duplicate search in a project by pHash: groups, a choice of which to keep.',
+    'List sorting: by date and file size.',
+    'CSV export with a list of all the project\'s files.',
+    'Import from Roboflow, Supervisely, an arbitrary URL (S3/GCS), a local folder.',
   ]},
-
-{ version: 'V7.5.1', changes: [
+  { version: 'V7.5.1', changes: [
     'Автоматическая миграция MySQL → SQLite одной кнопкой.',
     'Копирование данных через ORM (без mysqldump), с проверкой целостности.',
     'Прогресс миграции по таблицам, точные счётчики (ожидается / перенесено).',
     '.env обновляется автоматически — DB_ENGINE=sqlite, DB_PATH=<путь>.',
     'Старая SQLite-БД сохраняется как .bak при перезаписи.',
+  ], changesEn: [
+    'Automatic MySQL → SQLite migration with one button.',
+    'Data copied through the ORM (no mysqldump), with an integrity check.',
+    'Migration progress per table, exact counters (expected / migrated).',
+    '.env updates automatically — DB_ENGINE=sqlite, DB_PATH=<path>.',
+    'The old SQLite DB is kept as .bak when overwritten.',
   ]},
-
-{ version: 'V7.5.0', changes: [
+  { version: 'V7.5.0', changes: [
     'Local-first режим: DB_ENGINE=sqlite — работает без MySQL, данные в одном файле.',
     'WAL-журнал, foreign_keys, busy_timeout — SQLite настроен для многопоточной работы.',
     'Панель «Хранилище» в настройках: движок, пути, размер данных.',
     'Кнопка «Скачать всю базу» — VACUUM INTO для SQLite, mysqldump для MySQL.',
     'DATA_ROOT — можно вынести все пользовательские данные в отдельную папку.',
+  ], changesEn: [
+    'Local-first mode: DB_ENGINE=sqlite — works without MySQL, data in a single file.',
+    'WAL journal, foreign_keys, busy_timeout — SQLite is tuned for multi-threaded work.',
+    '"Storage" panel in settings: engine, paths, data size.',
+    '"Download the whole database" button — VACUUM INTO for SQLite, mysqldump for MySQL.',
+    'DATA_ROOT — all user data can be moved to a separate folder.',
   ]},
-
-{ version: 'V7.4.0', changes: [
+  { version: 'V7.4.0', changes: [
     'Видео-режим: загрузка mp4/mov/avi/mkv/webm, извлечение кадров через ffmpeg.',
     'Timeline с навигацией по кадрам, слайдер, счётчик кадров.',
     'Интерполяция между двумя ключевыми кадрами.',
     'Авто-трекинг объектов: YOLO + ByteTrack.',
+  ], changesEn: [
+    'Video mode: upload mp4/mov/avi/mkv/webm, frame extraction via ffmpeg.',
+    'A timeline with frame navigation, a slider, a frame counter.',
+    'Interpolation between two keyframes.',
+    'Automatic object tracking: YOLO + ByteTrack.',
   ]},
-
-{ version: 'V7.3.0', changes: [
+  { version: 'V7.3.0', changes: [
     'Отмена обучения сохраняет last.pt — можно продолжить с чекпоинта.',
     'Остановленная модель копируется в models/ как <name>_partial.pt и активируется.',
     'Warning-значок рядом с моделями, которые не знают класс текущего проекта.',
     'Расширенные настройки проекта: TTL корзины, размер миниатюр, дефолтный zoom.',
     'TTL корзины работает per-project (override перекрывает глобальный).',
+  ], changesEn: [
+    'Cancelling training keeps last.pt — you can resume from the checkpoint.',
+    'A stopped model is copied to models/ as <name>_partial.pt and activated.',
+    'A warning icon next to models that do not know the current project\'s class.',
+    'Extended project settings: trash TTL, thumbnail size, default zoom.',
+    'Trash TTL works per project (the override wins over the global value).',
   ]},
-
-{ version: 'V7.2.0', changes: [
+  { version: 'V7.2.0', changes: [
     'SAM-сегментация в один клик: кликнул по объекту — получил рамку по маске.',
     'Режим SAM (M) — клик по объекту, Enter — принять, Esc — отменить.',
     'Метрики обучения: mAP@50, mAP@50-95, precision/recall по эпохам.',
     'Active learning: приложение подсказывает, когда переобучить модель.',
     'История обучений: все прогоны с метриками сохраняются в runs/.',
+  ], changesEn: [
+    'One-click SAM segmentation: click an object and get a box from the mask.',
+    'SAM mode (M) — click an object, Enter to accept, Esc to cancel.',
+    'Training metrics: mAP@50, mAP@50-95, precision/recall per epoch.',
+    'Active learning: the app suggests when to retrain the model.',
+    'Training history: every run with its metrics is saved in runs/.',
   ]},
-
-{ version: 'V7.1.0', changes: [
+  { version: 'V7.1.0', changes: [
     'Командная палитра (⌘K / Ctrl+K) — все действия из одного места.',
     'Focus-режим (⌘\\ / Ctrl+\\) — скрывает сайдбар и тулбар.',
     'Секции «Неразмеченные / Размеченные» с авто-сворачиванием.',
     'Прогресс в заголовке вкладки: 12/48 — Dataset Builder.',
     'Zoom-to-selection (Z) — приближает к выделенной рамке.',
+  ], changesEn: [
+    'Command palette (⌘K / Ctrl+K) — every action from one place.',
+    'Focus mode (⌘\\ / Ctrl+\\) — hides the sidebar and toolbar.',
+    '"Unlabeled / Labeled" sections that auto-collapse.',
+    'Progress in the tab title: 12/48 — Dataset Builder.',
+    'Zoom-to-selection (Z) — zooms to the selected box.',
   ]},
-
-{ version: 'V7.0.0', changes: [
+  { version: 'V7.0.0', changes: [
     'Мультиклассовые проекты: у каждого проекта свой объект детекции.',
     'Поиск по классам, которые реально знает активная YOLO-модель.',
     'Класс «своё» — если обучен на собственном классе, вводится вручную.',
-    'Настройки проекта (⚙ на строке проекта): выбор класса и очистка разметки.',
+    'Настройки проекта (на строке проекта): выбор класса и очистка разметки.',
     'Смена класса блокируется, если в проекте есть хоть одна рамка.',
     'Приложение переименовано в Dataset Builder.',
+  ], changesEn: [
+    'Multi-class projects: every project has its own detection object.',
+    'Search over the classes the active YOLO model actually knows.',
+    'A "custom" class — if the model is trained on its own class, it is entered manually.',
+    'Project settings (on the project row): class selection and clearing annotations.',
+    'Changing the class is blocked if the project has at least one box.',
+    'The app is renamed to Dataset Builder.',
   ]},
-
-{ version: 'V6.2.2', changes: [
+  { version: 'V6.2.2', changes: [
     'Fix: resize рамки мышью — handles больше не перекрыты боковыми полосками.',
     'Hover-подъём добавлен всем интерактивам.',
     'Fix: в светлой теме неактивная кнопка темы больше не «засвечивается» белым.',
     'Enter закрывает диалог подтверждения.',
     'После закрытия модалки по Esc фокус снимается с кнопки-триггера.',
     'Из тулбара убрана кнопка «Удалить рамку».',
+  ], changesEn: [
+    'Fix: resizing a box with the mouse — handles are no longer covered by the side strips.',
+    'Hover lift added to all interactive elements.',
+    'Fix: in the light theme the inactive theme button no longer washes out white.',
+    'Enter closes the confirm dialog.',
+    'After a modal is closed with Esc, focus is released from the trigger button.',
+    'The "Delete box" button was removed from the toolbar.',
   ]},
-
-{ version: 'V6.2.1', changes: [
+  { version: 'V6.2.1', changes: [
     'Hover-подъём кнопок усилен: −3px с лёгким увеличением, мягкий пружинистый возврат.',
     'Иконочные кнопки поднимаются вместе с кнопками: −2px + scale(1.12).',
     'Контейнерные ограничения в модалках и тулбаре смягчены.',
+  ], changesEn: [
+    'Button hover lift is stronger: −3px with a slight scale-up, a soft springy return.',
+    'Icon buttons lift together with the buttons: −2px + scale(1.12).',
+    'Container constraints in modals and the toolbar are relaxed.',
   ]},
-
-{ version: 'V6.2.0', changes: [
+  { version: 'V6.2.0', changes: [
     'Сортировка «сомнительные» подняла неразмеченные в самый верх.',
     'Кнопки сортировки и фильтра закрываются повторным нажатием.',
     'Окно бэкапа переверстано: убраны лишние пропуски.',
@@ -1331,9 +2391,18 @@ export const VERSION_HISTORY = [
     'Рамки на холсте выделяются только при клике по линии/краю.',
     'Панорамирование открытой фотографии мышкой при zoom > 1.',
     'create by Xulkvan — кликабельная ссылка на GitHub.',
+  ], changesEn: [
+    'The "doubtful" sort brought unlabeled images to the very top.',
+    'Sort and filter buttons close on a second click.',
+    'The backup window is re-laid out: extra gaps removed.',
+    'The labeled / unlabeled status now updates right after saving.',
+    'The active trash button is visually highlighted.',
+    'The trash is merged: projects and images in one list.',
+    'Boxes on the canvas are selected only when clicking their line/edge.',
+    'Panning the open photo with the mouse at zoom > 1.',
+    'create by Xulkvan — a clickable link to GitHub.',
   ]},
-
-{ version: 'V6.1.0', changes: [
+  { version: 'V6.1.0', changes: [
     'Корзина проектов: удаление — в корзину, восстановление, окончательное удаление.',
     'Мягкое нажатие кнопок: убран bounce, оставлен плавный :active scale.',
     'Исправлены залипания тултипов.',
@@ -1343,165 +2412,255 @@ export const VERSION_HISTORY = [
     'Расширены форматы импорта: AVIF, HEIC, HEIF, GIF.',
     'Клик по всей строке изображения.',
     'Status-плашка стала sticky.',
+  ], changesEn: [
+    'Project trash: delete to trash, restore, permanent delete.',
+    'Softer button press: bounce removed, a smooth :active scale kept.',
+    'Fixed sticky tooltips.',
+    'The project delete button no longer overlaps the photo counter.',
+    'A custom color-picker with presets, a hex input and close on outside click.',
+    'Instant update of tags / flags / status in list rows.',
+    'More import formats: AVIF, HEIC, HEIF, GIF.',
+    'Click anywhere on an image row.',
+    'The status bar became sticky.',
   ]},
-
-{ version: 'V6.0.0', changes: [
+  { version: 'V6.0.0', changes: [
     'Полный аудит производительности, безопасности, a11y и UX.',
     'Backend: SWR-кэш pHash, batch-commit авторазметки, numpy DCT, sweep-line в валидаторе.',
     'Frontend: combobox-паттерн для custom-select, drag-n-drop файлов, прогресс импорта через polling.',
+  ], changesEn: [
+    'A full audit of performance, security, a11y and UX.',
+    'Backend: an SWR pHash cache, batch-commit for auto-labeling, numpy DCT, a sweep-line in the validator.',
+    'Frontend: a combobox pattern for custom-select, file drag-n-drop, import progress via polling.',
   ]},
-
-{ version: 'V5.5', changes: [
+  { version: 'V5.5', changes: [
     'Файлы проекта разбиты и структурированы',
+  ], changesEn: [
+    'The project files are split and structured',
   ]},
-
-{ version: 'V5.4.4', changes: [
+  { version: 'V5.4.4', changes: [
     'Zoom-кнопки на холсте снова работают.',
     'Убрана избыточная кнопка «100%».',
     'Окно горячих клавиш (H) дополнено.',
+  ], changesEn: [
+    'Zoom buttons on the canvas work again.',
+    'Removed the redundant "100%" button.',
+    'The keyboard shortcuts window (H) was expanded.',
   ]},
-
-{ version: 'V5.4.3', changes: [
+  { version: 'V5.4.3', changes: [
     'H / ? — toggle: то же нажатие закрывает окно горячих клавиш.',
     'Кнопка «?» перенесена из тулбара в сайдбар.',
     'Кнопка «Назначить тег» скрывается, когда ничего не выделено.',
+  ], changesEn: [
+    'H / ? — toggle: the same key closes the keyboard shortcuts window.',
+    'The "?" button moved from the toolbar to the sidebar.',
+    'The "Assign tag" button hides when nothing is selected.',
   ]},
-
-{ version: 'V5.4.2', changes: [
+  { version: 'V5.4.2', changes: [
     'Анимация нажатия кнопок: press-down → overshoot → settle.',
+  ], changesEn: [
+    'Button press animation: press-down → overshoot → settle.',
   ]},
-
-{ version: 'V5.4.1', changes: [
+  { version: 'V5.4.1', changes: [
     'Скроллбар в модалках прижат к самому правому краю.',
     'Убран scrollbar-gutter: stable.',
     'Модалки: padding только сверху/снизу.',
     'Контент симметричен: 24px слева / 24px справа.',
+  ], changesEn: [
+    'The scrollbar in modals is pinned to the far right edge.',
+    'Removed scrollbar-gutter: stable.',
+    'Modals: padding on the top/bottom only.',
+    'The content is symmetric: 24px on the left / 24px on the right.',
   ]},
-
-{ version: 'V5.4.0', changes: [
+  { version: 'V5.4.0', changes: [
     'Pointer events: единый ввод мышь/тач/перо, pinch-zoom, панорама двумя пальцами.',
     'FLIP-анимация списка.',
     'Bulk-tag menu в тулбаре.',
     'Импорт датасета: in-memory pHash-бакеты + batch-commit.',
     'Хендлы, чекбоксы и строки списка увеличены для пальцев.',
+  ], changesEn: [
+    'Pointer events: unified mouse/touch/pen input, pinch-zoom, two-finger pan.',
+    'FLIP list animation.',
+    'A bulk-tag menu in the toolbar.',
+    'Dataset import: in-memory pHash buckets + batch-commit.',
+    'Handles, checkboxes and list rows are bigger for fingers.',
   ]},
-
-{ version: 'V5.3.0', changes: [
+  { version: 'V5.3.0', changes: [
     'Motion: реальный hover-lift, settle-плюх при рисовании рамки, draw-dot.',
     'Fix XSS: setStatus экранирует по умолчанию.',
     'Cmd/Ctrl+S — сохранить, H — toggle окна горячих клавиш.',
     'freeze слоёв ≤ 9.',
+  ], changesEn: [
+    'Motion: a real hover-lift, a settle bounce when drawing a box, a draw-dot.',
+    'XSS fix: setStatus escapes by default.',
+    'Cmd/Ctrl+S to save, H to toggle the keyboard shortcuts window.',
+    'Layer freeze ≤ 9.',
   ]},
-
-{ version: 'V5.2.1', changes: [
+  { version: 'V5.2.1', changes: [
     'Fix: сообщение бэкапа больше не выходит за рамки.',
     'Скроллбар прижат вплотную к правому краю модалки.',
+  ], changesEn: [
+    'Fix: the backup message no longer overflows.',
+    'The scrollbar is pinned flush to the right edge of the modal.',
   ]},
-
-{ version: 'V5.2.0', changes: [
+  { version: 'V5.2.0', changes: [
     'Импорт датасета целиком: изображения + разметка из zip.',
     'История статусов: in-memory лог на 1000 событий.',
     'Бэкап проекта: POST /api/projects/{id}/backup.',
     'Скроллбар в меню: тонкий thumb с прозрачной рамкой.',
+  ], changesEn: [
+    'Full dataset import: images + annotations from a zip.',
+    'Status history: an in-memory log of 1000 events.',
+    'Project backup: POST /api/projects/{id}/backup.',
+    'The menu scrollbar: a thin thumb with a transparent border.',
   ]},
-
-{ version: 'V5.1.1', changes: [
+  { version: 'V5.1.1', changes: [
     'Fix: custom-select menu вынесено в document.body.',
     'Fix: тултипы больше не всплывают на программный фокус.',
     'Возвращены apple-style hover.',
     'Toolbar: overflow visible + flex-wrap.',
+  ], changesEn: [
+    'Fix: the custom-select menu is moved to document.body.',
+    'Fix: tooltips no longer appear on programmatic focus.',
+    'Apple-style hover effects are back.',
+    'Toolbar: overflow visible + flex-wrap.',
   ]},
-
-{ version: 'V5.1.0', changes: [
+  { version: 'V5.1.0', changes: [
     'Кастомные тултипы вместо браузерных title.',
     'Убран hover-scale у кнопок.',
     'model-row / stat-card: hover без подъёма, только тень.',
     'Liquid Glass: modal/backdrop/меню/тулбар с backdrop-filter.',
     'Materialization-анимация модалок.',
     'Reduce Motion покрывает все новые hover/press.',
+  ], changesEn: [
+    'Custom tooltips instead of the browser title.',
+    'Removed hover-scale on buttons.',
+    'model-row / stat-card: hover without lift, shadow only.',
+    'Liquid Glass: modal/backdrop/menu/toolbar with backdrop-filter.',
+    'A materialization animation for modals.',
+    'Reduce Motion covers all the new hover/press effects.',
   ]},
-
-{ version: 'V5.0.0', changes: [
+  { version: 'V5.0.0', changes: [
     'Motion-токены Apple HIG + Haptics + Skeleton shimmer.',
     'Кастомные дропдауны OpenImages V7 / COCO.',
+  ], changesEn: [
+    'Apple HIG motion tokens + Haptics + skeleton shimmer.',
+    'Custom dropdowns for OpenImages V7 / COCO.',
   ]},
-
-{ version: 'V4.5.0', changes: [
+  { version: 'V4.5.0', changes: [
     'Дефолт — yolov8n-oiv7.pt (в OpenImages V7 есть Pig, в COCO — нет).',
     'Авторазметка фильтрует классы: pig/wild boar/boar/hog/piglet/swine.',
     'SSE bootstrap корректно закрывается, retry скачивания.',
     'batch_restore восстанавливает с уникальными именами.',
     'Валидация hex-цвета тега, logging, host 127.0.0.1.',
+  ], changesEn: [
+    'Default is yolov8n-oiv7.pt (OpenImages V7 has Pig, COCO does not).',
+    'Auto-labeling filters classes: pig/wild boar/boar/hog/piglet/swine.',
+    'The SSE bootstrap closes correctly, download retry.',
+    'batch_restore restores with unique names.',
+    'Tag hex color validation, logging, host 127.0.0.1.',
   ]},
-
-{ version: 'V4.4.8', changes: [
+  { version: 'V4.4.8', changes: [
     'В блок подсказок вернулась легенда цветов рамок.',
     'В легенду добавлен пункт «заморожена».',
+  ], changesEn: [
+    'The box color legend is back in the hints block.',
+    'A "frozen" entry was added to the legend.',
   ]},
-
-{ version: 'V4.4.7', changes: [
+  { version: 'V4.4.7', changes: [
     'Длинные названия опций в кастомных селектах больше не обрезаются.',
     'Меню селекта растягивается под содержимое (до 360px).',
+  ], changesEn: [
+    'Long option names in custom selects are no longer truncated.',
+    'The select menu stretches to its content (up to 360px).',
   ]},
-
-{ version: 'V4.4.6', changes: [
+  { version: 'V4.4.6', changes: [
     'Кастомные выпадающие списки — скруглённое меню в стиле интерфейса.',
     'Переключение модели кликом по всей строке работает всегда.',
+  ], changesEn: [
+    'Custom dropdowns — a rounded menu in the interface style.',
+    'Switching a model by clicking anywhere on the row always works.',
   ]},
-
-{ version: 'V4.4.5', changes: [
+  { version: 'V4.4.5', changes: [
     'Статус скачивания модели авто-скрывается через 5 секунд.',
     'Клик по всей строке модели активирует её.',
     'Все <select> в UI приведены к закруглённому виду через CSS.',
+  ], changesEn: [
+    'The model download status auto-hides after 5 seconds.',
+    'Clicking anywhere on a model row activates it.',
+    'All <select> elements in the UI are rounded via CSS.',
   ]},
-
-{ version: 'V4.4.4', changes: [
+  { version: 'V4.4.4', changes: [
     'SSE-статус автозагрузки дефолтной модели при первом запуске.',
     'Кнопка ручного скачивания YOLO-модели (COCO / OpenImages V7, n/s/m).',
     'Прогресс скачивания в реальном времени.',
     'Авто-активация первой скачанной / обученной модели.',
+  ], changesEn: [
+    'SSE status for the default model auto-download on first launch.',
+    'A manual YOLO model download button (COCO / OpenImages V7, n/s/m).',
+    'Download progress in real time.',
+    'Auto-activation of the first downloaded / trained model.',
   ]},
-
-{ version: 'V4.4.3', changes: [
+  { version: 'V4.4.3', changes: [
     'При первом запуске модель yolov8n.pt скачивается автоматически.',
     'После обучения новая модель автоматически становится активной.',
+  ], changesEn: [
+    'On first launch the yolov8n.pt model is downloaded automatically.',
+    'After training the new model becomes active automatically.',
   ]},
-
-{ version: 'V4.4.2', changes: [
+  { version: 'V4.4.2', changes: [
     'Разрешено переименование и удаление pig.pt.',
     'Удаление блокируется только для активной модели и последней в папке.',
     'Кнопки карандаша/корзины у всех моделей.',
+  ], changesEn: [
+    'Renaming and deleting pig.pt is allowed.',
+    'Deletion is blocked only for the active model and the last one in the folder.',
+    'Pencil/trash buttons on every model.',
   ]},
-
-{ version: 'V4.4.1', changes: [
+  { version: 'V4.4.1', changes: [
     'Прогресс и эпоха обучения в UI корректны (строгий regex).',
     'Предупреждение в форме обучения при недостатке размеченных фото.',
     'Дефолтные эпохи 100.',
     'Возможность задать имя обучаемой модели.',
+  ], changesEn: [
+    'Training progress and epoch in the UI are correct (strict regex).',
+    'A warning in the training form when there are too few labeled photos.',
+    'Default epochs 100.',
+    'The ability to set a name for the model being trained.',
   ]},
-
-{ version: 'V4.4', changes: [
+  { version: 'V4.4', changes: [
     'Выбор предобученного датасета: COCO или OpenImages V7.',
     'Параметры fine-tune: freeze, lr0, patience, cos_lr, warmup.',
     'Опция «Текущая активная модель» для continual learning.',
     'prepare_training_dataset: отсеивание неразмеченных, честный train/val split.',
+  ], changesEn: [
+    'Choice of pretrained dataset: COCO or OpenImages V7.',
+    'Fine-tune parameters: freeze, lr0, patience, cos_lr, warmup.',
+    'A "Current active model" option for continual learning.',
+    'prepare_training_dataset: filtering out unlabeled images, an honest train/val split.',
   ]},
-
-{ version: 'V4.3.1', changes: [
+  { version: 'V4.3.1', changes: [
     'Кликабельной сделана только сама версия (Vn.n.n).',
     'Сайдбар: убран двойной вертикальный скролл.',
     'Модалка статистики: убран вложенный скролл.',
     'Fix: диалог подтверждения поверх открытых модалок.',
+  ], changesEn: [
+    'Only the version itself (Vn.n.n) is clickable.',
+    'Sidebar: removed the double vertical scroll.',
+    'Stats modal: removed the nested scroll.',
+    'Fix: the confirm dialog above open modals.',
   ]},
-
-{ version: 'V4.3', changes: [
+  { version: 'V4.3', changes: [
     'Из валидатора удалены near_duplicate и possible_missed.',
     'Версия приложения стала кликабельной — история версий.',
     'Fix: case() в project_stats (500 ошибка в статистике).',
     'Глобальный exception handler.',
+  ], changesEn: [
+    'Removed near_duplicate and possible_missed from the validator.',
+    'The app version became clickable — version history.',
+    'Fix: case() in project_stats (a 500 error in the stats).',
+    'A global exception handler.',
   ]},
-
-{ version: 'V4.2', changes: [
+  { version: 'V4.2', changes: [
     'Pydantic-схемы для аннотаций и batch-запросов.',
     'Индексы БД (images, annotations, tags, image_tags).',
     'Кэш YOLO-моделей, bucket-поиск pHash.',
@@ -1509,86 +2668,147 @@ export const VERSION_HISTORY = [
     'Focus-trap в модалках, Escape закрывает верхнюю.',
     'Counter-scale handles/labels при zoom.',
     'Blob-экспорт, ARIA-атрибуты, prefers-reduced-motion.',
+  ], changesEn: [
+    'Pydantic schemas for annotations and batch requests.',
+    'DB indexes (images, annotations, tags, image_tags).',
+    'A YOLO model cache, bucket pHash search.',
+    'Protection against path traversal and zip-slip.',
+    'Focus-trap in modals, Escape closes the top one.',
+    'Counter-scale handles/labels on zoom.',
+    'Blob export, ARIA attributes, prefers-reduced-motion.',
   ]},
-
-{ version: 'V4.1', changes: [
+  { version: 'V4.1', changes: [
     'Тег-чипсы под холстом (1 клик = назначить/снять).',
     'Инлайн-создание тега прямо из чипс-бара.',
     'Заморозка/разморозка рамок (L).',
     'Хоткеи N/P/R/L/H и окно всех шорткатов (?).',
     'Улучшенный валидатор.',
     'CSV-экспорт статистики проекта.',
+  ], changesEn: [
+    'Tag chips under the canvas (1 click = assign/unassign).',
+    'Inline tag creation right from the chips bar.',
+    'Freezing/unfreezing boxes (L).',
+    'Hotkeys N/P/R/L/H and a window with all the shortcuts (?).',
+    'An improved validator.',
+    'CSV export of project stats.',
   ]},
-
-{ version: 'V4.0', changes: [
+  { version: 'V4.0', changes: [
     'Virtual scrolling списка изображений.',
     'Превью-миниатюры 64×64 (кэш на сервере).',
     'SSE-прогресс массовой авторазметки.',
     'Фикс z-index диалоговых окон.',
+  ], changesEn: [
+    'Virtual scrolling for the image list.',
+    '64×64 preview thumbnails (cached on the server).',
+    'SSE progress for bulk auto-labeling.',
+    'z-index fix for dialogs.',
   ]},
-
-{ version: 'V3.11', changes: [
+  { version: 'V3.11', changes: [
     'Обучение модели прямо из UI + SSE-прогресс.',
     'Выбор активной модели.',
     'Кластеризация похожих кадров по pHash.',
+  ], changesEn: [
+    'Model training right from the UI + SSE progress.',
+    'Choosing the active model.',
+    'Clustering of similar frames by pHash.',
   ]},
-
-{ version: 'V3.10', changes: [
+  { version: 'V3.10', changes: [
     'Импорт разметки: COCO / YOLO / CVAT / Label Studio.',
     'Train / Val / Test split при экспорте.',
     'Поиск по имени, теги, фильтр по тегу.',
     'Валидатор разметки.',
+  ], changesEn: [
+    'Annotation import: COCO / YOLO / CVAT / Label Studio.',
+    'Train / Val / Test split on export.',
+    'Search by name, tags, filter by tag.',
+    'Annotation validator.',
   ]},
-
-{ version: 'V3.9', changes: [
+  { version: 'V3.9', changes: [
     'Zoom/Pan холста.',
     '«Принять и далее» (Enter).',
     'Флаг сложных кадров (F).',
     'Мультивыбор и групповые операции над рамками.',
+  ], changesEn: [
+    'Canvas zoom/pan.',
+    '"Accept and next" (Enter).',
+    'Hard frame flag (F).',
+    'Multi-select and group operations on boxes.',
   ]},
-
-{ version: 'V3.8', changes: [
+  { version: 'V3.8', changes: [
     'Кастомные модалки вместо alert/confirm/prompt.',
     'Экспорт с выбором имён.',
     'Фиксация расширения при переименовании.',
+  ], changesEn: [
+    'Custom modals instead of alert/confirm/prompt.',
+    'Export with a choice of names.',
+    'The extension is kept when renaming.',
   ]},
-
-{ version: 'V3.7', changes: [
+  { version: 'V3.7', changes: [
     'Уникальные имена файлов (name (N)).',
     'Кнопка переименования изображения.',
+  ], changesEn: [
+    'Unique file names (name (N)).',
+    'An image rename button.',
   ]},
-
-{ version: 'V3.6', changes: [
+  { version: 'V3.6', changes: [
     'Статистика проекта.',
     'Автоочистка корзины через N дней.',
     'Тема «Авто».',
+  ], changesEn: [
+    'Project stats.',
+    'Automatic trash cleanup after N days.',
+    'The "Auto" theme.',
   ]},
-
-{ version: 'V3.5', changes: [
+  { version: 'V3.5', changes: [
     '4 уровня confidence для рамок.',
     'XOR-фильтры.',
     'Корзина с восстановлением.',
+  ], changesEn: [
+    '4 confidence levels for boxes.',
+    'XOR filters.',
+    'Trash with restore.',
   ]},
-
-{ version: 'V3.3', changes: [
+  { version: 'V3.3', changes: [
     'pHash-дедупликация при загрузке.',
     'Удаление проектов.',
+  ], changesEn: [
+    'pHash deduplication on upload.',
+    'Project deletion.',
   ]},
-
-{ version: 'V3.0', changes: [
+  { version: 'V3.0', changes: [
     'Zoom/Pan холста, undo/redo.',
     'Мультивыбор, нудж стрелками.',
     'Флаг сложных кадров.',
+  ], changesEn: [
+    'Canvas zoom/pan, undo/redo.',
+    'Multi-select, arrow-key nudge.',
+    'Hard frame flag.',
   ]},
-
-{ version: 'V2.0', changes: [
+  { version: 'V2.0', changes: [
     'Корзина и мягкое удаление.',
     'Импорт разметки.',
     'Экспорт статистики.',
+  ], changesEn: [
+    'Trash and soft delete.',
+    'Annotation import.',
+    'Stats export.',
   ]},
-
-{ version: 'V1.0', changes: [
+  { version: 'V1.0', changes: [
     'Первый MVP: загрузка, letterbox 640×640.',
     'Авторазметка YOLO, экспорт YOLO/COCO.',
+  ], changesEn: [
+    'First MVP: upload, letterbox 640×640.',
+    'YOLO auto-labeling, YOLO/COCO export.',
   ]},
 ];
+
+/**
+ * Changelog lines for the active locale. Since 16.0 every entry carries
+ * `changesEn`; the RU fallback stays for imports that omit a translation.
+ * @param {VersionEntry} entry
+ * @param {string} lang
+ * @returns {ChangeLine[]}
+ */
+export function changesFor(entry, lang) {
+  return lang === 'en' && Array.isArray(entry.changesEn) ? entry.changesEn : entry.changes;
+}

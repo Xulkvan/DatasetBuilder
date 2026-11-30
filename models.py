@@ -17,6 +17,8 @@ class Project(Base):
     data_retention_days = Column(Integer, nullable=False, default=0, server_default="0")
     thumbnail_size = Column(Integer, nullable=True)
     default_zoom = Column(Float, nullable=True)
+    # V16 W8: per-project autolabel confidence. NULL = inherit CONF_THRESHOLD.
+    min_confidence = Column(Float, nullable=True)
     random_seed = Column(Integer, nullable=False, default=42, server_default="42")
     # auto-blur persons/plates
     auto_blur_enabled = Column(Boolean, nullable=False, default=False, server_default="0")

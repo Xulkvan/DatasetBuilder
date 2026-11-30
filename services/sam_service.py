@@ -4,6 +4,7 @@ import base64
 import logging
 import os
 import threading
+import time
 from typing import Optional
 
 from PIL import Image
@@ -42,6 +43,62 @@ def _clear_sam_cache():
     global _SAM_LAST_IMAGE_KEY
     _SAM_CACHE.clear()
     _SAM_LAST_IMAGE_KEY = None
+
+def forget_sam_last_image():
+    """Drop the warm-predictor hint (a cancelled run must not advertise it)."""
+    global _SAM_LAST_IMAGE_KEY
+    _SAM_LAST_IMAGE_KEY = None
+
+
+# --- W7: cooperative SAM cancel -------------------------------------------
+# Ultralytics cannot preempt an inference, so cancellation is cooperative: the
+# client marks the request id it no longer wants, the predict path asks before
+# loading the model and again when the run returns. The set is bounded and
+# TTL-pruned on write so a lost cancel cannot grow the process.
+_SAM_CANCEL_TTL = 60.0
+_SAM_CANCEL_MAX = 256
+_sam_cancelled = {}
+_sam_cancel_lock = threading.Lock()
+
+def _sam_now():
+    return time.monotonic()
+
+def _prune_sam_cancelled(now):
+    for rid in [r for r, expires in _sam_cancelled.items() if expires <= now]:
+        _sam_cancelled.pop(rid, None)
+    overflow = len(_sam_cancelled) - _SAM_CANCEL_MAX
+    if overflow > 0:
+        for rid in list(_sam_cancelled)[:overflow]:
+            _sam_cancelled.pop(rid, None)
+
+def mark_sam_cancelled(request_id, ttl=_SAM_CANCEL_TTL):
+    """Remember that `request_id` was cancelled. Idempotent; no-op for ''."""
+    if not request_id:
+        return
+    with _sam_cancel_lock:
+        now = _sam_now()
+        _sam_cancelled[request_id] = now + ttl
+        _prune_sam_cancelled(now)
+
+def is_sam_cancelled(request_id):
+    """True while the mark is live; an expired or unknown id is not cancelled."""
+    if not request_id:
+        return False
+    with _sam_cancel_lock:
+        expires = _sam_cancelled.get(request_id)
+        if expires is None:
+            return False
+        if expires <= _sam_now():
+            _sam_cancelled.pop(request_id, None)
+            return False
+        return True
+
+def clear_sam_cancelled(request_id):
+    """Consume a mark so a reused id cannot cancel an unrelated later run."""
+    if not request_id:
+        return
+    with _sam_cancel_lock:
+        _sam_cancelled.pop(request_id, None)
 
 def _bbox_from_mask_np(mask_np):
     if not _HAS_NUMPY: return None

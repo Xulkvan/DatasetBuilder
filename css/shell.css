@@ -1,0 +1,978 @@
+/* =========================================================
+   DatasetBuilder 16 — Apple Pro shell (Phase 1)
+   Window frame, one-row toolbar with three zones, workspace
+   grid, hidden inspector slot.
+
+   Loaded after style.css and css/components.css. Tokens only:
+   no raw colour, no !important, no inline styles, no
+   `transition: all`. Legacy aliases (.app, .toolbar, .sidebar,
+   .main) stay on the new nodes while js/main.js queries them
+   (decisions.md D20). style.css is not edited: its legacy
+   layout blocks are neutralised here by cascade order.
+   ========================================================= */
+
+/* ---------- window frame ---------- */
+/* .app stays as an alias: body.auth-locked .app still needs it. */
+.c-window {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg-app);
+}
+
+/* Focus returned to the workspace after a dialog is programmatic, not a
+   control focus. The skip-link still has its own visible focus ring. */
+#mainContent:focus,
+#mainContent:focus-visible { outline: none; }
+
+/* ---------- toolbar: one row, three zones (D3, D9) ---------- */
+.c-toolbar.toolbar {
+  position: static;
+  z-index: 30;
+  flex: 0 0 auto;
+  display: grid;
+  /* The trailing zone keeps its own content width: at 860px its buttons are
+     wider than an equal 1fr share, and a plain 1fr let them overlap the
+     centre. At roomy widths both sides still resolve to the same 1fr, so the
+     centre stays centred (D3). */
+  grid-template-columns: minmax(0, 1fr) auto minmax(min-content, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  max-width: none;
+  height: 52px;
+  margin: 0;
+  padding: 0 var(--space-3);
+  background: var(--surface-1);
+  border: 0;
+  border-bottom: 1px solid var(--separator);
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.c-toolbar__leading,
+.c-toolbar__center,
+.c-toolbar__trailing {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex-wrap: nowrap;
+}
+.c-toolbar__leading { gap: var(--space-2); }
+.c-toolbar__center { justify-self: center; gap: var(--space-1); }
+.c-toolbar__trailing { justify-self: end; gap: var(--space-1); }
+
+.c-toolbar__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-secondary);
+  font-size: var(--font-13);
+  font-weight: 500;
+}
+
+/* Status host: end of the toolbar leading zone. Static, collapses when empty
+   and never covers the canvas. */
+.c-toolbar .status-bar {
+  position: static;
+  flex: 0 1 auto;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  height: auto;
+  margin-left: auto;
+  padding: 0;
+}
+.c-toolbar .status-bar.is-empty { display: none; }
+.c-toolbar #status {
+  position: static;
+  display: block;
+  max-width: min(360px, 32vw);
+  padding: 0 var(--space-1);
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-secondary);
+  font-size: var(--font-13);
+  font-weight: 500;
+  transform: none;
+  opacity: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-toolbar #status.error { color: var(--danger); }
+.c-toolbar #status.success { color: var(--success); }
+
+/* Dense toolbar controls: 28px, no frames, tint on hover and
+   selection, press is a tint only (no scale). */
+.c-toolbar .c-button {
+  height: var(--control-sm);
+  font-size: var(--font-13);
+}
+.c-toolbar .c-button--lg { padding: 0 var(--space-2); }
+.c-toolbar .c-icon-button,
+.c-toolbar .c-button--lg.c-icon-button {
+  width: var(--control-sm);
+  min-width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border-color: transparent;
+}
+.c-toolbar .c-button--ghost,
+.c-toolbar .c-button--ghost:hover:not(:disabled) {
+  border-color: transparent;
+}
+.c-toolbar .c-button--secondary {
+  border-color: transparent;
+  color: var(--text-primary);
+}
+.c-toolbar .c-button--secondary:hover:not(:disabled) {
+  background: var(--fill-1);
+  border-color: transparent;
+}
+.c-toolbar .c-button.is-active,
+.c-toolbar .c-button[aria-pressed="true"] {
+  border-color: transparent;
+}
+.c-toolbar .c-button:active:not(:disabled) { transform: none; }
+
+/* ---------- toolbar More (D6, shell-spec §3.3, §8) ----------
+   Solid surface, no glass; z-index 50 sits above the sidebar (20) and
+   below existing popovers (1200). Position is set by
+   js/features/toolbar-overflow.js from the trigger rect. */
+.c-toolbar__more-menu {
+  position: fixed;
+  top: var(--menu-y, 0);
+  left: var(--menu-x, 0);
+  right: auto;
+  bottom: auto;
+  z-index: 50;
+  min-width: 240px;
+  max-width: min(320px, calc(100vw - 16px));
+  max-height: min(70vh, 520px);
+  overflow-y: auto;
+  padding: var(--space-1);
+  background: var(--surface-1);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-2);
+  opacity: 0;
+  transform: translateY(-2px);
+  transition: opacity var(--dur-fast) var(--ease-out),
+              transform var(--dur-fast) var(--ease-out);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.c-toolbar__more-menu[hidden] { display: none; }
+.c-toolbar__more-menu.is-open { opacity: 1; transform: translateY(0); }
+
+.c-toolbar__more-group {
+  display: flex;
+  flex-direction: column;
+}
+
+/* Divider between the overflowed centre tools and the static More commands.
+   #hardBtn is the last row the overflow manager inserts, and it is the one
+   optional tool that exists in simple mode too, so a plain border keeps the
+   divider honest in both modes without a state attribute. */
+.c-toolbar .c-toolbar__more-group #hardBtn {
+  margin-bottom: var(--space-1);
+  border-bottom: 1px solid var(--separator);
+}
+
+/* Menu rows: 28px, label left, shortcut right, tint on hover, press is a
+   tint only (motion-spec §3). */
+.c-toolbar__more-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  height: var(--control-sm);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+  font-size: var(--font-13);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+.c-toolbar__more-item:hover:not(:disabled) { background: var(--fill-1); }
+.c-toolbar__more-item:active:not(:disabled) { background: var(--fill-2); transform: none; }
+.c-toolbar__more-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-toolbar__more-item:disabled {
+  color: var(--text-tertiary);
+  cursor: default;
+}
+.c-toolbar__more-item.active,
+.c-toolbar__more-item[aria-pressed="true"],
+.c-toolbar__more-item[aria-checked="true"] { color: var(--accent); }
+.c-toolbar__more-item .c-icon { flex: 0 0 auto; }
+
+.c-toolbar__more-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.c-toolbar__more-kbd {
+  flex: 0 0 auto;
+  min-width: 16px;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: var(--font-11);
+  font-weight: 600;
+  line-height: 1;
+  text-align: right;
+}
+
+/* An optional toolbar button becomes a full-width menu row when the
+   overflow manager moves it into the group; the same node, never a copy. */
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item {
+  width: 100%;
+  min-width: 0;
+  height: var(--control-sm);
+  justify-content: flex-start;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+}
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item:hover:not(:disabled) {
+  background: var(--fill-1);
+  border-color: transparent;
+}
+/* The group rule above is 0,3,0 and sets `color: var(--text-primary)`, so the
+   generic state rule at :178 (0,2,0) never painted an active row inside More.
+   Mirror the state at the same specificity (Phase 2 P2-01). */
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item.active,
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item[aria-pressed="true"],
+.c-toolbar .c-toolbar__more-group .c-toolbar__more-item[aria-checked="true"] {
+  color: var(--accent);
+}
+/* The label exists on the node so the menu can read it; in the centre the
+   control stays icon-only and 28px wide. */
+.c-toolbar__center .c-toolbar__more-label { display: none; }
+
+.c-toolbar__more-button[aria-expanded="true"] {
+  background: var(--fill-1);
+  color: var(--text-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c-toolbar__more-menu,
+  .c-toolbar__more-menu.is-open {
+    transform: none;
+    transition: opacity var(--dur-fast) linear;
+  }
+}
+
+/* ---------- workspace grid: sidebar | rail | content | inspector ---------- */
+/* The inspector column is driven by --inspector-w (D13): the inspector module
+   writes the persisted width there, and closing the pane collapses the column
+   to 0 without touching the content column. */
+html {
+  --inspector-w: 300px;
+}
+
+.c-workspace {
+  --inspector-col: var(--inspector-w);
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: 272px 0 minmax(0, 1fr) var(--inspector-col);
+  min-height: 0;
+  overflow: hidden;
+  /* Structural change only (motion-spec 4.2); disabled while dragging the
+     divider and under reduced motion. */
+  transition: grid-template-columns var(--dur-normal) var(--ease-emphasized);
+}
+html[data-inspector-open="0"] .c-workspace {
+  --inspector-col: 0px;
+}
+/* No transition while the divider is dragged: the pointer must lead. */
+html[data-resizing="1"] .c-workspace {
+  transition: none;
+}
+/* A window resize that crosses a breakpoint lands instantly: the 180ms column
+   animation exists for a user pane toggle, not for the window edge (task 2.6).
+   workspace-shell.js sets this for the two frames the new layout is committed. */
+html[data-pane-instant="1"] .c-workspace {
+  transition: none;
+}
+
+/* Expanded (and the tour override) show the 272px sidebar; the rail keeps a
+   zero-width column so its panel can float over the content. */
+html:is([data-shell-mode="expanded"], [data-tour-expanded="1"]) .c-workspace {
+  grid-template-columns: 272px 0 minmax(0, 1fr) var(--inspector-col);
+}
+
+/* Rail: the sidebar collapses to 0, the rail takes 52px. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-workspace {
+  grid-template-columns: 0 52px minmax(0, 1fr) var(--inspector-col);
+}
+
+/* Placement is explicit, never automatic: in the expanded mode the rail is
+   `display:none`, so auto-placement would drop `.main` into the zero-width rail
+   column and squeeze the canvas to 0. Each pane names its own column. */
+.c-workspace > .c-sidebar.sidebar {
+  grid-column: 1;
+}
+.c-workspace > .c-rail {
+  grid-column: 2;
+}
+.c-workspace > .c-content.main {
+  grid-column: 3;
+}
+.c-workspace > .c-inspector {
+  grid-column: 4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .c-workspace {
+    transition: none;
+  }
+}
+
+/* Solid sidebar (D17); the legacy rule is glass. */
+.c-sidebar.sidebar {
+  background: var(--surface-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-right: 1px solid var(--separator);
+}
+
+/* Rail mode: no width, no padding, no glass. This block must never gain
+   backdrop-filter/filter/transform/contain — each creates a containing block
+   for the fixed panel and would clip it (shell-spec 4.3). */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar.sidebar {
+  width: 0;
+  min-width: 0;
+  max-height: none;
+  padding: 0;
+  border-right: 0;
+  background: transparent;
+  overflow: visible;
+}
+
+/* The live sidebar content is hidden until a panel asks for it. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar .brand,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar .sidebar-body {
+  display: none;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="home"] .c-sidebar .brand {
+  display: grid;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="projects"] .c-sidebar .sidebar-body,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="upload"] .c-sidebar .sidebar-body,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="images"] .c-sidebar .sidebar-body {
+  display: flex;
+}
+
+/* Only the requested section is visible inside the floating sidebar body.
+   #imagesSection carries an ID-specific legacy `display:flex` (style.css), so
+   the hide rule must name the ids to outrank it. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar .sidebar-body > .section {
+  display: none;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar #projectsSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar #uploadSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar #imagesSection {
+  display: none;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="projects"] .c-sidebar #projectsSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="upload"] .c-sidebar #uploadSection,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"])[data-rail-panel="images"] .c-sidebar #imagesSection {
+  display: flex;
+}
+
+/* The live .brand / .sidebar-body becomes a non-modal panel next to the rail.
+   Solid surface, no glass; elevation-2 and z-index 40 per shell-spec 4.3/8. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .brand,
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .sidebar-body {
+  position: fixed;
+  left: 52px;
+  top: var(--rail-panel-top, 52px);
+  width: 288px;
+  max-height: min(70vh, 520px);
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  z-index: 40;
+  background: var(--surface-1);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  box-shadow: var(--elev-2);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  animation: rail-panel-in var(--dur-fast) var(--ease-out);
+}
+
+/* Decorative arrow aligned to the rail trigger. It is painted by the sidebar
+   (not the panel) so the panel's own scroll box cannot clip it. */
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar::before {
+  content: "";
+  position: fixed;
+  left: 47px;
+  top: var(--rail-panel-arrow-y, 60px);
+  width: 9px;
+  height: 9px;
+  z-index: 41;
+  background: var(--surface-1);
+  border-left: 1px solid var(--separator);
+  border-bottom: 1px solid var(--separator);
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+
+@keyframes rail-panel-in {
+  from { opacity: 0; transform: translateX(-2px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes rail-panel-in-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* The trash pre-hook opens Images with no panel animation: the existing trash
+   crossfade must be the only motion the user sees (motion-spec 4.3). The
+   selector must outrank the panel rule above, which sets the `animation`
+   shorthand. */
+html[data-instant="1"][data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-window .c-workspace .c-sidebar .brand,
+html[data-instant="1"][data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-window .c-workspace .c-sidebar .sidebar-body {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .brand,
+  html[data-shell-mode="rail"]:not([data-tour-expanded="1"]):not([data-rail-panel="none"]) .c-sidebar .sidebar-body {
+    animation-name: rail-panel-in-fade;
+    animation-duration: var(--dur-instant);
+  }
+}
+
+/* ---------- rail (D2, shell-spec 4.2) ---------- */
+.c-rail {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  width: 52px;
+  padding: var(--space-2) 0;
+  background: var(--surface-2);
+  border-right: 1px solid var(--separator);
+  z-index: 20;
+  overflow: visible;
+}
+html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-rail {
+  display: flex;
+}
+
+/* Before workspace-shell.js boots, the authored attribute is still
+   data-shell-mode="expanded". At the widths where the shell will force the
+   rail, paint that layout from the first frame; html[data-shell-ready="1"]
+   (set at the end of install, workspace-shell.js:525) hands control back to
+   the mode rules. Phase 6 P2-01, CSP-safe (no inline script). */
+@media (width < 1100px) {
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-workspace {
+    grid-template-columns: 0 52px minmax(0, 1fr) var(--inspector-col);
+  }
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-sidebar.sidebar {
+    width: 0;
+    min-width: 0;
+    max-height: none;
+    padding: 0;
+    border-right: 0;
+    background: transparent;
+    overflow: visible;
+  }
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-sidebar .brand,
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-sidebar .sidebar-body {
+    display: none;
+  }
+  html[data-shell-mode="expanded"]:not([data-shell-ready]):not([data-tour-expanded="1"]) .c-rail {
+    display: flex;
+  }
+}
+
+.c-rail__button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard);
+}
+.c-rail__button:hover { background: var(--fill-1); color: var(--text-primary); }
+.c-rail__button:active { background: var(--fill-2); }
+.c-rail__button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.c-rail__button[aria-expanded="true"] {
+  background: var(--fill-1);
+  color: var(--accent);
+}
+
+/* Trash stays a visible drag target. */
+.c-rail__trash {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--control-sm);
+  height: var(--control-sm);
+  margin-top: auto;
+}
+.c-rail__trash .sidebar-trash { position: relative; display: inline-flex; }
+.c-rail__trash #trashToggleBtn {
+  width: var(--control-sm);
+  min-width: var(--control-sm);
+  height: var(--control-sm);
+}
+/* Legacy <=720 caps .sidebar at 40vh; in rail mode the panel is a fixed child
+   and must not inherit that cap or a scroll box. */
+@media (max-width: 720px) {
+  html[data-shell-mode="rail"]:not([data-tour-expanded="1"]) .c-sidebar.sidebar {
+    max-height: none;
+    overflow: visible;
+  }
+}
+
+/* The 272px sidebar is narrower than the legacy 340px frame: the Images header
+   puts its five icon actions on a second line instead of truncating the title. */
+.c-sidebar #imagesSection > .section-label {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+.c-sidebar #imagesSection .section-actions {
+  flex: 1 1 100%;
+}
+
+/* Upload: three equal tiles in one row, icon above the label. Labels may wrap
+   to two lines; they are never truncated. */
+.c-sidebar .upload-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.c-sidebar .upload-zone,
+.c-sidebar .upload-import-btn {
+  min-height: 64px;
+  padding: var(--space-2) var(--space-1);
+  gap: 4px;
+  font-size: var(--font-11);
+  line-height: 1.25;
+  border-radius: var(--radius-md);
+}
+.c-sidebar .upload-zone svg,
+.c-sidebar .upload-import-btn svg {
+  width: 18px;
+  height: 18px;
+}
+.c-sidebar .upload-import-btn { flex: initial; }
+.c-sidebar .upload-import-source { flex: 1 1 auto; }
+
+.c-content.main {
+  min-width: 0;
+  min-height: 0;
+}
+
+/* ---------- inspector (Phase 4: D7, D8, D13, D17) ----------
+   A trailing pane, not a bottom bar: solid surface-2, one pixel divider, no
+   glass, no backdrop-filter. It hosts the live #attrBar and #tagChipsBar. */
+.c-inspector {
+  position: relative;
+  display: none;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+  z-index: 20;
+  background: var(--surface-2);
+  border-left: 1px solid var(--separator);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+html[data-inspector-open="1"] .c-workspace .c-inspector {
+  display: flex;
+}
+
+/* W4.1 (item 5): the pane has one scroll owner. The attribute sections and the
+   tag block live inside this wrapper and scroll together, so the wheel never
+   lands on a second inner scroller. */
+.c-inspector__scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+/* The attribute bar keeps its node and its chrome neutralisation (the legacy
+   card's glass, radius, shadow and width cap), but it no longer scrolls: the
+   wrapper above is the only scroller and the bar is a plain block inside it. */
+.c-inspector .attr-bar,
+.c-inspector .c-inspector__content {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: var(--space-3);
+  gap: var(--space-4);
+  overflow: visible;
+  background: var(--surface-2);
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* Sections: a title and a control stack, separated by hairlines. */
+.c-inspector__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+}
+.c-inspector__section:first-of-type {
+  padding-top: 0;
+  border-top: 0;
+}
+.c-inspector__section[hidden] {
+  display: none;
+}
+
+.c-inspector__section-title {
+  margin: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* Label left, control right, 28px row. */
+.c-inspector__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--control-sm);
+}
+.c-inspector__row > .attr-label {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-inspector__control {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
+}
+.c-inspector .attr-bar .custom-select {
+  width: 100%;
+  max-width: 168px;
+}
+.c-inspector .attr-bar .attr-select {
+  max-width: 100%;
+}
+
+/* Action grids: two columns, never wider than the pane, never a clipped
+   label — the tooltip carries the full name. */
+.c-inspector__grid,
+.c-inspector .attr-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  min-width: 0;
+}
+.c-inspector__grid > .c-button,
+.c-inspector .attr-actions > .c-button,
+.c-inspector .attr-actions > .attr-btn {
+  min-width: 0;
+  justify-content: flex-start;
+  /* W4.5: the mandated RU quick-action label ("поведение") needs 3px more than
+     the 8px icon gap left at the 240px pane floor; 4px still reads as one unit. */
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  overflow: hidden;
+}
+.c-inspector .attr-bar .c-button > span:not(.c-icon),
+.c-inspector .attr-actions > .attr-btn {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.c-inspector .attr-bar .c-button > .c-icon {
+  flex: 0 0 auto;
+}
+
+/* Display-only strip: the box counter and the frame timing. */
+.c-inspector__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--separator);
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+}
+.c-inspector__meta .attr-counter {
+  max-width: none;
+  color: var(--text-secondary);
+  font-size: var(--font-11);
+  white-space: normal;
+}
+
+/* W4 owner decision (2026-11-27): the timing row is reserved, not toggled.
+   Selecting a video frame used to add the row and push the tag block down; the
+   row now keeps one token height and shows a placeholder without a frame, so
+   the tags start at the same y for no image, a still and a frame. */
+.c-inspector .attr-timing {
+  min-height: var(--control-sm);
+}
+.c-inspector .attr-timing .attr-timing-value {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Tags: the last block of the pane, full width, chips wrap. The title lives
+   inside #tagChipsBar so it hides together with the bar (D8). W4.1: the block
+   never scrolls on its own — the wrapper above carries the pane's only
+   scrollbar and the tags scroll with the sections. */
+.c-inspector .tag-chips-bar {
+  flex: 0 0 auto;
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: var(--space-2);
+  width: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: visible;
+  border-top: 1px solid var(--separator);
+}
+/* A column that wraps would put the chips in a second *column* and push the
+   add button out of the pane; the children stack and the bar scrolls instead. */
+.c-inspector .tag-chips-bar > * {
+  flex: 0 0 auto;
+  min-width: 0;
+}
+.tag-chips-title {
+  color: var(--text-tertiary);
+  font-size: var(--font-11);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.c-inspector .tag-chip-add {
+  align-self: flex-start;
+}
+.c-inspector .tag-chips-bulk {
+  margin-left: 0;
+}
+
+/* W4.2: with no close button the overlay focuses the pane itself, and a
+   programmatic container focus is not a control focus (same decision as W1.4
+   for #mainContent). Every control inside keeps its own visible ring. */
+#inspector:focus,
+#inspector:focus-visible {
+  outline: none;
+}
+
+/* Resize divider: 1px visible line + 8px invisible hit area (D13).
+   The hit area lives inside the pane: `.c-inspector` clips overflow, so a
+   negative offset lost 4px of the 9px grab zone (Phase 4 P2-05). */
+.c-inspector__resizer {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  display: none;
+  width: 9px;
+  z-index: 2;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+.c-inspector__resizer::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 1px;
+  background: var(--separator);
+}
+.c-inspector__resizer:hover::before,
+.c-inspector__resizer:focus-visible::before {
+  background: var(--accent);
+}
+.c-inspector__resizer:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+@media (min-width: 1100px) {
+  html[data-inspector-open="1"] .c-inspector__resizer {
+    display: block;
+  }
+}
+
+/* Overlay scrim: shown only by the module, only below 1100. */
+.c-inspector__scrim {
+  position: fixed;
+  inset: 0;
+  display: none;
+  z-index: 35;
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ---------- inspector as an overlay (shell-spec 6.3, 10) ----------
+   Below 1100 the pane is not a column: it floats over the content with a
+   scrim, keeps a fixed 300px width and the content column never shrinks. */
+@media (width < 1100px) {
+  .c-workspace {
+    --inspector-col: 0px;
+  }
+  html[data-inspector-open="1"] .c-workspace .c-inspector {
+    display: none;
+  }
+  html[data-inspector-overlay="1"] .c-window .c-workspace .c-inspector {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    display: flex;
+    width: 300px;
+    max-width: calc(100vw - 52px);
+    height: 100%;
+    z-index: 40;
+    box-shadow: var(--elev-2);
+  }
+  html[data-inspector-overlay="1"] .c-inspector__scrim:not([hidden]) {
+    display: block;
+  }
+  .c-inspector__resizer {
+    display: none;
+  }
+}
+
+/* ---------- Phase 6: the 1100–1280 inspector band ----------
+   In this band the column is fixed by the spec at 260px: the stored width is
+   capped with min(), never rewritten, so `pdb_inspector_width` returns intact
+   at 1280 and above. The 1px divider line stays (it is the pane border); the
+   drag handle is hidden because the column cannot be resized here (D13). */
+@media (width >= 1100px) and (width < 1280px) {
+  .c-workspace {
+    --inspector-col: min(var(--inspector-w), 260px);
+  }
+  html[data-inspector-open="1"] .c-inspector__resizer {
+    display: none;
+  }
+}
+
+/* Focus mode (D12): sidebar and rail gone, toolbar stays, content fills.
+   Specificity is deliberate: this must beat the expanded/rail grid rules. */
+html[data-focus-mode="1"] .c-window .c-workspace {
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-focus-mode="1"] .c-window .c-sidebar,
+html[data-focus-mode="1"] .c-window .c-rail,
+html[data-focus-mode="1"] .c-window .c-workspace .c-inspector,
+html[data-focus-mode="1"] .c-inspector__scrim {
+  display: none;
+}
+/* One column left: the explicit placement above must not create implicit ones. */
+html[data-focus-mode="1"] .c-window .c-workspace > .c-content.main {
+  grid-column: 1;
+}
+html[data-focus-mode="1"] #inspectorToggleBtn,
+html[data-focus-mode="1"] #sidebarToggleBtn {
+  display: none;
+}
+html[data-focus-mode="1"] .c-toolbar.toolbar {
+  position: static;
+  margin: 0;
+  opacity: 1;
+}
+html[data-focus-mode="1"] .c-content.main {
+  min-height: 0;
+}
+/* The card hugs the image: the content column is the only scroller and the
+   stage inside it centres the photo without a second scrollbar. */
+html[data-focus-mode="1"] #canvasHost {
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  width: 100%;
+  overflow: auto;
+}
+html[data-focus-mode="1"] .canvas-card { flex: 0 0 auto; }
+
+/* ---------- Phase 5: selected shell controls read as selected ----------
+   The sidebar and inspector toggles are pressed states, not commands: a tint
+   plus the accent icon, no fill, no travel (shell-spec §3.1). */
+#sidebarToggleBtn[aria-expanded="true"],
+#inspectorToggleBtn[aria-expanded="true"] {
+  background: var(--fill-1);
+  color: var(--accent);
+}
+#sidebarToggleBtn[aria-expanded="true"]:hover:not(:disabled),
+#inspectorToggleBtn[aria-expanded="true"]:hover:not(:disabled) {
+  background: var(--fill-2);
+}
+
+/* ---------- Phase 5: reduced transparency ----------
+   The shell is solid by default (D17); this keeps it solid when the OS asks
+   for reduced transparency, including the More menu and the overlay scrim. */
+@media (prefers-reduced-transparency: reduce) {
+  .c-toolbar.toolbar,
+  .c-sidebar.sidebar,
+  .c-rail,
+  .c-inspector,
+  .c-toolbar__more-menu,
+  .c-inspector__scrim {
+    background: var(--surface-1);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .c-sidebar.sidebar,
+  .c-rail,
+  .c-inspector { background: var(--surface-2); }
+  .c-inspector__scrim { background: var(--modal-backdrop); }
+}

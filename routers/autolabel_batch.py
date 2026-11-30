@@ -9,6 +9,8 @@ from services.ml_service import (
     get_active_model_path, _get_yolo_model, _resolve_target_class_ids
 )
 from services.rate_limiter import _limiter_autolabel, _rate_limit
+from services.auth_service import get_current_user
+from services.project_access import check_image_access, check_project_access
 from config import DEFAULT_OBJECT_CLASS
 from schemas import BatchAutolabelIn
 
@@ -17,7 +19,7 @@ import gc
 from models import Project, ImageModel, Annotation
 from services.ml_service import (
     _autolabel_batch_predict, _save_autolabel_no_commit,
-    _is_duplicate_box, _load_boxes_xywh
+    _is_duplicate_box, _load_boxes_xywh, project_conf
 )
 from services.image_service import _invalidate_stats_cache
 from services.errors import _db_commit_safe
@@ -138,7 +140,7 @@ def _batch_worker(image_ids, model_path, project_id, mode="add", tta=False):
             try:
                 W_list = [img.width or 640 for img in valid_imgs]
                 H_list = [img.height or 640 for img in valid_imgs]
-                batch_results = _autolabel_batch_predict(paths, model, W_list, H_list, target_ids, target_label, tta=tta)
+                batch_results = _autolabel_batch_predict(paths, model, W_list, H_list, target_ids, target_label, conf=project_conf(project), tta=tta)
 
                 chunk_added = 0
                 chunk_skipped = 0
@@ -198,7 +200,9 @@ def _batch_worker(image_ids, model_path, project_id, mode="add", tta=False):
 
 
 @router.post("/api/autolabel/batch/start")
-def batch_autolabel_start(payload: BatchAutolabelIn, db: Session = Depends(get_db)):
+def batch_autolabel_start(payload: BatchAutolabelIn,
+                          user: dict = Depends(get_current_user),
+                          db: Session = Depends(get_db)):
     global BATCH_THREAD
     _rate_limit(_limiter_autolabel, "local", "Слишком много запусков батча")
     with BATCH_LOCK:
@@ -208,6 +212,26 @@ def batch_autolabel_start(payload: BatchAutolabelIn, db: Session = Depends(get_d
         if not ids:
             raise HTTPException(400, {"key": "error.emptyImageIds", "fallback": "Пустой список image_ids"})
         BATCH_STATE["status"] = "starting"
+    # Fail-closed IDOR gate (V16 release fix): every id must belong to a project
+    # the caller can reach, and — when a project is named — to that project.
+    # The checks run before the worker thread exists, so nothing is written.
+    try:
+        if payload.project_id:
+            check_project_access(db, payload.project_id, user)
+        image_rows = [check_image_access(db, iid, user) for iid in ids]
+        if payload.project_id:
+            for row in image_rows:
+                if row.project_id != payload.project_id:
+                    raise HTTPException(
+                        400,
+                        {"key": "error.imageNotInProject",
+                         "fallback": "Image does not belong to the project"},
+                    )
+    except HTTPException:
+        with BATCH_LOCK:
+            if BATCH_STATE["status"] == "starting":
+                BATCH_STATE["status"] = "idle"
+        raise
     model_path = get_active_model_path(db)
     if not model_path:
         with BATCH_LOCK:

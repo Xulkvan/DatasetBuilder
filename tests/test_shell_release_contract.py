@@ -314,6 +314,6 @@ def test_readme_mypy_baseline_matches_the_file():
     readme = _read(ROOT / "README.md")
     baseline = _read(ROOT / "mypy-baseline.txt")
     count = len([line for line in baseline.splitlines() if line.strip()])
-    assert count == 94, "mypy-baseline.txt changed; update the README with it"
+    assert count == 93, "mypy-baseline.txt changed; update the README with it"
     assert f"{count} ошиб" in readme
     assert "~127" not in readme

@@ -674,7 +674,7 @@ Deep-режим (`?deep=true`) дополнительно декодирует �
 При найденных уязвимостях публикуется artifact `audit-report`.
 
 ### mypy baseline
-Текущий baseline — 94 ошибки (см. `mypy-baseline.txt`). Цель — снижать
+Текущий baseline — 93 ошибки (см. `mypy-baseline.txt`). Цель — снижать
 по ~20 за релиз, к 4-му релизу — `≤50`. Стратегия: удалять по одной
 категории из `disable_error_code` в `pyproject.toml::[tool.mypy]` и
 исправлять ошибки.
@@ -796,7 +796,7 @@ TLS-прокси:
 ## ⚠️ Known limitations
 
 - **Rate limiter in-memory**: см. выше.
-- **mypy baseline** (`mypy-baseline.txt`): 94 известные ошибки;
+- **mypy baseline** (`mypy-baseline.txt`): 93 известные ошибки;
   цель — снижать.
 - **Auto-blur** не скачивает `yolov8n.pt` автоматически. Положите файл
   в `models/` или установите `AUTO_BLUR_ALLOW_DOWNLOAD=1`.

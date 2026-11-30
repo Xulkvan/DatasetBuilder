@@ -606,7 +606,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
     try:
         db.execute(text("SELECT id FROM images WHERE id=:iid FOR UPDATE"), {"iid": image_id})
     except Exception:
-        pass  # MySQL only; SQLite ignores FOR UPDATE, atomicity handled by WAL
+        pass  # MySQL only; SQLite ignores FOR UPDATE, its write lock serialises
 
     # When REQUIRE_ANNOTATION_REVISION=1 (typical for team mode), clients
     # MUST send `revision` to avoid silent overwrites of concurrent edits.
@@ -621,14 +621,29 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             "fallback": "Field 'revision' is required (REQUIRE_ANNOTATION_REVISION=1)",
         })
 
-    # optimistic locking via revision
+    # Optimistic locking via revision (W3.5). The check and the bump are one
+    # conditional UPDATE: reading `img.revision` first and comparing it later
+    # raced, so under MySQL REPEATABLE READ two saves of the same revision both
+    # passed and each created a row for every box that had lost its id. With the
+    # UPDATE the loser matches 0 rows and gets a 409 on MySQL and SQLite alike;
+    # on MySQL the row lock is held until commit, which serialises the writers.
     if revision is not None:
-        _current_rev = int(getattr(img, "revision", 1) or 1)
-        if _current_rev != int(revision):
+        _bump = db.execute(
+            text("UPDATE images SET revision = revision + 1 WHERE id = :iid AND revision = :rev"),
+            {"iid": image_id, "rev": int(revision)},
+        )
+        if _bump.rowcount != 1:
+            db.rollback()
             raise HTTPException(409, {
                 "key": "error.staleRevision",
                 "fallback": "Конфликт: кадр изменён другим клиентом",
             })
+    else:
+        db.execute(text("UPDATE images SET revision = revision + 1 WHERE id = :iid"),
+                   {"iid": image_id})
+    new_revision = int(db.execute(
+        text("SELECT revision FROM images WHERE id = :iid"), {"iid": image_id}
+    ).scalar() or 1)
 
     schema = get_keypoint_schema_for_project(db, img.project_id)
     valid_names = frozenset(k[0] for k in schema)
@@ -663,6 +678,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
     incoming_ids = set()
     created = 0
     updated = 0
+    saved_ids = []
 
     for a in annotations:
         new_kps = _validate_kps(getattr(a, "keypoints", []))
@@ -680,6 +696,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             ann.behavior_source = getattr(a, "behavior_source", None)
             incoming_ids.add(a.id)
             updated += 1
+            saved_ids.append(int(a.id))
 
             # Delete all + re-add to avoid SQLAlchemy identity
             # map collision when SQLite reuses autoincrement IDs within
@@ -702,6 +719,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             )
             db.add(ann)
             db.flush()
+            saved_ids.append(int(ann.id))
             for nm, x, y, vis in new_kps:
                 db.add(Keypoint(annotation_id=ann.id, name=nm,
                                 x=x, y=y, visibility=vis))
@@ -716,11 +734,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             db.delete(old_ann)
             removed += 1
 
-    # increment revision
-    try:
-        img.revision = int(getattr(img, "revision", 1) or 1) + 1
-    except Exception:
-        pass
+    # revision was reserved by the conditional UPDATE above; commit the rows.
     db.commit()
     _invalidate_stats_cache(img.project_id)
     # fire-and-forget webhook (не блокирует save_annotations)
@@ -742,7 +756,7 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
         pass
     return {"status": "ok", "count": len(annotations),
             "created": created, "updated": updated, "removed": removed,
-            "revision": int(getattr(img, "revision", 1) or 1)}
+            "ids": saved_ids, "revision": new_revision}
 
 
 @router.post("/api/projects/{project_id}/tracks/merge")

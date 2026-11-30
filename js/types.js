@@ -11,6 +11,7 @@
 
 /**
  * @typedef {Object} BoxData
+ * @property {number} [id] server `Annotation.id`; absent until the box is saved
  * @property {number} x
  * @property {number} y
  * @property {number} w

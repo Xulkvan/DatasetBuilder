@@ -124,6 +124,35 @@ export function normalizedRectFromPoints(x1, y1, x2, y2, crop, panX, panY, zoom)
 }
 
 /**
+ * Keep a whole rectangle inside the visible photo (W3.2).
+ *
+ * Move, resize and the keyboard nudge all pass through here: the letterbox
+ * padding the UI crops away is not a place a box may live, so a box is never
+ * dragged or grown into it. A box larger than the crop (a legacy row, or an
+ * auto-label that reached the letterbox edge) is squeezed to the crop instead
+ * of keeping part of itself outside.
+ *
+ * @param {{ x: number, y: number, w: number, h: number }} rect
+ * @param {Crop} crop
+ * @param {number} [size] edge of the storage space; 640 by default
+ * @returns {{ x: number, y: number, w: number, h: number }}
+ */
+export function clampRectToCrop(rect, crop, size = 640) {
+  const minX = crop.padX / size;
+  const maxX = (crop.padX + crop.width) / size;
+  const minY = crop.padY / size;
+  const maxY = (crop.padY + crop.height) / size;
+  const w = clamp(rect.w, 0, Math.max(0, maxX - minX));
+  const h = clamp(rect.h, 0, Math.max(0, maxY - minY));
+  return {
+    x: clamp(rect.x, minX, Math.max(minX, maxX - w)),
+    y: clamp(rect.y, minY, Math.max(minY, maxY - h)),
+    w,
+    h,
+  };
+}
+
+/**
  * @param {number} value
  * @param {number} lo
  * @param {number} hi

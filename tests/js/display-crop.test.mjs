@@ -123,3 +123,55 @@ test('a drag entirely inside the padding collapses to a zero-width rect', () => 
   assert.ok(near(r.x, 140 / 640), r);
   assert.ok(r.h > 0, r);
 });
+
+// --- moving and resizing an existing box (W3.2) ----------------------------
+//
+// The photo of image 435 (768x432) occupies y 140..500 of the 640 letterbox, so
+// the visible band is 0.21875..0.78125 in the stored space. A box may not be
+// dragged or grown into the grey padding above or below it.
+
+const { clampRectToCrop } = mod;
+
+test('a move that overshoots the top stops at the photo edge', () => {
+  const moved = clampRectToCrop({ x: 0.2, y: -0.3, w: 0.2, h: 0.2 }, wide);
+  assert.ok(near(moved.y, 140 / 640), moved);
+  assert.ok(near(moved.x, 0.2), moved);
+  assert.deepEqual({ w: moved.w, h: moved.h }, { w: 0.2, h: 0.2 });
+});
+
+test('a move that overshoots the bottom keeps the whole box inside', () => {
+  const moved = clampRectToCrop({ x: 0.2, y: 0.95, w: 0.2, h: 0.2 }, wide);
+  assert.ok(near(moved.y + moved.h, 500 / 640), moved);
+  assert.ok(near(moved.h, 0.2), moved);
+});
+
+test('a move that overshoots the right edge keeps the whole box inside', () => {
+  const moved = clampRectToCrop({ x: 0.95, y: 0.3, w: 0.2, h: 0.2 }, wide);
+  assert.ok(near(moved.x + moved.w, 1), moved);
+});
+
+test('a box taller than the crop is squeezed to the crop, not left outside', () => {
+  const squeezed = clampRectToCrop({ x: 0.1, y: 0.0, w: 0.1, h: 1.0 }, wide);
+  assert.ok(near(squeezed.y, 140 / 640), squeezed);
+  assert.ok(near(squeezed.h, 360 / 640), squeezed);
+  assert.ok(near(squeezed.y + squeezed.h, 500 / 640), squeezed);
+});
+
+test('a box wider than a portrait crop is squeezed to the crop width', () => {
+  const squeezed = clampRectToCrop({ x: 0.0, y: 0.1, w: 1.0, h: 0.1 }, portrait);
+  assert.ok(near(squeezed.x, 140 / 640), squeezed);
+  assert.ok(near(squeezed.w, 360 / 640), squeezed);
+});
+
+test('a box already inside the photo is returned unchanged', () => {
+  const rect = { x: 0.3, y: 0.3, w: 0.2, h: 0.2 };
+  assert.deepEqual(clampRectToCrop(rect, wide), rect);
+  assert.deepEqual(clampRectToCrop(rect, full), rect);
+});
+
+test('the full-frame crop keeps the old 0..1 clamp', () => {
+  assert.deepEqual(clampRectToCrop({ x: -0.5, y: 2, w: 0.2, h: 0.2 }, full),
+    { x: 0, y: 0.8, w: 0.2, h: 0.2 });
+  assert.deepEqual(clampRectToCrop({ x: 0, y: 0, w: 2, h: 2 }, full),
+    { x: 0, y: 0, w: 1, h: 1 });
+});

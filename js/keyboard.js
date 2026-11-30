@@ -263,6 +263,7 @@ export function installKeyboardListeners() {
         if (code === 'ArrowDown') dy = step;
         if (code === 'ArrowUp') dy = -step;
         const _keepAttrs = (b) => ({
+            id: b.id,
             behavior: b.behavior || null,
             animal_id: (b.animal_id != null) ? b.animal_id : null,
             keypoints: Array.isArray(b.keypoints) ? b.keypoints : []

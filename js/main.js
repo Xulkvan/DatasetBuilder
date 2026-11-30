@@ -34,7 +34,8 @@ import './features/w2a.js';
 import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
 // V16 W8: per-project autolabel confidence + the debug layer renderer.
 import { clearDebugLayer, mapSavedBoxes, renderDebugBoxes } from './features/debug-layer.js';
-import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider, selectForSave } from './features/confidence-threshold.js';
+import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider } from './features/confidence-threshold.js';
+import { adoptSavedIds } from './features/annotation-payload.js'; import { createSaveCoordinator, isCurrentSave } from './features/save-coordinator.js';
 // V16 W2.1: per-image boxes+blur history store (undo/redo).
 import { createHistoryStore, dropImageHistory } from './features/annotation-history.js';
 // V16 S2/W2: blur-region writes are serialised so undo/redo cannot race.
@@ -2782,19 +2783,19 @@ function makeTagsMini(tagIds) {
 // V8.1.0: локальное обновление статистики изображения после сохранения
 // разметки. Раньше был полный loadImages() (сетевой round-trip),
 // теперь пересчёт из boxes на клиенте + синхронизация счётчиков.
-function _updateImageMeta(imageId) {
+function _updateImageMeta(imageId, list = boxes) {
   const meta = allImages.find(i => i.id === imageId);
   if (!meta) return;
   const hadAnnotations = (meta.annotation_count || 0) > 0;
-  const hasAnnotations = boxes.length > 0;
-  meta.annotation_count = boxes.length;
-  const confs = boxes.map(b => b.confidence).filter(c => c != null);
+  const hasAnnotations = list.length > 0;
+  meta.annotation_count = list.length;
+  const confs = list.map(b => b.confidence).filter(c => c != null);
   meta.min_confidence = confs.length ? Math.min.apply(null, confs) : null;
   meta.avg_confidence = confs.length ? confs.reduce((a, b) => a + b, 0) / confs.length : null;
-  meta.low_conf_count = boxes.filter(b => b.confidence != null && b.confidence < 0.5).length;
+  meta.low_conf_count = list.filter(b => b.confidence != null && b.confidence < 0.5).length;
   // V8.4.0: обновляем список behaviors.
   const behSet = new Set();
-  boxes.forEach(b => { if (b.behavior) behSet.add(b.behavior); });
+  list.forEach(b => { if (b.behavior) behSet.add(b.behavior); });
   meta.behaviors = Array.from(behSet).sort();
   // Синхронизация счётчика «размечено» с серверным значением.
   if (viewMode === 'main' && _imagesTotalInProject > 0) {
@@ -7746,17 +7747,11 @@ async function navigateToPrevUnlabeled() {
 }
 async function acceptAndNext() {
   if (!currentImageId) return;
-  const savedId = currentImageId;
-  try {
-    await api(`/api/images/${savedId}/annotations`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(boxes),
-    });
-    markSavedWithPulse();
-    // V8.1.0: без loadImages — обновим локально и пойдём дальше.
-    _updateImageMeta(savedId);
-    updateProgress();
-  } catch (e) { setError(t('error.prefix') + String(e.message).slice(0, 120)); return; }
+  // W3.5: the same serialised save as Save/Ctrl+S — Enter during an in-flight
+  // save must not POST a second copy of a box that still has `id: null`.
+  const _res = await saveAnnotations().catch(e => setError(t('error.prefix') + String(e.message).slice(0, 120)));
+  if (!_res || _res.conflict) return;   // error/conflict handled: stay on this image
+  updateProgress();
   if (!imagesList.length) return;
   const idx = imagesList.findIndex(i => i.id === currentImageId);
   let next = null;
@@ -7994,52 +7989,49 @@ async function clearBoxes() {
   State.boxes = []; State.selectedIndex = -1; multiSelected.clear();
   renderBoxes(); pushHistory(); markDirty();
 }
+let _saveQueue = null;
 async function saveAnnotations(opts = {}) {
   if (!currentImageId) return;
-  const savedId = currentImageId;
+  // W3.5: snapshot the payload here, on this image; a queued run may happen
+  // after the user switched images and must not read the live `boxes`.
+  if (skeletonMode) _syncKeypointsToBox();
+  if (!_saveQueue) _saveQueue = createSaveCoordinator({ run: _performSave });
+  return _saveQueue.schedule(currentImageId, boxes, { silent: !!opts.silent });
+}
+async function _performSave(savedId, input) {
+  const _built = input.built;
   try {
-    if (skeletonMode) _syncKeypointsToBox();
-
-    // W8: a new box below the project threshold is not persisted; a box that
-    // already exists on the server is always sent (the upsert deletes omissions).
-    const _confFilter = selectForSave(boxes);
-    const payload = _confFilter.boxes.map(b => {
-      let safeKps = [];
-      if (Array.isArray(b.keypoints)) {
-        safeKps = b.keypoints.filter(k => k && typeof k.x === 'number' && typeof k.y === 'number').map(k => ({
-          name: String(k.name || ''), x: Number(k.x), y: Number(k.y), visibility: Number(k.visibility ?? 1)
-        }));
-      }
-      return {
-        id: (b.id != null) ? b.id : null,
-        x: b.x, y: b.y, w: b.w, h: b.h,
-        label: b.label, confidence: b.confidence, frozen: b.frozen,
-        behavior: b.behavior || null, animal_id: (b.animal_id ?? null),
-        keypoints: safeKps
-      };
-    });
-
     // send revision for optimistic locking
     const _revMeta = allImages.find(i => i.id === savedId);
     const _revVal = (_revMeta && _revMeta.revision != null) ? _revMeta.revision : null;
     const _url = '/api/images/' + savedId + '/annotations' + (_revVal != null ? '?revision=' + _revVal : '');
     const _r = await api(_url, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
+      body: JSON.stringify(_built.payload),
     });
     if (_revMeta && _r && _r.revision != null) _revMeta.revision = _r.revision;
+    // W3.4: adopt the ids the server created, so the next save updates those
+    // rows in place instead of deleting and re-creating them.
+    adoptSavedIds(boxes, _built.refs, _r && _r.ids);
+    // W3.5: stats from what was posted, not from the live `boxes`.
+    _updateImageMeta(savedId, _built.payload);
 
-    markClean(); // V11.0.0
-    _updateImageMeta(savedId); // Сначала обновляем данные
-    if (!opts.silent) {
-      markSavedWithPulse();
-      applyFiltersAndRender();
-      _refreshRowMeta(savedId);
-      setStatus(_confFilter.dropped > 0 ? droppedMessage(_confFilter.dropped) : t('toast.savedN', { n: boxes.length }));
+    // W3.5: only the image on screen owns the dirty flag, pulse and status.
+    if (isCurrentSave(savedId, currentImageId)) {
+      markClean(); // V11.0.0
+      if (!input.silent) {
+        markSavedWithPulse();
+        applyFiltersAndRender();
+        _refreshRowMeta(savedId);
+        setStatus(_built.dropped > 0 ? droppedMessage(_built.dropped) : t('toast.savedN', { n: _built.payload.length }));
+      }
     }
+    return { saved: true };
   } catch (e) {
-    // 409 conflict → предложить перезагрузку
+    const _isCurrent = isCurrentSave(savedId, currentImageId);
     if (e && e.status === 409) {
+      if (_saveQueue) _saveQueue.drop(savedId, { saved: false, conflict: true });   // a replay would overwrite the server
+      if (!_isCurrent) return { saved: false, conflict: true };   // background: no modal
       const _rl = await showConfirm(t('confirm.conflict.title'),
         t('confirm.conflict.text'),
         { okText: t('common.reload') });
@@ -8047,8 +8039,10 @@ async function saveAnnotations(opts = {}) {
         try { await selectImage(savedId, { skipDirtyCheck: true }); }
         catch (_e) { /* ignore */ }
       }
-      return;
+      return { saved: false, conflict: true };
     }
+    // A fire-and-forget save of an image the user left: no toast, no rejection.
+    if (!_isCurrent) { console.warn('background annotation save failed', savedId, e); return { saved: false, error: true }; }
     setError(t('msg_b1f375') + String(e.message).slice(0, 140));
     throw e; // V11.0.0: пробрасываем ошибку для selectImage
   }

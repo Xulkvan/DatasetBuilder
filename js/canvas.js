@@ -8,7 +8,7 @@
 // V11.8.0: Extracted Canvas & Pointer logic
 import { haptic } from './utils.js';
 import { hideTooltip } from './ui.js';
-import { clampPanFor, cropFromOriginal, stageTranslate, toNormalized } from './features/display-crop.js';
+import { clampPanFor, clampRectToCrop, cropFromOriginal, stageTranslate, toNormalized } from './features/display-crop.js';
 import { nearestKeypointIndex } from './features/keypoint-hit.js';
 
 export { cropFromOriginal };
@@ -37,10 +37,8 @@ export function getRel(e) {
 }
 
 /**
- * Keep a new box inside the visible photo, not in the letterbox padding the UI
- * crops away (W8 / D4). Only the draw paths use this: moving or resizing an
- * existing box keeps the 0..1 clamp of `clampBox`, so stored geometry is never
- * rewritten behind the user's back.
+ * Keep a point inside the visible photo, not in the letterbox padding the UI
+ * crops away (W8 / D4). The draw paths use this for the corners of a new box.
  * @param {{ x: number, y: number }} p
  * @returns {{ x: number, y: number }}
  */
@@ -51,13 +49,27 @@ function _clampToCrop(p) {
   return { x: Math.min(maxX, Math.max(minX, p.x)), y: Math.min(maxY, Math.max(minY, p.y)) };
 }
 
+/**
+ * Normalise an edited box.
+ *
+ * Two things matter beyond 0..1 geometry:
+ *   * the server `id` must survive every edit — it is what makes the save an
+ *     upsert instead of delete+create, and losing it duplicated rows;
+ *   * the whole box stays inside the visible photo (W3.2): move, resize and
+ *     the keyboard nudge may not push a box into the cropped-away letterbox.
+ *     A box that is larger than the crop is squeezed to the crop.
+ * @param {BoxData} b
+ * @returns {BoxData}
+ */
 export function clampBox(b) {
-  let w = Math.min(Math.max(b.w, 0.005), 1);
-  let h = Math.min(Math.max(b.h, 0.005), 1);
-  let x = Math.max(0, Math.min(1 - w, b.x));
-  let y = Math.max(0, Math.min(1 - h, b.y));
-  return {
-    x, y, w, h,
+  const rect = clampRectToCrop({
+    x: b.x,
+    y: b.y,
+    w: Math.min(Math.max(b.w, 0.005), 1),
+    h: Math.min(Math.max(b.h, 0.005), 1),
+  }, _crop());
+  const out = {
+    x: rect.x, y: rect.y, w: rect.w, h: rect.h,
     label: b.label || window.currentObjectClass(),
     confidence: (b.confidence ?? null),
     frozen: !!b.frozen,
@@ -65,6 +77,10 @@ export function clampBox(b) {
     animal_id: (b.animal_id != null) ? b.animal_id : null,
     keypoints: Array.isArray(b.keypoints) ? b.keypoints : [],
   };
+  // Only a saved box carries an id; omitting the key keeps a no-op drag from
+  // looking like an edit to the history snapshot.
+  if (b.id != null) out.id = b.id;
+  return out;
 }
 
 export function applyTransform() {
@@ -378,6 +394,7 @@ export function installCanvasListeners() {
         indices.forEach(i => {
           const so = snap[i];
           window.AppState.boxes[i] = clampBox({
+            id: so.id,
             x: so.x + dx, y: so.y + dy, w: so.w, h: so.h,
             label: so.label, confidence: so.confidence, frozen: so.frozen,
             behavior: so.behavior || null, animal_id: (so.animal_id != null) ? so.animal_id : null,
@@ -388,6 +405,7 @@ export function installCanvasListeners() {
       } else {
         const b = window.AppState.boxes[window.dragState.idx];
         window.AppState.boxes[window.dragState.idx] = clampBox({
+          id: b.id,
           x: o.x + dx, y: o.y + dy, w: o.w, h: o.h,
           label: b.label, confidence: b.confidence, frozen: b.frozen,
           behavior: b.behavior || null, animal_id: (b.animal_id != null) ? b.animal_id : null,
@@ -408,15 +426,18 @@ export function installCanvasListeners() {
       if (h.includes('s')) y2 = o.y + o.h + dy;
       if (x1 > x2) { const t = x1; x1 = x2; x2 = t; }
       if (y1 > y2) { const t = y1; y1 = y2; y2 = t; }
-      x1 = Math.max(0, x1); y1 = Math.max(0, y1);
-      x2 = Math.min(1, x2); y2 = Math.min(1, y2);
+      // W3.2: the whole frame stops at the visible photo, never in the letterbox.
+      const rect = clampRectToCrop(
+        { x: x1, y: y1, w: x2 - x1, h: y2 - y1 }, _crop());
       const b = window.AppState.boxes[window.dragState.idx];
-      window.AppState.boxes[window.dragState.idx] = {
-        x: x1, y: y1, w: Math.max(0, x2 - x1), h: Math.max(0, y2 - y1),
+      const resized = {
+        x: rect.x, y: rect.y, w: rect.w, h: rect.h,
         label: b.label, confidence: b.confidence, frozen: b.frozen,
         behavior: b.behavior || null, animal_id: (b.animal_id != null) ? b.animal_id : null,
         keypoints: Array.isArray(b.keypoints) ? b.keypoints : [],
       };
+      if (b.id != null) resized.id = b.id;
+      window.AppState.boxes[window.dragState.idx] = resized;
       window.updateBoxInPlace(window.dragState.idx);
       return;
     }

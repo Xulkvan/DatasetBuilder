@@ -268,7 +268,9 @@ no command is ever lost, only moved into `More`.
   maps back into the 640 space. List rows use `thumb?v=2`, the preview uses
   `/display`, and a neutral `--surface-3` sits behind the image — never the grey
   letterbox. `UI_DISPLAY_CROP=0` reverts the server response only; annotation
-  coordinates do not change.
+  coordinates do not change. An edit never writes a box outside the photo:
+  move, resize and the keyboard nudge clamp the whole frame to this visible
+  rectangle (W3.2), and a frame larger than the photo is squeezed to it.
   Measured on the isolated 500-image instance (2026-11-23): a 1920×1080 row
   gives a 640×360 viewport with `pad_y = 140`; a 1080×1920 upload gives a
   360×640 viewport with `pad_x = 140`. The preview is capped at `72vh`; a 16:9

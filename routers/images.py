@@ -632,7 +632,10 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             text("UPDATE images SET revision = revision + 1 WHERE id = :iid AND revision = :rev"),
             {"iid": image_id, "rev": int(revision)},
         )
-        if _bump.rowcount != 1:
+        # A raw text() statement is typed as Result, which does not declare
+        # rowcount; the runtime object is a cursor result that does. The 0
+        # default keeps a missing count fail-closed: no match means 409.
+        if getattr(_bump, "rowcount", 0) != 1:
             db.rollback()
             raise HTTPException(409, {
                 "key": "error.staleRevision",

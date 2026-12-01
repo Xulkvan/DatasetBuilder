@@ -16,7 +16,14 @@
 
 /** @type {VersionEntry[]} */
 export const VERSION_HISTORY = [
-  { version: 'V16.0.0', current: true, changes: [
+  { version: 'V16.1.0', current: true, changes: [
+    { category: 'Разметка', icon: 'target' },
+    'Импорт COCO/YOLO-pose: рамки и keypoints пересчитываются в 640-пространство, кастомный скелет создаётся из датасета, поведение работает с именами точек из датасета.',
+  ], changesEn: [
+    { category: 'Annotation', icon: 'target' },
+    'COCO/YOLO-pose import: boxes and keypoints are remapped into the 640 space, a custom skeleton is created from the dataset, and behavior detection works with the dataset\'s keypoint names.',
+  ]},
+  { version: 'V16.0.0', current: false, changes: [
     { category: 'Интерфейс', icon: 'layers' },
     'Новый облик боковой панели, панели инструментов и инспектора: единый тулбар в одну строку, свёрнутая боковая панель и инспектор справа с запоминаемой шириной.',
     'Панели больше не уезжают за край экрана: прокручивается только область с изображением; на ширинах 1024–1920 панели не перекрываются и команды не теряются.',

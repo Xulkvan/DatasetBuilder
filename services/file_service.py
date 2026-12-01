@@ -4,7 +4,7 @@ import io
 from typing import Optional
 from PIL import Image
 from fastapi import HTTPException
-from config import MODEL_DIR, _MODEL_NAME_RE
+from config import MODEL_DIR, _MODEL_NAME_RE, FIXED_SIZE
 
 INVALID_CHARS_RE = re.compile(r'[\\/:*?"<>|]')
 _MAGIC_JPEG = b'\xff\xd8\xff'
@@ -123,6 +123,35 @@ def letterbox(img: Image.Image, target_size=(640, 640), fill=(114, 114, 114)) ->
     canvas = Image.new("RGB", (tw, th), fill)
     canvas.paste(resized, ((tw - nw) // 2, (th - nh) // 2))
     return canvas
+
+
+def letterbox_content_rect(org_w: int | None, org_h: int | None,
+                           size: int = FIXED_SIZE[0]) -> tuple[int, int, int, int]:
+    """``(pad_x, pad_y, content_w, content_h)`` — where ``letterbox`` puts the image.
+
+    Same arithmetic as :func:`letterbox` (integer ``round`` and ``// 2``), so the
+    rectangle is exact for display cropping and for the import coordinate remap.
+    Unknown or non-positive source sizes fall back to the whole square.
+    """
+    if not org_w or not org_h or org_w <= 0 or org_h <= 0:
+        return (0, 0, size, size)
+    scale = min(size / org_w, size / org_h)
+    content_w = max(1, int(round(org_w * scale)))
+    content_h = max(1, int(round(org_h * scale)))
+    return ((size - content_w) // 2, (size - content_h) // 2, content_w, content_h)
+
+
+def original_norm_to_letterbox(x_norm: float, y_norm: float,
+                               src_w: int, src_h: int,
+                               size: int = FIXED_SIZE[0]) -> tuple[float, float]:
+    """Map a point normalised to a ``src_w x src_h`` frame into the letterbox.
+
+    The result is normalised to the ``size x size`` letterboxed asset, i.e. the
+    coordinate space every ``Annotation`` and ``Keypoint`` row is stored in.
+    """
+    pad_x, pad_y, content_w, content_h = letterbox_content_rect(src_w, src_h, size)
+    return ((x_norm * content_w + pad_x) / size,
+            (y_norm * content_h + pad_y) / size)
 
 
 # === Model path helpers ===

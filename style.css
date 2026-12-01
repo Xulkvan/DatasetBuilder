@@ -1298,6 +1298,18 @@ html[data-hide-hints="1"] .hint { display: none; }
 
 .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 20px; padding-bottom: 4px; }
 .modal-actions .btn { min-height: 36px; padding: 8px 16px; font-size: 0.875rem; }
+/* Phase 2 (import-pose, schema conflict): the dialog can offer three answers.
+   The row is right-aligned inside a clipping `.modal`, so the third label used
+   to push Cancel outside the panel at 1280 (RU lost "Отмена"). Only a
+   three-answer `#dialogModal` gets the wider panel — `showChoice` toggles the
+   class — and the row may wrap as the safety net. Layout only: no colour, no
+   token, dark theme unchanged. */
+#dialogModal .modal-actions { flex-wrap: wrap; row-gap: 8px; }
+#dialogModal.has-choice .modal { max-width: 560px; }
+/* `.btn { display: inline-flex }` outranks the UA `[hidden]` rule, so the third
+   answer needs the attribute honoured explicitly: a dialog that hides it must
+   not leave a hollow button behind (audit P3-7). */
+#dialogModal #dialogExtra[hidden] { display: none; }
 .modal-body { overflow-y: auto; flex: 1; min-height: 0; }
 .modal-input { width: 100%; padding: 10px 14px;
   border-radius: var(--radius-sm); border: 1px solid var(--hairline-strong);

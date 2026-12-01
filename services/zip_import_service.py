@@ -19,6 +19,7 @@ from services.keypoint_schema_service import (
     edges_from_coco_category,
     edges_from_yolo,
     ensure_project_schema,
+    invalidate_canonical_cache,
     keypoint_counts_by_name,
     normalize_names,
     project_has_keypoints,
@@ -1948,6 +1949,11 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
                         keypoints_skipped_schema += 1
             db.flush()
         db.commit()
+
+        # The schema row decided above was only committed here. A concurrent
+        # prediction that refilled the canonical override cache between that
+        # write and this commit must not keep the pre-commit map (ADR-0025 §3).
+        invalidate_canonical_cache(project_id)
 
         # Rows outside the schema in effect after the import. ``replace`` can
         # hide old points (they are never deleted or renamed, ADR-0022 §4), so

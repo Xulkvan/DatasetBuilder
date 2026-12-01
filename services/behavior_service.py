@@ -90,24 +90,27 @@ def invalidate_thresholds_cache(project_id=None):
             _THRESHOLDS_CACHE.pop(project_id, None)
 
 
-def _kp_lookup(keypoints):
+def _kp_lookup(keypoints, canonical_by_name=None):
     """Visible points grouped by canonical name (see services.keypoint_aliases).
 
     A dataset spells the same point differently (``Snout``, ``Left shoulder``,
     ``l_paw``); the rules below only know the canonical vocabulary, so the
-    translation happens here and every caller of ``_kp_lookup`` gets it.
+    translation happens here and every caller of ``_kp_lookup`` gets it. The
+    project's explicit ``canonical`` map (ADR-0025) wins over the name matcher.
     """
-    return canonical_keypoints(keypoints, aggregate=True)
+    return canonical_keypoints(keypoints, aggregate=True,
+                               canonical_by_name=canonical_by_name)
 
 
 def _avg_y(pts, names):
     ys = [pts[n][1] for n in names if n in pts]
     return sum(ys) / len(ys) if ys else None
 
-def _get_stable_center(ann, kps):
+def _get_stable_center(ann, kps, canonical_by_name=None):
     stable_names = {'nose', 'withers', 'mid_spine', 'hip', 'neck'}
     # ``kps`` are ORM rows; the canonical matcher accepts both rows and dicts.
-    points = canonical_keypoints(kps, aggregate=True)
+    points = canonical_keypoints(kps, aggregate=True,
+                                 canonical_by_name=canonical_by_name)
     valid = [name for name in stable_names if name in points]
     if len(valid) >= 2:
         cx = sum(points[n][0] for n in valid) / len(valid)
@@ -117,8 +120,10 @@ def _get_stable_center(ann, kps):
     cy = ann.y + ann.h / 2
     return [round(cx, 5), round(cy, 5)], "bbox"
 
-def _predict_behavior_from_keypoints_orig(keypoints, motion=None, bbox=None, thresholds=None):
-    pts = _kp_lookup(keypoints)
+def _predict_behavior_from_keypoints_orig(keypoints, motion=None, bbox=None,
+                                          thresholds=None,
+                                          canonical_by_name=None):
+    pts = _kp_lookup(keypoints, canonical_by_name)
     thresholds = thresholds or {}
     if bbox is not None:
         try:
@@ -293,9 +298,23 @@ def predict_behavior_from_keypoints(keypoints, motion=None, bbox=None, threshold
             "active_bbox_ratio": BEHAVIOR_ACTIVE_BBOX_RATIO
         }
 
+    # ADR-0025: the project's explicit canonical map, resolved once per call.
+    # Without a session the map is empty and the name matcher runs unchanged;
+    # never open a session here just for an optional override.
+    canonical_by_name: dict[str, str] = {}
+    if db is not None and project_id is not None:
+        try:
+            from services.keypoint_schema_service import canonical_overrides_cached
+            canonical_by_name = canonical_overrides_cached(db, project_id)
+        except Exception as exc:  # a broken session must not break prediction
+            log.debug("canonical overrides unavailable for project %s: %s",
+                      project_id, exc)
+            canonical_by_name = {}
+
     # Priority: motion (walk/active) > classifier > heuristic.
     heuristic = _predict_behavior_from_keypoints_orig(
-        keypoints, motion=motion, bbox=bbox, thresholds=_t)
+        keypoints, motion=motion, bbox=bbox, thresholds=_t,
+        canonical_by_name=canonical_by_name)
 
     # Motion (walk/active) — эвристика не перебивается классификатором.
     if motion and heuristic.get("behavior") in ("walk", "active"):
@@ -356,6 +375,12 @@ def calibrate_behavior_thresholds(db, project_id):
     best_acc = -1
     best_thr = {}
 
+    # ADR-0025: calibration must read the same point meanings as prediction,
+    # otherwise a mapped dataset (``p1/p2/p3`` + ``canonical``) calibrates every
+    # sample to ``no_visible_keypoints`` and stores a meaningless best set.
+    from services.keypoint_schema_service import canonical_overrides_cached
+    canonical_by_name = canonical_overrides_cached(db, project_id)
+
     for d, a_d, a_pf in itertools.product(grid_drink, grid_active, grid_per_frame):
         thr = {
             "drink_thr": d, "active_delta": a_d, "active_per_frame": a_pf,
@@ -363,7 +388,9 @@ def calibrate_behavior_thresholds(db, project_id):
         }
         correct = 0
         for kps, human, bbox in pairs:
-            r = _predict_behavior_from_keypoints_orig(kps, bbox=bbox, thresholds=thr)
+            r = _predict_behavior_from_keypoints_orig(
+                kps, bbox=bbox, thresholds=thr,
+                canonical_by_name=canonical_by_name)
             if r.get("behavior") == human:
                 correct += 1
         acc = correct / len(pairs)

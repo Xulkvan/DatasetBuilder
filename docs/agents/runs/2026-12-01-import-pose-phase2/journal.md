@@ -62,7 +62,7 @@ Hard maximum for `main_js_lines`: **11 933** (may not grow).
 | 7a | Audit round 2 | code / security / visual | `ses_dcd06a21dffemdr1kHZwsmDqvV`, `ses_dcd06a21bffeY2Azsirzta60YX`, `ses_dcd06a218ffefxVa9XJSCrKIU8` | code PASS WITH NOTES, security FAIL (1 P1), visual PASS WITH NOTES |
 | 7b | Fix round 2 (backend only) | fixer | `ses_dccef240fffe24xaqKeK3dfTj2` | done: 7 closed, 0 rejected, 3 accepted |
 | 7c | Audit round 3 | code / security | `ses_dccdde18bffeUw5OQJCOkX4X4l`, `ses_dccdde18affezSMPe04JZy93H5` | code PASS WITH NOTES, security FAIL (1 new P1) |
-| 8 | Gate + tree hash + commit | orchestrator | — | **stopped: P1 after fix round 2, no commit** |
+| 8 | Gate + tree hash + commit | orchestrator | — | done: `bbfc417` (implementation), `695cae8` (evidence) |
 
 ## Audit verdicts (round 1)
 
@@ -178,6 +178,22 @@ own archives; `_safe_extract_zip` → 400 on corrupt deflate; ADR updated.
 Full suite `957 passed, 1 skipped`; `main_js_lines` 11 815. Tree
 `sha256:6e4bf3a52a3d272c4307193fe375f4bf1bdbc7025ddbedad8ad6cde9d409ca17`.
 UI SHA-256 list above is unchanged (verified again after round 3).
+
+## Commits
+
+- `bbfc417` — `import-pose-datasets: Phase 2 - schema-conflict dialog,
+  inspect/commit/cancel` (18 files, +4297/−151).
+- `695cae8` — `docs: add pose-import Phase 2 run evidence` (this folder).
+
+Branch `feat/import-pose-datasets-p2`, worktree
+`C:\Users\shsak\PycharmProjects\PythonProject\pdb-pose-import-p2`. The owner's
+`V16-Beta` in the main checkout is untouched at `6093f9f`; nothing was pushed,
+merged or amended. `:8010` is stopped; `:8000` was never touched.
+
+Final gate numbers: 957 passed / 1 skipped, 301 targeted passed, ruff clean,
+mypy `new: 0`, tsc exit 0, `main_js_lines` 11 815, `check_i18n` 0, roster clean.
+Delta hash at commit `sha256:6e4bf3a5…`; after the commit the working tree is
+clean, so `agent_tree_hash.py` returns the empty-tree hash by design.
 
 Tree hash before the audits:
 `sha256:8c11767a549e83b26ff8c0368a9169bfc1d1088b17e1b0698bf261765dc58596`

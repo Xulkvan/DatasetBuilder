@@ -19,9 +19,11 @@ export const VERSION_HISTORY = [
   { version: 'V16.1.0', current: true, changes: [
     { category: 'Разметка', icon: 'target' },
     'Импорт COCO/YOLO-pose: рамки и keypoints пересчитываются в 640-пространство, кастомный скелет создаётся из датасета, поведение работает с именами точек из датасета.',
+    'Импорт COCO/YOLO-pose и схема проекта: перед импортом видно, чем схема датасета отличается от текущей, и можно оставить её, заменить схемой датасета или отменить; заменённая схема сохраняется в резервную копию, старые точки остаются в базе.',
   ], changesEn: [
     { category: 'Annotation', icon: 'target' },
     'COCO/YOLO-pose import: boxes and keypoints are remapped into the 640 space, a custom skeleton is created from the dataset, and behavior detection works with the dataset\'s keypoint names.',
+    'COCO/YOLO-pose import and the project schema: before importing you can see how the dataset skeleton differs from the current one and keep it, replace it with the dataset schema or cancel; a replaced schema is backed up and the old points stay in the database.',
   ]},
   { version: 'V16.0.0', current: false, changes: [
     { category: 'Интерфейс', icon: 'layers' },

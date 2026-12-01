@@ -2,18 +2,26 @@
 import ast
 import math
 import os, json, uuid, shutil, zipfile, tempfile, time, re
+import posixpath
+import threading
+import zlib
 from collections import defaultdict
 import xml.etree.ElementTree as ET
 from typing import Optional
 from fastapi import HTTPException
-from models import Project, ImageModel, Annotation, Keypoint
+from models import Project, ImageModel, Annotation, Keypoint, ProjectKeypointSchema
 from services.file_service import _split_name_ext, _detect_image_format, _open_image_safe, letterbox, sanitize_display_name, _is_simple_filename, _unique_name_mem, original_norm_to_letterbox
 from services.image_service import _remove_file_safe, _queue_thumb, phash_hex, _invalidate_phash_index, _hex_to_int, _hamming_int
 from services.keypoint_schema_service import (
     MAX_POINTS_PER_CATEGORY,
+    count_orphan_keypoints,
+    current_schema_dicts,
     ensure_project_schema,
+    keypoint_counts_by_name,
     normalize_names,
+    project_has_keypoints,
     remap_skeleton_indices,
+    schema_diff,
     schema_from_coco_category,
     schema_from_yolo,
     split_placeholders,
@@ -32,6 +40,12 @@ log = logging.getLogger("db")
 # verbatim from pre-refactor app.py so behaviour is unchanged.
 
 IMPORT_PROGRESS: dict = {}
+
+#: ``{project_id: threading.Event()}`` — cooperative cancel for a running import.
+#: ``app.py`` imports this same object (``from app import IMPORT_CANCELS`` keeps
+#: working) and ``POST /api/import/cancel`` iterates it. Interpreter-global, so a
+#: worker thread and the request thread see one dict (doctrine §4).
+IMPORT_CANCELS: dict[int, threading.Event] = {}
 
 
 def _resolve_limits() -> dict:
@@ -1061,9 +1075,507 @@ def _archive_carries_keypoints(fmt, src, zip_dir, coco_selected, coco_summaries)
     return False
 
 
+# ---------------------------------------------------------------------------
+# Inspect: what would this archive import? (Phase 2, ADR-0023)
+# ---------------------------------------------------------------------------
+#: Extensions the inspect pass copies into its scratch dir. Images are never
+#: unpacked; the annotation formats the importer reads are: COCO / Label Studio
+#: JSON, YOLO ``data.yaml`` + ``labels/*.txt``, CVAT XML (owner decision 5).
+INSPECTION_TEXT_EXTS = frozenset({".json", ".yaml", ".yml", ".txt", ".xml"})
+#: Per-entry cap for an inspection copy. Equal to the COCO reader's cap: a
+#: larger annotation file would never be parsed by the import either.
+MAX_INSPECTION_ENTRY_BYTES = MAX_COCO_JSON_BYTES
+#: Longest member name an inspection accepts. A real dataset path stays well
+#: under 260 characters (Windows ``MAX_PATH``); 512 is generous and keeps every
+#: per-name pass bounded, so a 60 000-character name cannot cost seconds of a
+#: worker thread (security audit P1).
+MAX_INSPECTION_NAME_CHARS = 512
+#: Total archive members, directories included, admitted to an inspection. The
+#: file cap below counts files only — exactly the way ``commit``'s extractor
+#: counts them — so this second ceiling refuses a directory flood before the
+#: walk instead of counting directories as files (security audit P2).
+MAX_ARCHIVE_MEMBERS = 50_000
+
+
+def _inspection_relative(paths, root: str) -> list:
+    """Archive-relative POSIX paths; never an absolute path in a response."""
+    out = []
+    for path in paths or []:
+        try:
+            out.append(os.path.relpath(path, root).replace(os.sep, "/"))
+        except ValueError:
+            out.append(os.path.basename(path))
+    return out
+
+
+def _inspection_schema_edges(schema: list) -> list:
+    """``[[parent_index, child_index], ...]`` from the stored ``parent`` field."""
+    index = {str(item.get("name")): position
+             for position, item in enumerate(schema or [])
+             if isinstance(item, dict) and item.get("name")}
+    edges: list = []
+    for position, item in enumerate(schema or []):
+        if not isinstance(item, dict):
+            continue
+        parent = item.get("parent")
+        if parent and str(parent) in index:
+            edges.append([index[str(parent)], position])
+    return edges
+
+
+def _inspection_too_large(max_mb: int) -> HTTPException:
+    return HTTPException(413, {"key": "error.zipTooLarge",
+                               "fallback": f"Распакованный архив превышает {max_mb} МБ",
+                               "params": {"max_mb": max_mb}})
+
+
+def _inspection_invalid_zip(name: str) -> HTTPException:
+    """A zip whose entry names cannot be materialised in one tree.
+
+    ``photos/a.jpg`` and ``photos/a.jpg/ann.json`` in one archive make
+    ``makedirs``/``open`` raise (a file where a directory is needed, or the
+    reverse), and a corrupt deflate payload makes the read raise. The archive is
+    malformed, not the server, so the answer is the structural 400 the other
+    refusals in this function use — never a 500.
+    """
+    return HTTPException(400, {"key": "error.invalidZip",
+                               "fallback": f"Некорректный архив: {name}",
+                               "params": {"name": name}})
+
+
+def _inspection_dangerous_path(name: str) -> HTTPException:
+    """A member path that would leave the scratch tree (zip-slip)."""
+    return HTTPException(400, {"key": "error.zipDangerousPath",
+                               "fallback": f"Опасный путь в архиве: {name}",
+                               "params": {"name": name}})
+
+
+def _inspection_escapes(name: str) -> bool:
+    """True when a member name carries a ``..`` path segment.
+
+    Checked on every member *before* the extension filter and before any
+    filesystem call: an ignored ``../evil.bin`` used to be counted and skipped,
+    so ``inspect`` blessed an archive that ``commit`` then refused
+    (security audit P3). A segment compare, not a ``str`` search: ``a..b/x.jpg``
+    is a legal name.
+    """
+    return ".." in name.replace("\\", "/").split("/")
+
+
+def _inspection_is_dir(member: zipfile.ZipInfo) -> bool:
+    """A member that describes a directory, however the archive spells it."""
+    name = member.filename
+    return (member.is_dir()
+            or name.endswith("/")
+            or name.endswith("\\")
+            or ((member.external_attr >> 16) & 0o170000) == 0o040000)
+
+
+def _error_kind(exc: BaseException) -> str:
+    """``FileExistsError`` / ``zlib.error`` — the class, never the message."""
+    name = type(exc).__name__
+    module = type(exc).__module__
+    return name if module in ("builtins", "__builtin__") else f"{module}.{name}"
+
+
+def _copy_inspection_entry(archive: zipfile.ZipFile, member: zipfile.ZipInfo,
+                           target: str, entry_cap: int, total_left: int,
+                           max_mb: int) -> int:
+    """Copy one annotation entry, counting the bytes that reach the disk.
+
+    The central directory is attacker-controlled: ``member.file_size`` may
+    understate the payload, so the per-entry and total caps are enforced on the
+    bytes actually written. The declared size is only the cheap early-out in
+    the caller. Returns the number of bytes copied.
+    """
+    written = 0
+    with archive.open(member) as src, open(target, "wb") as dst:
+        while True:
+            chunk = src.read(1024 * 1024)
+            if not chunk:
+                break
+            written += len(chunk)
+            if written > entry_cap or written > total_left:
+                raise _inspection_too_large(max_mb)
+            dst.write(chunk)
+    return written
+
+
+def _extract_inspection_files(archive: zipfile.ZipFile, target_dir: str) -> int:
+    """Copy annotation entries, stub image entries; return the image count.
+
+    Two passes, and the *first* one makes no filesystem call at all:
+
+    1. The total member list against :data:`MAX_ARCHIVE_MEMBERS` (directories
+       included, so a flood is refused before the walk), then name checks for
+       **every** member — absolute path, drive letter, NUL, the
+       :data:`MAX_INSPECTION_NAME_CHARS` length cap, and a ``..`` path segment
+       (refused before the extension filter, so an ignored ``../evil.bin`` is no
+       longer blessed here and refused by ``commit`` later) — then the file cap.
+       Only non-directory members count against :data:`MAX_EXTRACTED_FILES`,
+       exactly as ``commit``'s extractor counts them, so an archive at the cap
+       that also carries directory entries is not refused here and accepted
+       there (security audit P2). Junk entries still count as files: a
+       100 000 × ``.bin`` archive used to cost ~43 s.
+    2. Extraction. A directory member is skipped outright: the files that land
+       in it create the parents, and an empty directory carries nothing to
+       inspect. A regular entry that never reaches the disk needs no ``realpath``.
+
+    Images are written as 0-byte placeholders with the same relative name only
+    in a directory that itself ships a ``.txt`` member, and only for the first
+    image found there: that is all ``_find_yolo_label_dirs`` needs to recognise
+    a YOLO layout, and the ``images/`` + ``labels/`` layout needs none (the
+    ``labels`` directory is found by name). No image byte is ever written. A
+    crafted archive with one 0-byte ``.txt`` and 9 999 images used to re-enable
+    one placeholder per image and cost 13 s of a worker thread; a pure image
+    archive needs no placeholder at all and answers ``images_only`` with the
+    count from the member list (security audit P2).
+
+    The byte caps are counted on the copied stream, not on the declared
+    ``file_size`` (audit P2-2). A single *declared* oversize annotation entry is
+    skipped with a log line; an entry that in fact exceeds the cap aborts the
+    inspection with 413. A name that cannot be materialised next to its
+    neighbours, or a payload that does not decompress (``zlib.error``,
+    ``BadZipFile``, or an encrypted member's ``RuntimeError``), raises 400
+    ``error.invalidZip`` instead of a 500, with one warning line naming the
+    entry and the error class (audit P2-3, audit-2 P2).
+    """
+    limits = _resolve_limits()
+    max_files = limits["MAX_EXTRACTED_FILES"]
+    max_bytes = limits["MAX_EXTRACTED_BYTES"]
+    max_mb = limits["MAX_EXTRACTED_MB"]
+    target_root = os.path.realpath(target_dir)
+
+    def _too_many_files() -> HTTPException:
+        return HTTPException(413, {"key": "error.zipTooManyFiles",
+                                   "fallback": f"Архив содержит более {max_files} файлов",
+                                   "params": {"max_files": max_files}})
+
+    def _too_many_members() -> HTTPException:
+        return HTTPException(413, {"key": "error.zipTooManyFiles",
+                                   "fallback": f"Архив содержит более {MAX_ARCHIVE_MEMBERS} записей",
+                                   "params": {"max_files": MAX_ARCHIVE_MEMBERS}})
+
+    def _cannot_materialise(name: str, exc: BaseException) -> HTTPException:
+        # One line, no absolute path, no payload: the operator learns that the
+        # archive could not be unpacked and why (security audit P3).
+        log.warning("inspect: cannot extract %s: %s", name, _error_kind(exc))
+        return _inspection_invalid_zip(name)
+
+    members = archive.infolist()
+    # Pass 1 — no ``realpath``, no ``makedirs``, no write. The whole member list
+    # is refuted up front, directories included: the per-file cap below cannot
+    # see a directory flood, and a 50 001-member central directory is not a
+    # dataset upload of this size.
+    if len(members) > MAX_ARCHIVE_MEMBERS:
+        raise _too_many_members()
+    file_count = 0
+    regular_names: set = set()
+    for member in members:
+        name = member.filename
+        if not name:
+            continue
+        if name.startswith("/") or name.startswith("\\"):
+            raise HTTPException(400, {"key": "error.zipAbsolutePath", "fallback": f"Абсолютный путь в архиве: {name}", "params": {"name": name}})
+        if re.match(r'^[A-Za-z]:', name):
+            raise HTTPException(400, {"key": "error.zipWindowsPath", "fallback": f"Windows-абсолютный путь в архиве: {name}", "params": {"name": name}})
+        if '\x00' in name:
+            raise HTTPException(400, {"key": "error.zipNulByte", "fallback": "NUL в имени файла"})
+        if len(name) > MAX_INSPECTION_NAME_CHARS:
+            # Before the ``..`` split and the prefix walk: both are per-name
+            # passes, and a 60 000-character name made the old per-depth
+            # ``"/".join`` loop cost 3.7 s for one 120 KB archive (security
+            # audit P1). Only the last segment goes in the answer.
+            raise _inspection_dangerous_path(
+                os.path.basename(name)[:MAX_INSPECTION_NAME_CHARS])
+        if _inspection_escapes(name):
+            raise _inspection_dangerous_path(name)
+        if _inspection_is_dir(member):
+            # A directory carries nothing to inspect and is counted against
+            # :data:`MAX_ARCHIVE_MEMBERS` only: ``commit`` counts files, so
+            # ``inspect`` must too (security audit P2).
+            continue
+        file_count += 1
+        if file_count > max_files:
+            raise _too_many_files()
+        regular_names.add(name.replace("\\", "/"))
+
+    # A file member that is also a directory prefix of another member cannot be
+    # materialised as one tree (``a.jpg`` next to ``a.jpg/ann.json``). Checked on
+    # the names, not on the filesystem: an image entry whose bytes are never
+    # written would otherwise create no collision to report, and the archive has
+    # to be refused here (400) rather than during ``commit`` (audit P2-3).
+    # Each name walks its own parents up to the root, so the whole check is one
+    # pass over the names plus a bounded per-name walk — never a
+    # ``"/".join(parts[:depth])`` per depth (security audit P1).
+    for key in regular_names:
+        parent = posixpath.dirname(key)
+        while parent:
+            if parent in regular_names:
+                raise _inspection_invalid_zip(key)
+            parent = posixpath.dirname(parent)
+
+    # Pass 2 — extraction. A placeholder is only needed where a label already
+    # lives: one per directory that carries a ``.txt`` member, for its first
+    # image (see the docstring).
+    text_dirs = {posixpath.dirname(member.filename.replace("\\", "/"))
+                 for member in members
+                 if member.filename.lower().endswith(".txt")}
+    placeholder_dirs: set = set()
+    image_count = 0
+    total_bytes = 0
+    for member in members:
+        name = member.filename
+        if not name or name == ".":
+            continue
+        mode = (member.external_attr >> 16) & 0xFFFF
+        if mode and (mode & 0xF000) in (0xA000, 0x6000, 0x2000):
+            log.warning("inspect: skip non-regular file in zip: %s", name)
+            continue
+        if _inspection_is_dir(member):
+            # No syscall: the parent of every written file is created on demand.
+            continue
+        _stem, ext = _split_name_ext(name)
+        ext = ext.lower()
+        if ext in IMAGE_EXTS:
+            image_count += 1
+            parent = posixpath.dirname(name.replace("\\", "/"))
+            if parent not in text_dirs or parent in placeholder_dirs:
+                continue
+            placeholder_dirs.add(parent)
+        elif ext not in INSPECTION_TEXT_EXTS:
+            continue
+        # Entries that never reach the disk need no containment check; every
+        # entry that does is checked here, exactly as before.
+        target = os.path.realpath(os.path.join(target_dir, name))
+        if not (target == target_root or target.startswith(target_root + os.sep)):
+            raise _inspection_dangerous_path(name)
+        if ext in IMAGE_EXTS:
+            try:
+                os.makedirs(os.path.dirname(target), exist_ok=True)
+                with open(target, "wb"):
+                    pass
+            except OSError as exc:
+                raise _cannot_materialise(name, exc) from None
+            continue
+        if member.file_size > MAX_INSPECTION_ENTRY_BYTES:
+            log.warning("inspect: %s is over the per-entry size cap; skipped",
+                        os.path.basename(name))
+            continue
+        if member.compress_size > 0 and member.file_size > 1024 * 1024:
+            ratio = member.file_size / member.compress_size
+            if ratio > 1000:
+                raise HTTPException(400, f"Подозрительная компрессия (ratio={ratio:.0f}): {name}")
+        try:
+            os.makedirs(os.path.dirname(target), exist_ok=True)
+            written = _copy_inspection_entry(
+                archive, member, target, MAX_INSPECTION_ENTRY_BYTES,
+                max_bytes - total_bytes, max_mb)
+        except (OSError, zipfile.BadZipFile, zlib.error, RuntimeError) as exc:
+            raise _cannot_materialise(name, exc) from None
+        total_bytes += written
+    return image_count
+
+
+def _is_full_backup_archive(archive: zipfile.ZipFile) -> bool:
+    """A DatasetBuilder full project backup (``manifest.json`` marker).
+
+    The legacy ``POST /api/projects/{id}/import`` detects it the same way and
+    hands the archive to ``services.backup_service.import_full_project``, which
+    restores a project instead of importing a dataset into one. ``inspect`` must
+    not extract anything else for it (the archive carries every image) and
+    ``commit`` must delegate, or the file picker would silently turn a restore
+    into a dataset import.
+    """
+    try:
+        names = archive.namelist()
+        if "manifest.json" not in names:
+            return False
+        with archive.open("manifest.json") as handle:
+            raw = handle.read(1024 * 1024)
+        data = json.loads(raw.decode("utf-8"))
+    except (KeyError, OSError, ValueError, UnicodeDecodeError,
+            RuntimeError, zipfile.BadZipFile, zlib.error):
+        # A corrupt member payload (zlib.error / BadZipFile) or an encrypted
+        # one (RuntimeError) is not a backup. It is not silently fine either:
+        # the archive is then treated as a dataset and the extractor answers
+        # 400 error.invalidZip when it hits the same member.
+        return False
+    return isinstance(data, dict) and data.get("format") == "datasetbuilder_full_backup"
+
+
+def _current_schema_block(db, project_id: int) -> tuple:
+    """``(current, block)``: the schema dicts and their inspect response block."""
+    current = current_schema_dicts(db, project_id)
+    row = (db.query(ProjectKeypointSchema)
+             .filter(ProjectKeypointSchema.project_id == project_id).first())
+    block = {
+        "source": "custom" if row is not None and row.schema_json else "default",
+        "names": [item.get("name") for item in current],
+        "points": len(current),
+    }
+    return current, block
+
+
+def inspect_dataset_zip(zip_path: str, project_id: int, db) -> dict:
+    """Read a dataset archive and report what an import would do. No writes.
+
+    Returns the format, the selected/skipped annotation files, image and box
+    counts, the dataset schema, the project schema, their diff and the policy
+    the dialog should recommend. Everything the Phase 1 importer decides about
+    the schema comes from the same functions, so the dialog cannot disagree
+    with the import that follows it.
+
+    A full project backup (``format: "full_backup"``) is reported as such and
+    nothing is extracted: its restore path is the backup importer, not the
+    dataset importer.
+
+    The archive is unpacked into a scratch dir under ``IMPORT_DIR`` and only
+    annotation entries are copied; the dir is removed in ``finally``. The
+    database is only read: no image, annotation, schema or token is touched.
+    """
+    proj = db.query(Project).filter(Project.id == project_id,
+                                    Project.is_deleted.is_(False)).first()
+    if not proj:
+        raise HTTPException(404, {"key": "error.projectNotFound", "fallback": "Project not found"})
+    project_class = proj.object_class or DEFAULT_OBJECT_CLASS
+
+    tmp_dir = tempfile.mkdtemp(prefix="pdb_inspect_", dir=IMPORT_DIR)
+    try:
+        try:
+            with zipfile.ZipFile(zip_path) as archive:
+                full_backup = _is_full_backup_archive(archive)
+                image_count = (0 if full_backup
+                               else _extract_inspection_files(archive, tmp_dir))
+        except (zipfile.BadZipFile, zlib.error) as exc:
+            # A corrupt container or a corrupt deflate payload: the archive is
+            # malformed, so 400, never a 500 (audit-2 P2).
+            log.warning("inspect: unreadable zip: %s", _error_kind(exc))
+            raise HTTPException(400, {"key": "error.invalidZip", "fallback": "Файл не является zip-архивом"}) from None
+
+        current, current_block = _current_schema_block(db, project_id)
+        if full_backup:
+            # A restore creates its own project and never touches this schema;
+            # the dialog has nothing to ask and ``commit`` delegates.
+            return {
+                "format": "full_backup",
+                "files": {"selected": [], "skipped": []},
+                "images": 0,
+                "annotations": 0,
+                "incoming_schema": {"source": None, "names": [],
+                                    "edges": [], "points": 0},
+                "current_schema": current_block,
+                "diff": schema_diff(current, [],
+                                    keypoint_counts_by_name(db, project_id)),
+                "needs_confirmation": False,
+                "recommended_policy": "auto",
+                "unnamed_keypoints": False,
+                "warnings": [],
+            }
+
+        coco_paths, coco_summaries = _scan_coco_files(tmp_dir)
+        if coco_paths:
+            fmt, src = "coco", coco_paths[0]
+        else:
+            fmt, src = detect_format(tmp_dir)
+        if not fmt:
+            fmt = "images_only"
+
+        images = 0
+        annotations = 0
+        incoming_schema: list = []
+        unnamed_keypoints = False
+        selected: list = []
+        skipped: list = []
+        if fmt == "coco":
+            selected_paths, skipped_paths = _select_coco_files(
+                coco_paths, summaries=coco_summaries)
+            selected = _inspection_relative(selected_paths, tmp_dir)
+            skipped = _inspection_relative(skipped_paths, tmp_dir)
+            category_meta: dict = {}
+            for path in selected_paths:
+                data = _read_coco_json(path)
+                if data is None:
+                    continue
+                images += len(data.get("images") or [])
+                file_boxes, file_meta = parse_coco_detailed(
+                    path, default_label=project_class, data=data)
+                annotations += _as_int(file_meta.get("annotation_count"))
+                _merge_coco_categories(category_meta,
+                                       file_meta.get("categories") or [])
+                del data, file_boxes
+            dominant = _select_dominant_category(list(category_meta.values()),
+                                                 project_class)
+            if dominant:
+                incoming_schema = schema_from_coco_category(dominant)
+        elif fmt == "yolo":
+            images = image_count
+            file_boxes, yolo_meta = parse_yolo_detailed(
+                tmp_dir, default_label=project_class)
+            annotations = _as_int(yolo_meta.get("annotation_count"))
+            incoming_schema = schema_from_yolo(yolo_meta)
+            unnamed_keypoints = bool(yolo_meta.get("unnamed_keypoints"))
+            del file_boxes
+        elif fmt in ("cvat", "ls"):
+            # CVAT / Label Studio counts are not derived before the import.
+            if src:
+                selected = _inspection_relative([src], tmp_dir)
+        else:
+            images = image_count
+
+        diff = schema_diff(current, incoming_schema,
+                           keypoint_counts_by_name(db, project_id))
+        # No incoming schema means the dataset only brings boxes: there is
+        # nothing to choose, so the dialog must not open even in a project that
+        # already has keypoints (plan §6.1.1, owner answer 2026-12-01).
+        needs_confirmation = (bool(incoming_schema)
+                              and project_has_keypoints(db, project_id)
+                              and bool(diff["added"] or diff["removed"]))
+        if not needs_confirmation:
+            recommended_policy = "auto"
+        elif int(diff["orphan_keypoint_count"]) == 0:
+            recommended_policy = "replace"
+        else:
+            recommended_policy = "keep"
+
+        warnings: list = []
+        if not incoming_schema:
+            warnings.append("import.warn.noSchema")
+        if unnamed_keypoints:
+            warnings.append("import.warn.unnamedKeypoints")
+        if incoming_schema and int(diff["matching_names"]) == 0:
+            warnings.append("import.warn.noMatchingKeypoints")
+        if int(diff["orphan_keypoint_count"]) > 0:
+            warnings.append("import.warn.orphans")
+        if fmt == "coco" and skipped:
+            warnings.append("import.warn.cocoSkipped")
+
+        return {
+            "format": fmt,
+            "files": {"selected": selected, "skipped": skipped},
+            "images": int(images),
+            "annotations": int(annotations),
+            "incoming_schema": {
+                "source": fmt if incoming_schema else None,
+                "names": [item.get("name") for item in incoming_schema],
+                "edges": _inspection_schema_edges(incoming_schema),
+                "points": len(incoming_schema),
+            },
+            "current_schema": current_block,
+            "diff": diff,
+            "needs_confirmation": needs_confirmation,
+            "recommended_policy": recommended_policy,
+            "unnamed_keypoints": unnamed_keypoints,
+            "warnings": warnings,
+        }
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
+
+
 def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
                          source: str = "upload",
-                         can_manage_schema: bool = False) -> dict:
+                         can_manage_schema: bool = False,
+                         schema_policy: Optional[str] = None) -> dict:
     # resolve test-monkeypatchable limits
     _lim = _resolve_limits()
     _max_upload_bytes = _lim["MAX_UPLOAD_BYTES"]
@@ -1078,7 +1590,12 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
         try:
             with zipfile.ZipFile(zip_path) as z:
                 _safe_extract_zip(z, tmp_dir)
-        except zipfile.BadZipFile:
+        except (zipfile.BadZipFile, zlib.error):
+            # A member payload that does not decompress is a malformed archive,
+            # not a server error: a corrupt image in an inspected upload used to
+            # answer 500 here, after the token was claimed (security audit P3).
+            # The zip-bomb behaviour is untouched: the ratio check and the byte
+            # caps still raise their own 400/413 before the copy.
             raise HTTPException(400, {"key": "error.invalidZip", "fallback": "Файл не является zip-архивом"})
 
         # Scan every candidate COCO file once and keep only its metadata:
@@ -1338,11 +1855,16 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
         # project schema: an import that matches nothing must not mutate it.
         # The schema is project configuration guarded by ``project.manage``
         # (``PUT /api/projects/{id}/keypoint_schema``); ``annotation.write`` may
-        # import but never rewrite it (S-1).
+        # import but never rewrite it (S-1). ``schema_policy`` is the explicit
+        # Phase 2 choice (ADR-0023); without it, or without the permission, the
+        # Phase 1 behaviour is unchanged.
+        policy = schema_policy if schema_policy in ("auto", "keep", "replace") else "auto"
+        if not can_manage_schema:
+            policy = "keep"
         matched_stems = [stem for stem in parsed if stem in by_stem]
         schema_state = ensure_project_schema(
             db, project_id, incoming_schema if matched_stems else [],
-            policy="auto" if can_manage_schema else "keep")
+            policy=policy)
         valid_names = {row[0] for row in
                        get_keypoint_schema_for_project(db, project_id)}
 
@@ -1421,6 +1943,11 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
             db.flush()
         db.commit()
 
+        # Rows outside the schema in effect after the import. ``replace`` can
+        # hide old points (they are never deleted or renamed, ADR-0022 §4), so
+        # the response states how many instead of leaving it to the log.
+        orphan_keypoints = count_orphan_keypoints(db, project_id, valid_names)
+
         try:
             from services.metrics import (
                 imports_completed_total as _imp_metric,
@@ -1440,7 +1967,9 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
                    f"схема {schema_state.get('points', 0)} "
                    f"(создана {bool(schema_state.get('created'))}, "
                    f"заменена {bool(schema_state.get('replaced'))}, "
+                   f"policy {policy}, "
                    f"backup {schema_backup_name or 'none'}), "
+                   f"вне схемы после импорта {orphan_keypoints}, "
                    f"coco-файлов {len(coco_selected)}/{len(coco_skipped)}, "
                    f"не найдено {len(unmatched)}")
         return {"status": "ok", "format": fmt,
@@ -1457,6 +1986,7 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
                 "schema_replaced": bool(schema_state.get("replaced")),
                 "schema_points": int(schema_state.get("points") or 0),
                 "schema_backup": schema_backup_name,
+                "orphan_keypoints": orphan_keypoints,
                 "coco_files_selected": coco_selected,
                 "coco_files_skipped": coco_skipped,
                 "unnamed_keypoints": unnamed_keypoints}

@@ -25,8 +25,8 @@ import {
 } from './command_palette.js';
 import {
   MODAL_STACK, openModal, closeModal, isModalOpen, trapFocus,
-  showAlert, showConfirm, showPrompt, _openDialog, _closeDialog, _openCustomDialog,
-  _installTooltipObserver, hideTooltip, convertTitlesIn
+  showAlert, showConfirm, showPrompt, showChoice, _openDialog, _closeDialog, _openCustomDialog,
+  _hideDialogExtra, _installTooltipObserver, hideTooltip, convertTitlesIn
 } from './ui.js';
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
@@ -56,6 +56,9 @@ import { buildImageRowActions } from './features/image-row-menu.js';
 import { samRequestId, cancelSamRequest } from './features/sam-cancel.js';   // S5 W7: one id per predict, cancelled on abort
 // S4 W5: one listbox for every select — the moved `upgradeSelect` body.
 import { enhanceSelect } from './components/custom-select.js';
+// V16.1 Phase 2: the dataset import inspects the archive and asks before it
+// touches the project skeleton. See js/features/import-dataset.js.
+import { runDatasetImport } from './features/import-dataset.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -2109,7 +2112,7 @@ function showBackupResult(r) {
     const cancelBtn = document.getElementById('dialogCancel');
     const okBtn = document.getElementById('dialogOk');
 
-    titleEl.textContent = t('backup.created');
+    _hideDialogExtra(); titleEl.textContent = t('backup.created');
     textEl.className = 'backup-info';
     textEl.innerHTML = `
       <div class="backup-info-block">
@@ -4429,8 +4432,8 @@ function _showSmartCopyCaseCDialog(sourceName) {
     textEl.style.display = '';
     inputWrap.style.display = 'none';
 
-    cancelBtn.style.display = 'none';
-    okBtn.style.display = 'none';
+    // Own buttons only: drop a third action button left by `showChoice`.
+    _hideDialogExtra(); cancelBtn.style.display = 'none'; okBtn.style.display = 'none';
 
     // Кастомные кнопки живут в отдельном контейнере — .modal-actions
     // (cancel/OK) НЕ удаляются из DOM, поэтому _closeDialog и
@@ -4711,136 +4714,15 @@ async function uploadImages() {
   }
 }
 async function handleImport() {
-  const input = document.getElementById('importInput');
-  if (!input.files.length) return;
+  /** @type {HTMLInputElement | null} */
+  const input = /** @type {HTMLInputElement | null} */ (document.getElementById('importInput'));
+  if (!input || !input.files || !input.files.length) return;
   const file = input.files[0];
+  if (!file) return;
   input.value = '';
   if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
-  const status = document.getElementById('importStatus');
-  const result = document.getElementById('importResult');
-  const closeBtn = document.getElementById('importCloseBtn');
-  const progressWrap = document.getElementById('importProgressWrap');
-  const progressFill = document.getElementById('importProgressFill');
-  const progressText = document.getElementById('importProgressText');
-  const progressPhase = document.getElementById('importProgressPhase');
-  const progressBar = document.getElementById('importProgressBar');
-  const importTitle = document.getElementById('importTitle');
-  if (importTitle) importTitle.textContent = t('importModal.title');
-  status.textContent = t('importModal.loading');
-  status.style.color = '';
-  result.style.display = 'none'; result.innerHTML = '';
-  closeBtn.style.display = 'none';
-  if (progressWrap) progressWrap.style.display = 'block';
-  if (progressFill) progressFill.style.width = '0%';
-  if (progressText) progressText.textContent = '0%';
-  if (progressPhase) progressPhase.textContent = t('import.uploading');
-  if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
-  openModal('importModal');
-  // V7.8.2: убран поллинг /api/import/status — такого эндпоинта нет.
-  // Сервер отдаёт результат одним запросом, поэтому промежуточный
-  // прогресс всё равно недоступен. Показываем indeterminate-состояние.
-  if (progressPhase) progressPhase.textContent = t('importModal.working');
-  if (progressFill) progressFill.style.width = '30%';
-  if (progressText) progressText.textContent = '…';
-  if (progressBar) progressBar.setAttribute('aria-valuenow', '30');
-  const fd = new FormData();
-  fd.append('file', file);
-
-  const poll = setInterval(async () => {
-    try {
-      const s = await api(`/api/import/status?project_id=${currentProjectId}`);
-      if (s.stage === 'idle') { clearInterval(poll); return; }
-      const pct = s.total > 0 ? Math.round(s.done / s.total * 100) : 0;
-      if (progressPhase) progressPhase.textContent = `${t('import.' + s.stage) || s.stage}... (${s.done}/${s.total})`;
-      if (progressFill) progressFill.style.width = pct + '%';
-      if (progressText) progressText.textContent = pct + '%';
-    } catch(e){}
-  }, 500);
-
-  // V10.4.1: AbortController + кооперативная отмена на сервере.
-  const ac = new AbortController();
-  startOperation('import', async () => {
-    try {
-      await fetch('/api/import/cancel', {
-        method: 'POST',
-        headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' },
-      });
-    } catch (e) {}
-    try { ac.abort(); } catch (e) {}
-  });
-  try {
-    const res = await fetch(`/api/projects/${currentProjectId}/import`, {
-      method: 'POST', body: fd,
-      headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' },
-      signal: ac.signal,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (progressWrap) progressWrap.style.display = 'none';
-    if (!res.ok) {
-      // 409 + importCancelled -> cancellation, not error
-      if (res.status === 409 && data.detail && data.detail.key === 'error.importCancelled') {
-        status.textContent = t('error.importCancelled');
-        status.style.color = 'var(--warning)';
-        result.style.display = 'block';
-        result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
-        try { await loadImages(); } catch (er) {}
-      } else {
-        status.textContent = t('error.importFailed');
-        status.style.color = 'var(--danger)';
-        result.style.display = 'block';
-        result.textContent = data.detail || t('import.failed');
-      }
-    } else {
-      status.textContent = t('import.done');
-      status.style.color = 'var(--success)';
-      result.style.display = 'block';
-      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT XML', ls: 'Label Studio', images_only: t('import.format.imagesOnly') })[data.format] || data.format;
-      let html = `<div>${t('import.result.format')}: <b>${escapeHtml(fmt)}</b></div>`;
-      if (data.imported_images) html += `<div>${t('import.result.images')}: <b>${data.imported_images}</b></div>`;
-      if (data.skipped_duplicates) html += `<div>${t('import.result.duplicates')}: <b>${data.skipped_duplicates}</b></div>`;
-      if (data.failed_images) html += `<div>${t('import.result.unreadable')}: <b>${data.failed_images}</b></div>`;
-      html += `<div>${t('import.result.matched')}: <b>${data.matched_images}</b></div>`;
-      html += `<div>${t('import.result.added')}: <b>${data.added_annotations}</b></div>`;
-      if (data.unmatched_count) html += `<div style="margin-top:8px;">${t('import.result.unmatched')}: <b>${data.unmatched_count}</b></div>`;
-      result.innerHTML = html;
-      await loadKeypointSchema(currentProjectId, true); await loadImages();
-      if (data.is_full_backup) {
-        status.textContent = window.t('import.fullBackup.success');
-        status.style.color = 'var(--success)';
-        result.style.display = 'block';
-        result.innerHTML = window.t('import.fullBackup.created', { name: escapeHtml(data.project_name) });
-        haptic('success');
-        await loadProjects();
-        setTimeout(() => {
-          const el = document.querySelector(`#projects > div[data-project-id="${data.project_id}"]`);
-          if (el) el.click();
-          closeImportModal();
-        }, 1500);
-        return;
-      }
-      haptic('success');
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') {
-      // V10.4.1: пользователь нажал «Отменить» — это не ошибка.
-      if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = t('error.importCancelled');
-      status.style.color = 'var(--warning)';
-      result.style.display = 'block';
-      result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
-      try { await loadImages(); } catch (er) {}
-    } else {
-      if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = t('error.network');
-      status.style.color = 'var(--danger)';
-      result.style.display = 'block';
-      result.textContent = String(e.message || e);
-    }
-  } finally {
-    clearInterval(poll);
-    endOperation();
-  }
-  closeBtn.style.display = 'inline-flex';
+  // V16.1 Phase 2: inspect the archive, ask about the schema, then commit.
+  await runDatasetImport({ file, projectId: currentProjectId, showChoice });
 }
 function closeImportModal() { closeModal('importModal'); }
 

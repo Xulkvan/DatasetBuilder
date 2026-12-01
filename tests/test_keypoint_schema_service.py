@@ -325,6 +325,31 @@ def test_unknown_project_is_handled_by_the_default_schema(policy):
     assert state["points"] >= 0
 
 
+def test_count_orphan_keypoints_counts_rows_outside_the_schema():
+    """The import response says how many rows a ``replace`` made invisible."""
+    project_id = _mk_project()
+    for name in ("nose", "withers", "left_paw"):
+        _add_keypoint_row(project_id, name)
+
+    db = SessionLocal()
+    try:
+        # "nose" and "withers" are in the schema in effect, "left_paw" is not.
+        assert kss.count_orphan_keypoints(
+            db, project_id, {"nose", "withers"}) == 1
+        # An empty schema means no point is in effect: every row is an orphan.
+        assert kss.count_orphan_keypoints(db, project_id, []) == 3
+        assert kss.count_orphan_keypoints(
+            db, project_id, {"nose", "withers", "left_paw"}) == 0
+        # Trashed images do not count, same filter as keypoint_counts_by_name.
+        image = (db.query(ImageModel)
+                   .filter(ImageModel.project_id == project_id).first())
+        image.is_deleted = True
+        db.commit()
+        assert kss.count_orphan_keypoints(db, project_id, {"nose"}) == 2
+    finally:
+        db.close()
+
+
 def test_project_has_keypoints_ignores_trashed_images():
     """P3: a project cleared to the trash must adopt the next dataset schema."""
     project_id = _mk_project()

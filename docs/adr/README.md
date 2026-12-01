@@ -26,6 +26,7 @@
 | [0020](0020-audit-followup-scope.md) | Что остаётся вне 16.0.0 после аудита M6 | Accepted (V16.0) |
 | [0021](0021-apple-pro-shell.md) | Apple Pro shell: единый тулбар, rail, инспектор справа | Accepted (V16.0.0, implemented) |
 | [0022](0022-dataset-import-keypoints.md) | Импорт COCO/YOLO-pose: пересчёт в 640, схема из датасета, алиасы | Accepted (V16.1, Phase 1) |
+| [0023](0023-import-schema-conflict-ux.md) | Конфликт схемы при импорте: inspect / commit / cancel, orphan-политика | Accepted (V16.1, Phase 2) |
 
 ## Шаблон нового ADR
 

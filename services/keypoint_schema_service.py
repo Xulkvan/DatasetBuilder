@@ -307,6 +307,30 @@ def keypoint_counts_by_name(db, project_id: int) -> dict[str, int]:
     return {str(name): int(count or 0) for name, count in rows if name}
 
 
+def count_orphan_keypoints(db, project_id: int, valid_names: Iterable[str]) -> int:
+    """How many ``Keypoint`` rows fall outside ``valid_names`` (the live schema).
+
+    A row whose name is absent from the schema in effect is invisible to the
+    UI, training and export, but its data is intact (ADR-0022 §4, D6). The
+    import response reports this number so a ``replace`` that hides points says
+    so instead of staying silent.
+
+    An empty ``valid_names`` means the project has no point in effect at all, so
+    every row counts. The ``IN`` list is the schema, bounded by
+    :data:`MAX_POINTS_PER_CATEGORY`; it is never built from the table. Trashed
+    images are excluded, same filter as :func:`keypoint_counts_by_name`.
+    """
+    names = {str(name) for name in (valid_names or []) if str(name or "").strip()}
+    query = (db.query(func.count(Keypoint.id))
+               .join(Annotation, Annotation.id == Keypoint.annotation_id)
+               .join(ImageModel, ImageModel.id == Annotation.image_id)
+               .filter(ImageModel.project_id == project_id,
+                       ImageModel.is_deleted.is_(False)))
+    if names:
+        query = query.filter(~Keypoint.name.in_(names))
+    return int(query.scalar() or 0)
+
+
 # ---------------------------------------------------------------------------
 # Diff
 # ---------------------------------------------------------------------------

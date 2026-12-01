@@ -146,10 +146,134 @@ export function trapFocus(modalEl) {
 /* ===== Dialog ===== */
 let _dialogResolver = null;
 
+/**
+ * Enter handler bound by `showChoice` only.
+ *
+ * `js/keyboard.js` owns `#dialogModal`: it resolves Enter to `#dialogOk` for
+ * any focus outside a text field and returns before its generic
+ * primary → danger → `[data-autofocus]` chain runs. With three answers the OK
+ * slot holds the destructive one, so that default replaces a schema whatever
+ * the dialog says "Keep current" is focused on. Capturing Enter here and
+ * activating the answer that actually has focus (else the autofocused one)
+ * keeps the keyboard on the button the user is looking at.
+ *
+ * Escape is not captured: `js/keyboard.js` already calls
+ * `window._closeDialog(null)` for `#dialogModal`, which resolves the promise.
+ * A second Escape listener would only duplicate it.
+ * @type {((e: KeyboardEvent) => void) | null}
+ */
+let _dialogEnterHandler = null;
+
+/**
+ * The button a bare Enter must activate while a choice is pending.
+ *
+ * Pure, so the rule is testable without a browser: the focused answer wins,
+ * else the one flagged as autofocus, else nothing (the dialog never invents an
+ * answer the user did not see).
+ *
+ * @param {{ id: string, autofocus?: boolean }[]} buttons the answers on screen
+ * @param {string | null} activeId `document.activeElement.id`, if any
+ * @returns {string | null} the id to click, or null
+ */
+export function pickChoiceEnterTarget(buttons, activeId) {
+  const list = Array.isArray(buttons) ? buttons : [];
+  if (activeId) {
+    for (const btn of list) {
+      if (btn && btn.id === activeId) return btn.id;
+    }
+  }
+  for (const btn of list) {
+    if (btn && btn.autofocus === true) return btn.id;
+  }
+  return null;
+}
+
+/** @returns {{ id: string, autofocus: boolean }[]} the answers on screen */
+function _visibleDialogButtons() {
+  /** @type {{ id: string, autofocus: boolean }[]} */
+  const buttons = [];
+  for (const id of DIALOG_BUTTON_IDS) {
+    const btn = document.getElementById(id);
+    if (!btn || btn.hidden) continue;
+    buttons.push({ id, autofocus: btn.hasAttribute('data-autofocus') });
+  }
+  return buttons;
+}
+
+/** @returns {HTMLElement | null} the button Enter must activate */
+function _dialogEnterButton() {
+  const active = document.activeElement;
+  const activeId = active && typeof active.id === 'string' && active.id ? active.id : null;
+  const target = pickChoiceEnterTarget(_visibleDialogButtons(), activeId);
+  return target ? document.getElementById(target) : null;
+}
+
+function _bindDialogEnter() {
+  if (_dialogEnterHandler) return;
+  _dialogEnterHandler = (e) => {
+    if (e.key !== 'Enter' && e.code !== 'NumpadEnter') return;
+    if (!isModalOpen('dialogModal')) { _unbindDialogEnter(); return; }
+    e.preventDefault();
+    e.stopPropagation();
+    const btn = _dialogEnterButton();
+    if (btn && typeof btn.click === 'function') btn.click();
+  };
+  document.addEventListener('keydown', _dialogEnterHandler, true);
+}
+
+function _unbindDialogEnter() {
+  if (!_dialogEnterHandler) return;
+  document.removeEventListener('keydown', _dialogEnterHandler, true);
+  _dialogEnterHandler = null;
+}
+
+/**
+ * Drop the wide-panel layout flag of a three-answer dialog.
+ *
+ * `style.css` widens `#dialogModal` only while `.has-choice` is on it, so the
+ * two-button alert/confirm keep their 460px panel.
+ * @returns {void}
+ */
+function _clearChoiceLayout() {
+  const modal = document.getElementById('dialogModal');
+  if (modal) modal.classList.remove('has-choice');
+}
+
+/** The three `#dialogModal` action buttons, left to right. */
+const DIALOG_BUTTON_IDS = ['dialogCancel', 'dialogExtra', 'dialogOk'];
+
+/**
+ * Hide the optional third button and drop its handler.
+ *
+ * `.btn { display: inline-flex }` outranks the UA `[hidden]` rule, so the
+ * attribute alone would leave the button on screen. The attribute and the
+ * display are kept in sync here and at every use site — the same idiom
+ * `_openDialog` already uses for `#dialogCancel`. Exported for the two
+ * `js/main.js` dialogs that paint `#dialogModal` themselves: they do not go
+ * through `showChoice`/`_openDialog`, so they have to hide it too.
+ * @returns {void}
+ */
+export function _hideDialogExtra() {
+  const extra = document.getElementById('dialogExtra');
+  if (!extra) return;
+  extra.hidden = true;
+  extra.style.display = 'none';
+  extra.textContent = '';
+  extra.onclick = null;
+  extra.removeAttribute('data-autofocus');
+}
+
 export function _openDialog({ title, text, showInput, defaultValue, hint, okText, cancelText, danger, hideCancel }) {
   return new Promise((resolve) => {
     _dialogResolver = resolve;
-    document.getElementById('dialogTitle').textContent = title || '';
+    _hideDialogExtra();
+    _unbindDialogEnter();
+    _clearChoiceLayout();
+    const titleEl = document.getElementById('dialogTitle');
+    titleEl.textContent = title || '';
+    // The runtime title wins; the static `data-i18n` value is only the
+    // fallback for the very first paint.
+    titleEl.removeAttribute('data-i18n');
     const textEl = document.getElementById('dialogText');
     if (text) { textEl.textContent = text; textEl.style.display = ''; }
     else { textEl.textContent = ''; textEl.style.display = 'none'; }
@@ -180,6 +304,8 @@ export function _openDialog({ title, text, showInput, defaultValue, hint, okText
 
     const hide = hideCancel === true;
     cancelBtn.style.display = hide ? 'none' : '';
+    // showChoice() paints this button with its own label and kind.
+    cancelBtn.className = 'btn btn-ghost';
     cancelBtn.textContent = cancelText || window.t('dialog.cancelText');
     cancelBtn.onclick = () => _closeDialog(null);
 
@@ -192,6 +318,9 @@ export function _openDialog({ title, text, showInput, defaultValue, hint, okText
 }
 
 export function _closeDialog(value) {
+  _hideDialogExtra();
+  _unbindDialogEnter();
+  _clearChoiceLayout();
   closeModal('dialogModal');
   const r = _dialogResolver; _dialogResolver = null;
   if (r) r(value);
@@ -222,10 +351,118 @@ export function showPrompt(title, opts = {}) {
   });
 }
 
+/**
+ * @typedef {{
+ *   value: string | null,
+ *   label: string,
+ *   kind: 'primary' | 'ghost' | 'danger',
+ *   autofocus?: boolean,
+ * }} DialogChoice
+ */
+
+/**
+ * Ask a question with two or three answers.
+ *
+ * Two choices sit on Cancel and OK; three fill the optional middle button too,
+ * left to right. The promise resolves with the picked `value`, or `null` for a
+ * `null`-valued choice, Escape or a backdrop click. It reuses the existing
+ * button ids, so `showAlert`/`showConfirm`/`showPrompt` keep working afterwards
+ * (each of them hides the middle button again).
+ *
+ * @param {{ title: string, text?: string, note?: string, choices: DialogChoice[] }} options
+ * @returns {Promise<string | null>}
+ */
+export function showChoice({ title, text, note, choices }) {
+  return new Promise((resolve) => {
+    _dialogResolver = resolve;
+
+    const titleEl = document.getElementById('dialogTitle');
+    titleEl.textContent = title || '';
+    // A live locale switch must not repaint a runtime title with the generic
+    // one: after this the element is owned by the dialog, not by `data-i18n`.
+    titleEl.removeAttribute('data-i18n');
+
+    const textEl = document.getElementById('dialogText');
+    textEl.className = '';
+    textEl.style.display = '';
+    textEl.textContent = '';
+    if (text) textEl.appendChild(document.createTextNode(text));
+    if (note) {
+      if (text) textEl.appendChild(document.createElement('br'));
+      textEl.appendChild(document.createTextNode(note));
+    }
+
+    const inputWrap = document.getElementById('dialogInputWrap');
+    if (inputWrap) inputWrap.style.display = 'none';
+    const input = document.getElementById('dialogInput');
+    if (input) {
+      input.value = '';
+      input.removeAttribute('data-autofocus');
+    }
+    const hintEl = document.getElementById('dialogHint');
+    if (hintEl) hintEl.textContent = '';
+
+    const buttons = DIALOG_BUTTON_IDS.map((id) => document.getElementById(id));
+    for (const btn of buttons) {
+      if (!btn) continue;
+      btn.hidden = true;
+      btn.style.display = 'none';
+      btn.removeAttribute('data-autofocus');
+      btn.onclick = null;
+    }
+
+    const picked = choices.slice(0, 3);
+    const slots = picked.length === 3 ? [0, 1, 2] : [0, 2];
+    /** @type {{ choice: DialogChoice, btn: HTMLElement }[]} */
+    const bound = [];
+    picked.forEach((choice, index) => {
+      const slot = slots[index];
+      const btn = slot === undefined ? null : buttons[slot];
+      if (!btn) return;
+      btn.hidden = false;
+      btn.style.display = '';
+      btn.textContent = choice.label;
+      btn.className = 'btn btn-' + choice.kind;
+      btn.onclick = () => _closeDialog(choice.value);
+      bound.push({ choice, btn });
+    });
+
+    // Default focus is the caller's explicit `autofocus`, else the last
+    // non-ghost answer (a caller that offers a destructive answer next to a
+    // safe one asks for the safe one itself).
+    let focusBtn = null;
+    for (const item of bound) {
+      if (item.choice.autofocus === true) focusBtn = item.btn;
+    }
+    if (!focusBtn) {
+      for (const item of bound) {
+        if (item.choice.kind !== 'ghost') focusBtn = item.btn;
+      }
+    }
+    if (!focusBtn && bound.length) {
+      const last = bound[bound.length - 1];
+      if (last) focusBtn = last.btn;
+    }
+    if (focusBtn) focusBtn.setAttribute('data-autofocus', '');
+
+    // Three answers need the wider panel (`style.css #dialogModal.has-choice`).
+    const modalEl = document.getElementById('dialogModal');
+    if (modalEl) modalEl.classList.toggle('has-choice', picked.length === 3);
+
+    _bindDialogEnter();
+    openModal('dialogModal');
+  });
+}
+
 export function _openCustomDialog({ title, bodyText, selectorEl, okText }) {
   return new Promise((resolve) => {
     _dialogResolver = (v) => resolve(v);
-    document.getElementById('dialogTitle').textContent = title || '';
+    _hideDialogExtra();
+    _unbindDialogEnter();
+    _clearChoiceLayout();
+    const titleEl = document.getElementById('dialogTitle');
+    titleEl.textContent = title || '';
+    titleEl.removeAttribute('data-i18n');
     const textEl = document.getElementById('dialogText');
     textEl.textContent = '';
     textEl.style.display = '';

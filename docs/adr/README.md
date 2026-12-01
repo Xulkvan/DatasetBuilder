@@ -25,6 +25,7 @@
 | [0019](0019-fixed-chrome-scrolling-canvas.md) | Неподвижный chrome, прокручиваемый канвас | Accepted (V16.0, W2a) |
 | [0020](0020-audit-followup-scope.md) | Что остаётся вне 16.0.0 после аудита M6 | Accepted (V16.0) |
 | [0021](0021-apple-pro-shell.md) | Apple Pro shell: единый тулбар, rail, инспектор справа | Accepted (V16.0.0, implemented) |
+| [0022](0022-dataset-import-keypoints.md) | Импорт COCO/YOLO-pose: пересчёт в 640, схема из датасета, алиасы | Accepted (V16.1, Phase 1) |
 
 ## Шаблон нового ADR
 

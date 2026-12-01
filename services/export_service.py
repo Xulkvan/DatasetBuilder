@@ -18,7 +18,7 @@ import random
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from config import FIXED_SIZE, KEYPOINT_SCHEMA
+from config import FIXED_SIZE, KEYPOINT_SCHEMA, get_keypoint_schema_for_project
 from models import Annotation, ImageModel, Keypoint
 
 
@@ -122,6 +122,36 @@ def _kp_name_to_index(schema=None) -> dict:
     if schema is None:
         schema = KEYPOINT_SCHEMA
     return {k[0]: i for i, k in enumerate(schema)}
+
+
+def pose_yaml_extras(db, project_id: int) -> str:
+    """The pose block of ``data.yaml``: shape, flip pairs, names and skeleton.
+
+    Shared by this module and the legacy writer in ``app.py`` so a YOLO-pose
+    dataset round-trips its point names and Left/Right pairs instead of losing
+    them. Ultralytics ignores the two extra keys; ``kpt_names`` and ``skeleton``
+    are what our own importer reads back (ADR-0022).
+    """
+    import json as _json
+
+    from services.train_service import _compute_flip_by_names
+
+    try:
+        schema = get_keypoint_schema_for_project(db, project_id)
+    except Exception:
+        return ""
+    names = [row[0] for row in (schema or [])]
+    if not names:
+        return ""
+    index = {name: position for position, name in enumerate(names)}
+    skeleton = [[index[parent] + 1, index[name] + 1]
+                for (name, _ru, _en, parent) in schema
+                if parent in index and parent != name]
+    flip = _compute_flip_by_names(names)
+    return (f"kpt_shape: [{len(names)}, 3]\n"
+            f"flip_idx: {flip}\n"
+            f"kpt_names: {_json.dumps(names, ensure_ascii=False)}\n"
+            f"skeleton: {_json.dumps(skeleton)}\n")
 
 
 def _kp_yolo_row(ann, kps_by_ann: dict, schema=None,
@@ -304,14 +334,8 @@ def export_yolo_impl(db, project_id: int, naming: str = "numbered",
         _use_pose_for_yaml = force_pose or _project_has_keypoints(db, project_id)
         _kp_extra = ""
         if _use_pose_for_yaml:
-            try:
-                _schema_yaml = get_keypoint_schema_for_project(db, project_id)
-                _n_yaml = len(_schema_yaml)
-                _flip_yaml = list(range(_n_yaml))
-                _kp_extra = (f"kpt_shape: [{_n_yaml}, 3]\n"
-                             f"flip_idx: {_flip_yaml}\n")
-            except Exception:
-                _kp_extra = ""
+            # kpt_shape + a real flip_idx + kpt_names/skeleton (ADR-0022).
+            _kp_extra = pose_yaml_extras(db, project_id)
         if use_split:
             data_yaml = (f"path: .\ntrain: images/train\nval: images/val\n"
                          f"test: images/test\nnc: 1\nnames: ['{class_yaml}']\n"

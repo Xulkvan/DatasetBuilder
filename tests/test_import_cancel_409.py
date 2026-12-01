@@ -56,10 +56,12 @@ class TestImportCancel409:
         _orig = app_mod._process_dataset_zip
 
         def _wrapped(zip_path, project_id, db,
-                     cancel_event=None, source="upload"):
+                     cancel_event=None, source="upload",
+                     can_manage_schema=False):
             if cancel_event is not None:
                 cancel_event.set()
-            return _orig(zip_path, project_id, db, cancel_event, source)
+            return _orig(zip_path, project_id, db, cancel_event, source,
+                         can_manage_schema)
 
         monkeypatch.setattr(app_mod, "_process_dataset_zip", _wrapped)
 

@@ -4803,7 +4803,7 @@ async function handleImport() {
       html += `<div>${t('import.result.added')}: <b>${data.added_annotations}</b></div>`;
       if (data.unmatched_count) html += `<div style="margin-top:8px;">${t('import.result.unmatched')}: <b>${data.unmatched_count}</b></div>`;
       result.innerHTML = html;
-      await loadImages();
+      await loadKeypointSchema(currentProjectId, true); await loadImages();
       if (data.is_full_backup) {
         status.textContent = window.t('import.fullBackup.success');
         status.style.color = 'var(--success)';

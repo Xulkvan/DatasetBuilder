@@ -6,6 +6,7 @@ from config import (
     BEHAVIOR_WALK_DELTA, BEHAVIOR_ACTIVE_DELTA,
     BEHAVIOR_ACTIVE_DELTA_PER_FRAME, BEHAVIOR_ACTIVE_BBOX_RATIO,
 )
+from services.keypoint_aliases import canonical_keypoints
 
 log = logging.getLogger("db")
 
@@ -90,19 +91,14 @@ def invalidate_thresholds_cache(project_id=None):
 
 
 def _kp_lookup(keypoints):
-    out = {}
-    for p in (keypoints or []):
-        try:
-            nm = str(p.get("name", "")).strip()
-            vis = float(p.get("visibility", 1.0))
-        except (TypeError, ValueError, AttributeError):
-            continue
-        if nm and vis >= 0.5:
-            try:
-                out[nm] = (float(p.get("x", 0)), float(p.get("y", 0)))
-            except (TypeError, ValueError):
-                continue
-    return out
+    """Visible points grouped by canonical name (see services.keypoint_aliases).
+
+    A dataset spells the same point differently (``Snout``, ``Left shoulder``,
+    ``l_paw``); the rules below only know the canonical vocabulary, so the
+    translation happens here and every caller of ``_kp_lookup`` gets it.
+    """
+    return canonical_keypoints(keypoints, aggregate=True)
+
 
 def _avg_y(pts, names):
     ys = [pts[n][1] for n in names if n in pts]
@@ -110,10 +106,12 @@ def _avg_y(pts, names):
 
 def _get_stable_center(ann, kps):
     stable_names = {'nose', 'withers', 'mid_spine', 'hip', 'neck'}
-    valid = [k for k in kps if k.name in stable_names and (k.visibility or 1.0) >= 0.5]
+    # ``kps`` are ORM rows; the canonical matcher accepts both rows and dicts.
+    points = canonical_keypoints(kps, aggregate=True)
+    valid = [name for name in stable_names if name in points]
     if len(valid) >= 2:
-        cx = sum(k.x for k in valid) / len(valid)
-        cy = sum(k.y for k in valid) / len(valid)
+        cx = sum(points[n][0] for n in valid) / len(valid)
+        cy = sum(points[n][1] for n in valid) / len(valid)
         return [round(cx, 5), round(cy, 5)], "keypoints"
     cx = ann.x + ann.w / 2
     cy = ann.y + ann.h / 2

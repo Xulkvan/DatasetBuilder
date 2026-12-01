@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 from collections import defaultdict
 from typing import Optional
@@ -10,6 +11,10 @@ from xml.etree import ElementTree as ET
 from sqlalchemy.orm import Session
 
 from models import Project, ImageModel, Annotation, Keypoint
+#: Sane upper bound for one frame dimension read from a dataset (px). Shared
+#: with the COCO parser: ``int(1e400)`` raised ``OverflowError`` and the import
+#: answered 500 after its images were already committed (S-3).
+from services.zip_import_service import MAX_SOURCE_DIM
 
 log = logging.getLogger("db")
 
@@ -114,8 +119,15 @@ def parse_cvat_xml(xml_path: str) -> dict:
             iw = ih = 0
         name = img.get("name") or ""
         stem = os.path.splitext(os.path.basename(name))[0].lower()
-        if not stem or iw <= 0 or ih <= 0:
+        # The coordinates below are normalised to this frame, so the importer
+        # must not guess it from ImageModel.original_*. A non-finite or absurd
+        # size (``1e400``, ``nan``) cannot be converted to an int and cannot be
+        # remapped either: the <image> is skipped, the import continues (S-3).
+        if not stem or not (math.isfinite(iw) and math.isfinite(ih)):
             continue
+        if not (0 < iw <= MAX_SOURCE_DIM and 0 < ih <= MAX_SOURCE_DIM):
+            continue
+        src_w, src_h = int(iw), int(ih)
 
         boxes: list[dict] = []
         skeletons: list[dict] = []
@@ -136,7 +148,8 @@ def parse_cvat_xml(xml_path: str) -> dict:
             rec = {"x": xtl / iw, "y": ytl / ih,
                    "w": w, "h": h,
                    "label": box.get("label") or "pig",
-                   "keypoints": []}
+                   "keypoints": [],
+                   "_src_w": src_w, "_src_h": src_h}
             for attr in box.findall("attribute"):
                 aname = attr.get("name")
                 if aname == "animal_id" and attr.text:
@@ -197,7 +210,8 @@ def parse_cvat_xml(xml_path: str) -> dict:
             sk_rec = {"x": xtl / iw, "y": ytl / ih,
                       "w": w, "h": h,
                       "label": sk.get("label") or "pig",
-                      "keypoints": _points_parsed}
+                      "keypoints": _points_parsed,
+                      "_src_w": src_w, "_src_h": src_h}
             skeletons.append(sk_rec)
 
         # 3. Мержим скелеты и боксы

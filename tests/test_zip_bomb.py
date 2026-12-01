@@ -182,3 +182,84 @@ def test_upload_video_uses_open_image_safe():
     assert "Image.open(fp)" not in src, (
         "upload_video всё ещё использует Image.open(fp) -- fix 1.3 не применён"
     )
+
+
+# ===========================================================================
+# S-2: data.yaml / keypoint_schema.json are read with a byte cap
+# ===========================================================================
+
+def test_oversized_pose_yaml_is_ignored_not_read(tmp_path, caplog):
+    """S-2: ``readlines()`` on a 25 MB yaml peaked at ~620 MB; above the cap
+    the file is not opened at all and a log line is written."""
+    import logging as _logging
+    import tracemalloc
+    from services import zip_import_service as zis
+
+    path = tmp_path / "data.yaml"
+    line = "kpt_names: ['Snout', 'Neck']\n"
+    with open(path, "w", encoding="utf-8") as handle:
+        for _ in range(zis.MAX_POSE_YAML_BYTES // len(line) + 10):
+            handle.write(line)
+    assert path.stat().st_size > zis.MAX_POSE_YAML_BYTES
+
+    tracemalloc.start()
+    try:
+        with caplog.at_level(_logging.WARNING):
+            pose = zis._read_pose_yaml(str(path))
+        _current, peak = tracemalloc.get_traced_memory()
+    finally:
+        tracemalloc.stop()
+
+    assert pose == {}
+    assert "byte cap" in caplog.text
+    assert peak < 16 * 1024 * 1024, f"peak {peak} bytes for a capped read"
+
+
+def test_oversized_keypoint_schema_json_is_ignored(tmp_path, caplog):
+    """S-2: ``json.load`` on keypoint_schema.json had no bound either."""
+    import logging as _logging
+    from services import zip_import_service as zis
+
+    root = tmp_path / "ds"
+    root.mkdir()
+    path = root / "keypoint_schema.json"
+    filler = "0" * (zis.MAX_KEYPOINT_SCHEMA_BYTES + 1024)
+    path.write_text('{"names": ["Snout"], "pad": "%s"}' % filler, encoding="utf-8")
+
+    with caplog.at_level(_logging.WARNING):
+        data = zis._find_keypoint_schema_json(str(root))
+
+    assert data == {}
+    assert "byte cap" in caplog.text
+
+
+def test_zip_with_oversized_yaml_imports_without_500(local_client, tmp_path):
+    """S-2 acceptance: a tiny zip carrying a multi-MB data.yaml answers 2xx."""
+    from services import zip_import_service as zis
+
+    pid = _fresh_project(local_client)
+    payload = b"".join(
+        f"key_{index}: value_{index}\n".encode("utf-8")
+        for index in range(zis.MAX_POSE_YAML_BYTES // 20 + 2000)
+    )
+    assert len(payload) > zis.MAX_POSE_YAML_BYTES
+
+    zpath = tmp_path / "pose_yaml_bomb.zip"
+    with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("data.yaml", payload)
+        z.writestr("images/a.jpg", _make_valid_jpeg(64, 64))
+        z.writestr("labels/a.txt", b"0 0.5 0.5 0.2 0.2 0.25 0.25 2\n")
+    # The upload stays small; the blow-up used to happen after extraction.
+    assert zpath.stat().st_size < 2 * 1024 * 1024
+
+    with open(zpath, "rb") as f:
+        r = local_client.post(
+            f"/api/projects/{pid}/import",
+            files={"file": ("pose_yaml_bomb.zip", f, "application/zip")},
+        )
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["format"] == "yolo"
+    assert data["imported_images"] == 1
+    # kpt_names lived in the ignored yaml, so the names fall back to kp_N.
+    assert data["unnamed_keypoints"] is True

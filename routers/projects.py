@@ -647,6 +647,7 @@ def put_project_keypoint_schema(project_id: int,
     from models import ProjectKeypointSchema
     from services.keypoint_schema_service import (
         dump_schema_doc,
+        invalidate_canonical_cache,
         merge_edges_by_name,
         parse_schema_doc,
     )
@@ -677,6 +678,12 @@ def put_project_keypoint_schema(project_id: int,
         point = dict(stored_by_name.get(name) or {})
         point.update(pt)
         point["name"] = name
+        if "canonical" in pt:
+            canonical = _clean_canonical(pt.get("canonical"))
+            if canonical is None:
+                point.pop("canonical", None)
+            else:
+                point["canonical"] = canonical
         merged.append(point)
 
     request_edges = payload.get("edges")
@@ -695,8 +702,35 @@ def put_project_keypoint_schema(project_id: int,
     else:
         row.schema_json = stored_json
     db.commit()
+    invalidate_canonical_cache(project_id)
     return {"project_id": project_id, "source": "custom",
             "schema": merged, "edges": edges, "count": len(merged)}
+
+
+def _clean_canonical(value) -> str | None:
+    """Trim a request ``canonical``; ``None`` means "drop the key".
+
+    ``null`` in the request body counts as absent, not as a non-string error:
+    it can only clear a mapping, never store one (ADR-0025 §4). A non-string or
+    a value longer than :data:`MAX_CANONICAL_LENGTH` is a 400. The value is
+    **not** checked against the vocabulary: a future vocabulary must not need a
+    migration, and the resolver ignores an unknown value.
+    """
+    if value is None:
+        return None
+    from services.keypoint_schema_service import MAX_CANONICAL_LENGTH
+    if not isinstance(value, str):
+        raise HTTPException(400, {
+            "key": "error.schemaCanonicalInvalid",
+            "fallback": "canonical must be a string",
+        })
+    cleaned = value.strip()
+    if len(cleaned) > MAX_CANONICAL_LENGTH:
+        raise HTTPException(400, {
+            "key": "error.schemaCanonicalInvalid",
+            "fallback": "canonical must be a string",
+        })
+    return cleaned or None
 
 
 def _validate_schema_edges(edges, names: set[str]) -> None:
@@ -721,10 +755,12 @@ def reset_project_keypoint_schema(project_id: int,
                                   user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     check_project_access(db, project_id, user)
     from models import ProjectKeypointSchema
+    from services.keypoint_schema_service import invalidate_canonical_cache
     db.query(ProjectKeypointSchema).filter(
         ProjectKeypointSchema.project_id == project_id
     ).delete(synchronize_session=False)
     db.commit()
+    invalidate_canonical_cache(project_id)
     return {"project_id": project_id, "source": "default"}
 
 

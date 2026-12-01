@@ -338,7 +338,7 @@ def _stage_behavior(db, project_id, mode):
                 except Exception: motion = None
             bbox = {"x": a.x, "y": a.y, "w": a.w, "h": a.h}
             try:
-                r = predict_behavior_from_keypoints(kps, motion=motion, bbox=bbox, project_id=project_id)
+                r = predict_behavior_from_keypoints(kps, motion=motion, bbox=bbox, project_id=project_id, db=db)
             except Exception:
                 skipped += 1; continue
             b = r.get("behavior")

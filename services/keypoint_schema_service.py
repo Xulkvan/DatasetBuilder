@@ -29,6 +29,7 @@ import json
 import logging
 import os
 import threading
+import time
 from typing import Any, Iterable
 
 from sqlalchemy import func
@@ -41,12 +42,17 @@ from config import (
 )
 from logger import utcnow
 from models import Annotation, ImageModel, Keypoint, ProjectKeypointSchema
+from services.keypoint_aliases import resolve_canonical_name
 
 log = logging.getLogger("db")
 
 #: ``Keypoint.name`` is ``String(32)``; a longer imported name would be cut by
 #: the database, so cut it here and keep the result unique.
 MAX_NAME_LENGTH = 32
+
+#: A schema point's explicit canonical name (ADR-0025) is capped here; the
+#: vocabulary's longest name is far shorter, but PUT accepts future names.
+MAX_CANONICAL_LENGTH = 32
 
 #: Dataset placeholders that mean "this slot exists but is not a real point".
 #: Dropping them keeps dead model outputs out of the schema (plan D8).
@@ -434,6 +440,105 @@ def stored_schema_doc(db, project_id: int) -> dict | None:
     return parse_schema_doc(row.schema_json)
 
 
+# ---------------------------------------------------------------------------
+# Explicit canonical names (ADR-0025)
+# ---------------------------------------------------------------------------
+def canonical_overrides(schema_list: Iterable[Any]) -> tuple[dict[str, str], int]:
+    """``({point name: canonical}, dropped)`` from a schema point list.
+
+    A point may carry ``"canonical": "<name>"`` (ADR-0025). Only a non-empty
+    string that resolves into :data:`services.keypoint_aliases.CANONICAL_NAMES`
+    becomes an override; any other present value is counted as dropped, because
+    the behavior rules must never receive an arbitrary string. An empty string
+    means "no override" and is not a drop.
+    """
+    overrides: dict[str, str] = {}
+    dropped = 0
+    for item in schema_list or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        if not name or "canonical" not in item:
+            continue
+        raw = item.get("canonical")
+        if raw is None:
+            continue
+        if not isinstance(raw, str):
+            dropped += 1
+            continue
+        if not raw.strip():
+            continue
+        resolved = resolve_canonical_name(raw)
+        if resolved is None:
+            dropped += 1
+            continue
+        overrides[name] = resolved
+    return overrides, dropped
+
+
+#: ``{project id: (monotonic timestamp, map)}`` — the same ``(timestamp, map)``
+#: shape and the same 60 s horizon as ``behavior_service._get_thresholds_cached``.
+_CANONICAL_CACHE: dict[int, tuple[float, dict[str, str]]] = {}
+_CANONICAL_CACHE_LOCK = threading.Lock()
+
+#: A schema row written by another worker process (``uvicorn --workers N``)
+#: must become visible without a restart; invalidation alone cannot cross a
+#: process boundary, so the entry expires. ``monotonic`` so a wall-clock jump
+#: can neither pin a stale map nor expire a fresh one.
+_CANONICAL_CACHE_TTL = 60.0
+
+
+def canonical_overrides_cached(db, project_id) -> dict[str, str]:
+    """The project's override map, memoised per project for :data:`_CANONICAL_CACHE_TTL`.
+
+    ``db=None`` or ``project_id=None`` returns ``{}`` without a query and
+    without opening a session: the behavior path may run without one and must
+    never open it implicitly. The PUT/DELETE schema endpoints and
+    :func:`ensure_project_schema` invalidate the entry after they write, so a
+    saved mapping is visible immediately in this process. The TTL bounds the case
+    invalidation cannot reach: another worker process keeps its own map, and an
+    entry refilled between ``ensure_project_schema``'s ``flush`` and the
+    import's later ``commit`` is cleared by that commit (``zip_import_service``)
+    or expires within the TTL.
+    """
+    if db is None or project_id is None:
+        return {}
+    try:
+        pid = int(project_id)
+    except (TypeError, ValueError):
+        return {}
+    now = time.monotonic()
+    with _CANONICAL_CACHE_LOCK:
+        hit = _CANONICAL_CACHE.get(pid)
+        if hit is not None and (now - hit[0]) < _CANONICAL_CACHE_TTL:
+            return dict(hit[1])
+    doc = stored_schema_doc(db, pid)
+    overrides, dropped = canonical_overrides(doc["schema_list"] if doc else [])
+    if dropped:
+        log.warning("keypoint schema: project #%s has %d canonical value(s) "
+                    "outside the vocabulary, ignored", pid, dropped)
+    with _CANONICAL_CACHE_LOCK:
+        _CANONICAL_CACHE[pid] = (now, overrides)
+    return dict(overrides)
+
+
+def invalidate_canonical_cache(project_id=None) -> None:
+    """Drop one project's override map, or the whole cache when ``None``.
+
+    Only the calling process is cleared; the :data:`_CANONICAL_CACHE_TTL`
+    horizon covers the other workers.
+    """
+    with _CANONICAL_CACHE_LOCK:
+        if project_id is None:
+            _CANONICAL_CACHE.clear()
+            return
+        try:
+            pid = int(project_id)
+        except (TypeError, ValueError):
+            return
+        _CANONICAL_CACHE.pop(pid, None)
+
+
 def current_schema_dicts(db, project_id: int) -> list[dict]:
     """The schema in effect now (custom row or the default 17)."""
     schema = get_keypoint_schema_for_project(db, project_id)
@@ -630,6 +735,13 @@ def ensure_project_schema(db, project_id: int, incoming: list[dict],
     report it for every policy. ``edges`` is the dataset graph; ``None`` means
     "no graph known" and stores an empty list. It is always filtered to the
     incoming point names.
+
+    The function never commits; the import path calls it, flushes and commits
+    much later (``zip_import_service``), which invalidates once more after its
+    own commit. The canonical override cache is invalidated right after the
+    write so a saved mapping is visible at once in this process; the 60 s TTL of
+    :func:`canonical_overrides_cached` covers the other worker processes
+    (ADR-0025 §3) instead of leaving a stale map until restart.
     """
     incoming = [dict(item) for item in (incoming or [])
                 if isinstance(item, dict) and item.get("name")]
@@ -685,6 +797,7 @@ def ensure_project_schema(db, project_id: int, incoming: list[dict],
                 row.schema_json = payload
                 result["replaced"] = True
                 db.flush()
+                invalidate_canonical_cache(project_id)
                 result["points"] = len(incoming)
                 log.info("keypoint schema: project #%s replaced with %d points "
                          "(policy %s, backup %s)", project_id, result["points"],
@@ -693,6 +806,7 @@ def ensure_project_schema(db, project_id: int, incoming: list[dict],
                 return result
             if _insert_schema_row(db, project_id, payload):
                 result["created"] = True
+                invalidate_canonical_cache(project_id)
                 result["points"] = len(incoming)
                 log.info("keypoint schema: project #%s created with %d points "
                          "(policy %s, backup none)", project_id,

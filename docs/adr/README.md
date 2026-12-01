@@ -28,6 +28,7 @@
 | [0022](0022-dataset-import-keypoints.md) | Импорт COCO/YOLO-pose: пересчёт в 640, схема из датасета, алиасы | Accepted (V16.1, Phase 1) |
 | [0023](0023-import-schema-conflict-ux.md) | Конфликт схемы при импорте: inspect / commit / cancel, orphan-политика | Accepted (V16.1, Phase 2) |
 | [0024](0024-keypoint-schema-edges.md) | Точный граф скелета (`edges`) в схеме проекта | Accepted (V16.1, Phase 3) |
+| [0025](0025-keypoint-canonical.md) | Явное каноническое имя точки (`canonical`) в схеме проекта | Accepted (V16.1, Phase 3) |
 
 ## Шаблон нового ADR
 

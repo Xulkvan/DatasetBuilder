@@ -13,6 +13,12 @@ canonical point, because the heuristics would then fire on the wrong anatomy.
 ``kp_1`` / ``kp_2`` (a YOLO dataset without ``kpt_names``) deliberately return
 ``None``: the behavior stays ``no_visible_keypoints`` until the user renames the
 points in the project schema editor. That is documented, not a defect.
+
+ADR-0025 adds an explicit escape hatch: a schema point may carry
+``"canonical": "<vocabulary name>"``. :func:`canonical_keypoints` consults that
+map first, so a dataset whose names no heuristic recognises (``p1``, ``kp_3``)
+can still feed the behavior rules without renaming a point. The map is built by
+:mod:`services.keypoint_schema_service`; this module stays pure.
 """
 from __future__ import annotations
 
@@ -104,6 +110,19 @@ def canonical_keypoint_name(name: str) -> str | None:
     return None
 
 
+def resolve_canonical_name(value: Any) -> str | None:
+    """A vocabulary name in its canonical spelling, or ``None``.
+
+    Case-insensitive and whitespace-tolerant, so ``"Nose"`` and ``" nose "``
+    both become ``"nose"``. Anything outside ``CANONICAL_NAMES`` returns
+    ``None``: the behavior rules only know those 17 names, so an arbitrary
+    string must never reach them (ADR-0025).
+    """
+    if not isinstance(value, str):
+        return None
+    return _CANONICAL_BY_LOWER.get(value.strip().lower())
+
+
 def _field(point: Any, key: str, default: Any = None) -> Any:
     """Read one attribute from a dict payload or from an ORM ``Keypoint`` row."""
     if isinstance(point, dict):
@@ -112,11 +131,17 @@ def _field(point: Any, key: str, default: Any = None) -> Any:
 
 
 def canonical_keypoints(keypoints: Iterable[Any], *,
-                        aggregate: bool = True) -> dict[str, tuple[float, float]]:
+                        aggregate: bool = True,
+                        canonical_by_name: dict[str, str] | None = None
+                        ) -> dict[str, tuple[float, float]]:
     """Group visible points by canonical name.
 
     Accepts dicts (``{"name", "x", "y", "visibility"}``) and ORM ``Keypoint``
     rows, so the import path and the databased behavior path share one matcher.
+
+    ``canonical_by_name`` (ADR-0025) is the project's explicit override map from
+    a schema point name to a vocabulary name. It wins over the name matcher;
+    an unknown value in the map is ignored and the matcher runs instead.
 
     ``aggregate=True`` averages every visible point of one canonical name
     (``Left shoulder`` + ``Right shoulder`` -> ``withers``). ``aggregate=False``
@@ -136,7 +161,11 @@ def canonical_keypoints(keypoints: Iterable[Any], *,
             continue
         if not name or visibility < 0.5:
             continue
-        canonical = canonical_keypoint_name(name)
+        canonical = None
+        if canonical_by_name:
+            canonical = resolve_canonical_name(canonical_by_name.get(name))
+        if canonical is None:
+            canonical = canonical_keypoint_name(name)
         if canonical is None:
             continue
         grouped.setdefault(canonical, []).append((x, y))

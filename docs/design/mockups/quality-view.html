@@ -1,0 +1,2845 @@
+<!DOCTYPE html>
+<html lang="ru" data-theme="light" data-shell-mode="expanded">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Качество — макет экрана</title>
+<style>
+/* =========================================================
+   DatasetBuilder — mockup: «Качество» (quality view)
+   Tokens copied verbatim from style.css (:root,
+   html[data-theme="dark"]) on 2026-12-01. Mockup-local
+   tokens live in the same two blocks; no raw colour is
+   declared in a component rule.
+   ========================================================= */
+:root {
+  /* --- surfaces (style.css) --- */
+  --bg-app: #f5f5f7;
+  --surface-1: #ffffff;
+  --surface-2: #fbfbfd;
+  --surface-3: #f0f0f2;
+  --bg-canvas: #fafafa;
+
+  /* --- text --- */
+  --text-primary: #1d1d1f;
+  --text-secondary: #6e6e73;
+  --text-tertiary: #8e8e93;
+
+  /* --- separators and fills --- */
+  --separator: rgba(0,0,0,0.08);
+  --separator-strong: rgba(0,0,0,0.12);
+  --control-border: #8e8e93;
+  --segmented-track: #f5f5f7;
+  --fill-1: rgba(0,0,0,0.04);
+  --fill-2: rgba(0,0,0,0.08);
+
+  /* --- accent and status --- */
+  --accent: #0071e3; --accent-hover: #0068d1; --accent-soft: rgba(0,113,227,0.08);
+  --accent-fill: #0071e3; --accent-fill-hover: #0068d1;
+  --bg-active: rgba(0,113,227,0.1);
+  --focus-ring: rgba(0,113,227,0.8);
+  --text-on-accent: #ffffff;
+  --fill-on-accent: rgba(255,255,255,0.22);
+  --success: #34c759; --warning: #ff9500; --danger: #d70015;
+  --danger-fill: #d70015;
+
+  /* --- glass (transient overlays only) --- */
+  --bg-glass: rgba(255,255,255,0.86);
+  --glass-menu-bg: rgba(255,255,255,0.86);
+  --glass-menu-border: rgba(255,255,255,0.5);
+  --modal-backdrop: rgba(0,0,0,0.24);
+
+  /* --- spacing (4px grid) --- */
+  --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px;
+  --space-5: 20px; --space-6: 24px; --space-7: 28px; --space-8: 32px;
+  --space-9: 36px; --space-10: 40px;
+
+  /* --- control heights --- */
+  --control-sm: 28px; --control-md: 32px; --control-lg: 36px;
+  --toolbar: 44px; --statusbar: 28px;
+
+  /* --- radius --- */
+  --radius-xs: 4px; --radius-sm: 6px; --radius-md: 10px;
+  --radius-lg: 14px; --radius-xl: 20px; --radius-pill: 999px;
+
+  /* --- elevation --- */
+  --elev-1: 0 1px 2px rgba(0,0,0,0.05);
+  --elev-2: 0 4px 16px rgba(0,0,0,0.08);
+  --elev-3: 0 16px 48px rgba(0,0,0,0.18);
+
+  /* --- type --- */
+  --font-sans: "Inter Variable", -apple-system, BlinkMacSystemFont, "SF Pro Text",
+               "Segoe UI", system-ui, Roboto, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-11: 11px; --font-12: 12px; --font-13: 13px; --font-15: 15px;
+  --font-17: 17px; --font-20: 20px; --font-24: 24px; --font-28: 28px;
+
+  /* --- motion --- */
+  --dur-instant: 80ms;
+  --dur-fast: 120ms;
+  --dur-normal: 180ms;
+  --dur-lift: 240ms;
+  --dur-slow: 320ms;
+  --dur-story: 480ms;
+  --ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --ease-standard: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ease-emphasized: cubic-bezier(0.2, 0, 0, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* --- mockup-local: status inks (DESIGN §3 / §7, contrast
+     checked against their own wash) and chart washes --- */
+  --warning-ink: #b25000;
+  --warning-wash: rgba(255,149,0,0.14);
+  --success-ink: #248a3d;
+  --success-wash: rgba(52,199,89,0.16);
+  --danger-wash: rgba(215,0,21,0.10);
+  --tile-wash: rgba(0,113,227,0.06);
+  --heat-1: rgba(0,113,227,0.06);
+  --heat-2: rgba(0,113,227,0.12);
+  --heat-3: rgba(0,113,227,0.19);
+  --heat-4: rgba(0,113,227,0.27);
+  --heat-5: rgba(0,113,227,0.35);
+}
+html[data-theme="dark"] {
+  --bg-app: #000000;
+  --surface-1: #1c1c1e;
+  --surface-2: #232325;
+  --surface-3: #2c2c2e;
+  --bg-canvas: #0a0a0a;
+
+  --text-primary: #f5f5f7;
+  --text-secondary: #a1a1a6;
+  --text-tertiary: #8e8e93;
+
+  --separator: rgba(255,255,255,0.1);
+  --separator-strong: rgba(255,255,255,0.16);
+  --control-border: #8e8e93;
+  --segmented-track: #2c2c2e;
+  --fill-1: rgba(255,255,255,0.06);
+  --fill-2: rgba(255,255,255,0.10);
+
+  --accent: #0a84ff; --accent-hover: #0a63c4; --accent-soft: rgba(10,132,255,0.16);
+  --accent-fill: #0a6fd8; --accent-fill-hover: #0a63c4;
+  --bg-active: rgba(10,132,255,0.2);
+  --focus-ring: rgba(10,132,255,0.8);
+  --text-on-accent: #ffffff;
+  --fill-on-accent: rgba(255,255,255,0.24);
+  --success: #30d158; --warning: #ff9f0a; --danger: #ff453a;
+  --danger-fill: #d70015;
+
+  --bg-glass: rgba(28,28,30,0.86);
+  --glass-menu-bg: rgba(38,38,42,0.92);
+  --glass-menu-border: rgba(255,255,255,0.08);
+  --modal-backdrop: rgba(0,0,0,0.55);
+
+  --elev-1: 0 1px 2px rgba(0,0,0,0.55);
+  --elev-2: 0 6px 20px rgba(0,0,0,0.60);
+  --elev-3: 0 24px 64px rgba(0,0,0,0.72);
+
+  --warning-ink: #ffb340;
+  --warning-wash: rgba(255,159,10,0.18);
+  --success-ink: #30d158;
+  --success-wash: rgba(48,209,88,0.18);
+  --danger-wash: rgba(255,69,58,0.18);
+  --tile-wash: rgba(10,132,255,0.12);
+  --heat-1: rgba(10,132,255,0.10);
+  --heat-2: rgba(10,132,255,0.18);
+  --heat-3: rgba(10,132,255,0.28);
+  --heat-4: rgba(10,132,255,0.40);
+  --heat-5: rgba(10,132,255,0.54);
+}
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+html { font-size: 100%; }
+html[data-theme="light"] { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+/* The sprite must not sit in flow: an inline zero-size <svg> adds a line box
+   that pushes the window down and makes the document scroll. */
+.q-sprite { position: absolute; width: 0; height: 0; overflow: hidden; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: var(--font-13);
+  line-height: 1.45;
+  color: var(--text-primary);
+  background: var(--bg-app);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+.num { font-variant-numeric: tabular-nums; }
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+[tabindex="0"]:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* ---------- window / sidebar ---------- */
+.q-window { display: flex; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg-app); }
+
+.q-sidebar {
+  flex: 0 0 272px;
+  width: 272px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-3) var(--space-3);
+  background: var(--surface-2);
+  border-right: 1px solid var(--separator);
+  overflow: hidden auto;
+}
+.q-brand { display: flex; align-items: center; gap: var(--space-2); height: var(--control-md); }
+.q-brand__mark {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 24px; height: 24px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-fill);
+  color: var(--text-on-accent);
+}
+.q-brand__mark .q-icon { width: 14px; height: 14px; stroke-width: 2; }
+.q-brand__name { font-size: var(--font-13); font-weight: 600; letter-spacing: -0.01em; }
+
+.q-project {
+  display: flex; flex-direction: column; gap: 2px;
+  width: 100%;
+  padding: var(--space-2) var(--space-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--surface-1);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+.q-project:hover { background: var(--fill-1); border-color: var(--separator-strong); }
+.q-project__name { font-size: var(--font-13); font-weight: 600; }
+.q-project__meta { font-size: var(--font-11); color: var(--text-tertiary); }
+
+.q-nav { display: flex; flex-direction: column; gap: 1px; }
+.q-nav__item {
+  position: relative;
+  display: flex; align-items: center; gap: var(--space-2);
+  width: 100%;
+  height: var(--control-md);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--font-13);
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.q-nav__item:hover { background: var(--fill-1); color: var(--text-primary); }
+.q-nav__item.is-active { background: var(--accent-soft); color: var(--accent); }
+.q-nav__item.is-active::before {
+  content: "";
+  position: absolute; left: -12px; top: 7px; bottom: 7px;
+  width: 2px; border-radius: 1px;
+  background: var(--accent);
+}
+.q-nav__label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.q-nav__count { font-size: var(--font-11); color: var(--text-tertiary); }
+.q-nav__item.is-active .q-nav__count { color: var(--accent); }
+
+.q-sidebar__foot {
+  margin-top: auto;
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--separator);
+}
+.q-model { display: flex; align-items: center; gap: 6px; font-size: var(--font-11); color: var(--text-secondary); }
+.q-model .q-icon { width: 12px; height: 12px; color: var(--text-tertiary); }
+.q-model__name { font-family: var(--font-mono); font-size: var(--font-11); }
+/* Mockup-only dev control (data-mock): a 20px segmented toggle. */
+.q-dev { display: flex; align-items: center; gap: var(--space-2); }
+.q-dev__label { font-size: var(--font-11); color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.06em; }
+.q-dev__seg {
+  display: inline-flex; gap: 2px;
+  padding: 2px;
+  border: 1px dashed var(--separator-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface-1);
+}
+.q-dev__segbtn {
+  min-width: 24px; height: 20px; padding: 0 6px;
+  border: 0; border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit; font-size: var(--font-11); font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.q-dev__segbtn:hover { background: var(--fill-1); color: var(--text-primary); }
+.q-dev__segbtn.is-active { background: var(--bg-active); color: var(--accent); }
+
+/* ---------- main ---------- */
+.q-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; }
+.q-header { flex: 0 0 auto; border-bottom: 1px solid var(--separator); background: var(--bg-app); }
+.q-header__inner {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6);
+  max-width: 1440px; margin: 0 auto;
+  padding: var(--space-4) var(--space-6) var(--space-3);
+}
+.q-header__text { min-width: 0; }
+.q-crumb { font-size: var(--font-11); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-tertiary); }
+.q-title { margin: 2px 0 0; font-size: var(--font-20); line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+.q-meta { margin-top: var(--space-1); font-size: var(--font-12); color: var(--text-secondary); }
+.q-meta .q-mono { font-family: var(--font-mono); font-size: var(--font-11); }
+.q-header__actions { display: flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; padding-top: 2px; }
+.q-status { padding: 0 var(--space-6) var(--space-2); font-size: var(--font-11); color: var(--text-tertiary); }
+.q-status:empty { display: none; }
+
+.q-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+.q-column {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-6) var(--space-8);
+  display: flex; flex-direction: column; gap: var(--space-4);
+}
+
+/* ---------- buttons / badges / chips ---------- */
+.c-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  height: var(--control-md); padding: 0 var(--space-3);
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: transparent; color: var(--text-primary);
+  font-family: inherit; font-size: var(--font-13); font-weight: 500; line-height: 1;
+  white-space: nowrap; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard),
+              border-color var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard),
+              opacity var(--dur-fast) var(--ease-standard);
+}
+.c-button:disabled { opacity: 0.4; cursor: not-allowed; }
+.c-button--sm { height: var(--control-sm); padding: 0 var(--space-2); font-size: var(--font-12); }
+.c-button--primary { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--text-on-accent); }
+.c-button--primary:hover:not(:disabled) { background: var(--accent-fill-hover); border-color: var(--accent-fill-hover); }
+.c-button--primary:active:not(:disabled) { filter: brightness(0.96); }
+.c-button--secondary { background: transparent; border-color: var(--accent); color: var(--accent); }
+.c-button--secondary:hover:not(:disabled) { background: var(--accent-soft); }
+.c-button--secondary:active:not(:disabled) { background: var(--bg-active); }
+.c-button--ghost { background: transparent; border-color: var(--separator-strong); color: var(--text-primary); }
+.c-button--ghost:hover:not(:disabled) { background: var(--fill-1); }
+.c-button--ghost:active:not(:disabled) { background: var(--fill-2); }
+.c-button--danger { background: var(--danger-fill); border-color: var(--danger-fill); color: var(--text-on-accent); }
+.c-button--danger:hover:not(:disabled) { filter: brightness(1.08); }
+.c-button--danger:active:not(:disabled) { filter: brightness(0.94); }
+.c-button.is-disabled,
+.c-button[aria-disabled="true"] { opacity: 0.4; cursor: not-allowed; }
+
+.c-icon-button { width: var(--control-md); min-width: var(--control-md); padding: 0; gap: 0; }
+.c-button--sm.c-icon-button { width: var(--control-sm); min-width: var(--control-sm); }
+
+.q-icon { width: 16px; height: 16px; display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+.q-icon--12 { width: 12px; height: 12px; stroke-width: 2; }
+.q-icon--14 { width: 14px; height: 14px; stroke-width: 2; }
+.q-icon--16 { width: 16px; height: 16px; stroke-width: 2; }
+.q-icon--18 { width: 18px; height: 18px; }
+.q-icon--20 { width: 20px; height: 20px; }
+
+.q-badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: 22px; padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-11); font-weight: 600; line-height: 1;
+  white-space: nowrap;
+}
+.q-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
+.q-badge--warning { color: var(--warning-ink); background: var(--warning-wash); }
+.q-badge--success { color: var(--success-ink); background: var(--success-wash); }
+.q-badge--danger { color: var(--danger); background: var(--danger-wash); }
+.q-badge--neutral { color: var(--text-secondary); background: var(--fill-2); }
+.q-badge[hidden] { display: none; }
+
+.q-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  height: var(--control-sm); padding: 0 10px;
+  border: 1px solid var(--separator-strong); border-radius: var(--radius-pill);
+  background: var(--surface-1);
+  color: var(--text-secondary);
+  font-size: var(--font-12); font-weight: 500;
+  white-space: nowrap; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard),
+              border-color var(--dur-fast) var(--ease-standard),
+              color var(--dur-fast) var(--ease-standard);
+}
+.q-chip:hover { background: var(--fill-1); border-color: var(--text-tertiary); color: var(--text-primary); }
+.q-chip.is-active { background: var(--bg-active); border-color: var(--accent); color: var(--accent); }
+.q-chip__count { font-variant-numeric: tabular-nums; opacity: 0.75; }
+.q-chip.is-active .q-chip__count { opacity: 1; }
+
+.q-tag {
+  display: inline-flex; align-items: center; gap: 5px;
+  height: 20px; padding: 0 7px;
+  border-radius: var(--radius-xs);
+  font-size: var(--font-11); font-weight: 500; line-height: 1;
+  white-space: nowrap;
+}
+.q-tag::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: currentColor; flex: none; }
+.q-tag--danger { color: var(--danger); background: var(--danger-wash); }
+.q-tag--warning { color: var(--warning-ink); background: var(--warning-wash); }
+.q-tag--neutral { color: var(--text-secondary); background: var(--fill-2); }
+
+/* ---------- verdict ---------- */
+.q-verdict {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-6);
+  padding: var(--space-4);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+}
+.q-verdict__main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.q-verdict__top { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.q-verdict__headline { font-size: var(--font-20); line-height: 1.25; font-weight: 600; letter-spacing: -0.01em; }
+.q-verdict__sub { font-size: var(--font-12); color: var(--text-secondary); }
+.q-verdict__reasons { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-1); }
+.q-verdict__side { display: flex; align-items: center; gap: var(--space-2); flex: 0 0 auto; }
+
+/* ---------- tabs ---------- */
+.q-tabs {
+  display: flex; flex-wrap: wrap; gap: 2px;
+  padding: 0 var(--space-1);
+  border-bottom: 1px solid var(--separator);
+}
+.q-tabs[role="tablist"] { position: relative; }
+.q-tab {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 6px;
+  height: var(--control-lg); padding: 0 10px;
+  border: 0; border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit; font-size: var(--font-13); font-weight: 500;
+  white-space: nowrap; cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.q-tab:hover { background: var(--fill-1); color: var(--text-primary); }
+.q-tab.is-active { color: var(--accent); }
+.q-tab.is-active::after {
+  content: "";
+  position: absolute; left: 8px; right: 8px; bottom: -1px;
+  height: 2px; border-radius: 1px;
+  background: var(--accent);
+}
+.q-tab__count { font-size: var(--font-11); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.q-tab.is-active .q-tab__count { color: var(--accent); }
+
+.q-panel { display: flex; flex-direction: column; gap: var(--space-4); outline: none; }
+.q-panel[hidden] { display: none; }
+.q-panel.is-entering { animation: q-panel-in var(--dur-fast) var(--ease-out); }
+@keyframes q-panel-in {
+  from { opacity: 0; translate: 0 2px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+/* ---------- cards ---------- */
+.q-grid3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
+.q-split { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--space-3); align-items: start; }
+.q-split--even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.q-card {
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  min-width: 0;
+}
+.q-card__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.q-card__title { font-size: var(--font-13); font-weight: 600; }
+.q-card__hint { font-size: var(--font-11); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.q-card__caption { font-size: var(--font-12); color: var(--text-secondary); }
+.q-card__caption .num { color: var(--text-primary); font-weight: 500; }
+.q-card--inset { background: var(--surface-2); }
+
+.q-section { display: flex; flex-direction: column; gap: var(--space-2); }
+.q-section__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.q-section__title { font-size: var(--font-15); font-weight: 600; }
+.q-section__meta { font-size: var(--font-11); color: var(--text-tertiary); }
+
+/* ---------- charts ---------- */
+.q-chart { display: block; width: 100%; height: 72px; overflow: visible; }
+.q-chart--sm { height: 44px; }
+.q-bar { fill: var(--accent); opacity: 0.82; }
+.q-bar--warn { fill: var(--warning-ink); opacity: 0.9; }
+.q-bar--muted { fill: var(--text-tertiary); opacity: 0.6; }
+.q-bar--soft { fill: var(--accent); opacity: 0.45; }
+.q-thr { fill: var(--text-primary); opacity: 0.55; }
+.q-gridline { stroke: var(--separator); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.q-chart__axis {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 2px;
+  font-size: var(--font-11); color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
+}
+.q-chart__axis--even { justify-content: space-between; }
+.q-chart__axis span { flex: 0 0 auto; }
+.q-chart__axis--6 span { flex: 1 1 0; text-align: center; }
+.q-chart__axis--6 span:first-child { text-align: left; }
+.q-chart__axis--6 span:last-child { text-align: right; }
+.q-chart__axis--thr { position: relative; }
+.q-chart__axis--thr span:nth-child(2) { position: absolute; left: 44.4%; transform: translateX(-50%); }
+
+.q-beh { display: flex; flex-direction: column; gap: 6px; }
+.q-beh__row { display: grid; grid-template-columns: 44px minmax(0, 1fr) 34px; align-items: center; gap: var(--space-2); }
+.q-beh__label { font-size: var(--font-11); color: var(--text-secondary); }
+.q-beh__bar { display: block; width: 100%; height: 10px; overflow: visible; }
+.q-beh__value { font-size: var(--font-11); text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+
+.q-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--font-11); color: var(--text-secondary); }
+.q-legend__item { display: inline-flex; align-items: center; gap: 6px; }
+.q-swatch { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.q-swatch--1 { background: var(--accent); }
+.q-swatch--2 { background: var(--accent); opacity: 0.55; }
+.q-swatch--3 { background: var(--accent); opacity: 0.28; }
+.q-swatch--ok { background: var(--success); }
+.q-swatch--weak { background: var(--warning); }
+.q-swatch--problem { background: var(--danger); }
+
+/* ---------- rows / lists ---------- */
+.q-list { display: flex; flex-direction: column; }
+.q-listrow {
+  display: flex; align-items: center; gap: var(--space-3);
+  width: 100%; min-height: var(--control-lg);
+  padding: var(--space-1) 0;
+  border: 0; border-top: 1px solid var(--separator);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit; font-size: var(--font-13); text-align: left;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard);
+}
+.q-listrow:first-child { border-top: 0; }
+.q-listrow:hover { background: var(--fill-1); }
+.q-listrow__label { flex: 1 1 auto; min-width: 0; }
+.q-listrow__value { flex: 0 0 auto; font-size: var(--font-12); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.q-listrow__action { flex: 0 0 auto; }
+
+.q-rows { display: flex; flex-direction: column; }
+.q-rows .q-listrow { padding: var(--space-1) var(--space-2); border-radius: var(--radius-sm); }
+
+/* ---------- timeline ---------- */
+.q-timeline {
+  display: flex; gap: 1px;
+  height: 18px;
+  border-radius: var(--radius-xs);
+  outline-offset: 4px;
+}
+.q-timeline__seg {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 18px;
+  padding: 0; border: 0; border-radius: 0;
+  background: var(--surface-3);
+  cursor: pointer;
+}
+.q-timeline__seg:first-child { border-radius: var(--radius-xs) 0 0 var(--radius-xs); }
+.q-timeline__seg:last-child { border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+.q-timeline__seg.is-ok { background: var(--success); opacity: 0.75; }
+.q-timeline__seg.is-weak { background: var(--warning); }
+.q-timeline__seg.is-problem { background: var(--danger); }
+.q-timeline__seg:hover { opacity: 1; }
+.q-timeline__seg:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; z-index: 3; }
+.q-timeline__seg::after {
+  content: attr(data-tip);
+  display: none;
+  position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%);
+  padding: 4px var(--space-2);
+  border: 1px solid var(--glass-menu-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-menu-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--elev-2);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: var(--font-11); font-weight: 500; line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 30;
+}
+.q-timeline__seg:hover::after,
+.q-timeline__seg:focus-visible::after { display: block; animation: q-tip-in var(--dur-fast) var(--ease-out); }
+.q-timeline__seg[data-edge="l"]::after { left: 0; transform: none; }
+.q-timeline__seg[data-edge="r"]::after { left: auto; right: 0; transform: none; }
+@keyframes q-tip-in {
+  from { opacity: 0; translate: 0 2px; }
+  to { opacity: 1; translate: 0 0; }
+}
+
+.q-ticks { position: relative; height: 16px; margin-top: var(--space-1); font-size: var(--font-11); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.q-ticks span { position: absolute; top: 0; transform: translateX(-50%); }
+.q-ticks span:first-child { left: 0; transform: none; }
+.q-ticks span:last-child { left: auto; right: 0; transform: none; }
+.q-ticks span:nth-child(2) { left: 25%; }
+.q-ticks span:nth-child(3) { left: 50%; }
+.q-ticks span:nth-child(4) { left: 75%; }
+
+/* ---------- tables ---------- */
+.q-table { width: 100%; border-collapse: collapse; font-size: var(--font-13); }
+.q-table th, .q-table td { padding: var(--space-2) var(--space-2); text-align: left; border-top: 1px solid var(--separator); vertical-align: middle; }
+.q-table thead th {
+  border-top: 0;
+  padding-top: 0;
+  color: var(--text-tertiary);
+  font-size: var(--font-11); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase;
+}
+.q-table tbody tr:first-child th,
+.q-table tbody tr:first-child td { border-top: 0; }
+.q-table tbody tr { transition: background-color var(--dur-fast) var(--ease-standard); }
+.q-table tbody tr:hover { background: var(--fill-1); }
+.q-table .is-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.q-table .is-center { text-align: center; }
+.q-table td .q-tag + .q-tag { margin-left: var(--space-1); }
+/* A row whose whole surface opens the frame dialog: the click target is the
+   real filename <button> in the first cell, stretched over the row by ::after.
+   No handler on the <tr>, so focus returns to a focusable element. */
+.q-table tbody tr.is-rowtarget { position: relative; }
+.q-rowbtn { position: static; }
+.q-rowbtn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  cursor: pointer;
+}
+.q-table tbody tr > td:last-child { position: relative; z-index: 1; }
+.q-cellbtn {
+  padding: 0; border: 0; background: transparent;
+  color: var(--text-primary); font: inherit; font-weight: 500; text-align: left; cursor: pointer;
+}
+.q-cellbtn:hover { color: var(--accent); }
+.q-file { font-family: var(--font-mono); font-size: var(--font-11); }
+.q-fname {
+  display: inline-block;
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+.q-score { display: inline-flex; align-items: center; gap: 6px; justify-content: flex-end; }
+.q-dot { width: 6px; height: 6px; border-radius: 50%; flex: none; background: var(--text-tertiary); }
+.q-dot--high { background: var(--danger); }
+.q-dot--mid { background: var(--warning); }
+.q-dot--low { background: var(--success); }
+
+/* ---------- metric rows / bars ---------- */
+.q-metriclist { display: flex; flex-direction: column; }
+.q-metricrow { display: flex; align-items: center; gap: var(--space-3); min-height: var(--control-md); border-top: 1px solid var(--separator); }
+.q-metricrow:first-child { border-top: 0; }
+.q-metricrow__label { flex: 0 0 132px; font-size: var(--font-12); color: var(--text-secondary); }
+.q-metricrow__bar { flex: 1 1 auto; min-width: 0; }
+.q-metricrow__value { flex: 0 0 56px; text-align: right; font-size: var(--font-13); font-weight: 500; font-variant-numeric: tabular-nums; }
+.q-mini { display: block; width: 100%; height: 6px; overflow: visible; }
+.q-mini__track { fill: var(--surface-3); }
+.q-mini__fill { fill: var(--accent); opacity: 0.75; }
+.q-mini__fill--warn { fill: var(--warning-ink); }
+.q-metricrow__note { flex: 0 0 auto; font-size: var(--font-11); color: var(--text-tertiary); }
+
+/* ---------- threshold ---------- */
+.q-thr__value { font-size: var(--font-24); font-weight: 600; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.q-thr__value span { font-size: var(--font-13); font-weight: 400; color: var(--text-tertiary); margin-left: 6px; }
+.q-thr__range {
+  -webkit-appearance: none; appearance: none;
+  width: 100%; height: 20px; margin: var(--space-1) 0;
+  background: transparent; cursor: pointer;
+}
+.q-thr__range::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 2px; background: var(--surface-3);
+  box-shadow: inset 0 0 0 1px var(--separator);
+}
+.q-thr__range::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none;
+  width: 18px; height: 18px; margin-top: -7px;
+  border-radius: 50%;
+  border: 1px solid var(--separator-strong);
+  background: var(--surface-1);
+  box-shadow: var(--elev-1);
+}
+.q-thr__range:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 4px; border-radius: var(--radius-xs); }
+.q-thr__scale { display: flex; justify-content: space-between; font-size: var(--font-11); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+.q-thr__readout { font-size: var(--font-13); color: var(--text-secondary); }
+.q-thr__readout b { color: var(--text-primary); font-weight: 600; font-variant-numeric: tabular-nums; }
+.q-thr__counts { font-size: var(--font-11); color: var(--text-tertiary); font-variant-numeric: tabular-nums; }
+
+/* ---------- behaviour matrix ---------- */
+.q-matrix { width: 100%; border-collapse: separate; border-spacing: 2px; font-size: var(--font-12); }
+.q-matrix th { font-weight: 500; color: var(--text-secondary); }
+.q-matrix thead th { font-size: var(--font-11); color: var(--text-tertiary); padding-bottom: var(--space-1); text-align: center; }
+.q-matrix tbody th { text-align: right; padding-right: var(--space-2); white-space: nowrap; }
+.q-matrix td {
+  height: 34px;
+  border-radius: var(--radius-xs);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-primary);
+}
+.q-matrix td[data-level="0"] { background: var(--surface-2); color: var(--text-tertiary); }
+.q-matrix td[data-level="1"] { background: var(--heat-1); }
+.q-matrix td[data-level="2"] { background: var(--heat-2); }
+.q-matrix td[data-level="3"] { background: var(--heat-3); }
+.q-matrix td[data-level="4"] { background: var(--heat-4); }
+.q-matrix td[data-level="5"] { background: var(--heat-5); }
+.q-matrix__axis { font-size: var(--font-11); color: var(--text-tertiary); }
+.q-matrix__axis--col { text-align: center; margin-bottom: var(--space-1); }
+.q-kpi { display: flex; flex-direction: column; gap: 2px; padding: var(--space-3) 0; border-top: 1px solid var(--separator); }
+.q-kpi:first-child { border-top: 0; padding-top: 0; }
+.q-kpi__label { font-size: var(--font-12); color: var(--text-secondary); }
+.q-kpi__value { font-size: var(--font-24); font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+.q-kpi__hint { font-size: var(--font-11); color: var(--text-tertiary); }
+
+/* ---------- gold tiles ---------- */
+.q-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: var(--space-2); }
+.q-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  height: 56px;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--tile-wash);
+  color: var(--text-secondary);
+  font-size: var(--font-11); font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard);
+}
+.q-tile:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.q-tile__n { font-size: var(--font-12); font-weight: 600; color: var(--text-primary); }
+.q-tile:hover .q-tile__n { color: var(--accent); }
+.q-tile__meta { font-size: var(--font-11); color: var(--text-tertiary); white-space: nowrap; }
+
+/* ---------- modal (kit geometry) ---------- */
+.c-modal-backdrop {
+  position: fixed; inset: 0; z-index: 1100;
+  display: flex; align-items: center; justify-content: center;
+  padding: var(--space-6);
+  background: var(--modal-backdrop);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  opacity: 0;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.c-modal-backdrop[hidden] { display: none; }
+.c-modal-backdrop.is-open { opacity: 1; }
+.c-modal {
+  width: min(520px, 100%);
+  max-height: calc(100vh - 48px);
+  display: flex; flex-direction: column;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-lg);
+  background: var(--surface-1);
+  box-shadow: var(--elev-3);
+  transform: translateY(-12px) scale(0.995);
+  opacity: 0;
+  transition: transform var(--dur-normal) var(--ease-emphasized),
+              opacity var(--dur-normal) var(--ease-out);
+}
+.c-modal--lg { width: min(720px, 100%); }
+.c-modal--confirm { width: min(460px, 100%); }
+.c-modal-backdrop.is-open .c-modal { transform: translateY(0) scale(1); opacity: 1; }
+.c-modal:focus, .c-modal:focus-visible { outline: none; }
+.c-modal__header {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+}
+.c-modal__title { font-size: var(--font-17); font-weight: 600; line-height: 1.35; }
+.c-modal__description { padding: 0 var(--space-4); color: var(--text-secondary); font-size: var(--font-13); }
+.c-modal__body { padding: var(--space-3) var(--space-4); overflow: auto; display: flex; flex-direction: column; gap: var(--space-3); }
+.c-modal__body[hidden] { display: none; }
+.c-modal__footer {
+  display: flex; align-items: center; justify-content: flex-end; gap: var(--space-2);
+  padding: var(--space-3) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--separator);
+  margin-top: var(--space-1);
+}
+.c-modal__footer[hidden] { display: none; }
+.q-footspacer { margin-right: auto; font-size: var(--font-11); color: var(--text-tertiary); }
+.q-modal__list { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--font-13); color: var(--text-secondary); }
+.q-modal__list li { display: flex; align-items: baseline; gap: var(--space-2); }
+.q-modal__list li::before { content: ""; width: 4px; height: 4px; border-radius: 50%; background: var(--text-tertiary); flex: none; translate: 0 -2px; }
+.q-note { font-size: var(--font-12); color: var(--text-tertiary); }
+
+/* ---------- progress ---------- */
+.q-progress { display: flex; align-items: center; gap: var(--space-3); }
+.q-progress__bar { display: block; flex: 1 1 auto; width: 100%; height: 4px; border-radius: 2px; overflow: hidden; }
+.q-progress__bar > svg { display: block; width: 100%; height: 4px; }
+.q-progress__track { fill: var(--surface-3); }
+.q-progress__fill { fill: var(--accent); }
+.q-progress__pct { flex: 0 0 auto; min-width: 36px; text-align: right; font-size: var(--font-11); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.q-progress__label { font-size: var(--font-12); color: var(--text-secondary); }
+.q-done { display: flex; align-items: center; gap: var(--space-2); font-size: var(--font-13); font-weight: 500; color: var(--text-primary); }
+.q-done .q-icon { color: var(--success-ink); }
+.q-done.is-hidden { display: none; }
+
+/* ---------- radio / checkbox rows ---------- */
+.q-choice { display: flex; flex-direction: column; gap: var(--space-1); border: 0; margin: 0; padding: 0; min-width: 0; }
+.q-choice legend { padding: 0; margin-bottom: var(--space-1); }
+.q-choice__row {
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  min-height: 24px; padding: var(--space-1) 0;
+  font-size: var(--font-13);
+  cursor: pointer;
+}
+.q-choice__row input { margin: 3px 0 0; width: 16px; height: 16px; accent-color: var(--accent-fill); flex: none; }
+.q-choice__text { display: flex; flex-direction: column; gap: 1px; }
+.q-choice__hint { font-size: var(--font-11); color: var(--text-tertiary); }
+.q-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.q-field__label { font-size: var(--font-11); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text-secondary); }
+.q-select {
+  height: var(--control-md); padding: 0 var(--space-2);
+  border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+  background: var(--surface-1); color: var(--text-primary);
+  font-family: inherit; font-size: var(--font-13);
+}
+
+/* ---------- facts grid in modals ---------- */
+.q-facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2) var(--space-4); }
+.q-fact { display: flex; flex-direction: column; gap: 1px; }
+.q-fact__label { font-size: var(--font-11); color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }
+.q-fact__value { font-size: var(--font-13); font-weight: 500; font-variant-numeric: tabular-nums; }
+.q-inline-hint { font-size: var(--font-11); color: var(--text-tertiary); }
+.q-result { display: flex; flex-direction: column; gap: var(--space-2); }
+.q-result[hidden] { display: none; }
+.q-pilot-note {
+  display: flex; align-items: center; gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+}
+.q-pilot-note .q-icon { color: var(--text-tertiary); }
+
+/* ---------- reasons ---------- */
+.q-reason { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--separator); }
+.q-reason:first-child { border-top: 0; }
+.q-reason__n {
+  flex: 0 0 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  background: var(--fill-2);
+  color: var(--text-secondary);
+  font-size: var(--font-11); font-weight: 600; font-variant-numeric: tabular-nums;
+}
+.q-reason__body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.q-reason__title { font-size: var(--font-13); font-weight: 600; }
+.q-reason__text { font-size: var(--font-12); color: var(--text-secondary); }
+
+/* ---------- comparison table ---------- */
+.q-cmp th[scope="row"] { font-weight: 400; color: var(--text-secondary); font-size: var(--font-12); width: 40%; }
+.q-cmp td { font-variant-numeric: tabular-nums; width: 30%; }
+.q-cmp .is-best { color: var(--accent); font-weight: 600; }
+.q-cmp thead th { text-transform: none; letter-spacing: 0; font-size: var(--font-12); color: var(--text-primary); }
+.q-cmp thead th .q-badge { margin-left: var(--space-1); }
+.q-cmp-confirm {
+  display: flex; flex-direction: column; gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-md);
+  background: var(--surface-2);
+}
+.q-cmp-confirm[hidden] { display: none; }
+.q-cmp-confirm__title { font-size: var(--font-13); font-weight: 600; }
+
+/* ---------- tooltip on icon buttons ---------- */
+[data-tip] { position: relative; }
+[data-tip]::after {
+  content: attr(data-tip);
+  display: none;
+  position: absolute; bottom: calc(100% + 8px); left: 50%;
+  transform: translateX(-50%);
+  padding: 4px var(--space-2);
+  border: 1px solid var(--glass-menu-border);
+  border-radius: var(--radius-sm);
+  background: var(--glass-menu-bg);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  box-shadow: var(--elev-2);
+  color: var(--text-primary);
+  font-size: var(--font-11); font-weight: 500; line-height: 1.5;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 40;
+}
+[data-tip]:hover::after,
+[data-tip]:focus-visible::after { display: block; animation: q-tip-in var(--dur-fast) var(--ease-out); }
+
+/* ---------- theme icon swap ---------- */
+html[data-theme="light"] .q-theme-sun { display: none; }
+html[data-theme="dark"] .q-theme-moon { display: none; }
+
+/* ---------- responsive ---------- */
+@media (width < 1180px) {
+  .q-grid3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .q-split { grid-template-columns: minmax(0, 1fr); }
+}
+@media (width < 900px) {
+  .q-sidebar { display: none; }
+  .q-header__inner { flex-direction: column; }
+}
+
+/* ---------- reduced motion: no travel, complete state ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .c-modal { transform: none; transition: opacity var(--dur-instant) linear; }
+  .c-modal-backdrop { transition: opacity var(--dur-instant) linear; }
+  .q-panel.is-entering { animation: q-panel-fade var(--dur-instant) linear; }
+  .q-timeline__seg:hover::after,
+  .q-timeline__seg:focus-visible::after,
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after { animation: q-tip-fade var(--dur-instant) linear; }
+}
+@keyframes q-panel-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes q-tip-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+</style>
+</head>
+<body>
+
+<!-- Icon sprite: 24×24, currentColor, stroke 1.75 (2 at 16px and below). -->
+<svg class="q-sprite" aria-hidden="true" focusable="false" width="0" height="0">
+  <symbol id="i-image" viewBox="0 0 24 24">
+    <rect x="3" y="4" width="18" height="16" rx="2"/>
+    <circle cx="8.5" cy="9.5" r="1.5"/>
+    <path d="M4 17l5-5 4 4 3-3 4 4"/>
+  </symbol>
+  <symbol id="i-quality" viewBox="0 0 24 24">
+    <path d="M4 20v-6M9 20V8M14 20v-9M19 20V4"/>
+  </symbol>
+  <symbol id="i-cube" viewBox="0 0 24 24">
+    <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/>
+    <path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>
+  </symbol>
+  <symbol id="i-export" viewBox="0 0 24 24">
+    <path d="M12 4v10M8 10l4 4 4-4M4 19h16"/>
+  </symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24">
+    <path d="M4 7h9M18 7h2M4 17h4M12 17h8"/>
+    <circle cx="15.5" cy="7" r="2"/>
+    <circle cx="9.5" cy="17" r="2"/>
+  </symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="4"/>
+    <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/>
+  </symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24">
+    <path d="M20 14.5A8.5 8.5 0 019.5 4 8.5 8.5 0 1020 14.5z"/>
+  </symbol>
+  <symbol id="i-close" viewBox="0 0 24 24">
+    <path d="M6 6l12 12M18 6L6 18"/>
+  </symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24">
+    <rect x="5" y="11" width="14" height="9" rx="2"/>
+    <path d="M8 11V8a4 4 0 018 0v3"/>
+  </symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24">
+    <path d="M4 10h9a5 5 0 010 10H8"/>
+    <path d="M8 6l-4 4 4 4"/>
+  </symbol>
+  <symbol id="i-check" viewBox="0 0 24 24">
+    <path d="M5 13l4 4L19 7"/>
+  </symbol>
+  <symbol id="i-play" viewBox="0 0 24 24">
+    <path d="M8 5l11 7-11 7z"/>
+  </symbol>
+  <symbol id="i-info" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M12 11v5M12 8h.01"/>
+  </symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24">
+    <path d="M12 3l9 5-9 5-9-5z"/>
+    <path d="M3 13l9 5 9-5M3 17.5l9 5 9-5"/>
+  </symbol>
+</svg>
+
+<div class="q-window">
+  <aside class="q-sidebar">
+    <div class="q-brand">
+      <span class="q-brand__mark"><svg class="q-icon q-icon--14" aria-hidden="true"><use href="#i-layers"/></svg></span>
+      <span class="q-brand__name">DatasetBuilder</span>
+    </div>
+
+    <button class="q-project" type="button">
+      <span class="q-project__name">Загон-2 · камера 3</span>
+      <span class="q-project__meta">1 видео · 2 400 кадров</span>
+    </button>
+
+    <nav class="q-nav" aria-label="Проект">
+      <button class="q-nav__item" type="button" data-nav="frames">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-image"/></svg>
+        <span class="q-nav__label">Кадры</span>
+        <span class="q-nav__count num">2 400</span>
+      </button>
+      <button class="q-nav__item is-active" type="button" aria-current="page" data-nav="quality">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-quality"/></svg>
+        <span class="q-nav__label">Качество</span>
+        <span class="q-nav__count num">312</span>
+      </button>
+      <button class="q-nav__item" type="button" data-nav="models">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-cube"/></svg>
+        <span class="q-nav__label">Модели</span>
+        <span class="q-nav__count num">3</span>
+      </button>
+      <button class="q-nav__item" type="button" data-nav="export">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-export"/></svg>
+        <span class="q-nav__label">Экспорт</span>
+      </button>
+      <button class="q-nav__item" type="button" data-nav="settings">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-settings"/></svg>
+        <span class="q-nav__label">Настройки</span>
+      </button>
+    </nav>
+
+    <div class="q-sidebar__foot">
+      <p class="q-model">
+        <svg class="q-icon" aria-hidden="true"><use href="#i-cube"/></svg>
+        <span class="q-model__name">yolov8s-pig-v3.pt</span>
+      </p>
+      <p class="q-note">18.11.2026 · 640×640 · letterbox</p>
+      <!-- MOCKUP ONLY (data-mock): switches the verdict card between the two
+           designed states. Not product UI; delete before implementation. -->
+      <div class="q-dev" data-mock>
+        <span class="q-dev__label" id="verdictSwitchLabel">Демо</span>
+        <div class="q-dev__seg" role="group" aria-labelledby="verdictSwitchLabel">
+          <button class="q-dev__segbtn is-active" type="button" data-verdict-state="A" aria-pressed="true" aria-label="Вердикт A: дообучение оправдано">A</button>
+          <button class="q-dev__segbtn" type="button" data-verdict-state="B" aria-pressed="false" aria-label="Вердикт B: данных мало">B</button>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main class="q-main">
+    <header class="q-header">
+      <div class="q-header__inner">
+        <div class="q-header__text">
+          <p class="q-crumb">Загон-2 · камера 3</p>
+          <h1 class="q-title">Качество</h1>
+          <p class="q-meta">1 видео · <span class="num">2 400</span> кадров · модель <span class="q-mono">yolov8s-pig-v3.pt</span> (18.11.2026)</p>
+        </div>
+        <div class="q-header__actions">
+          <button class="c-button c-button--secondary c-button--sm" type="button" data-modal="compare">Сравнить модели</button>
+          <button class="c-button c-button--primary c-button--sm" type="button" data-modal="recalc">Пересчитать</button>
+          <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" id="themeToggle" aria-label="Тёмная тема" data-tip="Тёмная тема">
+            <svg class="q-icon q-icon--16 q-theme-moon" aria-hidden="true"><use href="#i-moon"/></svg>
+            <svg class="q-icon q-icon--16 q-theme-sun" aria-hidden="true"><use href="#i-sun"/></svg>
+          </button>
+        </div>
+      </div>
+      <p class="q-status" id="qStatus" role="status" aria-live="polite"></p>
+    </header>
+
+    <div class="q-scroll" id="qScroll">
+      <div class="q-column">
+
+        <!-- ===== verdict ===== -->
+        <section class="q-verdict" aria-labelledby="verdictHeadline" data-verdict="retrain">
+          <div class="q-verdict__main">
+            <div class="q-verdict__top">
+              <span class="q-badge q-badge--warning" id="verdictBadge">Дообучение оправдано</span>
+              <span class="q-note">правило, не оценка</span>
+            </div>
+            <h2 class="q-verdict__headline" id="verdictHeadline">Правок ожидается 19–27% рамок</h2>
+            <p class="q-verdict__sub" id="verdictSub">≈ 1,4 ч на <span class="num">2 400</span> кадров · оценка по пилоту, 40 кадров</p>
+            <div class="q-verdict__reasons" id="verdictReasons">
+              <button class="q-chip" type="button" data-modal="verdict">22% рамок тронуто в пилоте</button>
+              <button class="q-chip" type="button" data-modal="verdict">Recall на эталоне 48% (40 кадров)</button>
+              <button class="q-chip" type="button" data-modal="verdict"><span class="num">214</span> исправленных кадров новее модели</button>
+            </div>
+          </div>
+          <div class="q-verdict__side">
+            <button class="c-button c-button--ghost c-button--sm" type="button" data-modal="pilot">Пилот</button>
+          </div>
+        </section>
+
+        <!-- ===== tabs ===== -->
+        <div class="q-tabs" role="tablist" aria-label="Разделы качества">
+          <button class="q-tab is-active" type="button" role="tab" id="tab-overview" aria-selected="true" aria-controls="panel-overview" tabindex="0">Обзор</button>
+          <button class="q-tab" type="button" role="tab" id="tab-boxes" aria-selected="false" aria-controls="panel-boxes" tabindex="-1">Рамки</button>
+          <button class="q-tab" type="button" role="tab" id="tab-skeleton" aria-selected="false" aria-controls="panel-skeleton" tabindex="-1">Скелеты</button>
+          <button class="q-tab" type="button" role="tab" id="tab-behavior" aria-selected="false" aria-controls="panel-behavior" tabindex="-1">Поведение</button>
+          <button class="q-tab" type="button" role="tab" id="tab-tracking" aria-selected="false" aria-controls="panel-tracking" tabindex="-1">Трекинг</button>
+          <button class="q-tab" type="button" role="tab" id="tab-queue" aria-selected="false" aria-controls="panel-queue" tabindex="-1">Очередь <span class="q-tab__count num">312</span></button>
+          <button class="q-tab" type="button" role="tab" id="tab-gold" aria-selected="false" aria-controls="panel-gold" tabindex="-1">Эталон <span class="q-tab__count num">40</span></button>
+        </div>
+
+        <!-- ===== ОБЗОР ===== -->
+        <section class="q-panel" role="tabpanel" id="panel-overview" aria-labelledby="tab-overview" tabindex="0">
+          <div class="q-grid3">
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Уверенность</h3>
+                <span class="q-card__hint num">26 118 рамок</span>
+              </div>
+              <div class="q-chart" id="chartConf" role="img" aria-label="Гистограмма уверенности, 18 корзин от 0,05 до 0,95, порог 0,45"></div>
+              <div class="q-chart__axis q-chart__axis--thr"><span>0,05</span><span>порог 0,45</span><span>0,95</span></div>
+              <p class="q-card__caption" id="confCaption"><span class="num">6,2%</span> ниже порога 0,45</p>
+            </article>
+
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Рамок на кадр</h3>
+                <span class="q-card__hint num">2 400 кадров</span>
+              </div>
+              <div class="q-chart" id="chartPerFrame" role="img" aria-label="Гистограмма числа рамок на кадр"></div>
+              <div class="q-chart__axis"><span>1</span><span>медиана 11</span><span>24</span></div>
+              <p class="q-card__caption" id="perFrameCaption">медиана <span class="num">11</span> · p10 <span class="num">3</span> · p90 <span class="num">19</span></p>
+            </article>
+
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Размеры</h3>
+                <span class="q-card__hint">лог. шкала</span>
+              </div>
+              <div class="q-chart" id="chartSize" role="img" aria-label="Гистограмма размеров рамок в пикселях letterbox, логарифмическая шкала"></div>
+              <div class="q-chart__axis"><span>8 px</span><span>64</span><span>512 px</span></div>
+              <p class="q-card__caption" id="sizeCaption"><span class="num">8,4%</span> мельче 32 px</p>
+            </article>
+
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Длины треков</h3>
+                <span class="q-card__hint num">187 треков</span>
+              </div>
+              <div class="q-chart" id="chartTracks" role="img" aria-label="Гистограмма длин треков по корзинам"></div>
+              <div class="q-chart__axis q-chart__axis--6"><span>1</span><span>2–4</span><span>5–9</span><span>10–29</span><span>30–99</span><span>100+</span></div>
+              <p class="q-card__caption"><span class="num">34%</span> короче 5 кадров</p>
+            </article>
+
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Скачки и разрывы</h3>
+                <span class="q-card__hint">на 100 кадров</span>
+              </div>
+              <div class="q-chart q-chart--sm" id="chartJumps" role="img" aria-label="Число скачков и разрывов на каждые 100 кадров"></div>
+              <div class="q-chart__axis"><span>кадр 1</span><span>2 400</span></div>
+              <p class="q-card__caption"><span class="num">14</span> смен ID · <span class="num">41</span> разрыв</p>
+            </article>
+
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Поведение × источник</h3>
+                <span class="q-card__hint">доля рамок</span>
+              </div>
+              <div class="q-beh" id="chartBehavior"></div>
+              <div class="q-legend">
+                <span class="q-legend__item"><span class="q-swatch q-swatch--1"></span>ручное</span>
+                <span class="q-legend__item"><span class="q-swatch q-swatch--2"></span>эвристика</span>
+                <span class="q-legend__item"><span class="q-swatch q-swatch--3"></span>классификатор</span>
+              </div>
+              <p class="q-card__caption">Доля класса от <span class="num">26 118</span> рамок; источник метки — сегменты бара.</p>
+            </article>
+          </div>
+
+          <section class="q-card" aria-labelledby="painTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="painTitle">Где болит</h3>
+              <span class="q-card__hint">пересечения допустимы</span>
+            </div>
+            <div class="q-rows" id="painList">
+              <div class="q-listrow">
+                <span class="q-listrow__label">Кадры без рамок</span>
+                <span class="q-listrow__value num">96</span>
+                <span class="q-listrow__action"><button class="c-button c-button--ghost c-button--sm" type="button" data-pain="nobox">Показать</button></span>
+              </div>
+              <div class="q-listrow">
+                <span class="q-listrow__label">Дубли рамок</span>
+                <span class="q-listrow__value num">88</span>
+                <span class="q-listrow__action"><button class="c-button c-button--ghost c-button--sm" type="button" data-pain="dup">Показать</button></span>
+              </div>
+              <div class="q-listrow">
+                <span class="q-listrow__label">Низкая уверенность</span>
+                <span class="q-listrow__value num">121</span>
+                <span class="q-listrow__action"><button class="c-button c-button--ghost c-button--sm" type="button" data-pain="lowconf">Показать</button></span>
+              </div>
+              <div class="q-listrow">
+                <span class="q-listrow__label">Скачки треков</span>
+                <span class="q-listrow__value num">34</span>
+                <span class="q-listrow__action"><button class="c-button c-button--ghost c-button--sm" type="button" data-pain="jump">Показать</button></span>
+              </div>
+              <div class="q-listrow">
+                <span class="q-listrow__label">Расхождение поведения</span>
+                <span class="q-listrow__value num">27</span>
+                <span class="q-listrow__action"><button class="c-button c-button--ghost c-button--sm" type="button" data-pain="behavior">Показать</button></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="q-card" aria-labelledby="timelineTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="timelineTitle">Качество по времени</h3>
+              <div class="q-legend">
+                <span class="q-legend__item"><span class="q-swatch q-swatch--ok"></span>в норме</span>
+                <span class="q-legend__item"><span class="q-swatch q-swatch--weak"></span>слабо</span>
+                <span class="q-legend__item"><span class="q-swatch q-swatch--problem"></span>проблема</span>
+              </div>
+            </div>
+            <div class="q-timeline" id="timeline" role="group" aria-label="Полоса качества: 2 400 кадров, 120 отрезков по 20 кадров" tabindex="0"></div>
+            <div class="q-ticks" aria-hidden="true">
+              <span>0</span><span>600</span><span>1 200</span><span>1 800</span><span>2 400</span>
+            </div>
+            <p class="q-card__caption">Один отрезок — 20 кадров. Наведение показывает худший кадр отрезка, нажатие открывает его.</p>
+          </section>
+        </section>
+
+        <!-- ===== РАМКИ ===== -->
+        <section class="q-panel" role="tabpanel" id="panel-boxes" aria-labelledby="tab-boxes" tabindex="0" hidden>
+          <div class="q-split">
+            <section class="q-card" aria-labelledby="boxMetricsTitle">
+              <div class="q-card__head">
+                <h3 class="q-card__title" id="boxMetricsTitle">Метрики на эталоне</h3>
+                <span class="q-card__hint">40 кадров · снимок 29.11.2026</span>
+              </div>
+              <div class="q-metriclist" id="boxMetrics"></div>
+              <p class="q-card__caption">Сдвиг центра — меньше лучше; остальные — больше лучше.</p>
+            </section>
+
+            <section class="q-card" aria-labelledby="thrTitle">
+              <div class="q-card__head">
+                <h3 class="q-card__title" id="thrTitle">Порог уверенности</h3>
+                <span class="q-card__hint">0,05 – 0,95</span>
+              </div>
+              <p class="q-thr__value"><span id="thrValue" class="num">0,45</span></p>
+              <input class="q-thr__range" type="range" id="thrRange" min="5" max="95" step="5" value="45"
+                     aria-label="Порог уверенности" aria-describedby="thrReadout" aria-valuetext="0,45">
+              <div class="q-thr__scale" aria-hidden="true"><span>0,05</span><span>0,50</span><span>0,95</span></div>
+              <p class="q-thr__readout" id="thrReadout">при пороге <b class="num">0,45</b> останется <b class="num">93,8%</b> рамок · <b class="num">6,2%</b> ниже порога</p>
+              <p class="q-thr__counts" id="thrCounts"><span class="num">24 499</span> из <span class="num">26 118</span> рамок · <span class="num">1 619</span> ниже порога</p>
+            </section>
+          </div>
+
+          <section class="q-card" aria-labelledby="worstTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="worstTitle">Худшие кадры</h3>
+              <span class="q-card__hint">10 из 312 · по индексу сомнительности</span>
+            </div>
+            <table class="q-table" id="worstTable">
+              <thead>
+                <tr>
+                  <th scope="col">Кадр</th>
+                  <th scope="col">Файл</th>
+                  <th scope="col" class="is-num">Мин. conf</th>
+                  <th scope="col" class="is-num">Рамок</th>
+                  <th scope="col">Проблемы</th>
+                  <th scope="col"><span class="sr-only">Открыть</span></th>
+                </tr>
+              </thead>
+              <tbody id="worstBody"></tbody>
+            </table>
+          </section>
+        </section>
+
+        <!-- ===== СКЕЛЕТЫ ===== -->
+        <section class="q-panel" role="tabpanel" id="panel-skeleton" aria-labelledby="tab-skeleton" tabindex="0" hidden>
+          <div class="q-split--even q-split">
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Покрытие скелета</h3>
+                <span class="q-card__hint">17 точек</span>
+              </div>
+              <p class="q-thr__value num">61%<span>рамок со скелетом</span></p>
+              <p class="q-card__caption">Из <span class="num">26 118</span> рамок скелет есть у <span class="num">15 932</span>. Средняя видимость точки — <span class="num" id="kpMean">76%</span> по <span class="num" id="kpCount">17</span> точкам.</p>
+            </article>
+            <article class="q-card">
+              <div class="q-card__head">
+                <h3 class="q-card__title">Прыжки скелета</h3>
+                <span class="q-card__hint">порог 10% диагонали</span>
+              </div>
+              <p class="q-thr__value num">7,8%<span>кадров с прыжком</span></p>
+              <p class="q-card__caption">Джиттер <span class="num">3,1%</span> диагонали между кадрами.</p>
+            </article>
+          </div>
+
+          <section class="q-card" aria-labelledby="kpTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="kpTitle">Видимость и джиттер по точкам</h3>
+              <span class="q-card__hint" id="kpHint">17 точек · средняя видимость 76%</span>
+            </div>
+            <table class="q-table">
+              <thead>
+                <tr>
+                  <th scope="col">Точка</th>
+                  <th scope="col">Видимость</th>
+                  <th scope="col" class="is-num">Средняя</th>
+                  <th scope="col" class="is-num">Джиттер</th>
+                </tr>
+              </thead>
+              <tbody id="kpBody"></tbody>
+            </table>
+          </section>
+
+          <section class="q-card q-card--inset" aria-labelledby="kpNoteTitle">
+            <h3 class="q-card__title" id="kpNoteTitle">Что это значит</h3>
+            <p class="q-card__caption">Скелет держится на корпусе: нос–таз видимы у 90%+ рамок, джиттер 2–3% диагонали. Копыта проваливаются — видимость 57–63%, джиттер до 4,0%. OKS на эталоне поэтому ниже, чем IoU рамок: ошибка копыта стоит столько же, сколько ошибка носа. Для экспорта в COCO копыта уходят с <span class="num">v=1</span> или <span class="num">v=0</span>, а не как видимые.</p>
+          </section>
+        </section>
+
+        <!-- ===== ПОВЕДЕНИЕ ===== -->
+        <section class="q-panel" role="tabpanel" id="panel-behavior" aria-labelledby="tab-behavior" tabindex="0" hidden>
+          <div class="q-split">
+            <section class="q-card" aria-labelledby="matrixTitle">
+              <div class="q-card__head">
+                <h3 class="q-card__title" id="matrixTitle">Матрица ошибок</h3>
+                <span class="q-card__hint num">26 118 рамок</span>
+              </div>
+              <p class="q-matrix__axis q-matrix__axis--col">эвристика (столбцы) × ручное (строки)</p>
+              <table class="q-matrix" id="matrixTable">
+                <caption class="sr-only">Матрица ошибок поведения: ручное против эвристики, число рамок</caption>
+                <thead id="matrixHead"></thead>
+                <tbody id="matrixBody"></tbody>
+              </table>
+              <p class="q-card__caption">Диагональ — совпадение: <span class="num">22 042</span> из <span class="num">26 118</span> рамок (<span class="num">84,4%</span>).</p>
+            </section>
+
+            <div class="q-split">
+              <section class="q-card" aria-labelledby="kappaTitle">
+                <h3 class="q-card__title" id="kappaTitle">Согласие (kappa)</h3>
+                <div class="q-kpi">
+                  <span class="q-kpi__label">эвристика × классификатор</span>
+                  <span class="q-kpi__value num">0,62</span>
+                  <span class="q-kpi__hint">существенное согласие</span>
+                </div>
+                <div class="q-kpi">
+                  <span class="q-kpi__label">эвристика × ручное</span>
+                  <span class="q-kpi__value num">0,71</span>
+                  <span class="q-kpi__hint">существенное согласие</span>
+                </div>
+              </section>
+              <section class="q-card" aria-labelledby="flipTitle">
+                <h3 class="q-card__title" id="flipTitle">Переключения внутри трека</h3>
+                <p class="q-thr__value num">9,4%<span>кадров</span></p>
+                <p class="q-card__caption">Поведение меняется 9,4% кадров внутри трека. Чаще всего lie → stand на 1–2 кадра: это дрожание метки, не реальная смена позы.</p>
+              </section>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===== ТРЕКИНГ ===== -->
+        <section class="q-panel" role="tabpanel" id="panel-tracking" aria-labelledby="tab-tracking" tabindex="0" hidden>
+          <section class="q-card">
+            <div class="q-card__head">
+              <h3 class="q-card__title">Покрытие треками</h3>
+              <span class="q-card__hint num">187 треков · 21 из одного кадра</span>
+            </div>
+            <div class="q-progress">
+              <svg class="q-progress__bar" viewBox="0 0 100 4" preserveAspectRatio="none" aria-hidden="true">
+                <rect class="q-progress__track" x="0" y="0" width="100" height="4"></rect>
+                <rect class="q-progress__fill" x="0" y="0" width="87" height="4"></rect>
+              </svg>
+              <span class="q-progress__pct num">87%</span>
+            </div>
+            <p class="q-card__caption">Видео покрыто треками на <span class="num">87%</span>. <span class="num">34%</span> треков короче 5 кадров — они не держат животное, а ловят часть кадра.</p>
+          </section>
+
+          <section class="q-card" aria-labelledby="trackHistTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="trackHistTitle">Длины треков</h3>
+              <span class="q-card__hint">1 · 2–4 · 5–9 · 10–29 · 30–99 · 100+</span>
+            </div>
+            <div class="q-chart" id="chartTracksBig" role="img" aria-label="Гистограмма длин треков по корзинам"></div>
+            <div class="q-chart__axis q-chart__axis--6"><span>1</span><span>2–4</span><span>5–9</span><span>10–29</span><span>30–99</span><span>100+</span></div>
+            <p class="q-card__caption"><span class="num">21</span> · <span class="num">43</span> · <span class="num">38</span> · <span class="num">46</span> · <span class="num">28</span> · <span class="num">11</span> треков</p>
+          </section>
+
+          <div class="q-split--even q-split">
+            <section class="q-card" aria-labelledby="idTitle">
+              <div class="q-card__head">
+                <h3 class="q-card__title" id="idTitle">Подозрения на смену ID</h3>
+                <span class="q-card__hint num">5 из 14</span>
+              </div>
+              <table class="q-table">
+                <thead>
+                  <tr><th scope="col">Трек</th><th scope="col">Кадры</th><th scope="col" class="is-num">IoU</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="num">42 → 91</td><td class="num">1 137–1 141</td><td class="is-num num">0,71</td></tr>
+                  <tr><td class="num">118 → 129</td><td class="num">1 211–1 214</td><td class="is-num num">0,68</td></tr>
+                  <tr><td class="num">27 → 34</td><td class="num">643–646</td><td class="is-num num">0,66</td></tr>
+                  <tr><td class="num">163 → 170</td><td class="num">1 980–1 983</td><td class="is-num num">0,63</td></tr>
+                  <tr><td class="num">181 → 186</td><td class="num">2 264–2 267</td><td class="is-num num">0,61</td></tr>
+                </tbody>
+              </table>
+            </section>
+
+            <section class="q-card" aria-labelledby="gapTitle">
+              <div class="q-card__head">
+                <h3 class="q-card__title" id="gapTitle">Крупнейшие разрывы</h3>
+                <span class="q-card__hint num">41 всего</span>
+              </div>
+              <table class="q-table">
+                <thead>
+                  <tr><th scope="col">Кадры</th><th scope="col" class="is-num">Длина</th><th scope="col" class="is-num">Трек</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="num">1 209–1 226</td><td class="is-num num">18</td><td class="is-num num">118</td></tr>
+                  <tr><td class="num">1 977–1 988</td><td class="is-num num">12</td><td class="is-num num">163</td></tr>
+                  <tr><td class="num">640–648</td><td class="is-num num">9</td><td class="is-num num">27</td></tr>
+                  <tr><td class="num">394–401</td><td class="is-num num">8</td><td class="is-num num">12</td></tr>
+                  <tr><td class="num">2 261–2 267</td><td class="is-num num">7</td><td class="is-num num">181</td></tr>
+                </tbody>
+              </table>
+            </section>
+          </div>
+        </section>
+
+        <!-- ===== ОЧЕРЕДЬ ===== -->
+        <section class="q-panel" role="tabpanel" id="panel-queue" aria-labelledby="tab-queue" tabindex="0" hidden>
+          <section class="q-card" aria-labelledby="queueTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="queueTitle">Очередь разбора</h3>
+              <span class="q-card__hint">Отсортировано по индексу сомнительности</span>
+            </div>
+            <p class="q-card__caption"><span class="num">96</span> кадров без рамок из <span class="num">2 400</span> — после фильтра «пусто и не одиночный кадр». Сумма чипов больше объединения — пересечения допустимы.</p>
+            <div class="q-verdict__reasons" id="queueChips" role="group" aria-label="Фильтр очереди">
+              <button class="q-chip is-active" type="button" data-filter="all" aria-pressed="true">Все <span class="q-chip__count num">312</span></button>
+              <button class="q-chip" type="button" data-filter="nobox" aria-pressed="false">Без рамок <span class="q-chip__count num">96</span></button>
+              <button class="q-chip" type="button" data-filter="dup" aria-pressed="false">Дубли <span class="q-chip__count num">88</span></button>
+              <button class="q-chip" type="button" data-filter="lowconf" aria-pressed="false">Низкий conf <span class="q-chip__count num">121</span></button>
+              <button class="q-chip" type="button" data-filter="jump" aria-pressed="false">Скачки <span class="q-chip__count num">34</span></button>
+              <button class="q-chip" type="button" data-filter="id" aria-pressed="false">Смена ID <span class="q-chip__count num">14</span></button>
+              <button class="q-chip" type="button" data-filter="behavior" aria-pressed="false">Поведение <span class="q-chip__count num">27</span></button>
+            </div>
+            <table class="q-table" id="queueTable">
+              <thead>
+                <tr>
+                  <th scope="col" class="is-num">№</th>
+                  <th scope="col">Кадр</th>
+                  <th scope="col" class="is-num">Индекс</th>
+                  <th scope="col">Причины</th>
+                  <th scope="col"><span class="sr-only">Действие</span></th>
+                </tr>
+              </thead>
+              <tbody id="queueBody"></tbody>
+            </table>
+            <p class="q-note" id="queueEmpty" hidden>Под этот фильтр в выборке нет кадров.</p>
+          </section>
+        </section>
+
+        <!-- ===== ЭТАЛОН ===== -->
+        <section class="q-panel" role="tabpanel" id="panel-gold" aria-labelledby="tab-gold" tabindex="0" hidden>
+          <p class="q-pilot-note">
+            <svg class="q-icon q-icon--12" aria-hidden="true"><use href="#i-check"/></svg>
+            Разбор пилота: кадр помечается эталоном после проверки — 0 из 40 проверено
+          </p>
+          <section class="q-card" aria-labelledby="goldTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="goldTitle">Эталон · 40 кадров</h3>
+              <div class="q-header__actions">
+                <button class="c-button c-button--ghost c-button--sm" type="button" data-modal="freeze">Заморозить эталон</button>
+                <button class="c-button c-button--secondary c-button--sm" type="button" data-modal="evaluate">Оценить прогон</button>
+              </div>
+            </div>
+            <p class="q-card__caption">Снимок от <span class="num">29.11.2026</span>. Рамки эталона не участвуют в обучении.</p>
+            <div class="q-tiles" id="goldTiles"></div>
+          </section>
+
+          <section class="q-card" aria-labelledby="goldEvalTitle">
+            <div class="q-card__head">
+              <h3 class="q-card__title" id="goldEvalTitle">Оценка замороженного снимка</h3>
+              <span class="q-card__hint">yolov8s-pig-v3.pt · порог 0,45 · IoU 0,5</span>
+            </div>
+            <table class="q-table">
+              <thead>
+                <tr><th scope="col">Метрика</th><th scope="col" class="is-num">Значение</th><th scope="col">Как читать</th></tr>
+              </thead>
+              <tbody>
+                <tr><th scope="row">Precision</th><td class="is-num num">0,91</td><td class="q-note">9 из 10 рамок верны</td></tr>
+                <tr><th scope="row">Recall</th><td class="is-num num">0,48</td><td class="q-note">половина животных не найдена</td></tr>
+                <tr><th scope="row">F1</th><td class="is-num num">0,63</td><td class="q-note">баланс precision и recall</td></tr>
+                <tr><th scope="row">mAP@0.5</th><td class="is-num num">0,52</td><td class="q-note">по всем классам, порог IoU 0,5</td></tr>
+                <tr><th scope="row">Медианный IoU</th><td class="is-num num">0,78</td><td class="q-note">совпадение найденных рамок</td></tr>
+                <tr><th scope="row">Сдвиг центра</th><td class="is-num num">4,2%</td><td class="q-note">меньше — лучше</td></tr>
+              </tbody>
+            </table>
+            <p class="q-card__caption">Сравнивается с замороженным снимком — метрики не меняются, пока эталон не перезаморожен.</p>
+          </section>
+        </section>
+
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- =========================================================
+     Modals — one at a time, solid surface-1, scrim dim + 2px.
+     ========================================================= -->
+
+<!-- 1. Пересчитать метрики -->
+<div class="c-modal-backdrop" id="modalRecalc" hidden>
+  <div class="c-modal" role="dialog" aria-modal="true" aria-labelledby="recalcTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="recalcTitle">Пересчитать метрики</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body">
+      <p class="q-note">Затрагивает пилот и эталон проекта. Рамки не меняются.</p>
+      <ul class="q-modal__list">
+        <li>Уверенность: гистограмма по 26 118 рамкам</li>
+        <li>Рамок на кадр и размеры рамок в letterbox</li>
+        <li>Длины треков, скачки и разрывы</li>
+        <li>Скелеты: видимость и джиттер по 17 точкам</li>
+        <li>Поведение: матрица ошибок и kappa</li>
+      </ul>
+      <div class="q-progress">
+        <div class="q-progress__bar" id="recalcBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Пересчёт метрик">
+          <svg viewBox="0 0 100 4" preserveAspectRatio="none" width="100%" height="4" aria-hidden="true">
+            <rect class="q-progress__track" x="0" y="0" width="100" height="4"></rect>
+            <rect class="q-progress__fill" id="recalcFill" x="0" y="0" width="0" height="4"></rect>
+          </svg>
+        </div>
+        <span class="q-progress__pct num" id="recalcPct">0%</span>
+      </div>
+      <p class="q-progress__label" id="recalcLabel" role="status">Подготовка…</p>
+    </div>
+    <div class="c-modal__footer">
+      <span class="q-footspacer">2 400 кадров · ≈ 40 с</span>
+      <button class="c-button c-button--ghost" type="button" data-close>Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- 2. Пилот -->
+<div class="c-modal-backdrop" id="modalPilot" hidden>
+  <div class="c-modal" role="dialog" aria-modal="true" aria-labelledby="pilotTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="pilotTitle">Пилот: 40 кадров</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body">
+      <div id="pilotSetup">
+        <p class="q-note">Пилот показывает, сколько правок потребует проект, по 40 стратифицированным кадрам.</p>
+        <fieldset class="q-choice" id="pilotSize">
+          <legend class="q-field__label">Размер пилота</legend>
+          <label class="q-choice__row"><input type="radio" name="pilotSize" value="20"><span class="q-choice__text">20 кадров<span class="q-choice__hint">быстро, грубая оценка</span></span></label>
+          <label class="q-choice__row"><input type="radio" name="pilotSize" value="40" checked><span class="q-choice__text">40 кадров<span class="q-choice__hint">по умолчанию</span></span></label>
+          <label class="q-choice__row"><input type="radio" name="pilotSize" value="100"><span class="q-choice__text">100 кадров<span class="q-choice__hint">точнее, ≈ 3,5 мин</span></span></label>
+        </fieldset>
+        <fieldset class="q-choice">
+          <legend class="q-field__label">Стратификация</legend>
+          <label class="q-choice__row"><input type="checkbox" id="pilotStrat" checked><span class="q-choice__text">стратифицировать по видео</span></label>
+          <label class="q-choice__row"><input type="checkbox" id="pilotDensity" checked><span class="q-choice__text">по плотности кадров</span></label>
+        </fieldset>
+        <p class="q-note">Пилотные рамки помечаются и откатываются одной кнопкой.</p>
+      </div>
+      <div id="pilotRun" hidden>
+        <div class="q-progress">
+          <div class="q-progress__bar" id="pilotBar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Пилот">
+            <svg viewBox="0 0 100 4" preserveAspectRatio="none" width="100%" height="4" aria-hidden="true">
+              <rect class="q-progress__track" x="0" y="0" width="100" height="4"></rect>
+              <rect class="q-progress__fill" id="pilotFill" x="0" y="0" width="0" height="4"></rect>
+            </svg>
+          </div>
+          <span class="q-progress__pct num" id="pilotPct">0%</span>
+        </div>
+        <p class="q-progress__label" id="pilotLabel" role="status">Идёт пилот: 0 из 40 кадров</p>
+      </div>
+      <div id="pilotResult" class="q-result" hidden>
+        <p class="q-verdict__headline" id="pilotResultTitle">Пилот готов</p>
+        <p class="q-card__caption" id="pilotResultLine">40 кадров, +482 рамки, 96% кадров с объектами</p>
+        <div class="q-facts">
+          <div class="q-fact"><span class="q-fact__label">Время</span><span class="q-fact__value">2,1 с/кадр</span></div>
+          <div class="q-fact"><span class="q-fact__label">Тронуто рамок</span><span class="q-fact__value">22%</span></div>
+          <div class="q-fact"><span class="q-fact__label">Интервал правок</span><span class="q-fact__value">19–27%</span></div>
+          <div class="q-fact"><span class="q-fact__label">На весь проект</span><span class="q-fact__value">≈ 1,4 ч</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="c-modal__footer" id="pilotFootIntro">
+      <button class="c-button c-button--ghost" type="button" data-close>Отмена</button>
+      <button class="c-button c-button--primary" type="button" id="pilotStart">Запустить пилот</button>
+    </div>
+    <div class="c-modal__footer" id="pilotFootResult" hidden>
+      <button class="c-button c-button--danger" type="button" id="pilotRollback">Откатить пилот</button>
+      <button class="c-button c-button--primary" type="button" id="pilotReview">Разобрать выборку</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Откатить пилот -->
+<div class="c-modal-backdrop" id="modalRollback" hidden>
+  <div class="c-modal c-modal--confirm" role="dialog" aria-modal="true" aria-labelledby="rollbackTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="rollbackTitle">Откатить пилот</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body" id="rollbackBody">
+      <p class="q-card__caption">Будет удалено: <b class="num">482</b> рамки прогона. Кадры не удаляются.</p>
+      <ul class="q-modal__list">
+        <li>Пилотные рамки помечены — удаляются только они</li>
+        <li>Ручные правки после пилота остаются</li>
+        <li>Эталон не затрагивается</li>
+      </ul>
+    </div>
+    <div class="c-modal__body" id="rollbackDone" hidden>
+      <p class="q-done"><svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-check"/></svg>Пилот откачен</p>
+      <p class="q-card__caption"><span class="num">482</span> рамки удалены, <span class="num">2 400</span> кадров на месте.</p>
+    </div>
+    <div class="c-modal__footer" id="rollbackFoot">
+      <button class="c-button c-button--ghost" type="button" data-close>Отмена</button>
+      <button class="c-button c-button--danger" type="button" id="rollbackConfirm">Откатить</button>
+    </div>
+    <div class="c-modal__footer" id="rollbackFootDone" hidden>
+      <button class="c-button c-button--primary" type="button" data-close>Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- 4. Сравнение моделей -->
+<div class="c-modal-backdrop" id="modalCompare" hidden>
+  <div class="c-modal c-modal--lg" role="dialog" aria-modal="true" aria-labelledby="compareTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="compareTitle">Сравнение моделей</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body">
+      <p class="q-note">На эталоне: 40 кадров, порог 0,45, IoU 0,5. Меньше правок — лучше.</p>
+      <table class="q-table q-cmp">
+        <thead>
+          <tr>
+            <th scope="col">Метрика</th>
+            <th scope="col">yolov8s-pig-v3.pt <span class="q-badge q-badge--neutral">активная</span></th>
+            <th scope="col">yolov8s-pig-v4-rc.pt <span class="q-badge q-badge--neutral">кандидат</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Recall</th><td class="is-num num">0,48</td><td class="is-num is-best num">0,57<span class="sr-only"> лучше</span></td></tr>
+          <tr><th scope="row">Precision</th><td class="is-num is-best num">0,91<span class="sr-only"> лучше</span></td><td class="is-num num">0,89</td></tr>
+          <tr><th scope="row">Медианный IoU</th><td class="is-num num">0,78</td><td class="is-num is-best num">0,79<span class="sr-only"> лучше</span></td></tr>
+          <tr><th scope="row">Правок</th><td class="is-num num">22%</td><td class="is-num is-best num">17%<span class="sr-only"> лучше</span></td></tr>
+        </tbody>
+      </table>
+      <p class="q-card__caption">Кандидат лучше по recall (+0,09) и правкам (−5 п. п.), precision ниже на 0,02.</p>
+      <div class="q-cmp-confirm" id="compareConfirm" hidden>
+        <p class="q-cmp-confirm__title">Сделать активной yolov8s-pig-v4-rc.pt?</p>
+        <p class="q-note">Новая модель пойдёт в автометку и экспорт. Старая останется в списке моделей.</p>
+        <div class="q-header__actions">
+          <button class="c-button c-button--ghost c-button--sm" type="button" id="compareCancel">Отмена</button>
+          <button class="c-button c-button--primary c-button--sm" type="button" id="compareApply">Сделать активной</button>
+        </div>
+      </div>
+    </div>
+    <div class="c-modal__footer" id="compareFoot">
+      <span class="q-footspacer">Снимок эталона от 29.11.2026</span>
+      <button class="c-button c-button--ghost" type="button" data-close>Закрыть</button>
+      <button class="c-button c-button--primary" type="button" id="compareActivate">Сделать активной</button>
+    </div>
+  </div>
+</div>
+
+<!-- 5. Почему такой вердикт -->
+<div class="c-modal-backdrop" id="modalVerdict" hidden>
+  <div class="c-modal" role="dialog" aria-modal="true" aria-labelledby="verdictModalTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="verdictModalTitle">Почему такой вердикт</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body">
+      <div id="verdictModalReasons">
+        <div class="q-reason">
+          <span class="q-reason__n num">1</span>
+          <div class="q-reason__body">
+            <span class="q-reason__title">22% рамок тронуто в пилоте</span>
+            <span class="q-reason__text">13% сдвиг, 4% размер, 3% удалено, 2% добавлено. На 2 400 кадрах это 19–27% рамок, ≈ 1,4 ч ручной работы.</span>
+          </div>
+        </div>
+        <div class="q-reason">
+          <span class="q-reason__n num">2</span>
+          <div class="q-reason__body">
+            <span class="q-reason__title">Recall на эталоне 48% (40 кадров)</span>
+            <span class="q-reason__text">Модель находит примерно каждую вторую рамку. Precision при этом 0,91: найденное почти всегда верно.</span>
+          </div>
+        </div>
+        <div class="q-reason">
+          <span class="q-reason__n num">3</span>
+          <div class="q-reason__body">
+            <span class="q-reason__title">214 исправленных кадров новее модели</span>
+            <span class="q-reason__text">Модель обучена 18.11.2026, правки после этой даты в обучение не попали.</span>
+          </div>
+        </div>
+      </div>
+      <p class="q-note" id="verdictSources">Откуда взято: пилот 40 кадров, эталон 40 кадров, история правок.</p>
+    </div>
+    <div class="c-modal__footer">
+      <button class="c-button c-button--ghost" type="button" data-close>Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- 6. Кадр -->
+<div class="c-modal-backdrop" id="modalFrame" hidden>
+  <div class="c-modal" role="dialog" aria-modal="true" aria-labelledby="frameTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="frameTitle">Кадр 1 137</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body">
+      <p class="q-file" id="frameFile">cam3_0001137.jpg</p>
+      <div class="q-verdict__reasons" id="frameTags">
+        <span class="q-tag q-tag--danger">Низкий conf</span>
+        <span class="q-tag q-tag--warning">Скачки</span>
+      </div>
+      <div class="q-facts" id="frameFacts">
+        <div class="q-fact"><span class="q-fact__label">Мин. уверенность</span><span class="q-fact__value">0,31</span></div>
+        <div class="q-fact"><span class="q-fact__label">Рамок</span><span class="q-fact__value">3</span></div>
+        <div class="q-fact"><span class="q-fact__label">Поведение</span><span class="q-fact__value">лежит 2 · стоит 1</span></div>
+        <div class="q-fact"><span class="q-fact__label">Скелет</span><span class="q-fact__value">14 из 17 точек</span></div>
+      </div>
+      <div id="frameBoxWrap">
+        <table class="q-table">
+          <thead>
+            <tr><th scope="col">Рамка</th><th scope="col" class="is-num">Conf</th><th scope="col">Флаги</th></tr>
+          </thead>
+          <tbody id="frameBoxes">
+            <tr><td class="num">№1 · трек 42</td><td class="is-num num">0,31</td><td><span class="q-tag q-tag--warning">ниже порога</span> <span class="q-tag q-tag--neutral">прыжок 12,4%</span></td></tr>
+            <tr><td class="num">№2 · трек 91</td><td class="is-num num">0,74</td><td><span class="q-tag q-tag--neutral">смена ID</span></td></tr>
+            <tr><td class="num">№3 · трек 91</td><td class="is-num num">0,88</td><td><span class="q-tag q-tag--neutral">поведение расходится</span></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="q-note" id="frameNote">Скелет: 16, 15 и 14 точек из 17. Прыжок скелета у рамки №1 — 12,4% диагонали, порог 10%.</p>
+    </div>
+    <div class="c-modal__footer">
+      <span class="q-footspacer" id="frameHint">в макете недоступно</span>
+      <button class="c-button c-button--ghost" type="button" disabled aria-describedby="frameHint">Открыть в редакторе</button>
+      <button class="c-button c-button--primary" type="button" data-close>Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<!-- 7. Оценить прогон -->
+<div class="c-modal-backdrop" id="modalEvaluate" hidden>
+  <div class="c-modal" role="dialog" aria-modal="true" aria-labelledby="evaluateTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="evaluateTitle">Оценить прогон</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body">
+      <div class="q-field">
+        <label class="q-field__label" for="runSelect">Прогон</label>
+        <select class="q-select" id="runSelect">
+          <option value="1">29.11.2026 14:12 · conf 0.45 · IoU 0.5 · TTA off</option>
+          <option value="2">27.11.2026 09:40 · conf 0.45 · IoU 0.5 · TTA off</option>
+        </select>
+      </div>
+      <p class="q-note">Оценка идёт на замороженном эталоне (40 кадров) и не меняет рамки.</p>
+      <div id="evalResult" class="q-result" hidden>
+        <p class="q-done"><svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-check"/></svg>Прогон оценён</p>
+        <div class="q-facts" id="evalFacts"></div>
+        <p class="q-note">Сравнивается с замороженным снимком от 29.11.2026.</p>
+      </div>
+    </div>
+    <div class="c-modal__footer">
+      <button class="c-button c-button--ghost" type="button" data-close>Закрыть</button>
+      <button class="c-button c-button--primary" type="button" id="evalRun">Оценить</button>
+    </div>
+  </div>
+</div>
+
+<!-- 8. Заморозить эталон (required by «Заморозить эталон»; the brief's seven
+     modals do not include it, and the button needs a target) -->
+<div class="c-modal-backdrop" id="modalFreeze" hidden>
+  <div class="c-modal c-modal--confirm" role="dialog" aria-modal="true" aria-labelledby="freezeTitle" tabindex="-1">
+    <div class="c-modal__header">
+      <h2 class="c-modal__title" id="freezeTitle">Заморозить эталон</h2>
+      <button class="c-button c-button--ghost c-button--sm c-icon-button" type="button" data-close aria-label="Закрыть" data-tip="Закрыть">
+        <svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-close"/></svg>
+      </button>
+    </div>
+    <div class="c-modal__body" id="freezeBody">
+      <p class="q-card__caption">Текущий снимок от <span class="num">29.11.2026</span> будет заменён.</p>
+      <ul class="q-modal__list">
+        <li>40 кадров и их рамки фиксируются как есть</li>
+        <li>Метрики эталона пересчитываются один раз</li>
+        <li>Правки после заморозки в эталон не попадают</li>
+      </ul>
+    </div>
+    <div class="c-modal__body" id="freezeDone" hidden>
+      <p class="q-done"><svg class="q-icon q-icon--16" aria-hidden="true"><use href="#i-check"/></svg>Эталон заморожен</p>
+      <p class="q-card__caption">40 кадров, снимок <span class="num">01.12.2026</span>.</p>
+    </div>
+    <div class="c-modal__footer" id="freezeFoot">
+      <button class="c-button c-button--ghost" type="button" data-close>Отмена</button>
+      <button class="c-button c-button--primary" type="button" id="freezeConfirm">Заморозить</button>
+    </div>
+    <div class="c-modal__footer" id="freezeFootDone" hidden>
+      <button class="c-button c-button--primary" type="button" data-close>Закрыть</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const nf = new Intl.NumberFormat('ru-RU');
+  const n1 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const n2 = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const plur = (n, forms) => {
+    const r = new Intl.PluralRules('ru').select(n);
+    if (r === 'one') return forms[0];
+    if (r === 'few') return forms[1];
+    return forms[2];
+  };
+  const $ = (sel, root) => (root || document).querySelector(sel);
+  const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+  /* ---------------- data (fixture, one source of truth) ---------------- */
+  const DATA = {
+    frames: 2400,
+    boxes: 26118,
+    /* confidence: 18 bins of 0,05 from 0,05 to 0,95 — 0,45 is a bin edge, so
+       the amber run, the marker and the «ниже порога» caption are one cut. */
+    confHist: [0.6,0.7,0.8,0.9,1.0,0.9,0.8,0.5,1.9,3.2,5.0,7.6,10.6,12.6,13.8,14.2,13.6,11.3],
+    /* boxes per frame: bins 1…24; median, p10 and p90 are derived from it */
+    perFrame: [1.8,3.4,5.2,4.4,4.6,4.8,5.0,5.2,5.4,5.6,5.8,5.8,5.8,5.6,5.4,5.2,4.8,4.4,4.0,3.0,2.2,1.4,0.8,0.4],
+    /* box side px on a log 8→512 axis, 15 bins; 32 px falls at bin 5 */
+    sizes: [1.4,1.6,1.7,1.8,1.9,3.0,4.4,6.0,7.6,9.2,10.8,12.2,13.2,13.4,11.8],
+    tracks: [21,43,38,46,28,11],
+    jumps: [1,1,2,1,3,2,1,4,3,1,3,2,2,7,3,1,2,3,1,2,5,2,1,2],
+    behaviour: [
+      { key: 'lie', ru: 'лежит', total: 12014, split: [0.62, 0.30, 0.08] },
+      { key: 'stand', ru: 'стоит', total: 7052, split: [0.58, 0.32, 0.10] },
+      { key: 'walk', ru: 'идёт', total: 3134, split: [0.41, 0.44, 0.15] },
+      { key: 'eat', ru: 'ест', total: 2351, split: [0.35, 0.50, 0.15] },
+      { key: 'drink', ru: 'пьёт', total: 1567, split: [0.30, 0.55, 0.15] }
+    ],
+    kappa: [['эвристика × классификатор', 0.62], ['эвристика × ручное', 0.71]],
+    keypoints: [
+      ['Нос', 96, 1.8], ['Макушка', 91, 1.4], ['Ухо Л', 74, 2.6], ['Ухо П', 75, 2.7],
+      ['Шея', 93, 2.1], ['Холка', 95, 2.3], ['Спина', 92, 3.0], ['Таз', 90, 3.4],
+      ['Хвост', 71, 5.9], ['Колено ПЛ', 68, 3.2], ['Копыто ПЛ', 62, 3.9],
+      ['Колено ПП', 69, 3.3], ['Копыто ПП', 63, 4.0], ['Скак. ЗЛ', 66, 2.9],
+      ['Копыто ЗЛ', 58, 3.6], ['Скак. ЗП', 65, 2.8], ['Копыто ЗП', 57, 3.7]
+    ],
+    matrix: {
+      cols: ['лежит', 'стоит', 'идёт', 'ест', 'пьёт'],
+      rows: ['лежит', 'стоит', 'идёт', 'ест', 'пьёт'],
+      cells: [
+        [10982, 486, 271, 168, 107],
+        [402, 6118, 268, 178, 86],
+        [214, 326, 2286, 202, 106],
+        [168, 186, 158, 1612, 227],
+        [96, 142, 118, 167, 1044]
+      ]
+    },
+    queue: [
+      { file: 'cam3_0001137.jpg', frame: 1137, score: 97, tags: ['lowconf', 'jump', 'id'] },
+      { file: 'cam3_0002044.jpg', frame: 2044, score: 94, tags: ['nobox'] },
+      { file: 'cam3_0000871.jpg', frame: 871, score: 92, tags: ['dup', 'lowconf'] },
+      { file: 'cam3_0001395.jpg', frame: 1395, score: 90, tags: ['jump', 'id'] },
+      { file: 'cam3_0000322.jpg', frame: 322, score: 88, tags: ['nobox', 'lowconf'] },
+      { file: 'cam3_0001760.jpg', frame: 1760, score: 86, tags: ['behavior'] },
+      { file: 'cam3_0000684.jpg', frame: 684, score: 84, tags: ['dup'] },
+      { file: 'cam3_0002219.jpg', frame: 2219, score: 82, tags: ['lowconf'] },
+      { file: 'cam3_0000408.jpg', frame: 408, score: 79, tags: ['jump'] },
+      { file: 'cam3_0001985.jpg', frame: 1985, score: 77, tags: ['behavior', 'lowconf'] },
+      { file: 'cam3_0001256.jpg', frame: 1256, score: 74, tags: ['dup', 'jump'] },
+      { file: 'cam3_0000093.jpg', frame: 93, score: 71, tags: ['nobox'] },
+      { file: 'cam3_0001830.jpg', frame: 1830, score: 68, tags: ['id'] },
+      { file: 'cam3_0001472.jpg', frame: 1472, score: 66, tags: ['lowconf', 'behavior'] },
+      { file: 'cam3_0000717.jpg', frame: 717, score: 61, tags: ['dup', 'nobox'] }
+    ],
+    tagRu: {
+      nobox: 'Без рамок',
+      dup: 'Дубли',
+      lowconf: 'Низкий conf',
+      jump: 'Скачки',
+      id: 'Смена ID',
+      behavior: 'Поведение'
+    },
+    tagTone: { nobox: 'danger', dup: 'warning', lowconf: 'danger', jump: 'warning', id: 'neutral', behavior: 'neutral' },
+    worst: [
+      { frame: 1137, min: 0.31, count: 3, tags: ['lowconf', 'jump', 'id'] },
+      { frame: 2044, min: 0.0, count: 0, tags: ['nobox'] },
+      { frame: 871, min: 0.34, count: 14, tags: ['dup', 'lowconf'] },
+      { frame: 1395, min: 0.36, count: 9, tags: ['jump', 'id'] },
+      { frame: 322, min: 0.0, count: 0, tags: ['nobox', 'lowconf'] },
+      { frame: 1760, min: 0.41, count: 11, tags: ['behavior'] },
+      { frame: 684, min: 0.44, count: 12, tags: ['dup'] },
+      { frame: 2219, min: 0.44, count: 7, tags: ['lowconf'] },
+      { frame: 408, min: 0.46, count: 15, tags: ['jump'] },
+      { frame: 1985, min: 0.47, count: 8, tags: ['behavior', 'lowconf'] }
+    ]
+  };
+
+  /* ---------------- charts ---------------- */
+  const W = 280;
+  function barsSvg(values, opts) {
+    const o = opts || {};
+    const H = o.small ? 44 : (o.height || 72);
+    const pad = 6;
+    const max = Math.max.apply(null, values) || 1;
+    const slot = W / values.length;
+    const bw = Math.max(2, slot - (o.gap === undefined ? 1.5 : o.gap));
+    let out = '';
+    values.forEach((v, i) => {
+      const h = Math.max(1, (v / max) * (H - pad));
+      const x = i * slot + (slot - bw) / 2;
+      const cls = o.threshold !== undefined && i < o.threshold ? 'q-bar q-bar--warn' : (o.cls || 'q-bar');
+      out += `<rect class="${cls}" x="${x.toFixed(2)}" y="${(H - h).toFixed(2)}" width="${bw.toFixed(2)}" height="${h.toFixed(2)}"/>`;
+    });
+    if (o.marker !== undefined) {
+      out += `<rect class="q-thr" x="${(o.marker * W - 0.6).toFixed(2)}" y="0" width="1.2" height="${H}"/>`;
+    }
+    return `<svg class="q-chart${o.small ? ' q-chart--sm' : ''}" viewBox="0 0 ${W} ${o.small ? 44 : 72}" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+  }
+  function drawChart(id, values, opts) {
+    const host = document.getElementById(id);
+    if (host) host.innerHTML = barsSvg(values, opts);
+  }
+
+  /* ---------------- charts ----------------
+     Derivations first: one cut per card drives the marker, the amber bars and
+     the caption, so the drawing and its label cannot disagree. */
+  const CONF = { min: 0.05, max: 0.95, threshold: 0.45 };
+  const confBins = DATA.confHist.length;
+  const confCut = Math.round((CONF.threshold - CONF.min) / (CONF.max - CONF.min) * confBins);
+  const confMarker = (CONF.threshold - CONF.min) / (CONF.max - CONF.min);
+  const CONF_BELOW = Math.round(DATA.confHist.slice(0, confCut).reduce((a, b) => a + b, 0) * 10) / 10;
+
+  const SIZE = { min: 8, max: 512, cut: 32 };
+  const sizeBins = DATA.sizes.length;
+  const sizeCut = Math.round((Math.log2(SIZE.cut) - Math.log2(SIZE.min)) / (Math.log2(SIZE.max) - Math.log2(SIZE.min)) * sizeBins);
+  const SIZE_BELOW = Math.round(DATA.sizes.slice(0, sizeCut).reduce((a, b) => a + b, 0) * 10) / 10;
+
+  function quantileBin(values, q) {
+    const total = values.reduce((a, b) => a + b, 0);
+    let acc = 0;
+    for (let i = 0; i < values.length; i += 1) {
+      acc += values[i];
+      if (acc / total >= q) return i + 1;
+    }
+    return values.length;
+  }
+  const PERF = {
+    median: quantileBin(DATA.perFrame, 0.5),
+    p10: quantileBin(DATA.perFrame, 0.1),
+    p90: quantileBin(DATA.perFrame, 0.9)
+  };
+
+  drawChart('chartConf', DATA.confHist, { threshold: confCut, marker: confMarker });
+  drawChart('chartPerFrame', DATA.perFrame, {});
+  drawChart('chartSize', DATA.sizes, { threshold: sizeCut, gap: 2 });
+  drawChart('chartTracks', DATA.tracks, { gap: 8 });
+  drawChart('chartTracksBig', DATA.tracks, { gap: 8 });
+  drawChart('chartJumps', DATA.jumps, { small: true, cls: 'q-bar q-bar--muted', gap: 2 });
+
+  (function renderChartCaptions() {
+    const conf = $('#confCaption');
+    if (conf) conf.innerHTML = `<span class="num">${fmtPct(CONF_BELOW)}%</span> ниже порога 0,45`;
+    const perf = $('#perFrameCaption');
+    if (perf) perf.innerHTML = `медиана <span class="num">${PERF.median}</span> · p10 <span class="num">${PERF.p10}</span> · p90 <span class="num">${PERF.p90}</span>`;
+    const size = $('#sizeCaption');
+    if (size) size.innerHTML = `<span class="num">${fmtPct(SIZE_BELOW)}%</span> мельче ${SIZE.cut} px`;
+  })();
+
+  /* behaviour × source: stacked rows */
+  (() => {
+    const host = $('#chartBehavior');
+    if (!host) return;
+    const rows = DATA.behaviour.map((row) => {
+      let x = 0;
+      const segs = row.split.map((p, i) => {
+        const w = p * W;
+        const rect = `<rect class="q-bar" opacity="${[0.9, 0.55, 0.28][i]}" x="${x.toFixed(2)}" y="0" width="${Math.max(0, w - 1).toFixed(2)}" height="10"/>`;
+        x += w;
+        return rect;
+      }).join('');
+      const pct = Math.round(row.total / DATA.boxes * 100);
+      return `<div class="q-beh__row">
+        <span class="q-beh__label">${row.ru}</span>
+        <svg class="q-beh__bar" viewBox="0 0 ${W} 10" preserveAspectRatio="none" aria-hidden="true">${segs}</svg>
+        <span class="q-beh__value num">${pct}%</span>
+      </div>`;
+    }).join('');
+    host.innerHTML = rows;
+  })();
+
+  /* ---------------- metric rows (Рамки) ---------------- */
+  (() => {
+    const rows = [
+      ['Precision', 0.91, '0,91', 100],
+      ['Recall', 0.48, '0,48', 100],
+      ['F1', 0.63, '0,63', 100],
+      ['mAP@0.5', 0.52, '0,52', 100],
+      ['Медианный IoU', 0.78, '0,78', 100],
+      ['Сдвиг центра', 0.042, '4,2%', 10]
+    ];
+    const host = $('#boxMetrics');
+    if (!host) return;
+    host.innerHTML = rows.map((r) => {
+      const pct = Math.min(100, (r[1] / (r[3] / 100)) * 100);
+      const warn = r[0] === 'Recall' ? ' q-mini__fill--warn' : '';
+      const bar = r[0] === 'Сдвиг центра'
+        ? '<span class="q-metricrow__note">меньше — лучше</span>'
+        : `<svg class="q-mini" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="q-mini__track" width="100" height="6" rx="3"/><rect class="q-mini__fill${warn}" width="${pct.toFixed(1)}" height="6" rx="3"/></svg>`;
+      return `<div class="q-metricrow">
+        <span class="q-metricrow__label">${r[0]}</span>
+        <span class="q-metricrow__bar">${bar}</span>
+        <span class="q-metricrow__value">${r[2]}</span>
+      </div>`;
+    }).join('');
+  })();
+
+  /* ---------------- keypoint table ---------------- */
+  (() => {
+    const host = $('#kpBody');
+    if (!host) return;
+    host.innerHTML = DATA.keypoints.map((k) => `<tr>
+      <th scope="row">${k[0]}</th>
+      <td><svg class="q-mini" viewBox="0 0 100 6" preserveAspectRatio="none" aria-hidden="true"><rect class="q-mini__track" width="100" height="6" rx="3"/><rect class="q-mini__fill" width="${k[1]}" height="6" rx="3"/></svg></td>
+      <td class="is-num num">${k[1]}%</td>
+      <td class="is-num num">${n1.format(k[2])}%</td>
+    </tr>`).join('');
+    const count = DATA.keypoints.length;
+    const mean = Math.round(DATA.keypoints.reduce((a, k) => a + k[1], 0) / count);
+    const hint = $('#kpHint');
+    if (hint) hint.textContent = count + ' точек · средняя видимость ' + mean + '%';
+    const meanEl = $('#kpMean');
+    if (meanEl) meanEl.textContent = mean + '%';
+    const countEl = $('#kpCount');
+    if (countEl) countEl.textContent = String(count);
+  })();
+
+  /* ---------------- confusion matrix ---------------- */
+  (() => {
+    const m = DATA.matrix;
+    const head = $('#matrixHead');
+    const body = $('#matrixBody');
+    if (!head || !body) return;
+    head.innerHTML = `<tr><th scope="col"><span class="sr-only">ручное</span></th>${m.cols.map((c) => `<th scope="col">${c}</th>`).join('')}</tr>`;
+    body.innerHTML = m.rows.map((r, i) => {
+      const row = m.cells[i];
+      const rowMax = Math.max.apply(null, row);
+      return `<tr><th scope="row">${r}</th>${row.map((v) => {
+        const level = v === rowMax ? 5 : Math.max(1, Math.min(4, Math.ceil(v / rowMax * 4)));
+        return `<td data-level="${level}">${nf.format(v)}</td>`;
+      }).join('')}</tr>`;
+    }).join('');
+  })();
+
+  /* ---------------- gold tiles ---------------- */
+  (() => {
+    const host = $('#goldTiles');
+    if (!host) return;
+    const frames = [42, 58, 96, 131, 174, 208, 243, 287, 322, 366, 408, 441, 487, 522, 561, 604, 648, 684, 717, 760, 803, 848, 871, 915, 962, 1004, 1041, 1086, 1137, 1179, 1222, 1268, 1311, 1352, 1395, 1438, 1472, 1516, 1560, 1604];
+    host.innerHTML = frames.map((f, i) => `<button class="q-tile" type="button" data-frame="${f}" data-file="cam3_${String(f).padStart(7, '0')}.jpg" aria-label="Кадр ${nf.format(f)}, открыть">
+      <span class="q-tile__n num">${i + 1}</span>
+      <span class="q-tile__meta num">${nf.format(f)}</span>
+    </button>`).join('');
+  })();
+
+  /* ---------------- worst frames ---------------- */
+  (() => {
+    const body = $('#worstBody');
+    if (!body) return;
+    const tagHtml = (tags) => tags.map((t) => `<span class="q-tag q-tag--${DATA.tagTone[t]}">${DATA.tagRu[t]}</span>`).join(' ');
+    body.innerHTML = DATA.worst.map((r) => {
+      const file = `cam3_${String(r.frame).padStart(7, '0')}.jpg`;
+      return `<tr class="is-rowtarget">
+        <td class="is-num num">${nf.format(r.frame)}</td>
+        <th scope="row"><button class="q-cellbtn q-file q-fname q-rowbtn" type="button" title="${file}" data-frame="${r.frame}" data-file="${file}">${file}</button></th>
+        <td class="is-num num">${r.min === 0 ? '—' : n2.format(r.min)}</td>
+        <td class="is-num num">${r.count}</td>
+        <td>${tagHtml(r.tags)}</td>
+        <td class="is-num"><button class="c-button c-button--ghost c-button--sm" type="button" data-frame="${r.frame}" data-file="${file}">Открыть</button></td>
+      </tr>`;
+    }).join('');
+  })();
+
+  /* ---------------- queue ---------------- */
+  const queueBody = $('#queueBody');
+  const queueEmpty = $('#queueEmpty');
+  let queueFilter = 'all';
+
+  function renderQueue() {
+    if (!queueBody) return;
+    const rows = queueFilter === 'all' ? DATA.queue : DATA.queue.filter((r) => r.tags.indexOf(queueFilter) !== -1);
+    queueBody.innerHTML = rows.map((r, i) => {
+      const level = r.score >= 90 ? 'high' : r.score >= 75 ? 'mid' : 'low';
+      const tags = r.tags.map((t) => `<span class="q-tag q-tag--${DATA.tagTone[t]}">${DATA.tagRu[t]}</span>`).join(' ');
+      return `<tr class="is-rowtarget">
+        <td class="is-num num">${i + 1}</td>
+        <th scope="row"><button class="q-cellbtn q-file q-fname q-rowbtn" type="button" title="${r.file}" data-frame="${r.frame}" data-file="${r.file}">${r.file}</button></td>
+        <td class="is-num"><span class="q-score num"><span class="q-dot q-dot--${level}"></span>${r.score}</span></td>
+        <td>${tags}</td>
+        <td class="is-num"><button class="c-button c-button--ghost c-button--sm" type="button" data-frame="${r.frame}" data-file="${r.file}">Открыть</button></td>
+      </tr>`;
+    }).join('');
+    if (queueEmpty) queueEmpty.hidden = rows.length > 0;
+  }
+  renderQueue();
+
+  function setQueueFilter(key) {
+    queueFilter = key;
+    $$('#queueChips .q-chip').forEach((chip) => {
+      const on = chip.dataset.filter === key;
+      chip.classList.toggle('is-active', on);
+      chip.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    renderQueue();
+  }
+
+  /* ---------------- timeline ---------------- */
+  const timeline = $('#timeline');
+  let segments = [];
+  (() => {
+    if (!timeline) return;
+    const SEGS = 120;
+    const SPAN = 20;
+    for (let i = 0; i < SEGS; i++) {
+      const from = i * SPAN + 1;
+      const v = (i * 37 + 11) % 100;
+      const status = v < 84 ? 'ok' : v < 93 ? 'weak' : 'problem';
+      const worst = from + ((i * 7) % (SPAN - 2)) + 1;
+      segments.push({ from: from, to: from + SPAN - 1, status: status, worst: worst, boxes: 3 + (i % 6) });
+    }
+    /* the frame the owner will check: index 56 covers frames 1121–1140 */
+    segments[56] = { from: 1121, to: 1140, status: 'problem', worst: 1137, boxes: 3 };
+
+    const frag = document.createDocumentFragment();
+    segments.forEach((s, i) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'q-timeline__seg is-' + s.status;
+      b.tabIndex = -1;
+      b.dataset.index = String(i);
+      b.dataset.frame = String(s.worst);
+      b.dataset.file = 'cam3_' + String(s.worst).padStart(7, '0') + '.jpg';
+      if (i < 16) b.dataset.edge = 'l';
+      if (i > SEGS - 17) b.dataset.edge = 'r';
+      const boxes = s.boxes + ' ' + plur(s.boxes, ['рамка', 'рамки', 'рамок']);
+      const tip = s.status === 'ok'
+        ? `кадры ${nf.format(s.from)}–${nf.format(s.to)} · ${boxes} · в норме`
+        : `кадр ${nf.format(s.worst)} · ${boxes} · ${s.status === 'weak' ? 'слабая уверенность' : 'низкая уверенность'}`;
+      b.dataset.tip = tip;
+      b.setAttribute('aria-label', tip + '. Открыть кадр');
+      frag.appendChild(b);
+    });
+    timeline.appendChild(frag);
+
+    timeline.addEventListener('focus', () => {
+      if (document.activeElement === timeline) {
+        const first = $('.q-timeline__seg', timeline);
+        if (first) first.focus();
+      }
+    });
+    timeline.addEventListener('keydown', (e) => {
+      const idx = $$('.q-timeline__seg', timeline).indexOf(document.activeElement);
+      if (idx === -1) return;
+      let next = idx;
+      if (e.key === 'ArrowRight') next = Math.min(segments.length - 1, idx + 1);
+      else if (e.key === 'ArrowLeft') next = Math.max(0, idx - 1);
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = segments.length - 1;
+      else return;
+      e.preventDefault();
+      const target = $$('.q-timeline__seg', timeline)[next];
+      if (target) target.focus();
+    });
+  })();
+
+  /* ---------------- tabs ---------------- */
+  const tabs = $$('.q-tab');
+  function activateTab(tab, focus) {
+    if (!tab) return;
+    tabs.forEach((t) => {
+      const on = t === tab;
+      t.classList.toggle('is-active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+      t.tabIndex = on ? 0 : -1;
+    });
+    $$('.q-panel').forEach((p) => {
+      const on = p.id === tab.getAttribute('aria-controls');
+      p.hidden = !on;
+      p.classList.remove('is-entering');
+      if (on) {
+        /* one frame so the animation restarts on a tab switch */
+        void p.offsetWidth;
+        p.classList.add('is-entering');
+      }
+    });
+    if (focus) tab.focus();
+  }
+  tabs.forEach((tab, i) => {
+    tab.addEventListener('click', () => activateTab(tab, false));
+    tab.addEventListener('keydown', (e) => {
+      let next = i;
+      if (e.key === 'ArrowRight') next = (i + 1) % tabs.length;
+      else if (e.key === 'ArrowLeft') next = (i - 1 + tabs.length) % tabs.length;
+      else if (e.key === 'Home') next = 0;
+      else if (e.key === 'End') next = tabs.length - 1;
+      else return;
+      e.preventDefault();
+      activateTab(tabs[next], true);
+    });
+  });
+
+  function tabById(id) {
+    return document.getElementById('tab-' + id);
+  }
+
+  /* ---------------- threshold slider ----------------
+     One number per row (the share below the threshold); the kept share is
+     100 − below, so the pair can never disagree and always sums to 100.
+     Row 45 is the same derived value the confidence histogram colours. */
+  const BELOW = {
+    5: 0.0, 10: 0.6, 15: 1.2, 20: 1.9, 25: 2.8,
+    30: 3.8, 35: 4.6, 40: 5.4, 45: CONF_BELOW, 50: 7.8,
+    55: 9.9, 60: 12.6, 65: 16.1, 70: 20.7, 75: 26.4,
+    80: 33.2, 85: 42.0, 90: 51.4, 95: 61.6
+  };
+  const thrRange = $('#thrRange');
+  const thrValue = $('#thrValue');
+  const thrReadout = $('#thrReadout');
+  const thrCounts = $('#thrCounts');
+
+  function fmtPct(x) {
+    return x.toFixed(1).replace('.', ',');
+  }
+  function thrRow(step) {
+    const below = BELOW[step] === undefined ? BELOW[45] : BELOW[step];
+    return { kept: 100 - below, below: below };
+  }
+  function renderThreshold() {
+    const step = Math.round(Number(thrRange.value) / 5) * 5;
+    const row = thrRow(step);
+    const thr = step / 100;
+    const belowCount = Math.round(DATA.boxes * row.below / 100);
+    const keptCount = DATA.boxes - belowCount;
+    thrValue.textContent = thr.toFixed(2).replace('.', ',');
+    thrReadout.innerHTML = `при пороге <b class="num">${thr.toFixed(2).replace('.', ',')}</b> останется <b class="num">${fmtPct(row.kept)}%</b> рамок · <b class="num">${fmtPct(row.below)}%</b> ниже порога`;
+    thrCounts.innerHTML = `<span class="num">${nf.format(keptCount)}</span> из <span class="num">${nf.format(DATA.boxes)}</span> рамок · <span class="num">${nf.format(belowCount)}</span> ниже порога`;
+    thrRange.setAttribute('aria-valuetext', `${thr.toFixed(2).replace('.', ',')}: останется ${fmtPct(row.kept)}% рамок, ${fmtPct(row.below)}% ниже порога`);
+  }
+  if (thrRange) {
+    thrRange.addEventListener('input', renderThreshold);
+    renderThreshold();
+  }
+
+  /* ---------------- theme ---------------- */
+  const themeBtn = $('#themeToggle');
+  function setTheme(theme) {
+    document.documentElement.dataset.theme = theme;
+    if (!themeBtn) return;
+    const label = theme === 'light' ? 'Тёмная тема' : 'Светлая тема';
+    themeBtn.setAttribute('aria-label', label);
+    themeBtn.dataset.tip = label;
+    try { localStorage.setItem('pdb_mockup_theme', theme); } catch (err) { /* file:// without storage */ }
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener('click', () => {
+      setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+    });
+  }
+  try {
+    const stored = localStorage.getItem('pdb_mockup_theme');
+    if (stored === 'dark' || stored === 'light') setTheme(stored);
+  } catch (err) { /* ignore */ }
+
+  /* ---------------- verdict states (mockup-only switch) ----------------
+     data-mock: A and B are the two designed wordings of the rule. The card
+     and the «Почему такой вердикт» dialog render from this one record. */
+  const VERDICTS = {
+    A: {
+      key: 'retrain',
+      badge: { text: 'Дообучение оправдано', tone: 'warning' },
+      headline: 'Правок ожидается 19–27% рамок',
+      sub: '≈ 1,4 ч на <span class="num">2 400</span> кадров · оценка по пилоту, 40 кадров',
+      chips: [
+        '22% рамок тронуто в пилоте',
+        'Recall на эталоне 48% (40 кадров)',
+        '214 исправленных кадров новее модели'
+      ],
+      reasons: [
+        ['22% рамок тронуто в пилоте', '13% сдвиг, 4% размер, 3% удалено, 2% добавлено. На 2 400 кадрах это 19–27% рамок, ≈ 1,4 ч ручной работы.'],
+        ['Recall на эталоне 48% (40 кадров)', 'Модель находит примерно каждую вторую рамку. Precision при этом 0,91: найденное почти всегда верно.'],
+        ['214 исправленных кадров новее модели', 'Модель обучена 18.11.2026, правки после этой даты в обучение не попали.']
+      ],
+      sources: 'Откуда взято: пилот 40 кадров, эталон 40 кадров, история правок.'
+    },
+    B: {
+      key: 'sparse',
+      badge: { text: 'Данных мало', tone: 'neutral' },
+      headline: 'Правок ожидается 24–31% рамок',
+      sub: '≈ 1,8 ч на <span class="num">2 400</span> кадров · оценка по пилоту, 40 кадров',
+      chips: [
+        '24% рамок тронуто в пилоте',
+        'Recall на эталоне 48% (40 кадров)',
+        '140 исправленных кадров — меньше порога 200'
+      ],
+      reasons: [
+        ['24% рамок тронуто в пилоте', '13% сдвиг, 5% размер, 3% удалено, 3% добавлено. На 2 400 кадрах это 24–31% рамок, ≈ 1,8 ч ручной работы.'],
+        ['Recall на эталоне 48% (40 кадров)', 'Модель находит примерно каждую вторую рамку. Precision при этом 0,91: найденное почти всегда верно.'],
+        ['140 исправленных кадров — меньше порога 200', 'Порог не набран: 140 из 200 исправленных кадров. Пока исправлений меньше 200, выгода дообучения не доказана — разметку стоит продолжить.']
+      ],
+      sources: 'Откуда взято: пилот 40 кадров, 140 исправленных кадров, порог 200.'
+    }
+  };
+  let verdictState = 'A';
+
+  function renderVerdict(state) {
+    const v = VERDICTS[state] || VERDICTS.A;
+    const card = $('.q-verdict');
+    const badge = $('#verdictBadge');
+    const headline = $('#verdictHeadline');
+    const sub = $('#verdictSub');
+    const chips = $('#verdictReasons');
+    const modal = $('#verdictModalReasons');
+    const sources = $('#verdictSources');
+    if (card) card.dataset.verdict = v.key;
+    if (badge) {
+      badge.className = 'q-badge q-badge--' + v.badge.tone;
+      badge.textContent = v.badge.text;
+    }
+    if (headline) headline.textContent = v.headline;
+    if (sub) sub.innerHTML = v.sub;
+    if (chips) {
+      chips.innerHTML = v.chips.map((c) => `<button class="q-chip" type="button" data-modal="verdict">${c}</button>`).join('');
+    }
+    if (modal) {
+      modal.innerHTML = v.reasons.map((r, i) => `<div class="q-reason">
+        <span class="q-reason__n num">${i + 1}</span>
+        <div class="q-reason__body">
+          <span class="q-reason__title">${r[0]}</span>
+          <span class="q-reason__text">${r[1]}</span>
+        </div>
+      </div>`).join('');
+    }
+    if (sources) sources.textContent = v.sources;
+    $$('[data-verdict-state]').forEach((btn) => {
+      const on = btn.dataset.verdictState === state;
+      btn.classList.toggle('is-active', on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
+  $$('[data-verdict-state]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      verdictState = btn.dataset.verdictState;
+      renderVerdict(verdictState);
+      btn.focus();
+    });
+  });
+  renderVerdict(verdictState);
+
+  /* ---------------- modals ---------------- */
+  const MODAL_IDS = {
+    recalc: 'modalRecalc',
+    pilot: 'modalPilot',
+    rollback: 'modalRollback',
+    compare: 'modalCompare',
+    verdict: 'modalVerdict',
+    frame: 'modalFrame',
+    evaluate: 'modalEvaluate',
+    freeze: 'modalFreeze'
+  };
+  const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+  let openId = null;
+  let lastOpener = null;
+
+  const reduce = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const hideDelay = () => (reduce() ? 80 : 200);
+
+  function focusables(root) {
+    return $$(FOCUSABLE, root).filter((el) => el.offsetParent !== null || el === document.activeElement);
+  }
+
+  function closeModal(silent) {
+    if (!openId) return;
+    const backdrop = document.getElementById(openId);
+    const opener = lastOpener;
+    openId = null;
+    lastOpener = null;
+    if (backdrop) {
+      backdrop.classList.remove('is-open');
+      setTimeout(() => {
+        if (!backdrop.classList.contains('is-open')) backdrop.hidden = true;
+      }, hideDelay());
+    }
+    if (!silent) {
+      /* Focus returns to the element that opened the dialog. If it is gone
+         (a re-rendered row), fall back to that row's button — never <body>. */
+      let target = opener;
+      if (!target || !document.documentElement.contains(target)) {
+        target = document.querySelector('#queueBody .q-rowbtn')
+          || document.querySelector('#worstBody .q-rowbtn')
+          || document.querySelector('.q-tab[aria-selected="true"]');
+      }
+      if (target && typeof target.focus === 'function') target.focus();
+    }
+  }
+
+  function openModal(id, opener) {
+    const backdrop = document.getElementById(id);
+    if (!backdrop) return;
+    if (openId === id) return;
+    if (openId) closeModal(true);
+    lastOpener = opener || document.activeElement;
+    backdrop.hidden = false;
+    void backdrop.offsetWidth;
+    backdrop.classList.add('is-open');
+    openId = id;
+    const panel = $('.c-modal', backdrop);
+    if (panel) panel.focus();
+  }
+
+  document.addEventListener('click', (e) => {
+    const closer = e.target.closest('[data-close]');
+    if (closer) { e.preventDefault(); closeModal(); return; }
+
+    const trigger = e.target.closest('[data-modal]');
+    if (trigger) {
+      const id = MODAL_IDS[trigger.dataset.modal];
+      onModalOpen(trigger.dataset.modal, trigger);
+      openModal(id, trigger);
+      return;
+    }
+
+    const frameTrigger = e.target.closest('[data-frame]');
+    if (frameTrigger) {
+      const frame = Number(frameTrigger.dataset.frame);
+      const file = frameTrigger.dataset.file;
+      setFrame(frame, file);
+      openModal('modalFrame', frameTrigger);
+      return;
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (!openId) return;
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      closeModal();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const backdrop = document.getElementById(openId);
+    if (!backdrop) return;
+    const list = focusables(backdrop);
+    if (!list.length) return;
+    const first = list[0];
+    const last = list[list.length - 1];
+    const active = document.activeElement;
+    if (e.shiftKey && (active === first || active === $('.c-modal', backdrop))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && active === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  });
+
+  /* backdrop click closes; a drag that ends on the scrim does not */
+  $$('.c-modal-backdrop').forEach((backdrop) => {
+    let downOnScrim = false;
+    backdrop.addEventListener('mousedown', (e) => { downOnScrim = e.target === backdrop; });
+    backdrop.addEventListener('click', (e) => {
+      if (downOnScrim && e.target === backdrop) closeModal();
+      downOnScrim = false;
+    });
+  });
+
+  /* ---------------- frame dialog ----------------
+     One record per frame: the dialog must describe the row that opened it.
+     Frame 1 137 keeps the exact documented content (3 boxes, ID switch,
+     14 of 17 keypoints). */
+  const FRAMES = {
+    1137: {
+      min: 0.31,
+      count: 3,
+      behaviour: 'лежит 2 · стоит 1',
+      kp: '14 из 17 точек',
+      note: 'Скелет: 16, 15 и 14 точек из 17. Прыжок скелета у рамки №1 — 12,4% диагонали, порог 10%.',
+      boxes: [
+        ['№1 · трек 42', 0.31, [['warning', 'ниже порога'], ['neutral', 'прыжок 12,4%']]],
+        ['№2 · трек 91', 0.74, [['neutral', 'смена ID']]],
+        ['№3 · трек 91', 0.88, [['neutral', 'поведение расходится']]]
+      ]
+    }
+  };
+  const FLAG_BY_TAG = {
+    lowconf: ['warning', 'ниже порога'],
+    dup: ['warning', 'дубль'],
+    jump: ['neutral', 'скачок'],
+    id: ['neutral', 'смена ID'],
+    behavior: ['neutral', 'поведение расходится']
+  };
+
+  function frameTags(frame) {
+    const src = DATA.worst.find((r) => r.frame === frame) || DATA.queue.find((r) => r.frame === frame);
+    return src ? src.tags.slice() : [];
+  }
+
+  function frameRecord(frame) {
+    if (FRAMES[frame]) return FRAMES[frame];
+    const w = DATA.worst.find((r) => r.frame === frame);
+    const tags = frameTags(frame);
+    const count = w ? w.count : (tags.indexOf('nobox') !== -1 ? 0 : 3 + (frame % 11));
+    const min = w ? (w.min > 0 ? w.min : null) : (count ? Math.round((0.4 + (frame % 30) / 100) * 100) / 100 : null);
+    const boxes = [];
+    for (let i = 0; i < Math.min(3, count); i += 1) {
+      const flags = i === 0 ? tags.map((t) => FLAG_BY_TAG[t]).filter(Boolean) : [];
+      boxes.push(['№' + (i + 1) + ' · трек ' + (12 + ((frame + i * 13) % 180)), Math.min(0.96, min + i * 0.19), flags]);
+    }
+    const kp = count ? Math.min(17, 13 + (frame % 5)) + ' из 17 точек' : '—';
+    let note;
+    if (!count) note = 'модель не нашла объекты в этом кадре';
+    else if (count > 3) note = 'Скелет: ' + kp + '. Показаны первые 3 из ' + count + ' рамок.';
+    else note = 'Скелет: ' + kp + '.';
+    return {
+      min: min,
+      count: count,
+      behaviour: count ? (count > 1 ? 'лежит ' + (count - 1) + ' · стоит 1' : 'лежит 1') : '—',
+      kp: kp,
+      note: note,
+      boxes: boxes
+    };
+  }
+
+  function setFrame(frame, file) {
+    const info = frameRecord(frame);
+    const tags = frameTags(frame);
+    const title = $('#frameTitle');
+    const fileEl = $('#frameFile');
+    const tagEl = $('#frameTags');
+    const facts = $('#frameFacts');
+    const wrap = $('#frameBoxWrap');
+    const body = $('#frameBoxes');
+    const note = $('#frameNote');
+    if (title) title.textContent = 'Кадр ' + nf.format(frame);
+    if (fileEl) fileEl.textContent = file || ('cam3_' + String(frame).padStart(7, '0') + '.jpg');
+    if (tagEl) {
+      tagEl.innerHTML = tags.map((t) => `<span class="q-tag q-tag--${DATA.tagTone[t]}">${DATA.tagRu[t]}</span>`).join('');
+    }
+    if (facts) {
+      const rows = [
+        ['Мин. уверенность', info.min === null ? '—' : n2.format(info.min)],
+        ['Рамок', String(info.count)],
+        ['Поведение', info.behaviour],
+        ['Скелет', info.kp]
+      ];
+      facts.innerHTML = rows.map((r) => `<div class="q-fact"><span class="q-fact__label">${r[0]}</span><span class="q-fact__value">${r[1]}</span></div>`).join('');
+    }
+    if (wrap) wrap.hidden = info.count === 0;
+    if (body) {
+      if (info.count === 0) {
+        body.innerHTML = '';
+      } else {
+        body.innerHTML = info.boxes.map((b) => `<tr>
+          <td class="num">${b[0]}</td>
+          <td class="is-num num">${n2.format(b[1])}</td>
+          <td>${b[2].map((f) => `<span class="q-tag q-tag--${f[0]}">${f[1]}</span>`).join(' ')}</td>
+        </tr>`).join('');
+      }
+    }
+    if (note) note.textContent = info.note;
+  }
+
+  /* ---------------- modal state on open ---------------- */
+  function onModalOpen(kind, opener) {
+    if (kind === 'recalc') startRecalc();
+    if (kind === 'pilot') resetPilot();
+    if (kind === 'rollback') resetRollback();
+    if (kind === 'compare') resetCompare();
+    if (kind === 'evaluate') resetEvaluate();
+    if (kind === 'freeze') resetFreeze();
+  }
+
+  /* progress helper: SVG width is data, not an animated property */
+  function runProgress(fillEl, barEl, pctEl, labelEl, duration, onTick, onDone) {
+    let start = null;
+    if (typeof requestAnimationFrame !== 'function') {
+      if (onDone) onDone();
+      return;
+    }
+    const step = (ts) => {
+      if (start === null) start = ts;
+      const t = Math.min(1, (ts - start) / duration);
+      const p = Math.round(t * 100);
+      if (fillEl) fillEl.setAttribute('width', String(t * 100));
+      if (pctEl) pctEl.textContent = p + '%';
+      if (barEl) barEl.setAttribute('aria-valuenow', String(p));
+      if (onTick) onTick(t);
+      if (t < 1) {
+        requestAnimationFrame(step);
+      } else if (onDone) {
+        onDone();
+      }
+    };
+    if (fillEl) fillEl.setAttribute('width', '0');
+    if (pctEl) pctEl.textContent = '0%';
+    if (barEl) barEl.setAttribute('aria-valuenow', '0');
+    requestAnimationFrame(step);
+  }
+
+  /* 1. recalc */
+  let runToken = 0;
+  function startRecalc() {
+    const fill = $('#recalcFill');
+    const bar = $('#recalcBar');
+    const pct = $('#recalcPct');
+    const label = $('#recalcLabel');
+    if (!fill) return;
+    const token = ++runToken;
+    if (label) label.textContent = 'Пересчёт: уверенность и рамки…';
+    runProgress(fill, bar, pct, label, 2000, (t) => {
+      if (token !== runToken) return;
+      if (!label) return;
+      if (t < 0.34) label.textContent = 'Пересчёт: уверенность и рамки…';
+      else if (t < 0.67) label.textContent = 'Пересчёт: треки и скелеты…';
+      else label.textContent = 'Пересчёт: поведение и эталон…';
+    }, () => {
+      if (token !== runToken) return;
+      if (label) label.innerHTML = 'Готово · 2 400 кадров, 26 118 рамок';
+    });
+  }
+
+  /* 2. pilot */
+  function resetPilot() {
+    runToken++;
+    $('#pilotSetup').hidden = false;
+    $('#pilotRun').hidden = true;
+    $('#pilotResult').hidden = true;
+    $('#pilotFootIntro').hidden = false;
+    $('#pilotFootResult').hidden = true;
+    const fill = $('#pilotFill');
+    if (fill) fill.setAttribute('width', '0');
+    const pct = $('#pilotPct');
+    if (pct) pct.textContent = '0%';
+    const bar = $('#pilotBar');
+    if (bar) bar.setAttribute('aria-valuenow', '0');
+    const label = $('#pilotLabel');
+    if (label) label.textContent = 'Идёт пилот: 0 из 40 кадров';
+    const start = $('#pilotStart');
+    if (start) start.disabled = false;
+  }
+
+  const pilotStart = $('#pilotStart');
+  if (pilotStart) {
+    pilotStart.addEventListener('click', () => {
+      const size = Number(($('input[name="pilotSize"]:checked') || {}).value || 40);
+      const fill = $('#pilotFill');
+      const bar = $('#pilotBar');
+      const pct = $('#pilotPct');
+      const label = $('#pilotLabel');
+      pilotStart.disabled = true;
+      $('#pilotSetup').hidden = true;
+      $('#pilotRun').hidden = false;
+      const token = ++runToken;
+      runProgress(fill, bar, pct, label, 1600, (t) => {
+        if (token !== runToken) return;
+        if (label) label.textContent = 'Идёт пилот: ' + Math.round(t * size) + ' из ' + size + ' кадров · 2,1 с/кадр';
+      }, () => {
+        if (token !== runToken) return;
+        $('#pilotRun').hidden = true;
+        $('#pilotSetup').hidden = true;
+        $('#pilotResult').hidden = false;
+        $('#pilotFootIntro').hidden = true;
+        $('#pilotFootResult').hidden = false;
+        pilotStart.disabled = false;
+        if (size !== 40) {
+          const line = $('#pilotResultLine');
+          if (line) line.textContent = size + ' кадров, +' + (size * 12) + ' рамки, ' + (size === 20 ? '95' : '97') + '% кадров с объектами';
+        }
+      });
+    });
+  }
+
+  const pilotRollback = $('#pilotRollback');
+  if (pilotRollback) {
+    pilotRollback.addEventListener('click', () => {
+      const opener = document.querySelector('[data-modal="pilot"]') || pilotRollback;
+      closeModal(true);
+      resetRollback();
+      openModal('modalRollback', opener);
+    });
+  }
+  const pilotReview = $('#pilotReview');
+  if (pilotReview) {
+    pilotReview.addEventListener('click', () => {
+      closeModal(true);
+      activateTab(tabById('gold'), true);
+      $('#qScroll').scrollTop = 0;
+    });
+  }
+
+  /* 3. rollback */
+  function resetRollback() {
+    $('#rollbackBody').hidden = false;
+    $('#rollbackDone').hidden = true;
+    $('#rollbackFoot').hidden = false;
+    $('#rollbackFootDone').hidden = true;
+  }
+  const rollbackConfirm = $('#rollbackConfirm');
+  if (rollbackConfirm) {
+    rollbackConfirm.addEventListener('click', () => {
+      $('#rollbackBody').hidden = true;
+      $('#rollbackDone').hidden = false;
+      $('#rollbackFoot').hidden = true;
+      $('#rollbackFootDone').hidden = false;
+      const done = $('#rollbackFootDone button');
+      if (done) done.focus();
+    });
+  }
+
+  /* 4. compare */
+  function resetCompare() {
+    const box = $('#compareConfirm');
+    if (box) box.hidden = true;
+    const foot = $('#compareFoot');
+    if (foot) foot.hidden = false;
+  }
+  const compareActivate = $('#compareActivate');
+  if (compareActivate) {
+    compareActivate.addEventListener('click', () => {
+      $('#compareConfirm').hidden = false;
+      const foot = $('#compareFoot');
+      if (foot) foot.hidden = true;
+      const cancel = $('#compareCancel');
+      if (cancel) cancel.focus();
+    });
+  }
+  const compareCancel = $('#compareCancel');
+  if (compareCancel) {
+    compareCancel.addEventListener('click', () => {
+      $('#compareConfirm').hidden = true;
+      const foot = $('#compareFoot');
+      if (foot) foot.hidden = false;
+      if (compareActivate) compareActivate.focus();
+    });
+  }
+  const compareApply = $('#compareApply');
+  if (compareApply) {
+    compareApply.addEventListener('click', () => {
+      const foot = $('#compareFoot');
+      if (foot) foot.hidden = false;
+      $('#compareConfirm').hidden = true;
+      const ths = $$('.q-cmp thead th');
+      if (ths[1]) {
+        const b = $('.q-badge', ths[1]);
+        if (b) b.textContent = 'предыдущая';
+      }
+      if (ths[2]) {
+        const b = $('.q-badge', ths[2]);
+        if (b) b.textContent = 'активная';
+      }
+      const spacer = foot ? $('.q-footspacer', foot) : null;
+      if (spacer) spacer.textContent = 'Активная модель: yolov8s-pig-v4-rc.pt · в макете только здесь';
+      compareApply.disabled = true;
+      compareApply.textContent = 'Активна';
+      if (compareActivate) {
+        compareActivate.disabled = true;
+        compareActivate.textContent = 'Активна';
+      }
+      compareApply.focus();
+    });
+  }
+
+  /* 6. evaluate */
+  function resetEvaluate() {
+    $('#evalResult').hidden = true;
+    const facts = $('#evalFacts');
+    if (facts) facts.innerHTML = '';
+  }
+  const evalRun = $('#evalRun');
+  if (evalRun) {
+    evalRun.addEventListener('click', () => {
+      const facts = $('#evalFacts');
+      const rows = [
+        ['Precision', '0,91'], ['Recall', '0,48'], ['F1', '0,63'],
+        ['mAP@0.5', '0,52'], ['Медианный IoU', '0,78'], ['Сдвиг центра', '4,2%']
+      ];
+      if (facts) {
+        facts.innerHTML = rows.map((r) => `<div class="q-fact"><span class="q-fact__label">${r[0]}</span><span class="q-fact__value">${r[1]}</span></div>`).join('');
+      }
+      $('#evalResult').hidden = false;
+      const done = $('#evalResult .q-done');
+      if (done) done.focus && done.focus();
+    });
+  }
+
+  /* 8. freeze */
+  function resetFreeze() {
+    $('#freezeBody').hidden = false;
+    $('#freezeDone').hidden = true;
+    $('#freezeFoot').hidden = false;
+    $('#freezeFootDone').hidden = true;
+  }
+  const freezeConfirm = $('#freezeConfirm');
+  if (freezeConfirm) {
+    freezeConfirm.addEventListener('click', () => {
+      $('#freezeBody').hidden = true;
+      $('#freezeDone').hidden = false;
+      $('#freezeFoot').hidden = true;
+      $('#freezeFootDone').hidden = false;
+      const done = $('#freezeFootDone button');
+      if (done) done.focus();
+    });
+  }
+
+  /* ---------------- queue chips + pain rows + nav ---------------- */
+  $$('#queueChips .q-chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      setQueueFilter(chip.dataset.filter);
+      chip.focus();
+    });
+  });
+
+  $$('[data-pain]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.pain;
+      activateTab(tabById('queue'), false);
+      setQueueFilter(key);
+      $('#qScroll').scrollTop = 0;
+      const active = $('#queueChips .q-chip.is-active');
+      if (active) active.focus();
+    });
+  });
+
+  $$('[data-nav]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (btn.dataset.nav === 'quality') return;
+      const status = $('#qStatus');
+      if (status) status.textContent = '«' + btn.textContent.trim().split('\n')[0] + '» в макете не открывается — собран только экран «Качество».';
+    });
+  });
+
+})();
+</script>
+</body>
+</html>

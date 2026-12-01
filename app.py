@@ -139,6 +139,11 @@ from services.zip_import_service import (
     _collect_image_files,
     _update_import_progress,
 )
+# Cooperative import cancel, one dict for the whole process: the service owns
+# it (the commit route registers its event there too), and `from app import
+# IMPORT_CANCELS` keeps working for the legacy `/api/import/cancel`.
+from services.zip_import_service import IMPORT_CANCELS
+from services.route_permissions import can_manage_keypoint_schema
 # Thin delegate:
 # wrap impl in a local function so future signature/behaviour changes
 # don't break `from app import _process_dataset_zip` in other modules.
@@ -146,24 +151,23 @@ from services.zip_import_service import _process_dataset_zip as _process_dataset
 
 
 def _process_dataset_zip(zip_path, project_id, db, cancel_event=None,
-                         source="upload", can_manage_schema=False):
+                         source="upload", can_manage_schema=False,
+                         schema_policy=None):
     """Thin delegate to services.zip_import_service._process_dataset_zip."""
     return _process_dataset_zip_impl(zip_path, project_id, db,
-                                     cancel_event, source, can_manage_schema)
+                                     cancel_event, source, can_manage_schema,
+                                     schema_policy)
 
 
 def _can_manage_keypoint_schema(user) -> bool:
     """``project.manage`` (the schema route's own permission); local = owner.
 
     Import needs only ``annotation.write``, so the importer must not hand a
-    dataset schema to a role that cannot edit the schema directly (S-1).
+    dataset schema to a role that cannot edit the schema directly (S-1). The
+    rule lives in ``services.route_permissions`` because the Phase 2 import
+    router needs the same answer (ADR-0023).
     """
-    if not user:
-        return False
-    if user.get("local"):
-        return True
-    return "project.manage" in ROLE_PERMISSIONS.get(user.get("role") or "",
-                                                    frozenset())
+    return can_manage_keypoint_schema(user)
 
 from services.rate_limiter import (
     _rate_limit,
@@ -627,6 +631,14 @@ async def lifespan(app: FastAPI):
             log.exception("retention cleanup on startup failed")
     finally:
         db.close()
+    # Phase 2: a restart loses every inspection token, so archives nobody can
+    # commit any more are removed here (24 h grace so a restart during a long
+    # import cycle does not delete an archive another worker still holds).
+    try:
+        from routers.imports import cleanup_stale_inspections
+        cleanup_stale_inspections()
+    except Exception:
+        log.exception("stale import inspection cleanup failed")
     try:
         _check_ffmpeg()
         if _FFMPEG_PATHS.get("ok"):
@@ -977,6 +989,10 @@ from routers import videos as _videos_router
 app.include_router(_videos_router.router)
 from routers import tracks as _tracks_router
 app.include_router(_tracks_router.router)
+
+# Phase 2: import inspect / commit / cancel (schema-conflict dialog, ADR-0023).
+from routers import imports as _imports_router
+app.include_router(_imports_router.router)
 
 # V11.1.0: Раздача JS-модулей
 _js_dir = os.path.join(BASE_DIR, "js")
@@ -2053,8 +2069,9 @@ def project_duplicates(project_id: int, threshold: int = PHASH_DUPLICATE_THRESHO
 # ---------------------------------------------------------------------------
 # V10.4.1: кооперативная отмена импорта zip. Клиент ставит флаг через
 # POST /api/import/cancel; _process_dataset_zip проверяет его в hot-loop
-# и завершается с HTTPException(499).
-IMPORT_CANCELS = {}  # V12.5.0: {project_id: threading.Event()}
+# и завершается с HTTPException(409 error.importCancelled).
+# IMPORT_CANCELS живёт в services/zip_import_service.py: его же наполняет
+# commit нового импорта (routers/imports.py), поэтому объект один на процесс.
 # local _process_dataset_zip removed (source of truth: services/zip_import_service.py)
 
 

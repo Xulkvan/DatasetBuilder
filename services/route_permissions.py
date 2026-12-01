@@ -9,6 +9,8 @@ Order matters: first match wins. Rules are (method, path_pattern, permission).
 """
 import re
 
+from config import ROLE_PERMISSIONS
+
 
 _RULES = [
     # --- User management ---
@@ -80,6 +82,14 @@ _RULES = [
     ("POST",   "/api/images/{id}/annotations",        "annotation.write"),
     ("PUT",    "/api/annotations/{id}/keypoints",     "annotation.write"),
     ("DELETE", "/api/annotations/{id}/keypoints",     "annotation.write"),
+
+    # --- Dataset import with a schema-conflict dialog (Phase 2, ADR-0023) ---
+    # The route itself is ``annotation.write``; the schema-mutating branch of
+    # ``commit`` (``schema_policy=replace``) keeps the ``project.manage`` gate
+    # inside the router (ADR-0022 §2.1) and answers 403 otherwise.
+    ("POST",   "/api/projects/{id}/import/inspect",        "annotation.write"),
+    ("POST",   "/api/projects/{id}/import/commit",         "annotation.write"),
+    ("POST",   "/api/projects/{id}/import/inspect/cancel", "annotation.write"),
 
     # --- Image write ---
     ("POST",   "/api/projects/{id}/images",           "annotation.write"),
@@ -344,6 +354,26 @@ _RULES += [
 ]
 
 _COMPILED = [(m, _compile(p), perm) for (m, p, perm) in _RULES]
+
+
+def can_manage_keypoint_schema(user) -> bool:
+    """True when ``user`` may rewrite the project keypoint schema.
+
+    The keypoint schema is project configuration: ``PUT /api/projects/{id}/
+    keypoint_schema`` is guarded by ``project.manage`` (ADR-0022 §2.1). Import
+    needs only ``annotation.write``, so the schema-mutating branch of the
+    import keeps this stricter gate. A local instance has one owner, so the
+    local pseudo-user always passes.
+
+    Shared by ``app._can_manage_keypoint_schema`` (Phase 1 call sites) and the
+    Phase 2 import router, so the two can never disagree.
+    """
+    if not user:
+        return False
+    if user.get("local"):
+        return True
+    return "project.manage" in ROLE_PERMISSIONS.get(
+        user.get("role") or "", frozenset())
 
 
 def match_permission(method: str, path: str):

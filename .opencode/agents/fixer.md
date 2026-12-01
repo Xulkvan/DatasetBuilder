@@ -64,8 +64,8 @@ Do not start, restart or stop any server. Browser and e2e checks target
 
 Write the full report to `docs/agents/runs/<id>/fix-<round>.md` (the
 orchestrator names the exact path). When it names no path — a trivial run —
-return the full report in your final message instead. Use exactly these
-headings:
+return the full report in your final message instead. Write it in English. Use
+exactly these headings:
 
 ## Status
 done | partially done | blocked

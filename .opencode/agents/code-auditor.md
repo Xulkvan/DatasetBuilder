@@ -54,7 +54,8 @@ Approval is earned, not assumed.
 ## Inputs
 
 - The brief path the orchestrator names — read all of it. It is the contract.
-- The implementer's report. Treat it as a list of **claims**, not evidence.
+- The implementer reports — one per half that ran. Treat them as a list of
+  **claims**, not evidence.
 - The preflight numbers (`main_js_lines`, i18n count, ratchet counters) and, on
   a later round, the previous findings.
 - `AGENTS.md`, `docs/design/DESIGN.md`, `docs/design/motion-spec.md`,
@@ -63,7 +64,7 @@ Approval is earned, not assumed.
 ## Method
 
 1. `git status --short`, then `git diff --stat` and `git diff`. Anything changed
-   outside the brief's file list must be justified in the implementer's report,
+   outside the brief's file list must be justified in an implementer report,
    or it is a finding. Work that is not in the diff is not done.
 2. Read the changed code, not only the diff. A change can be locally correct and
    break its caller.
@@ -125,8 +126,8 @@ Approval is earned, not assumed.
 
 Write the full report to `docs/agents/runs/<id>/audit-<round>.md` (the
 orchestrator names the exact path). When it names no path — a trivial run —
-return the full report in your final message instead. Use exactly these
-headings:
+return the full report in your final message instead. Write it in English. Use
+exactly these headings:
 
 ## Verdict
 `PASS` | `PASS WITH NOTES` | `FAIL`

@@ -66,7 +66,7 @@ tests/                 pytest; browser/AX checks live in scripts/
 docs/adr/              architecture decisions
 docs/design/           PRODUCT, DESIGN, motion spec, icon spec
 docs/agents/           delivery pipeline: roster, brief template, run evidence
-.opencode/agents/      orchestrator (primary) + implementer/auditors/fixer
+.opencode/agents/      orchestrator (primary) + implementers/auditors/fixer
 scripts/               ops + guardrail scripts
 ```
 

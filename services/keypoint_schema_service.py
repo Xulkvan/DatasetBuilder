@@ -1,10 +1,15 @@
 """Project keypoint schema derived from an imported dataset.
 
-The stored schema format is unchanged (ADR-0022): a list of
-``{"name", "label_ru", "label_en", "parent"}`` dicts in
-``project_keypoint_schemas.schema_json``. This module only *builds* such a list
-from a COCO category or a YOLO ``data.yaml`` and decides whether the project may
-take it.
+``project_keypoint_schemas.schema_json`` holds one of two shapes (ADR-0024):
+
+* legacy: a bare list of
+  ``{"name", "label_ru", "label_en", "parent"}`` dicts (ADR-0022), or
+* current: ``{"schema_list": [...], "edges": [["a", "b"], ...]}``.
+
+Both are read everywhere; only the object carries the dataset's exact skeleton
+graph. This module is the single implementation of that document: the parser,
+the serializer and the edges merge. ``parent`` stays the only tree training,
+export and behavior read; ``edges`` is drawing metadata.
 
 Phase 1 policy (owner invariant, tighter than the plan's ``auto`` branches): the
 importer calls :func:`ensure_project_schema` with ``policy="auto"`` and it
@@ -13,10 +18,10 @@ at all**. A project that already holds keypoints keeps its schema; the diff is
 logged for Phase 2's conflict dialog. ``keep`` never writes, ``replace`` writes
 after backing the current custom schema up to ``BACKUP_DIR``.
 
-A COCO ``skeleton`` is an arbitrary graph; the app stores one ``parent`` per
-point, so the skeleton becomes a spanning forest (all points survive, one edge
-per point that is not a component root). Edges are not used by training,
-export or behavior, which is why losing the extra cycle edges is acceptable.
+A COCO ``skeleton`` is an arbitrary graph; the app still stores one ``parent``
+per point, so the skeleton becomes a spanning forest (all points survive, one
+edge per point that is not a component root). The extra, cycle-closing edges are
+kept separately in ``edges`` so the canvas can draw the dataset 1:1.
 """
 from __future__ import annotations
 
@@ -265,6 +270,170 @@ def schema_from_yolo(meta: dict) -> list[dict]:
     return schema_dicts(names, parents)
 
 
+# ---------------------------------------------------------------------------
+# Stored document: legacy list or {schema_list, edges} (ADR-0024)
+# ---------------------------------------------------------------------------
+def _clean_edge_pair(pair: Any) -> tuple[str, str] | None:
+    """``(a, b)`` for a well-formed pair, ``None`` for anything else."""
+    if not isinstance(pair, (list, tuple)) or len(pair) != 2:
+        return None
+    a, b = pair[0], pair[1]
+    if not isinstance(a, str) or not isinstance(b, str):
+        return None
+    a, b = a.strip(), b.strip()
+    if not a or not b or a == b:
+        return None
+    return a, b
+
+
+def _clean_edges(edges: Iterable[Any], names: Iterable[str]) -> list[list[str]]:
+    """Valid pairs with both endpoints known, deduped by unordered pair.
+
+    The first orientation seen wins, so a pair the dataset declared as
+    ``["tail", "hip"]`` is not reordered by a merge.
+    """
+    known = {str(name).strip() for name in names or []
+             if str(name or "").strip()}
+    out: list[list[str]] = []
+    seen: set[frozenset[str]] = set()
+    for pair in edges or []:
+        cleaned = _clean_edge_pair(pair)
+        if cleaned is None:
+            continue
+        a, b = cleaned
+        if a not in known or b not in known:
+            continue
+        key = frozenset((a, b))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append([a, b])
+    return out
+
+
+def _clean_points(schema_list: Any) -> list[dict]:
+    points: list[dict] = []
+    if not isinstance(schema_list, list):
+        return points
+    for item in schema_list:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        if not name:
+            continue
+        point = dict(item)
+        point["name"] = name
+        points.append(point)
+    return points
+
+
+def parse_schema_doc(raw) -> dict:
+    """Parse a stored schema document; never raises.
+
+    Accepts the JSON string as stored, an already-parsed list or object, or
+    ``None``. Returns ``{"schema_list": [...], "edges": [...]}``; the legacy
+    bare list yields no edges. Junk points and edges are dropped, never
+    reported as an error: this is the read path of a column the app wrote.
+    """
+    doc = raw
+    if isinstance(doc, str):
+        try:
+            doc = json.loads(doc)
+        except (TypeError, ValueError, RecursionError):
+            doc = None
+    schema_list: Any = []
+    edges: Any = []
+    if isinstance(doc, dict):
+        schema_list = doc.get("schema_list")
+        edges = doc.get("edges")
+    elif isinstance(doc, list):
+        schema_list = doc
+    points = _clean_points(schema_list)
+    if not isinstance(edges, list):
+        edges = []
+    return {
+        "schema_list": points,
+        "edges": _clean_edges(edges, [point["name"] for point in points]),
+    }
+
+
+def dump_schema_doc(schema_list: Iterable[dict], edges: Iterable[Any]) -> str:
+    """Serialize the stored document; the ``edges`` key is omitted when empty."""
+    points = _clean_points(list(schema_list or []))
+    cleaned = _clean_edges(edges or [], [point["name"] for point in points])
+    payload: dict[str, Any] = {"schema_list": points}
+    if cleaned:
+        payload["edges"] = cleaned
+    return json.dumps(payload, ensure_ascii=False)
+
+
+def merge_edges_by_name(old_edges: Iterable[Any],
+                        schema_list: Iterable[dict]) -> list[list[str]]:
+    """Keep the pairs whose **both** names survive in ``schema_list``."""
+    names = [str(item.get("name") or "").strip()
+             for item in schema_list or [] if isinstance(item, dict)]
+    return _clean_edges(old_edges or [], [name for name in names if name])
+
+
+def edges_from_parents(schema_list: Iterable[dict]) -> list[list[str]]:
+    """``[[parent, name], ...]`` for points that have a parent (the fallback)."""
+    out: list[list[str]] = []
+    seen: set[frozenset[str]] = set()
+    for item in schema_list or []:
+        if not isinstance(item, dict):
+            continue
+        name = str(item.get("name") or "").strip()
+        parent = item.get("parent")
+        parent = parent.strip() if isinstance(parent, str) else ""
+        if not name or not parent or parent == name:
+            continue
+        key = frozenset((parent, name))
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append([parent, name])
+    return out
+
+
+def _edges_from_skeleton(names: Iterable[str], skeleton: Iterable[Any],
+                         zero_based: bool | None = None) -> list[list[str]]:
+    names = list(names or [])
+    pairs = [[names[a], names[b]]
+             for a, b in _skeleton_edges(skeleton or [], len(names), zero_based)]
+    return _clean_edges(pairs, names)
+
+
+def edges_from_coco_category(category: dict) -> list[list[str]]:
+    """Exact skeleton graph of a parsed COCO category (0-based ``skeleton``).
+
+    ``parse_coco_detailed`` already remapped the category's ``skeleton`` through
+    the placeholder filter, so the indices match ``names`` exactly (acceptance
+    bullet 7).
+    """
+    if not isinstance(category, dict):
+        return []
+    names = normalize_names(category.get("names") or [])
+    return _edges_from_skeleton(names, category.get("skeleton") or [],
+                                zero_based=True)
+
+
+def edges_from_yolo(meta: dict) -> list[list[str]]:
+    """Exact skeleton graph of a parsed YOLO ``data.yaml`` / schema JSON."""
+    if not isinstance(meta, dict):
+        return []
+    names = normalize_names(meta.get("names") or [])
+    return _edges_from_skeleton(names, meta.get("skeleton") or [])
+
+
+def stored_schema_doc(db, project_id: int) -> dict | None:
+    """The parsed custom row, or ``None`` when the project has no schema row."""
+    row = (db.query(ProjectKeypointSchema)
+             .filter(ProjectKeypointSchema.project_id == project_id).first())
+    if row is None or not row.schema_json:
+        return None
+    return parse_schema_doc(row.schema_json)
+
+
 def current_schema_dicts(db, project_id: int) -> list[dict]:
     """The schema in effect now (custom row or the default 17)."""
     schema = get_keypoint_schema_for_project(db, project_id)
@@ -371,11 +540,13 @@ def schema_diff(current: Iterable[dict], incoming: Iterable[dict],
 # Write paths
 # ---------------------------------------------------------------------------
 def backup_schema(project_id: int, schema_dicts: list[dict],
-                  reason: str = "replace") -> str | None:
+                  reason: str = "replace",
+                  edges: Iterable[Any] | None = None) -> str | None:
     """Write the current custom schema to ``BACKUP_DIR``; ``None`` when pointless.
 
     A schema equal to the default 17 is not backed up: nothing custom is lost
-    and ``DELETE /api/projects/{id}/keypoint_schema`` restores it.
+    and ``DELETE /api/projects/{id}/keypoint_schema`` restores it. The dataset
+    graph travels with the points so a ``replace`` does not silently drop it.
     """
     schema = [dict(item) for item in (schema_dicts or [])
               if isinstance(item, dict) and item.get("name")]
@@ -389,6 +560,9 @@ def backup_schema(project_id: int, schema_dicts: list[dict],
     path = os.path.join(BACKUP_DIR, f"keypoint_schema_project_{pid}_{stamp}.json")
     payload = {"schema": schema, "replaced_at": utcnow().isoformat(),
                "reason": str(reason or "replace")[:64]}
+    backed_up_edges = merge_edges_by_name(edges or [], schema)
+    if backed_up_edges:
+        payload["edges"] = backed_up_edges
     try:
         os.makedirs(BACKUP_DIR, exist_ok=True)
         with open(path, "w", encoding="utf-8") as handle:
@@ -399,12 +573,22 @@ def backup_schema(project_id: int, schema_dicts: list[dict],
     return path
 
 
-def _same_schema(current: Iterable[dict], incoming: Iterable[dict]) -> bool:
+def _same_schema(current: Iterable[dict], incoming: Iterable[dict],
+                 current_edges: Iterable[Any] | None = None,
+                 incoming_edges: Iterable[Any] | None = None) -> bool:
     def _key(items):
         return [(item.get("name"), item.get("label_ru"),
                  item.get("label_en"), item.get("parent")) for item in items or []]
 
-    return _key(current) == _key(incoming)
+    if _key(current) != _key(incoming):
+        return False
+    current_names = [str(item.get("name") or "") for item in current or []]
+    incoming_names = [str(item.get("name") or "") for item in incoming or []]
+    current_pairs = {frozenset(pair)
+                     for pair in _clean_edges(current_edges or [], current_names)}
+    incoming_pairs = {frozenset(pair)
+                      for pair in _clean_edges(incoming_edges or [], incoming_names)}
+    return current_pairs == incoming_pairs
 
 
 #: One lock per project. Two pose imports into the same keypoint-free project
@@ -437,16 +621,22 @@ def _insert_schema_row(db, project_id: int, payload: str) -> bool:
 
 
 def ensure_project_schema(db, project_id: int, incoming: list[dict],
-                          policy: str = "auto") -> dict:
+                          policy: str = "auto",
+                          edges: Iterable[Any] | None = None) -> dict:
     """Decide whether the project takes the dataset schema and write it.
 
     Returns ``{"created", "replaced", "backup_path", "points", "diff"}``.
     ``points`` is the number of points in effect after the call, so a caller can
-    report it for every policy.
+    report it for every policy. ``edges`` is the dataset graph; ``None`` means
+    "no graph known" and stores an empty list. It is always filtered to the
+    incoming point names.
     """
     incoming = [dict(item) for item in (incoming or [])
                 if isinstance(item, dict) and item.get("name")]
+    incoming_edges = merge_edges_by_name(edges or [], incoming)
     current = current_schema_dicts(db, project_id)
+    stored_doc = stored_schema_doc(db, project_id)
+    current_edges = stored_doc["edges"] if stored_doc else []
     diff = schema_diff(current, incoming, keypoint_counts_by_name(db, project_id))
     result: dict[str, Any] = {"created": False, "replaced": False,
                               "backup_path": None,
@@ -465,15 +655,17 @@ def ensure_project_schema(db, project_id: int, incoming: list[dict],
                  project_id, len(incoming), diff["matching_names"],
                  diff["orphan_keypoint_count"])
         return result
-    if _same_schema(current, incoming):
+    if _same_schema(current, incoming, current_edges, incoming_edges):
         return result
 
-    payload = json.dumps(incoming, ensure_ascii=False)
+    payload = dump_schema_doc(incoming, incoming_edges)
     with _schema_lock(int(project_id)):
         # Re-read under the lock: a concurrent import of the same project may
         # have created or replaced the row while we were parsing the archive.
         for _attempt in range(2):
             current = current_schema_dicts(db, project_id)
+            stored_doc = stored_schema_doc(db, project_id)
+            current_edges = stored_doc["edges"] if stored_doc else []
             result["points"] = len(current)
             result["diff"] = schema_diff(
                 current, incoming, keypoint_counts_by_name(db, project_id))
@@ -482,13 +674,14 @@ def ensure_project_schema(db, project_id: int, incoming: list[dict],
                          "keeping the current schema (%d incoming points)",
                          project_id, len(incoming))
                 return result
-            if _same_schema(current, incoming):
+            if _same_schema(current, incoming, current_edges, incoming_edges):
                 return result
             row = (db.query(ProjectKeypointSchema)
                      .filter(ProjectKeypointSchema.project_id == project_id)
                      .first())
             if row is not None:
-                result["backup_path"] = backup_schema(project_id, current)
+                result["backup_path"] = backup_schema(
+                    project_id, current, edges=current_edges)
                 row.schema_json = payload
                 result["replaced"] = True
                 db.flush()

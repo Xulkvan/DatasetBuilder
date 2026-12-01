@@ -616,23 +616,26 @@ def get_project_keypoint_schema(project_id: int,
     check_project_access(db, project_id, user)
     from models import ProjectKeypointSchema
     from config import KEYPOINT_SCHEMA
+    from services.keypoint_schema_service import edges_from_parents, parse_schema_doc
     row = (db.query(ProjectKeypointSchema)
              .filter(ProjectKeypointSchema.project_id == project_id).first())
     if row and row.schema_json:
-        import json as _json
-        try:
-            custom = _json.loads(row.schema_json)
+        doc = parse_schema_doc(row.schema_json)
+        if doc["schema_list"]:
+            # ADR-0024: a legacy list row has no stored graph, so the canvas
+            # draws the parent tree exactly as before this change.
             return {"project_id": project_id, "source": "custom",
-                    "schema": custom}
-        except Exception:
-            pass
+                    "schema": doc["schema_list"],
+                    "edges": doc["edges"] or edges_from_parents(doc["schema_list"])}
+    default_schema = [
+        {"name": n, "label_ru": ru, "label_en": en, "parent": p}
+        for (n, ru, en, p) in KEYPOINT_SCHEMA
+    ]
     return {
         "project_id": project_id,
         "source": "default",
-        "schema": [
-            {"name": n, "label_ru": ru, "label_en": en, "parent": p}
-            for (n, ru, en, p) in KEYPOINT_SCHEMA
-        ],
+        "schema": default_schema,
+        "edges": edges_from_parents(default_schema),
     }
 
 
@@ -642,6 +645,11 @@ def put_project_keypoint_schema(project_id: int,
                                 user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     check_project_access(db, project_id, user)
     from models import ProjectKeypointSchema
+    from services.keypoint_schema_service import (
+        dump_schema_doc,
+        merge_edges_by_name,
+        parse_schema_doc,
+    )
     proj = (db.query(Project)
               .filter(Project.id == project_id).first())
     if not proj:
@@ -651,20 +659,61 @@ def put_project_keypoint_schema(project_id: int,
     if not isinstance(schema, list) or not schema:
         raise HTTPException(400, "schema должен быть непустым массивом")
     for pt in schema:
-        if not isinstance(pt, dict) or not pt.get("name"):
+        if not isinstance(pt, dict) or not str(pt.get("name") or "").strip():
             raise HTTPException(400, "Каждая точка должна иметь 'name'")
-    import json as _json
+    names = {str(pt["name"]).strip() for pt in schema}
+
     row = (db.query(ProjectKeypointSchema)
              .filter(ProjectKeypointSchema.project_id == project_id).first())
+    stored = (parse_schema_doc(row.schema_json) if row is not None
+              else {"schema_list": [], "edges": []})
+    stored_by_name = {point["name"]: point for point in stored["schema_list"]}
+
+    # Merge by name (ADR-0024): an editor that sends only ``{name, parent}``
+    # must not erase a stored field it does not know about (``canonical`` next).
+    merged: list[dict] = []
+    for pt in schema:
+        name = str(pt["name"]).strip()
+        point = dict(stored_by_name.get(name) or {})
+        point.update(pt)
+        point["name"] = name
+        merged.append(point)
+
+    request_edges = payload.get("edges")
+    if "edges" in payload and request_edges is not None:
+        _validate_schema_edges(request_edges, names)
+        edges = merge_edges_by_name(request_edges, merged)
+    else:
+        # The editor sends only ``schema``; the dataset graph must survive it.
+        edges = merge_edges_by_name(stored["edges"], merged)
+
+    stored_json = dump_schema_doc(merged, edges)
     if row is None:
         row = ProjectKeypointSchema(project_id=project_id,
-                                    schema_json=_json.dumps(schema))
+                                    schema_json=stored_json)
         db.add(row)
     else:
-        row.schema_json = _json.dumps(schema)
+        row.schema_json = stored_json
     db.commit()
     return {"project_id": project_id, "source": "custom",
-            "schema": schema, "count": len(schema)}
+            "schema": merged, "edges": edges, "count": len(merged)}
+
+
+def _validate_schema_edges(edges, names: set[str]) -> None:
+    """400 for anything but a list of two known, distinct point names."""
+    error = HTTPException(400, {
+        "key": "error.schemaEdgeUnknownPoint",
+        "fallback": "Edge refers to a point that is not in the schema",
+    })
+    if not isinstance(edges, list):
+        raise error
+    for pair in edges:
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                or not isinstance(pair[0], str) or not isinstance(pair[1], str)):
+            raise error
+        a, b = pair[0].strip(), pair[1].strip()
+        if not a or not b or a == b or a not in names or b not in names:
+            raise error
 
 
 @router.delete("/api/projects/{project_id}/keypoint_schema")

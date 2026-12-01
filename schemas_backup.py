@@ -61,6 +61,9 @@ class ProjectEntry(BaseModel):
 
 class KeypointSchemaEntry(BaseModel):
     schema_list: list[dict]
+    # ADR-0024: the dataset's exact skeleton graph. Absent in backups written
+    # before the change, so restore must keep the default empty list.
+    edges: list[list[str]] = Field(default_factory=list)
 
 
 class VideoEntry(BaseModel):

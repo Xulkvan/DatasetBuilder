@@ -27,6 +27,7 @@
 | [0021](0021-apple-pro-shell.md) | Apple Pro shell: единый тулбар, rail, инспектор справа | Accepted (V16.0.0, implemented) |
 | [0022](0022-dataset-import-keypoints.md) | Импорт COCO/YOLO-pose: пересчёт в 640, схема из датасета, алиасы | Accepted (V16.1, Phase 1) |
 | [0023](0023-import-schema-conflict-ux.md) | Конфликт схемы при импорте: inspect / commit / cancel, orphan-политика | Accepted (V16.1, Phase 2) |
+| [0024](0024-keypoint-schema-edges.md) | Точный граф скелета (`edges`) в схеме проекта | Accepted (V16.1, Phase 3) |
 
 ## Шаблон нового ADR
 

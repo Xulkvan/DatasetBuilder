@@ -16,6 +16,8 @@ from services.keypoint_schema_service import (
     MAX_POINTS_PER_CATEGORY,
     count_orphan_keypoints,
     current_schema_dicts,
+    edges_from_coco_category,
+    edges_from_yolo,
     ensure_project_schema,
     keypoint_counts_by_name,
     normalize_names,
@@ -1805,6 +1807,7 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
         coco_selected: list = []
         coco_skipped: list = []
         incoming_schema: list = []
+        incoming_edges: list = []
         unnamed_keypoints = False
         if fmt == "coco":
             selected, skipped = coco_selected_paths, coco_skipped_paths
@@ -1839,10 +1842,12 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
                                                  project_class)
             if dominant:
                 incoming_schema = schema_from_coco_category(dominant)
+                incoming_edges = edges_from_coco_category(dominant)
         elif fmt == "yolo":
             parsed, _yolo_meta = parse_yolo_detailed(
                 tmp_dir, default_label=project_class)
             incoming_schema = schema_from_yolo(_yolo_meta)
+            incoming_edges = edges_from_yolo(_yolo_meta)
             unnamed_keypoints = bool(_yolo_meta.get("unnamed_keypoints"))
         elif fmt == "cvat":
             from services.cvat_service import parse_cvat_xml
@@ -1864,7 +1869,8 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
         matched_stems = [stem for stem in parsed if stem in by_stem]
         schema_state = ensure_project_schema(
             db, project_id, incoming_schema if matched_stems else [],
-            policy=policy)
+            policy=policy,
+            edges=incoming_edges if matched_stems else None)
         valid_names = {row[0] for row in
                        get_keypoint_schema_for_project(db, project_id)}
 

@@ -129,8 +129,8 @@ never `pass`.
 
 Write the full report to `docs/agents/runs/<id>/visual-audit-<round>.md` (the
 orchestrator names the exact path). When it names no path — a trivial run —
-return the full report in your final message instead. Use exactly these
-headings:
+return the full report in your final message instead. Write it in English. Use
+exactly these headings:
 
 ## Vision
 `ok` or `unavailable` + the probe result

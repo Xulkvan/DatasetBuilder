@@ -5,6 +5,9 @@ is only a source: the orchestrator cuts the stage section out verbatim and
 fills this template. An ad-hoc chat task is filled the same way. Children never
 see the chat and never guess scope.
 
+The brief is written in English, because every child reads it. The orchestrator's
+message to the owner stays Russian.
+
 Copy this into `docs/agents/runs/<YYYY-MM-DD>-<slug>/brief.md` and delete the
 inline comments.
 
@@ -15,7 +18,9 @@ inline comments.
 - **Date:** <YYYY-MM-DD>
 - **Source:** plan `<path>` §`<stage>` | chat
 - **Class:** trivial | normal | planned
-- **Audit plan:** code | code+visual
+- **Split:** ui | server | parallel | sequential
+- **Audit plan:** code | code+visual | code+security | code+visual+security
+- **ADR:** not required | required, number `<NNNN>`
 - **Base commit:** `<sha>`
 
 ## Goal
@@ -27,13 +32,35 @@ the change that is not true now.
 
 What is explicitly out of scope, so nobody "improves" it on the way.
 
-## Files in scope
+## Ownership
 
-- `path/one` — why
-- `path/two` — why
+Every path in scope, assigned to exactly one half. `ui` is `index.html`,
+`style.css`, `js/**`, `i18n.js` and `docs/design/**`; `server` is everything
+else.
 
-Anything outside this list needs a stated reason in the implementer's report and
-becomes a finding in the audit.
+- `ui` — `path/one` — why
+- `server` — `path/two` — why
+
+Anything outside these lists needs a stated reason in the implementer's report
+and becomes a finding in the audit. A path that would need edits from both halves
+makes the run sequential, never parallel.
+
+## Cross-layer contract
+
+Fill this for any run with both halves. Leave it `none` when they share nothing.
+
+- endpoint and method:
+- request shape:
+- response shape:
+- error codes or status codes:
+- shared constant:
+- i18n keys the new messages use:
+
+## Verified facts
+
+External facts the work depends on, with the source and the confidence label —
+or `none`. Copied from the researcher's `## Answer`. A fact marked `unverified`
+cannot carry an acceptance bullet.
 
 ## Acceptance
 
@@ -50,6 +77,7 @@ test, or a screenshot.
 - `pytest -q tests/<file>.py`
 - `npm run typecheck:features` — when `js/features/**` moved
 - `ruff check .` — when Python moved
+- `pytest -q tests/test_idor.py …` — the security tests the change touches
 - stage-specific commands
 
 ## Preflight numbers

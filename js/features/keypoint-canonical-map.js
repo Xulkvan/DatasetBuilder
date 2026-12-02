@@ -376,33 +376,42 @@ function clearPanel(block) {
 // focus
 
 /**
- * Whether the keyboard focus sits inside the block right now. A save reloads
- * this panel for the project it just wrote, and hiding the block then drops the
- * focus its save button holds to `<body>` (visual audit 2, P2).
+ * The element that had focus inside the block when a save started, or null.
+ *
+ * A save re-renders this panel in place, so a focused row `<select>` is replaced
+ * and the browser drops the focus to `<body>`. Remembering the element *now*
+ * — instead of asking "is focus inside the block?" after the response — is what
+ * keeps a save from pulling focus back from wherever the user moved it while
+ * the request was in flight (audit 3, P2).
  * @param {Document} doc
  * @param {HTMLElement} block
- * @returns {boolean}
+ * @returns {Element | null}
  */
-function hasFocusInBlock(doc, block) {
+function saveFocusAnchor(doc, block) {
   const active = doc.activeElement;
-  return !!(active && active !== doc.body && block.contains(active));
+  if (!active || active === doc.body) return null;
+  return block.contains(active) ? active : null;
 }
 
 /**
- * Put focus back inside the block after an in-place re-render. The save button
- * is not part of the re-rendered rows, so it keeps its own focus; a focused row
- * `<select>` is replaced, so the save button takes the focus rather than the
- * document body. Nothing happens when the block is hidden or the user was not
- * in this panel.
+ * Put focus back on the save button after the in-place re-render, but only when
+ * that re-render genuinely dropped it: the remembered element was replaced
+ * **and** the document's active element is `<body>`, which is where a browser
+ * puts focus when the focused node is removed. If the user moved focus anywhere
+ * else while the request was in flight — inside the block or outside it — that
+ * element is still the active one and focus is left exactly where the user put
+ * it, even though the remembered anchor was a replaced row control.
  * @param {Document} doc
  * @param {HTMLElement} block
- * @param {boolean} had focus was inside the block before the re-render
+ * @param {Element | null} anchor the element remembered at save start
  * @returns {void}
  */
-function restoreBlockFocus(doc, block, had) {
-  if (!had || block.hidden) return;
-  const active = doc.activeElement;
-  if (active && active !== doc.body && block.contains(active)) return;
+function restoreBlockFocus(doc, block, anchor) {
+  if (!anchor || block.hidden) return;
+  if (anchor.isConnected) return;
+  // A real browser moves focus to `<body>` when the focused node is removed;
+  // anything else is a place the user chose, so it wins over the restore.
+  if (doc.activeElement !== doc.body) return;
   const btn = /** @type {HTMLElement | null} */ (block.querySelector(MAP_SAVE_SELECTOR));
   if (btn && typeof btn.focus === 'function') btn.focus();
 }
@@ -416,9 +425,11 @@ function restoreBlockFocus(doc, block, had) {
  * explains itself instead of disappearing.
  * @param {Document} doc
  * @param {MapWindow | null} [host]
+ * @param {Element | null} [anchor] element that had focus when a save started:
+ *   the only case in which the re-render restores focus (see `saveFocusAnchor`)
  * @returns {Promise<void>}
  */
-export async function loadCanonicalMap(doc, host = hostWindow()) {
+export async function loadCanonicalMap(doc, host = hostWindow(), anchor = null) {
   const block = /** @type {HTMLElement | null} */ (doc.querySelector(MAP_BLOCK_SELECTOR));
   if (!block) return;
   const call = host && typeof host.api === 'function' ? host.api : null;
@@ -429,7 +440,6 @@ export async function loadCanonicalMap(doc, host = hostWindow()) {
   // still happens before the await — a stale row must never be clickable in the
   // window between opening another project and its `GET` returning.
   const inPlace = !!projectId && projectId === state.projectId;
-  const hadFocus = inPlace && hasFocusInBlock(doc, block);
   if (!inPlace) clearPanel(block);
   if (!call || !projectId) {
     // No api is a broken shell (stay quiet); an unprovable project is a case
@@ -454,7 +464,7 @@ export async function loadCanonicalMap(doc, host = hostWindow()) {
       /** @type {[string, string]} */ ([row.name, selectionValue(row.canonical, names)])
     )));
     renderBlock(doc, block);
-    restoreBlockFocus(doc, block, hadFocus);
+    restoreBlockFocus(doc, block, inPlace ? anchor : null);
   } catch (e) {
     if (seq !== loadSeq) return;
     // A panel that cannot read the schema shows nothing; the editor above still
@@ -481,6 +491,11 @@ export async function saveCanonicalMap(doc, host = hostWindow()) {
   const call = host && typeof host.api === 'function' ? host.api : null;
   const projectId = state.projectId;
   if (!call || !btn || !projectId || inFlight.has(btn)) return;
+  // Remember where the keyboard was when this save began. After the in-place
+  // re-render the panel restores the save button only if that element was
+  // replaced; focus the user moved while the request was in flight stays put
+  // (audit 3, P2).
+  const anchor = saveFocusAnchor(doc, block);
   // A new save makes the previous result line untrue the moment it starts
   // (visual audit 1, P2), so it goes before the request, not only on a change.
   setStatus(status, '', false);
@@ -507,7 +522,7 @@ export async function saveCanonicalMap(doc, host = hostWindow()) {
         // The mapping is saved; a stale canvas schema is not this panel's error.
       }
     }
-    await loadCanonicalMap(doc, host);
+    await loadCanonicalMap(doc, host, anchor);
     setStatus(status, translate(host, 'kpschema.map.saved', { n: assigned }), false);
     if (host && typeof host.haptic === 'function') host.haptic('success');
   } catch (e) {

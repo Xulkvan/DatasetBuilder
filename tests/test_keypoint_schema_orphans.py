@@ -19,6 +19,8 @@ route only, which is why every assertion below talks HTTP.
 from __future__ import annotations
 
 import importlib
+import hashlib
+import json
 import uuid
 from datetime import datetime
 
@@ -519,6 +521,483 @@ def test_a_name_removal_mid_request_does_not_orphan_the_removed_name(
 
 
 # ---------------------------------------------------------------------------
+# Release 16.1.0, hardening A: the delete is bound to the count the owner saw
+# ---------------------------------------------------------------------------
+def _reset_schema(project_id: int) -> None:
+    """Remove the project's schema row in a second session (what the reset route
+    commits), so the default 17 is the schema in effect afterwards."""
+    db = SessionLocal()
+    try:
+        (db.query(ProjectKeypointSchema)
+           .filter(ProjectKeypointSchema.project_id == project_id)
+           .delete(synchronize_session=False))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _delete_with_body(client, project_id: int, **kwargs):
+    """``TestClient.delete`` forwards no body; ``request`` does, and the new
+    contract puts an optional ``{"expected_fingerprint", "expected_count"}`` on
+    the DELETE."""
+    return client.request("DELETE", _orphans_url(project_id), **kwargs)
+
+
+def test_a_matching_expected_count_deletes_and_reads_the_schema_once(client,
+                                                                     monkeypatch):
+    """The confirmed number and the snapshot agree -> the delete goes ahead.
+
+    Bullet 4 rides along: the guard compares against the one snapshot, it does
+    not read the schema a second time.
+    """
+    project_id = _mk_project()
+    _write_schema(project_id, "nose", "neck")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "neck", "old_tail")
+
+    real = kss.schema_names_for_delete
+    reads = {"n": 0}
+
+    def _counting_names(db, pid):
+        reads["n"] += 1
+        return real(db, pid)
+
+    monkeypatch.setattr(kss, "schema_names_for_delete", _counting_names)
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    # The GET is a separate request with its own session; the DELETE below is
+    # the only request whose reads are counted.
+    reads["n"] = 0
+    response = _delete_with_body(client, project_id,
+                                 json={"expected_count": confirmed["count"]})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["project_id"] == project_id
+    assert body["deleted"] == 1
+    assert body["names"] == [{"name": "old_tail", "count": 1}]
+    assert body["remaining"] == 0
+    assert reads["n"] == 1, "the guard must use the one snapshot"
+    assert _names_of(annotation) == ["neck", "nose"]
+
+
+def test_a_schema_reset_between_the_preview_and_the_delete_is_a_409(client):
+    """The reproduced defect: the preview said 1, the delete would remove 5.
+
+    A real second session resets the schema (the reset route deletes the row, so
+    the default 17 applies) after the panel read ``count: 1`` and before the
+    owner's confirmed request arrives. The confirmed count is compared with this
+    request's own snapshot, so the five rows stay.
+    """
+    project_id = _mk_project()
+    _write_schema(project_id, "snout", "left_ear", "right_ear", "tail_root")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "snout", "left_ear", "right_ear", "tail_root",
+                  "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    assert confirmed["count"] == 1
+    _reset_schema(project_id)
+
+    response = _delete_with_body(client, project_id,
+                                 json={"expected_count": confirmed["count"]})
+
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["key"] == "error.schemaChanged"
+    assert detail["fallback"]
+    assert detail["expected"] == 1
+    assert detail["count"] == 5
+    assert "deleted" not in response.json()
+    assert _names_of(annotation) == [
+        "left_ear", "old_tail", "right_ear", "snout", "tail_root"]
+
+
+def test_a_re_admitted_name_between_the_preview_and_the_delete_is_a_409(client):
+    """The guard is not one-sided: fewer orphans than confirmed is a conflict.
+
+    Schema ``nose/neck`` with ``old_tail`` -> preview 1. A second session saves a
+    schema that re-admits ``old_tail`` before the confirmed request, so this
+    snapshot would delete 0. Deleting less than confirmed is not what the owner
+    agreed to either; the panel re-previews on the next click.
+    """
+    project_id = _mk_project()
+    _write_schema(project_id, "nose", "neck")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "neck", "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    assert confirmed["count"] == 1
+    _write_schema(project_id, "nose", "neck", "old_tail")
+
+    response = _delete_with_body(client, project_id,
+                                 json={"expected_count": confirmed["count"]})
+
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["key"] == "error.schemaChanged"
+    assert detail["expected"] == 1
+    assert detail["count"] == 0
+    assert _names_of(annotation) == ["neck", "nose", "old_tail"]
+
+
+# ---------------------------------------------------------------------------
+# The set fingerprint: a swap of equal cardinality is a conflict too
+# ---------------------------------------------------------------------------
+def _swap_orphan_set(project_id: int) -> None:
+    """The reproduced attack: the schema now adopts ``old_tail`` and drops
+    ``tail_root``, so the orphan set changes while the count stays 1."""
+    _write_schema(project_id, "snout", "left_ear", "right_ear", "old_tail")
+
+
+def test_the_preview_returns_a_stable_set_fingerprint(client):
+    """``GET`` returns a digest of the orphan ``(name, count)`` set, not a guess.
+
+    It is a 64-char lowercase SHA-256, identical across two reads of the same
+    rows, and it changes as soon as the set does.
+    """
+    project_id = _mk_project()
+    _write_schema(project_id, "nose", "neck")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "neck", "old_tail")
+
+    first = client.get(_orphans_url(project_id)).json()
+    second = client.get(_orphans_url(project_id)).json()
+
+    fingerprint = first["fingerprint"]
+    assert isinstance(fingerprint, str)
+    assert len(fingerprint) == 64
+    assert fingerprint == fingerprint.lower()
+    assert all(ch in "0123456789abcdef" for ch in fingerprint)
+    assert second["fingerprint"] == fingerprint, "same set, same digest"
+    assert first["count"] == second["count"] == 1
+
+    _mk_keypoints(annotation, "stray_ear")
+
+    grown = client.get(_orphans_url(project_id)).json()
+    assert grown["count"] == 2
+    assert grown["fingerprint"] != fingerprint, "a new group changes the set"
+
+
+def test_a_set_swap_with_the_same_count_is_a_409_when_the_fingerprint_is_sent(
+        client):
+    """The reproduced P2: preview said ``old_tail``, the swap made it
+    ``tail_root``, both times 1.
+
+    A count-only guard passes and deletes the group the dialog never named, so
+    the shipped client sends the fingerprint: a different set is a conflict and
+    *neither* group is touched.
+    """
+    project_id = _mk_project()
+    _write_schema(project_id, "snout", "left_ear", "right_ear", "tail_root")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "snout", "left_ear", "right_ear", "tail_root",
+                  "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    assert confirmed["count"] == 1
+    assert [row["name"] for row in confirmed["names"]] == ["old_tail"]
+
+    _swap_orphan_set(project_id)
+    swapped = client.get(_orphans_url(project_id)).json()
+    assert swapped["count"] == confirmed["count"] == 1, "the count alone cannot see it"
+    assert [row["name"] for row in swapped["names"]] == ["tail_root"]
+    assert swapped["fingerprint"] != confirmed["fingerprint"]
+
+    response = _delete_with_body(
+        client, project_id,
+        json={"expected_count": confirmed["count"],
+              "expected_fingerprint": confirmed["fingerprint"]})
+
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["key"] == "error.schemaChanged"
+    assert detail["expected"] == 1
+    assert detail["count"] == 1
+    assert "deleted" not in response.json()
+    assert _names_of(annotation) == [
+        "left_ear", "old_tail", "right_ear", "snout", "tail_root"]
+
+
+def test_a_count_only_delete_still_cannot_see_a_set_swap(client):
+    """The documented one-release compatibility path, pinned so the next release
+    remembers to remove it: a client that sends only the count keeps the old
+    comparison and deletes the swapped group. The shipped panel never does."""
+    project_id = _mk_project()
+    _write_schema(project_id, "snout", "left_ear", "right_ear", "tail_root")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "snout", "left_ear", "right_ear", "tail_root",
+                  "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    _swap_orphan_set(project_id)
+
+    response = _delete_with_body(client, project_id,
+                                 json={"expected_count": confirmed["count"]})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == 1
+    assert response.json()["names"] == [{"name": "tail_root", "count": 1}]
+    assert _names_of(annotation) == [
+        "left_ear", "old_tail", "right_ear", "snout"]
+
+
+def test_a_matching_fingerprint_deletes_the_confirmed_set(client):
+    """Both values, unchanged set: the delete proceeds and reports the group."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose", "neck")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "neck", "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    response = _delete_with_body(
+        client, project_id,
+        json={"expected_count": confirmed["count"],
+              "expected_fingerprint": confirmed["fingerprint"]})
+
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["deleted"] == 1
+    assert body["names"] == [{"name": "old_tail", "count": 1}]
+    assert body["remaining"] == 0
+    assert _names_of(annotation) == ["neck", "nose"]
+
+
+def test_the_fingerprint_decides_when_both_values_are_sent(client):
+    """The owner's rule: with both sent, the digest wins over the count.
+
+    The fingerprint covers every ``(name, count)`` group, so it already fixes the
+    total; a count that disagrees with it is not a conflict about the set. Upper
+    case hex is accepted (it is the same digest)."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose", "neck")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "neck", "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    response = _delete_with_body(
+        client, project_id,
+        json={"expected_count": 99,
+              "expected_fingerprint": confirmed["fingerprint"].upper()})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == 1
+    assert _names_of(annotation) == ["neck", "nose"]
+
+
+def test_a_fingerprint_only_mismatch_is_a_409_with_a_null_expected(client):
+    """A client that confirms the set alone gets the conflict too; there is no
+    count to echo, so ``expected`` is ``null`` and ``count`` is the fresh one."""
+    project_id = _mk_project()
+    _write_schema(project_id, "snout", "left_ear", "right_ear", "tail_root")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "snout", "left_ear", "right_ear", "tail_root",
+                  "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    _swap_orphan_set(project_id)
+
+    response = _delete_with_body(
+        client, project_id,
+        json={"expected_fingerprint": confirmed["fingerprint"]})
+
+    assert response.status_code == 409, response.text
+    detail = response.json()["detail"]
+    assert detail["key"] == "error.schemaChanged"
+    assert detail["expected"] is None
+    assert detail["count"] == 1
+    assert "deleted" not in response.json()
+    assert _names_of(annotation) == [
+        "left_ear", "old_tail", "right_ear", "snout", "tail_root"]
+
+
+@pytest.mark.parametrize("sent", [
+    "",
+    "abc",
+    "a" * 63,
+    "a" * 65,
+    "z" * 64,
+    "g1" * 32,
+    1,
+    1.5,
+    True,
+    ["a" * 64],
+    {"fingerprint": "a" * 64},
+])
+def test_a_malformed_fingerprint_is_a_400_and_deletes_nothing(client, sent):
+    """Only a 64-character hex digest can be a confirmed set. Everything else is
+    ``400 error.schemaFingerprintInvalid``, refused before the service runs."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "old_tail")
+
+    response = _delete_with_body(client, project_id,
+                                 json={"expected_fingerprint": sent})
+
+    assert response.status_code == 400, response.text
+    detail = response.json()["detail"]
+    assert detail["key"] == "error.schemaFingerprintInvalid"
+    assert detail["fallback"]
+    assert _names_of(annotation) == ["nose", "old_tail"]
+
+
+def test_the_service_refuses_a_fingerprint_the_snapshot_does_not_match():
+    """The service is the boundary, not the route (no HTTP here)."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose")
+    row = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(row, "nose", "old_tail")
+
+    db = SessionLocal()
+    try:
+        with pytest.raises(kss.SchemaChangedError) as raised:
+            kss.delete_orphan_keypoints(db, project_id,
+                                        expected_fingerprint="0" * 64)
+    finally:
+        db.close()
+
+    assert raised.value.expected is None
+    assert raised.value.count == 1
+    assert _names_of(row) == ["nose", "old_tail"]
+
+
+def test_a_reset_after_the_snapshot_still_deletes_only_the_confirmed_count(
+        client, monkeypatch):
+    """The guard does not weaken the single snapshot: a reset that lands after
+    the snapshot leaves the snapshot's count unchanged, so the confirmed delete
+    proceeds and still removes only the one confirmed row."""
+    project_id = _mk_project()
+    _write_schema(project_id, "snout", "left_ear", "right_ear", "tail_root")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "snout", "left_ear", "right_ear", "tail_root",
+                  "old_tail")
+
+    confirmed = client.get(_orphans_url(project_id)).json()
+    assert confirmed["count"] == 1
+
+    real = kss.schema_names_for_delete
+
+    def _reset_after_snapshot(db, pid):
+        snapshot = real(db, pid)
+        _reset_schema(pid)
+        return snapshot
+
+    monkeypatch.setattr(kss, "schema_names_for_delete", _reset_after_snapshot)
+
+    response = _delete_with_body(client, project_id,
+                                 json={"expected_count": confirmed["count"]})
+
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == 1
+    assert _names_of(annotation) == [
+        "left_ear", "right_ear", "snout", "tail_root"]
+
+
+def test_a_delete_without_a_confirmed_count_keeps_the_old_behaviour(client):
+    """Bullet 2: no promise, no guard — absent body, a ``null`` body, a null
+    field and a body without the key all delete the snapshot's orphans. An older
+    or simpler client must not be refused by the new contract."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose", "neck")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "neck", "old_tail")
+
+    response = client.delete(_orphans_url(project_id))
+
+    assert response.status_code == 200, response.text
+    assert response.json()["deleted"] == 1
+    assert _names_of(annotation) == ["neck", "nose"]
+
+    # Each unguarded shape is exercised on its own project so one delete cannot
+    # hide the refusal of the next.
+    def _project_with_one_orphan() -> tuple[int, int]:
+        other = _mk_project()
+        _write_schema(other, "nose")
+        row = _mk_annotation(_mk_image(other))
+        _mk_keypoints(row, "nose", "old_tail")
+        return other, row
+
+    other, row = _project_with_one_orphan()
+    literal_null = _delete_with_body(client, other,
+                                     content=b"null",
+                                     headers={"Content-Type": "application/json"})
+    assert literal_null.status_code == 200, literal_null.text
+    assert literal_null.json()["deleted"] == 1
+    assert _names_of(row) == ["nose"]
+
+    for payload in ({"expected_count": None}, {}):
+        other, row = _project_with_one_orphan()
+        body = _delete_with_body(client, other, json=payload)
+        assert body.status_code == 200, body.text
+        assert body.json()["deleted"] == 1, payload
+        assert _names_of(row) == ["nose"], payload
+
+
+@pytest.mark.parametrize("sent", [-1, "1", 1.5, True])
+def test_an_invalid_expected_count_is_a_400_and_deletes_nothing(client, sent,
+                                                                 monkeypatch):
+    """Bullet 3: a value that is not a non-negative whole number is malformed
+    input (``400``), not a schema conflict, and it is refused before the service
+    reads anything. ``True`` is the trap: ``bool`` is an ``int`` in Python, so
+    without the explicit check it would authorise a confirmed count of one."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "old_tail")
+
+    def _must_not_run(*args, **kwargs):  # pragma: no cover - the assertion fails
+        raise AssertionError("a malformed count must not reach the delete")
+
+    monkeypatch.setattr(kss, "delete_orphan_keypoints", _must_not_run)
+
+    response = _delete_with_body(client, project_id,
+                                 json={"expected_count": sent})
+
+    assert response.status_code == 400, response.text
+    detail = response.json()["detail"]
+    assert detail["key"] == "error.schemaCountInvalid"
+    assert detail["fallback"]
+    assert _names_of(annotation) == ["nose", "old_tail"]
+
+
+def test_a_body_that_is_not_an_object_is_refused_and_deletes_nothing(client):
+    """FastAPI's request validation rejects a non-object body (422) before the
+    handler, so no shape of body can bypass the guard. Pinned so a future
+    loosening of the parameter type is noticed."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose")
+    annotation = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(annotation, "nose", "old_tail")
+
+    response = _delete_with_body(client, project_id,
+                                 content=b"[1]",
+                                 headers={"Content-Type": "application/json"})
+
+    assert response.status_code == 422, response.text
+    assert _names_of(annotation) == ["nose", "old_tail"]
+
+
+def test_the_service_refuses_a_confirmed_count_the_snapshot_does_not_match():
+    """The service is the boundary for the guard, not the route (no HTTP here)."""
+    project_id = _mk_project()
+    _write_schema(project_id, "nose")
+    row = _mk_annotation(_mk_image(project_id))
+    _mk_keypoints(row, "nose", "old_tail")
+
+    db = SessionLocal()
+    try:
+        with pytest.raises(kss.SchemaChangedError) as raised:
+            kss.delete_orphan_keypoints(db, project_id, expected_count=0)
+    finally:
+        db.close()
+
+    assert raised.value.expected == 0
+    assert raised.value.count == 1
+    assert _names_of(row) == ["nose", "old_tail"]
+
+
+# ---------------------------------------------------------------------------
 # Audit round 2, P2: GET and DELETE agree on a damaged schema row
 # ---------------------------------------------------------------------------
 def test_get_refuses_a_damaged_schema_row_like_the_delete_does(client):
@@ -558,6 +1037,56 @@ def test_count_and_delete_share_one_definition_of_orphan():
 
     assert breakdown["count"] == result["deleted"] == 1
     assert result["remaining"] == 0
+
+
+# ---------------------------------------------------------------------------
+# Audit round 2, P2: the preview's count, names and digest are one read
+# ---------------------------------------------------------------------------
+def test_the_preview_count_and_fingerprint_describe_one_result_set(monkeypatch):
+    """``count == sum(counts)`` and ``fingerprint == hash(sorted pairs)``.
+
+    The preview used to read the count and the digest in separate statements, so
+    a keypoint committed in between made ``GET`` print 30 001 while returning the
+    digest of 30 002 rows; the ``DELETE`` that matched the digest then removed
+    the late row as well (the auditor's 30 001 -> 30 002 repro). All three values
+    now come from one aggregate, which this pins twice:
+
+    * the three old readers are stubbed to a *different* set — the preview must
+      not consult any of them;
+    * the count and the digest still cover the rows the 100-name list cannot
+      show, and the digest recomputed independently in the test is the returned
+      one.
+    """
+    project_id = _mk_project()
+    _write_schema(project_id, "nose")
+    annotation = _mk_annotation(_mk_image(project_id))
+    # 105 groups, one row each: more than the summary list the response shows.
+    _mk_keypoints(annotation, "nose")
+    _mk_keypoints(annotation, *[f"old_{index:03d}" for index in range(105)])
+
+    monkeypatch.setattr(kss, "count_orphan_keypoints",
+                        lambda *args, **kwargs: 30_001)
+    monkeypatch.setattr(kss, "orphan_name_counts",
+                        lambda *args, **kwargs: [{"name": "late", "count": 1}])
+    monkeypatch.setattr(kss, "orphan_fingerprint",
+                        lambda *args, **kwargs: "0" * 64)
+
+    db = SessionLocal()
+    try:
+        breakdown = kss.orphan_breakdown(db, project_id)
+    finally:
+        db.close()
+
+    rows = sorted((f"old_{index:03d}", 1) for index in range(105))
+    lines = [json.dumps([name, count], ensure_ascii=False, separators=(",", ":"))
+             for name, count in rows]
+    expected = hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+    assert breakdown["count"] == sum(count for _name, count in rows) == 105
+    assert breakdown["fingerprint"] == expected, "the digest covers every group"
+    assert [item["name"] for item in breakdown["names"]] == [
+        f"old_{index:03d}" for index in range(kss.ORPHAN_NAMES_LIMIT)]
+    assert sum(item["count"] for item in breakdown["names"]) == 100
 
 
 # ---------------------------------------------------------------------------

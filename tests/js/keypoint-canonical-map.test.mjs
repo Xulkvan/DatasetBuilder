@@ -11,6 +11,13 @@
 // 2), and a project whose identity cannot be proven shows a line instead of
 // vanishing.
 //
+// The focus rule itself is audit 3, P2: a save remembers the element it started
+// from and restores the save button only when the re-render dropped focus to
+// `<body>` after replacing that element. Focus the user moved meanwhile — inside
+// the block or outside it — is never taken back, and a rebuilt row `<select>`
+// whose focus really was lost still hands the ring to the save button rather
+// than leaving it on `<body>`.
+//
 // The module has no imports (it reads `window` on call, never at load), so the
 // data: URL idiom from tests/js/display-crop.test.mjs is enough. The stub `t()`
 // returns the key, so every expected string is an i18n key.
@@ -54,6 +61,8 @@ class FakeEl {
     this.hidden = false;
     this.children = [];
     this.listeners = [];
+    this.parentNode = null;
+    this.__attached = false;
     this.__attrs = new Map();
     const classes = new Set();
     this.classList = {
@@ -72,7 +81,17 @@ class FakeEl {
   removeAttribute(name) { this.__attrs.delete(name); }
   hasAttribute(name) { return this.__attrs.has(name); }
   getAttribute(name) { return this.__attrs.has(name) ? this.__attrs.get(name) : null; }
-  appendChild(node) { this.children.push(node); return node; }
+  /** `Node.isConnected`: the ancestor chain reaches the attached block. */
+  get isConnected() {
+    let node = this;
+    while (node.parentNode) node = node.parentNode;
+    return node.__attached === true;
+  }
+  appendChild(node) {
+    node.parentNode = this;
+    this.children.push(node);
+    return node;
+  }
   replaceChildren() { this.children = []; }
   addEventListener(type, fn) { this.listeners.push({ type, fn }); }
   focus() { if (this.onFocus) this.onFocus(this); }
@@ -95,6 +114,9 @@ function makeDoc({ hook = null, shownName = 'Annotated', withNote = true } = {})
   const rows = new FakeEl('div');
   const status = new FakeEl('p');
   const btn = new FakeEl('button');
+  // The root of the fake tree stands in for the document: everything appended
+  // below it reports `isConnected`, a replaced node does not.
+  block.__attached = true;
   block.hidden = true;
   block.querySelector = (selector) => {
     if (selector === MAP_ROWS_SELECTOR) return rows;
@@ -106,8 +128,12 @@ function makeDoc({ hook = null, shownName = 'Annotated', withNote = true } = {})
   if (note) note.hidden = true;
   const group = { dataset: hook ? { projectId: String(hook) } : {} };
   const nameInput = { value: shownName };
+  // A live document always has a `<body>`, and it is where a browser puts focus
+  // when the focused node is removed (see `detach` below).
+  const body = new FakeEl('body');
   const doc = {
     activeElement: null,
+    body,
     getElementById: (id) => {
       if (id === MAP_GROUP_ID) return group;
       if (id === 'projectNameInput') return nameInput;
@@ -137,7 +163,7 @@ function makeDoc({ hook = null, shownName = 'Annotated', withNote = true } = {})
     set: (value) => {
       blockHidden = !!value;
       const active = doc.activeElement;
-      if (blockHidden && active && block.contains(active)) doc.activeElement = null;
+      if (blockHidden && active && block.contains(active)) doc.activeElement = body;
     },
   });
   // The tree `contains()` walks; the closures above stand in for the selectors.
@@ -146,6 +172,20 @@ function makeDoc({ hook = null, shownName = 'Annotated', withNote = true } = {})
   block.appendChild(status);
   if (note) block.appendChild(note);
   for (const node of [block, rows, status, btn]) node.onFocus = record;
+  // Removing a focused node also detaches it from the document and moves the
+  // focus to `<body>`, which is what makes a replaced row `<select>` different
+  // from a button that survives the re-render.
+  const detach = (node) => {
+    if (doc.activeElement && (doc.activeElement === node || node.contains(doc.activeElement))) {
+      doc.activeElement = body;
+    }
+    node.parentNode = null;
+    for (const child of node.children) detach(child);
+  };
+  rows.replaceChildren = () => {
+    for (const child of rows.children) detach(child);
+    rows.children = [];
+  };
   return { doc, block, rows, status, btn, note, group, nameInput };
 }
 
@@ -360,7 +400,7 @@ test('a new project clears the previous rows, result line and save target first'
 });
 
 // ---------------------------------------------------------------------------
-// the save reloads this panel in place (visual audit 2, P2)
+// the save reloads this panel in place (visual audit 2, P2; audit 3, P2)
 
 test('a save re-renders the rows in place and keeps focus on the save button', async () => {
   const view = makeDoc({ hook: 12 });
@@ -394,8 +434,88 @@ test('a save with the focus in a row moves it to the save button, never to <body
   await saveCanonicalMap(view.doc, host);
 
   assert.equal(view.block.hidden, false);
+  assert.equal(select.isConnected, false,
+    'the re-render replaced it: that is why the button takes the focus');
   assert.notEqual(view.doc.activeElement, select, 'the replaced select cannot keep focus');
   assert.equal(view.doc.activeElement, view.btn, 'the ring lands on the save button');
+});
+
+test('a save never pulls focus back from the search field the user moved to', async () => {
+  // Audit 3, P2: the restore used to ask "is focus inside the block now?" and
+  // so took focus back from wherever the user had moved it while the reload was
+  // in flight. The rule is "was the element the save started from replaced?";
+  // the save button survives, so the focus is left alone.
+  const view = makeDoc({ hook: 12 });
+  let gets = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let reloadStarted;
+  const reloading = new Promise((resolve) => { reloadStarted = resolve; });
+  const { host } = makeHost({}, async (url, method) => {
+    if (method === 'PUT') return { count: 2 };
+    gets += 1;
+    if (gets === 3) {
+      // The panel reloads the project it just wrote: the user tabs away here.
+      reloadStarted();
+      await gate;
+    }
+    return { schema: kpSchema(2), canonical_names: NAMES };
+  });
+
+  await loadCanonicalMap(view.doc, host);
+  view.btn.focus();
+  const pending = saveCanonicalMap(view.doc, host);
+  await reloading;
+  const search = new FakeEl('input');
+  view.doc.activeElement = search;
+  release();
+  await pending;
+
+  assert.equal(gets, 3, 'one load, the re-read before the PUT, one reload after');
+  assert.equal(view.block.hidden, false);
+  assert.equal(view.rows.children.length, 2, 'the rows were re-rendered in place');
+  assert.equal(view.doc.activeElement, search,
+    'a save does not take focus back from another field');
+  assert.equal(view.btn.classList.contains('is-disabled'), false);
+});
+
+test('a save keeps the focus the user moved to even when a row control was replaced', async () => {
+  // Audit 1, P2: a replaced anchor alone is not enough. The restore also needs
+  // the re-render to have dropped focus to `<body>`; a user who moved to another
+  // field while the reload was in flight keeps that field even though the row
+  // `<select>` the save started from is gone.
+  const view = makeDoc({ hook: 12 });
+  let gets = 0;
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  let reloadStarted;
+  const reloading = new Promise((resolve) => { reloadStarted = resolve; });
+  const { host } = makeHost({}, async (url, method) => {
+    if (method === 'PUT') return { count: 2 };
+    gets += 1;
+    if (gets === 3) {
+      // The post-save reload: the user moves on before it renders.
+      reloadStarted();
+      await gate;
+    }
+    return { schema: kpSchema(2), canonical_names: NAMES };
+  });
+
+  await loadCanonicalMap(view.doc, host);
+  const select = view.rows.children[0].children[1];
+  select.focus();
+  assert.equal(view.doc.activeElement, select, 'the save starts in a row control');
+  const pending = saveCanonicalMap(view.doc, host);
+  await reloading;
+  const search = new FakeEl('input');
+  view.doc.activeElement = search;
+  release();
+  await pending;
+
+  assert.equal(select.isConnected, false, 'the re-render did replace the anchor');
+  assert.equal(view.doc.activeElement, search,
+    'focus stays where the user moved it, even though the remembered control was replaced');
+  assert.equal(view.rows.children.length, 2, 'the rows were re-rendered in place');
 });
 
 // ---------------------------------------------------------------------------

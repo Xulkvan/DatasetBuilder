@@ -190,6 +190,7 @@ export function installKeyboardListeners() {
         else if (top === 'projectModal') window.closeProjectModal();
         else if (top === 'ffmpegHelpModal') window.closeFfmpegHelp();
         else if (top === 'guideModal') window.closeGuide();
+        else if (top === 'videoPlayerModal') window.closeVideoPlayer();
         else window.closeModal(top);
       }
       return;

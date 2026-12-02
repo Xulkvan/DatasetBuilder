@@ -24,6 +24,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Any, Optional, cast
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from config import INTERPOLATE_CHUNK
@@ -119,16 +120,6 @@ def _endpoint_reason(image: ImageModel, annotation: Annotation) -> Optional[str]
     return None
 
 
-def _visible_to_user(image: ImageModel, user: dict) -> bool:
-    """Mirror of ``effective_image_filter`` for rows already loaded."""
-    if not annotator_scoped_user(user):
-        return True
-    uid = int(user.get("id") or 0)
-    if uid <= 0:
-        return True
-    return image.assigned_to is None or image.assigned_to == uid
-
-
 def _frame_order(direction: str):
     """Ordering that puts the nearest frame of the direction first."""
     if direction == "prev":
@@ -136,15 +127,25 @@ def _frame_order(direction: str):
     return ImageModel.frame_index.asc()
 
 
+def _direction_filter(direction: str, frame_index: Any):
+    """The ``frame_index`` predicate of one direction; the current frame is out."""
+    if direction == "prev":
+        return ImageModel.frame_index < frame_index
+    return ImageModel.frame_index > frame_index
+
+
 def _neighbour(db: Session, image: ImageModel, animal_id: int, direction: str,
                reference: Annotation, user: dict) -> _Neighbour:
     """Nearest frame of ``direction`` carrying ``animal_id``.
 
-    The counterpart query applies ``effective_image_filter`` as the plan
-    requires. For annotator-scoped users a second metadata-only probe detects a
-    *hidden* nearer frame: that must be ``out_of_scope`` (fail-closed), not a
-    silently shorter range. The probe selects ids and ownership only and never
-    reads annotations of a foreign-assigned frame.
+    Both the counterpart query and the hidden-frame probe are built from one
+    ``base`` query, so the direction predicate cannot drift between them. The
+    counterpart is the nearest frame of the requested direction that
+    ``effective_image_filter`` admits; for annotator-scoped users the same query
+    without the filter names the nearest frame of that direction, and a
+    difference means that frame is hidden: ``out_of_scope`` (fail-closed), never
+    a silently shorter range. The unfiltered probe selects ``ImageModel.id``
+    only, so no row of a foreign-assigned frame is read.
     """
     base = (
         db.query(ImageModel)
@@ -153,32 +154,14 @@ def _neighbour(db: Session, image: ImageModel, animal_id: int, direction: str,
             ImageModel.video_id == image.video_id,
             ImageModel.is_deleted.is_(False),
             Annotation.animal_id == animal_id,
+            _direction_filter(direction, image.frame_index),
         )
     )
-    if direction == "prev":
-        base = base.filter(ImageModel.frame_index < image.frame_index)
-    else:
-        base = base.filter(ImageModel.frame_index > image.frame_index)
+    order = _frame_order(direction)
+    frame = effective_image_filter(user, base.order_by(order)).first()
 
-    frame = effective_image_filter(user, base.order_by(
-        _frame_order(direction))).first()
-
-    if annotator_scoped_user(user):
-        probe = (
-            db.query(ImageModel.id, ImageModel.frame_index, ImageModel.assigned_to)
-            .join(Annotation, Annotation.image_id == ImageModel.id)
-            .filter(
-                ImageModel.video_id == image.video_id,
-                ImageModel.is_deleted.is_(False),
-                Annotation.animal_id == animal_id,
-            )
-            .order_by(_frame_order(direction))
-            .first()
-        )
-        uid = int(user.get("id") or 0)
-        if (probe is not None and uid > 0
-                and probe.assigned_to is not None and probe.assigned_to != uid):
-            return _Neighbour(out_of_scope=True)
+    if _nearest_is_hidden(base, frame, order, user):
+        return _Neighbour(out_of_scope=True)
 
     if frame is None:
         return _Neighbour()
@@ -193,6 +176,23 @@ def _neighbour(db: Session, image: ImageModel, animal_id: int, direction: str,
     if not rows:
         return _Neighbour()
     return _Neighbour(frame=frame, annotation=_pick_by_iou(rows, reference))
+
+
+def _nearest_is_hidden(base, visible: Optional[ImageModel], order,
+                       user: dict) -> bool:
+    """True when the nearest frame of the direction is hidden from ``user``.
+
+    ``effective_image_filter`` is the single definition of visibility: the
+    unfiltered query names the nearest frame of the direction (id only), the
+    filtered query above already returned the visible one, and a mismatch means
+    a nearer frame is hidden.
+    """
+    if not annotator_scoped_user(user):
+        return False
+    nearest = base.with_entities(ImageModel.id).order_by(order).first()
+    if nearest is None:
+        return False
+    return visible is None or visible.id != nearest[0]
 
 
 def _box(annotation: Annotation) -> dict:
@@ -211,20 +211,24 @@ def _mid_frames(db: Session, image: ImageModel, f1: Any, f2: Any,
                 user: dict) -> tuple[list[ImageModel], bool]:
     """Visible frames strictly between ``f1`` and ``f2`` of the same video.
 
-    ``out_of_scope`` is True when any frame of the range is hidden from the
-    user, so the caller can refuse the whole range (never a partial write).
+    Visibility is ``effective_image_filter``, the canonical rule — there is no
+    Python mirror. ``out_of_scope`` is True when the interval holds a frame the
+    filter hides, so the caller can refuse the whole range (never a partial
+    write). The hidden frames are detected by comparing the unfiltered count of
+    the interval with the visible rows, so no hidden row is loaded.
     """
-    frames = (
+    base = (
         db.query(ImageModel)
         .filter(ImageModel.video_id == image.video_id,
                 ImageModel.is_deleted.is_(False),
                 ImageModel.frame_index > f1,
                 ImageModel.frame_index < f2)
-        .order_by(ImageModel.frame_index)
-        .all()
     )
-    visible = [f for f in frames if _visible_to_user(f, user)]
-    return visible, len(visible) != len(frames)
+    visible = (effective_image_filter(user, base)
+               .order_by(ImageModel.frame_index)
+               .all())
+    total = base.with_entities(func.count(ImageModel.id)).scalar() or 0
+    return visible, len(visible) != int(total)
 
 
 def _resolve_range(db: Session, image: ImageModel, annotation: Annotation,

@@ -601,6 +601,16 @@ def test_annotator_scope_is_fail_closed():
         assert body["reason"] == "out_of_scope"
         assert body["interpolated_frames"] == 0
         assert body["created"] == 0
+
+        # No frame of the video lies after the current one: the empty direction
+        # answers ``no_counterpart``, and the hidden intermediate does not leak
+        # into it.
+        next_body = apply_interpolation(db, project_id=pid,
+                                        annotation_id=current,
+                                        direction="next", overwrite=False,
+                                        user=annotator)
+        assert next_body["reason"] == "no_counterpart"
+        assert next_body["interpolated_frames"] == 0
     finally:
         db.close()
 
@@ -618,16 +628,205 @@ def test_annotator_hidden_counterpart_is_out_of_scope():
     _mk_ann(hidden, 0.1, 0.1, 0.2, 0.2)
     current = _mk_ann(f2, 0.3, 0.3, 0.2, 0.2)
     before = _annotation_ids(hidden, 1)
+    annotator = {"id": 7, "role": "annotator"}
 
     db = SessionLocal()
     try:
         preview = build_candidates(db, project_id=pid,
-                                   annotation_id=current,
-                                   user={"id": 7, "role": "annotator"})
+                                   annotation_id=current, user=annotator)
         assert preview["prev"] is None
         assert preview["reason"] == "out_of_scope"
+        # The same direction must answer the same way on apply: before R1 this
+        # returned ``no_counterpart`` while the preview said ``out_of_scope``.
+        body = apply_interpolation(db, project_id=pid, annotation_id=current,
+                                   direction="prev", overwrite=False,
+                                   user=annotator)
+        assert body["reason"] == "out_of_scope"
+        assert body["interpolated_frames"] == 0
+        assert body["created"] == 0
     finally:
         db.close()
+    assert _annotation_ids(hidden, 1) == before
+
+
+def test_annotator_hidden_counterpart_does_not_block_the_other_direction():
+    """R1: the probe must stay inside the requested direction.
+
+    The hidden frame sits *after* the current frame; the fully visible ``prev``
+    range must resolve, and the preview must agree with apply on both sides.
+    """
+    _mk_user(7, "interp_ann7c")
+    _mk_user(8, "interp_ann8c")
+    pid = _mk_project("interpScopeDirection")
+    vid = _mk_video(pid)
+    f0 = _mk_frame(pid, vid, 0)                       # visible counterpart
+    mids = [_mk_frame(pid, vid, i) for i in range(1, 5)]
+    f5 = _mk_frame(pid, vid, 5, assigned_to=7)        # the annotator's frame
+    _mk_frame(pid, vid, 6)
+    _mk_frame(pid, vid, 7)
+    _mk_frame(pid, vid, 8)
+    hidden = _mk_frame(pid, vid, 9, assigned_to=8)    # same animal_id, later
+    _mk_ann(f0, 0.1, 0.1, 0.2, 0.2)
+    current = _mk_ann(f5, 0.5, 0.5, 0.2, 0.2)
+    _mk_ann(hidden, 0.9, 0.9, 0.2, 0.2)
+    before = _annotation_ids(hidden, 1)
+    annotator = {"id": 7, "role": "annotator"}
+
+    db = SessionLocal()
+    try:
+        preview = build_candidates(db, project_id=pid,
+                                   annotation_id=current, user=annotator)
+        assert preview["prev"] == {"from_frame": 0, "to_frame": 5,
+                                   "count": 4, "existing": 0}
+        # The hidden frame is the nearest one in ``next``: refused, fail-closed.
+        assert preview["next"] is None
+        assert preview["reason"] is None
+
+        body = apply_interpolation(db, project_id=pid, annotation_id=current,
+                                   direction="prev", overwrite=False,
+                                   user=annotator)
+        assert body["reason"] is None
+        assert (body["from_frame"], body["to_frame"]) == (0, 5)
+        assert body["created"] == 4
+        assert body["interpolated_frames"] == 4
+    finally:
+        db.close()
+
+    assert len(_annotation_ids(f0, 1)) == 1
+    for mid in mids:
+        assert len(_annotation_ids(mid, 1)) == 1
+    assert _annotation_ids(hidden, 1) == before
+
+
+def test_annotator_nearest_hidden_in_direction_is_out_of_scope():
+    """Fail-closed: the filter must not skip past a hidden nearer frame."""
+    _mk_user(7, "interp_ann7d")
+    _mk_user(8, "interp_ann8d")
+    pid = _mk_project("interpScopeHiddenNear")
+    vid = _mk_video(pid)
+    f2 = _mk_frame(pid, vid, 2)                       # visible but farther away
+    hidden = _mk_frame(pid, vid, 3, assigned_to=8)    # nearest prev, hidden
+    f4 = _mk_frame(pid, vid, 4, assigned_to=7)        # the current frame
+    _mk_ann(f2, 0.2, 0.2, 0.2, 0.2)
+    _mk_ann(hidden, 0.3, 0.3, 0.2, 0.2)
+    current = _mk_ann(f4, 0.4, 0.4, 0.2, 0.2)
+    before = _annotation_ids(hidden, 1)
+    farther = _annotation_ids(f2, 1)
+    annotator = {"id": 7, "role": "annotator"}
+
+    db = SessionLocal()
+    try:
+        preview = build_candidates(db, project_id=pid,
+                                   annotation_id=current, user=annotator)
+        assert preview["prev"] is None
+        assert preview["next"] is None
+        assert preview["reason"] == "out_of_scope"
+
+        body = apply_interpolation(db, project_id=pid, annotation_id=current,
+                                   direction="prev", overwrite=False,
+                                   user=annotator)
+        assert body["reason"] == "out_of_scope"
+        assert (body["created"], body["updated"], body["skipped"]) == (0, 0, 0)
+        assert body["interpolated_frames"] == 0
+
+        # The empty direction answers ``no_counterpart`` on both paths.
+        body_next = apply_interpolation(db, project_id=pid,
+                                        annotation_id=current,
+                                        direction="next", overwrite=False,
+                                        user=annotator)
+        assert body_next["reason"] == "no_counterpart"
+        assert body_next["interpolated_frames"] == 0
+    finally:
+        db.close()
+
+    assert _annotation_ids(hidden, 1) == before
+    assert _annotation_ids(f2, 1) == farther   # the farther frame was not used
+
+
+def test_annotator_hidden_intermediate_frame_is_out_of_scope():
+    """Both endpoints visible, one hidden frame between them: refuse the range."""
+    _mk_user(7, "interp_ann7e")
+    _mk_user(8, "interp_ann8e")
+    pid = _mk_project("interpScopeMid")
+    vid = _mk_video(pid)
+    f0 = _mk_frame(pid, vid, 0)                       # visible counterpart
+    f1 = _mk_frame(pid, vid, 1)                       # visible intermediate
+    hidden = _mk_frame(pid, vid, 2, assigned_to=8)    # hidden intermediate
+    f3 = _mk_frame(pid, vid, 3, assigned_to=7)        # the annotator's frame
+    _mk_ann(f0, 0.1, 0.1, 0.2, 0.2)
+    current = _mk_ann(f3, 0.4, 0.4, 0.2, 0.2)
+    before = _annotation_ids(hidden, 1)
+    annotator = {"id": 7, "role": "annotator"}
+
+    db = SessionLocal()
+    try:
+        preview = build_candidates(db, project_id=pid,
+                                   annotation_id=current, user=annotator)
+        assert preview["prev"] is None
+        assert preview["reason"] == "out_of_scope"
+
+        body = apply_interpolation(db, project_id=pid, annotation_id=current,
+                                   direction="prev", overwrite=False,
+                                   user=annotator)
+        assert body["reason"] == "out_of_scope"
+        assert (body["created"], body["updated"], body["skipped"]) == (0, 0, 0)
+        assert body["interpolated_frames"] == 0
+    finally:
+        db.close()
+
+    assert _annotation_ids(f1, 1) == []
+    assert _annotation_ids(hidden, 1) == before
+
+
+def test_preview_and_apply_agree_on_the_reason_per_direction():
+    """R1: preview said ``out_of_scope`` while apply (same direction) said
+    ``no_counterpart``. Both entry points resolve through one path now."""
+    _mk_user(7, "interp_ann7f")
+    _mk_user(8, "interp_ann8f")
+    pid = _mk_project("interpScopeAgree")
+    vid = _mk_video(pid)
+    hidden = _mk_frame(pid, vid, 0, assigned_to=8)    # nearest prev, hidden
+    for fidx in (1, 2, 3):
+        _mk_frame(pid, vid, fidx)
+    f4 = _mk_frame(pid, vid, 4, assigned_to=7)        # the current frame
+    mids = [_mk_frame(pid, vid, i) for i in (5, 6, 7)]
+    f8 = _mk_frame(pid, vid, 8)                       # visible next counterpart
+    _mk_ann(hidden, 0.0, 0.0, 0.2, 0.2)
+    current = _mk_ann(f4, 0.4, 0.4, 0.2, 0.2)
+    _mk_ann(f8, 0.8, 0.8, 0.2, 0.2)
+    before = _annotation_ids(hidden, 1)
+    annotator = {"id": 7, "role": "annotator"}
+
+    db = SessionLocal()
+    try:
+        preview = build_candidates(db, project_id=pid,
+                                   annotation_id=current, user=annotator)
+        assert preview["prev"] is None
+        assert preview["next"] == {"from_frame": 4, "to_frame": 8,
+                                   "count": 3, "existing": 0}
+        assert preview["reason"] is None          # the visible direction exists
+
+        # ``prev``: hidden nearest counterpart, refused by both entry points.
+        body_prev = apply_interpolation(db, project_id=pid,
+                                        annotation_id=current,
+                                        direction="prev", overwrite=False,
+                                        user=annotator)
+        assert body_prev["reason"] == "out_of_scope"
+        assert body_prev["interpolated_frames"] == 0
+
+        # ``next``: the preview promised three frames, apply writes three.
+        body_next = apply_interpolation(db, project_id=pid,
+                                        annotation_id=current,
+                                        direction="next", overwrite=False,
+                                        user=annotator)
+        assert body_next["reason"] is None
+        assert (body_next["from_frame"], body_next["to_frame"]) == (4, 8)
+        assert body_next["created"] == preview["next"]["count"] == 3
+    finally:
+        db.close()
+
+    for mid in mids:
+        assert len(_annotation_ids(mid, 1)) == 1
     assert _annotation_ids(hidden, 1) == before
 
 

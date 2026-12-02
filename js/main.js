@@ -62,6 +62,8 @@ import { runDatasetImport } from './features/import-dataset.js';
 // V16.1.0: the interpolation dialog (preview, direction, overwrite) is its own
 // module; this file only hands it the viewer state.
 import { createInterpolation } from './features/interpolation.js';
+// V16.1.0: the video overlay's frame/box maths is pure and node-tested.
+import { pickKeyframes, lerpBox, indexByAnimalId } from './features/video-overlay.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -3875,26 +3877,41 @@ window.openTrackMgmtModal = openTrackMgmtModal;
 window.closeTrackMgmtModal = closeTrackMgmtModal;
 
 
+let _vpRaf = 0;
+/** @type {null | (() => void)} */ let _vpDraw = null;
+
+function _stopVpLoop() {
+  if (_vpRaf) { cancelAnimationFrame(_vpRaf); _vpRaf = 0; }
+}
+function _startVpLoop() {
+  _stopVpLoop();
+  const tick = () => { if (!_vpDraw) { _stopVpLoop(); return; } _vpDraw(); _vpRaf = requestAnimationFrame(tick); };
+  _vpRaf = requestAnimationFrame(tick);
+}
+
 async function openVideoPlayer(videoId) {
   const el = document.getElementById('videoPlayerEl');
   const canvas = document.getElementById('videoPlayerCanvas');
-  const meta = document.getElementById('videoPlayerMeta');
   const seekBar = document.getElementById('vpSeekBar');
   const timeEl = document.getElementById('vpTime');
   const playBtn = document.getElementById('vpPlayBtn');
   const interpCb = document.getElementById('vpInterpolateToggle');
 
+  _stopVpLoop();
+  _vpDraw = null;
+  el.onplay = el.onpause = el.onended = el.onloadedmetadata = el.onseeked = el.ontimeupdate = null; // drop the old open's handlers
+
   el.src = `/api/videos/${videoId}/stream`;
   openModal('videoPlayerModal');
 
   let frameAnns = {};
-  let currentKey = null;
   let _vidInfo = null;
 
   try {
     const r = await api(`/api/videos/${videoId}/frame_annotations`);
     frameAnns = r.frames || {};
   } catch (e) {}
+  const keys = Object.keys(frameAnns).map(Number).sort((a, b) => a - b);
 
   async function awaitVidInfo() {
     if (_vidInfo) return _vidInfo;
@@ -3942,45 +3959,24 @@ async function openVideoPlayer(videoId) {
     if (!showBoxes) return;
 
     const extractFps = vid.extract_fps || vid.fps;
-    const currentFrame = el.currentTime * extractFps;
+    const kf = pickKeyframes(keys, el.currentTime * extractFps);
+    if (!kf) return;
+    const { k1, k2, t } = kf;
 
-    const keys = Object.keys(frameAnns).map(Number).sort((a,b)=>a-b);
-    if (!keys.length) return;
-
-    let k1 = keys[0], k2 = keys[0];
-    for (let i=0; i<keys.length; i++) {
-      if (keys[i] <= currentFrame) k1 = keys[i];
-      if (keys[i] >= currentFrame) { k2 = keys[i]; break; }
-    }
-    if (k1 === k2) k2 = k1;
-
-    let t = 0;
-    if (k1 !== k2) t = (currentFrame - k1) / (k2 - k1);
-
-    const isInterp = interpCb && interpCb.checked;
+    const isInterp = !!(interpCb && interpCb.checked) && k1 !== k2;
     const anns1 = frameAnns[String(k1)] || [];
-    const anns2 = isInterp ? (frameAnns[String(k2)] || []) : anns1;
+    const byId = isInterp ? indexByAnimalId(frameAnns[String(k2)] || []) : null;
     const _vw = el.videoWidth, _vh = el.videoHeight;
 
     anns1.forEach(a => {
       const ca = _annBboxToVideo(a, _vw, _vh);
-      let b;
-      if (isInterp) {
-        const match = anns2.find(x => x.animal_id === a.animal_id || x.ann_id === a.ann_id);
+      let b = { ...ca, animal_id: a.animal_id, behavior: a.behavior };
+      if (isInterp && byId && a.animal_id != null) {
+        const match = byId.get(a.animal_id);
         if (match) {
           const cm = _annBboxToVideo(match, _vw, _vh);
-          b = {
-            x: ca.x + (cm.x - ca.x) * t,
-            y: ca.y + (cm.y - ca.y) * t,
-            w: ca.w + (cm.w - ca.w) * t,
-            h: ca.h + (cm.h - ca.h) * t,
-            animal_id: a.animal_id, behavior: a.behavior,
-          };
-        } else {
-          b = { ...ca, animal_id: a.animal_id, behavior: a.behavior };
+          b = { ...lerpBox(ca, cm, t), animal_id: a.animal_id, behavior: a.behavior };
         }
-      } else {
-        b = { ...ca, animal_id: a.animal_id, behavior: a.behavior };
       }
       const BEH_COLORS = {eat:'#34c759',walk:'#0a84ff',lie:'#8e8e93',drink:'#5ac8fa',stand:'#ffcc00',active:'#ff3b30'};
       ctx.strokeStyle = b.behavior ? (BEH_COLORS[b.behavior] || '#0a84ff') : '#ff9500';
@@ -3998,18 +3994,18 @@ async function openVideoPlayer(videoId) {
   // toggle showBoxes
   window.vpToggleBoxes = () => draw();
 
-  el.addEventListener('timeupdate', () => {
+  el.onloadedmetadata = el.onseeked = () => draw();
+  el.onplay = () => { setMediaIcon(playBtn, 'pause', t); _startVpLoop(); };
+  el.onpause = el.onended = () => { setMediaIcon(playBtn, 'play', t); _stopVpLoop(); };
+  el.ontimeupdate = () => {
     if (!el.duration) return;
     seekBar.value = (el.currentTime / el.duration) * 100;
     const m = Math.floor(el.currentTime / 60), s = Math.floor(el.currentTime % 60);
     const dm = Math.floor(el.duration / 60), ds = Math.floor(el.duration % 60);
     timeEl.textContent = `${m}:${s.toString().padStart(2,'0')} / ${dm}:${ds.toString().padStart(2,'0')}`;
-    draw();
-  });
+  };
 
   el.onclick = () => { el.paused ? el.play() : el.pause(); };
-  el.addEventListener('play', () => setMediaIcon(playBtn, 'pause', t));
-  el.addEventListener('pause', () => setMediaIcon(playBtn, 'play', t));
 
   seekBar.oninput = () => { if(el.duration) el.currentTime = (seekBar.value/100) * el.duration; };
 
@@ -4024,11 +4020,15 @@ async function openVideoPlayer(videoId) {
   window.vpToggleInterp = () => draw();
 
   await awaitVidInfo();
+  _vpDraw = draw;
+  draw();
   el.play().catch(()=>{});
 }
 
 function closeVideoPlayer() {
   const el = document.getElementById('videoPlayerEl');
+  _stopVpLoop();
+  _vpDraw = null;
   if (el) { el.pause(); el.removeAttribute('src'); el.load(); }
   closeModal('videoPlayerModal');
 }

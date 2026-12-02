@@ -24,6 +24,7 @@ export const VERSION_HISTORY = [
     'В настройках проекта появилась таблица соответствий: точкам с именами kp_1…kp_N можно дать понятные имена, и проверка поведения заработает без переименования разметки.',
     'Точки, которых больше нет в схеме, удаляются одним подтверждённым действием и только вручную.',
     'Интерполяция: диалог с направлением и перезаписью, сервер сам находит соседний кадр по animal_id; запись больше не выходит за пределы проекта.',
+    'Видеоплеер: рамки в режиме «Плавные рамки» двигаются непрерывно и не уезжают за последний размеченный кадр.',
   ], changesEn: [
     { category: 'Annotation', icon: 'target' },
     'COCO/YOLO-pose import: boxes and skeleton points are recalculated for the working area, the skeleton comes from the dataset, and behaviour detection understands the dataset\'s own point names.',
@@ -32,6 +33,7 @@ export const VERSION_HISTORY = [
     'Project settings gained a mapping table: points named kp_1…kp_N can be given human names, so behaviour detection works without renaming the annotations.',
     'Points that are no longer in the schema can be removed with one confirmed action, and only by hand.',
     'Interpolation: a dialog with direction and overwrite choice; the server finds the neighbouring frame by animal_id and never writes outside the project.',
+    'Video player: boxes in Smooth boxes mode move continuously and no longer fly past the last annotated frame.',
   ]},
   { version: 'V16.0.0', current: false, changes: [
     { category: 'Интерфейс', icon: 'layers' },

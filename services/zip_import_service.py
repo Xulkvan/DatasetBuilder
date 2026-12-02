@@ -575,6 +575,29 @@ def _select_coco_files(paths, summaries: dict | None = None) -> tuple:
     return sorted(selected), sorted(skipped)
 
 
+def _coco_selection_invalid() -> HTTPException:
+    """A requested COCO file is not one of this archive's candidate names.
+
+    ``commit`` validates the manual selection on the router side before the
+    import starts; this is the service-level backstop, so a direct caller cannot
+    turn the parameter into an unvalidated path.
+    """
+    return HTTPException(400, {"key": "error.importCocoFileInvalid",
+                               "fallback": "Выбранный файл не принадлежит загруженному архиву."})
+
+
+def _coco_selection_empty() -> HTTPException:
+    """A manual selection arrived with no file in it.
+
+    Same refusal ``commit`` raises for ``coco_files: []``. The service has to
+    fail closed on its own: an empty explicit list used to mean "no frames" in
+    the image loop and then fall into the ``src`` branch of the COCO parse,
+    which imports the archive's first payload — a file the caller never named.
+    """
+    return HTTPException(400, {"key": "error.importCocoFileEmpty",
+                               "fallback": "Выберите хотя бы один COCO-файл."})
+
+
 def _as_int(value, default: int = 0) -> int:
     try:
         return int(value)
@@ -1111,6 +1134,19 @@ def _inspection_relative(paths, root: str) -> list:
     return out
 
 
+def _coco_paths_by_name(paths, root: str) -> dict:
+    """``{archive-relative POSIX name: absolute path}`` for the scanned files.
+
+    The manual COCO selection travels as archive-relative *names*, never as a
+    path, and this map is the only place a name becomes a path again. It is
+    built from the files this import's own scan just found under the archive's
+    scratch tree, so a name from another archive has no entry and is refused.
+    """
+    return {name: path
+            for path, name in zip(paths or [],
+                                  _inspection_relative(paths, root))}
+
+
 def _inspection_schema_edges(schema: list) -> list:
     """``[[parent_index, child_index], ...]`` from the stored ``parent`` field."""
     index = {str(item.get("name")): position
@@ -1429,6 +1465,12 @@ def inspect_dataset_zip(zip_path: str, project_id: int, db) -> dict:
     the schema comes from the same functions, so the dialog cannot disagree
     with the import that follows it.
 
+    ``files.selected`` plus ``files.skipped`` is the **candidate set** the
+    dialog offers and ``commit`` accepts as ``coco_files``: the archive-relative
+    names of every COCO payload the scan admitted, whether the heuristic chose
+    it or not. A JSON the scan refused (over :data:`MAX_COCO_JSON_BYTES`, or not
+    a COCO payload) is in neither list and can never be selected.
+
     A full project backup (``format: "full_backup"``) is reported as such and
     nothing is extracted: its restore path is the backup importer, not the
     dataset importer.
@@ -1578,7 +1620,17 @@ def inspect_dataset_zip(zip_path: str, project_id: int, db) -> dict:
 def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
                          source: str = "upload",
                          can_manage_schema: bool = False,
-                         schema_policy: Optional[str] = None) -> dict:
+                         schema_policy: Optional[str] = None,
+                         coco_files: Optional[list] = None) -> dict:
+    """Import one archive into ``project_id``.
+
+    ``coco_files`` is the manual COCO selection (plan §7.3): archive-relative
+    POSIX names of the ``*.json`` payloads to parse, validated against the
+    inspection token's candidate set before the call. ``None`` keeps the
+    heuristic (:func:`_select_coco_files`) exactly as before. With an explicit
+    selection the image set is narrowed to the frames those files reference, so
+    a split the user did not pick contributes neither images nor annotations.
+    """
     # resolve test-monkeypatchable limits
     _lim = _resolve_limits()
     _max_upload_bytes = _lim["MAX_UPLOAD_BYTES"]
@@ -1617,7 +1669,46 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
 
         coco_selected_paths: list = []
         coco_skipped_paths: list = []
-        if fmt == "coco":
+        if coco_files is not None:
+            # Manual selection (plan §7.3). The names are matched against the
+            # map this import's own scan just produced, so the request never
+            # contributes a path: a name that is not in the map is refused, and
+            # no join, normalise or stat ever runs on a request value.
+            #
+            # An empty explicit list is a refusal, not "no preference": with
+            # ``coco_files=[]`` the image narrowing below keeps no frame and the
+            # COCO parse then fell through to the ``src`` fallback, importing
+            # the archive's first payload nobody named (security audit P2).
+            #
+            # Materialise once, before the empty check: a one-shot iterable
+            # (generator, ``filter``, ``iter``) would otherwise be consumed by
+            # the membership loop below and leave an empty selection that takes
+            # the same ``src`` fallback (security audit 2, P2). After this line
+            # the argument behaves exactly like the list it yields.
+            coco_files = list(coco_files)
+            if not coco_files:
+                raise _coco_selection_empty()
+            if fmt != "coco":
+                raise _coco_selection_invalid()
+            coco_by_name = _coco_paths_by_name(coco_paths, tmp_dir)
+            for name in coco_files:
+                if name not in coco_by_name:
+                    raise _coco_selection_invalid()
+            coco_selected_paths = [coco_by_name[name] for name in coco_files]
+            chosen = set(coco_selected_paths)
+            coco_skipped_paths = [path for path in coco_paths
+                                  if path not in chosen]
+            # Only the frames the chosen files reference: a user who picks two
+            # splits did not ask for the third split's unannotated photos to
+            # land in the project as bare images.
+            chosen_stems: set = set()
+            for path in coco_selected_paths:
+                summary = coco_summaries.get(path) or {}
+                chosen_stems |= set(summary.get("stems") or ())
+            image_files_peek = [
+                path for path in image_files_peek
+                if _basename_no_ext(os.path.basename(path)) in chosen_stems]
+        elif fmt == "coco":
             coco_selected_paths, coco_skipped_paths = _select_coco_files(
                 coco_paths, summaries=coco_summaries)
         # A pose archive keeps every frame: its pHash is degenerate on the
@@ -1807,6 +1898,7 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
         parsed = {}
         coco_selected: list = []
         coco_skipped: list = []
+        coco_used: list = []
         incoming_schema: list = []
         incoming_edges: list = []
         unnamed_keypoints = False
@@ -1832,12 +1924,17 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
             for path in selected:
                 # Re-read the selected files here: the scan kept only metadata,
                 # so the peak stays one payload (security-2 F-1).
+                data = _read_coco_json(path)
+                if data is None:
+                    continue
                 file_boxes, file_meta = parse_coco_detailed(
-                    path, default_label=project_class)
+                    path, default_label=project_class, data=data)
+                coco_used.append(_rel(path))
                 for stem, boxes in file_boxes.items():
                     parsed.setdefault(stem, []).extend(boxes)
                 _merge_coco_categories(category_meta,
                                        file_meta.get("categories") or [])
+                del data, file_boxes
             _dedupe_boxes(parsed)
             dominant = _select_dominant_category(list(category_meta.values()),
                                                  project_class)
@@ -2001,6 +2098,7 @@ def _process_dataset_zip(zip_path: str, project_id: int, db, cancel_event=None,
                 "orphan_keypoints": orphan_keypoints,
                 "coco_files_selected": coco_selected,
                 "coco_files_skipped": coco_skipped,
+                "coco_files_used": coco_used,
                 "unnamed_keypoints": unnamed_keypoints}
 
     finally:

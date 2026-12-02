@@ -23,9 +23,12 @@
  *    cancelled dialog posts `.../import/inspect/cancel`.
  * 4. `POST .../import/commit` runs the import; the status poll and the toolbar
  *    cancel button behave as they did for the one-shot import.
+ * 5. A COCO archive with more than one annotation file adds a checkbox per
+ *    candidate to that dialog (and opens it when there is no schema conflict),
+ *    so the commit sends `coco_files` instead of trusting the heuristic.
  */
 
-import { plural } from '../i18n-format.js';
+import { currentLang, plural, pluralForm } from '../i18n-format.js';
 
 /**
  * @typedef {Window & typeof globalThis & {
@@ -93,6 +96,7 @@ function csrf(extra) {
 /**
  * @typedef {{
  *   token: string, format?: string, images?: number, annotations?: number,
+ *   files?: { selected?: string[], skipped?: string[] } | null,
  *   incoming_schema?: SchemaInfo, current_schema?: SchemaInfo,
  *   diff?: SchemaDiff, needs_confirmation?: boolean,
  *   recommended_policy?: string, can_replace?: boolean,
@@ -116,10 +120,33 @@ function csrf(extra) {
 /** @typedef {{ value: string | null, label: string, kind: 'primary' | 'ghost' | 'danger', autofocus?: boolean }} Choice */
 
 /**
+ * One COCO annotation file of the inspected archive, as the dialog lists it.
+ * @typedef {{ path: string, checked: boolean, group: 'selected' | 'skipped' }} CocoFileCandidate
+ */
+
+/**
+ * The commit body. `coco_files` is optional: the key is absent unless the user
+ * answered the file list, which keeps the server's Phase 1 heuristic.
+ * @typedef {{ token: string, schema_policy: string, coco_files?: string[] }} CommitBody
+ */
+
+/**
+ * The control `showChoice` hands to a body renderer: gate the answers that
+ * would proceed (everything but cancel) without taking them out of the tab
+ * order.
+ * @typedef {{ setConfirmEnabled: (enabled: boolean) => void }} DialogBodyControl
+ */
+
+/**
  * The `showChoice` contract from `js/ui.js`, taken as a dependency so the
  * module can be driven by a fake dialog in a test.
- * @typedef {(options: { title: string, text: string, note: string, choices: Choice[] }) => Promise<string | null>} ChoiceAsker
+ * @typedef {{
+ *   title: string, text: string, note: string, choices: Choice[],
+ *   render?: (host: HTMLElement, control: DialogBodyControl) => void,
+ * }} ChoiceOptions
  */
+
+/** @typedef {(options: ChoiceOptions) => Promise<string | null>} ChoiceAsker */
 
 /**
  * Thrown when the user answers "cancel" in the schema dialog. It is a state,
@@ -434,6 +461,203 @@ function renderResult(host, data) {
 }
 
 /**
+ * The COCO annotation files the dialog may list, in the server's order: the
+ * files the heuristic picked first, then the ones it skipped.
+ *
+ * Pure: no DOM and no i18n, so the ordering and the initial check state are
+ * unit-testable. A path appears once; a file the heuristic both picked and
+ * skipped counts as picked. Paths are returned exactly as received — they go
+ * back to the server as `coco_files`, which only accepts what `inspect`
+ * reported.
+ *
+ * @param {{ selected?: string[], skipped?: string[] } | null | undefined} files
+ * @returns {CocoFileCandidate[]}
+ */
+export function buildCocoFileCandidates(files) {
+  /** @type {CocoFileCandidate[]} */
+  const candidates = [];
+  /** @type {Set<string>} */
+  const seen = new Set();
+  const add = (/** @type {string[] | null | undefined} */ list,
+               /** @type {'selected' | 'skipped'} */ group) => {
+    if (!Array.isArray(list)) return;
+    for (const entry of list) {
+      if (typeof entry !== 'string' || entry.trim() === '') continue;
+      if (seen.has(entry)) continue;
+      seen.add(entry);
+      candidates.push({ path: entry, checked: group === 'selected', group });
+    }
+  };
+  add(files && files.selected, 'selected');
+  add(files && files.skipped, 'skipped');
+  return candidates;
+}
+
+/**
+ * Whether the import dialog must offer the manual file choice: a COCO archive
+ * with more than one candidate file. A single-file COCO archive, another
+ * format or a full backup keeps the pre-Phase-3 dialog.
+ *
+ * @param {{ format?: string, files?: { selected?: string[], skipped?: string[] } | null } | null | undefined} inspect
+ * @returns {boolean}
+ */
+export function shouldChooseCocoFiles(inspect) {
+  if (!inspect || inspect.format !== 'coco') return false;
+  return buildCocoFileCandidates(inspect.files).length > 1;
+}
+
+/**
+ * "n of m files" through the plural family. `plural()` fills `{n}` only, and
+ * the line needs `{total}` too, so the family is resolved here.
+ * @param {number} n
+ * @param {number} total
+ * @returns {string}
+ */
+function cocoFileCountText(n, total) {
+  const key = 'import.files.count_' + pluralForm(currentLang(), n);
+  const text = t(key, { n, total });
+  return text === key ? t('import.files.count_other', { n, total }) : text;
+}
+
+/**
+ * Checkboxes for the COCO annotation files of one archive.
+ *
+ * `showChoice` calls the returned function with the dialog body before the
+ * answers are wired, so the count line can gate them: zero checked files means
+ * no import, and the line says why. Every row is a `<label>` around a real
+ * `<input type="checkbox">` and the path as text, so Tab reaches each box and
+ * Space toggles it.
+ *
+ * @param {CocoFileCandidate[]} candidates
+ * @param {Set<string>} chosen checked paths; seeded from the heuristic and read
+ *   back after the dialog resolves
+ * @param {boolean} withTitle true when the dialog body also carries the schema
+ *   text and needs its own heading for the list
+ * @returns {(host: HTMLElement, control: DialogBodyControl) => void}
+ */
+function createCocoFileRender(candidates, chosen, withTitle) {
+  return (host, control) => {
+    const section = document.createElement('div');
+    section.className = 'c-import-files';
+
+    if (withTitle) {
+      const heading = document.createElement('div');
+      heading.className = 'c-import-files__title';
+      heading.textContent = t('import.files.title');
+      section.appendChild(heading);
+    }
+
+    const hint = document.createElement('div');
+    hint.className = 'c-import-files__hint';
+    hint.textContent = t('import.files.hint');
+    section.appendChild(hint);
+
+    const list = document.createElement('div');
+    list.className = 'c-import-files__list';
+    list.setAttribute('role', 'group');
+    list.setAttribute('aria-label', t('import.files.title'));
+
+    const count = document.createElement('div');
+    count.className = 'c-import-files__count';
+    // The line explains a blocked answer; announce it when it changes.
+    count.setAttribute('role', 'status');
+
+    const refresh = () => {
+      let checked = 0;
+      for (const candidate of candidates) {
+        if (chosen.has(candidate.path)) checked += 1;
+      }
+      count.textContent = checked === 0
+        ? t('import.files.empty')
+        : cocoFileCountText(checked, candidates.length);
+      count.classList.toggle('is-empty', checked === 0);
+      control.setConfirmEnabled(checked > 0);
+    };
+
+    for (const candidate of candidates) {
+      const row = document.createElement('label');
+      row.className = 'c-import-files__row';
+
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'c-import-files__check';
+      box.checked = chosen.has(candidate.path);
+      box.addEventListener('change', () => {
+        if (box.checked) chosen.add(candidate.path);
+        else chosen.delete(candidate.path);
+        refresh();
+      });
+
+      const path = document.createElement('span');
+      path.className = 'c-import-files__path';
+      path.textContent = candidate.path;
+
+      row.appendChild(box);
+      row.appendChild(path);
+      list.appendChild(row);
+    }
+
+    section.appendChild(list);
+    section.appendChild(count);
+    host.appendChild(section);
+    refresh();
+  };
+}
+
+/**
+ * A files-only question: the archive has several COCO JSONs and nothing to ask
+ * about the schema. Cancel keeps the project untouched; Import commits the
+ * checked files.
+ * @returns {ChoiceOptions}
+ */
+function buildFilesOnlyChoice() {
+  /** @type {Choice[]} */
+  const choices = [
+    { value: null, label: t('common.cancel'), kind: 'ghost' },
+    { value: 'import', label: t('import.files.confirm'), kind: 'primary', autofocus: true },
+  ];
+  return { title: t('import.files.title'), text: '', note: '', choices };
+}
+
+/**
+ * The dialog before an import: the schema conflict when there is one and the
+ * COCO file list when the archive has several annotation files. Both can be
+ * true at once; the answers keep their Phase 2 meaning, they only gain the
+ * files the commit will use.
+ *
+ * @param {InspectResult} inspect
+ * @param {{
+ *   conflict: boolean, files: boolean,
+ *   candidates: CocoFileCandidate[], chosen: Set<string>,
+ * }} options
+ * @returns {ChoiceOptions}
+ */
+export function buildImportChoice(inspect, options) {
+  const base = options.conflict ? buildSchemaChoice(inspect) : buildFilesOnlyChoice();
+  if (!options.files) return base;
+  return {
+    ...base,
+    render: createCocoFileRender(options.candidates, options.chosen, options.conflict),
+  };
+}
+
+/**
+ * The commit body. `coco_files` is sent only when the user answered the file
+ * list; without it the server applies its own Phase 1 heuristic.
+ *
+ * @param {string} token
+ * @param {string} policy
+ * @param {string[] | null} cocoFiles
+ * @returns {CommitBody}
+ */
+export function buildCommitBody(token, policy, cocoFiles) {
+  /** @type {CommitBody} */
+  const body = { token, schema_policy: policy };
+  if (Array.isArray(cocoFiles)) body.coco_files = cocoFiles.slice();
+  return body;
+}
+
+/**
  * @param {ImportDom} dom
  * @param {string} message
  * @param {string} colour
@@ -603,24 +827,40 @@ export async function runDatasetImport({ file, projectId, showChoice }) {
     // A DatasetBuilder full backup carries no dataset schema: it restores a
     // whole project, so the schema dialog never applies.
     const fullBackup = inspect.format === 'full_backup';
+    const schemaConflict = !fullBackup && inspect.needs_confirmation === true;
+    // The heuristic picked the COCO JSONs; a second candidate means the user
+    // may override it, with or without a schema conflict to decide as well.
+    const askFiles = !fullBackup && shouldChooseCocoFiles(inspect);
+    const candidates = askFiles ? buildCocoFileCandidates(inspect.files) : [];
+    /** @type {Set<string>} */
+    const chosen = new Set(candidates.filter((item) => item.checked).map((item) => item.path));
+    /** @type {string[] | null} */
+    let cocoFiles = null;
 
     /** @type {string} */
     let policy = 'auto';
-    if (!fullBackup && inspect.needs_confirmation === true) {
-      if (!ask) {
-        // No dialog available: never replace a schema without an answer.
-        policy = 'keep';
-      } else {
-        const answer = await ask(buildSchemaChoice(inspect));
-        if (cancelled || answer === null) {
-          await cancelInspection(projectId, inspect.token);
-          throw CANCELLED_BY_CHOICE;
-        }
-        policy = answer === 'replace' ? 'replace' : 'keep';
-      }
-    } else if (!fullBackup && (inspect.recommended_policy === 'keep'
+    if (!schemaConflict && !fullBackup && (inspect.recommended_policy === 'keep'
       || inspect.recommended_policy === 'replace')) {
       policy = inspect.recommended_policy;
+    }
+
+    if ((schemaConflict || askFiles) && ask) {
+      const answer = await ask(buildImportChoice(inspect, {
+        conflict: schemaConflict, files: askFiles, candidates, chosen,
+      }));
+      if (cancelled || answer === null) {
+        await cancelInspection(projectId, inspect.token);
+        throw CANCELLED_BY_CHOICE;
+      }
+      if (askFiles) {
+        // Only paths `inspect` reported: the server rejects anything else.
+        cocoFiles = candidates.filter((item) => chosen.has(item.path))
+          .map((item) => item.path);
+      }
+      if (schemaConflict) policy = answer === 'replace' ? 'replace' : 'keep';
+    } else if (schemaConflict) {
+      // No dialog available: never replace a schema without an answer.
+      policy = 'keep';
     }
 
     const commitAc = new AbortController();
@@ -629,7 +869,7 @@ export async function runDatasetImport({ file, projectId, showChoice }) {
     /** @type {ImportResult} */
     const result = await postJson(
       `/api/projects/${projectId}/import/commit`,
-      { token: inspect.token, schema_policy: policy },
+      buildCommitBody(inspect.token, policy, cocoFiles),
       commitAc.signal,
     );
     requestAc = null;

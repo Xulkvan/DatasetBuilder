@@ -170,6 +170,9 @@ _RULES += [
     # fail-closed reason as the two rules above.
     ("GET",    "/api/projects/{id}/keypoint_schema/history",    "project.manage"),
     ("POST",   "/api/projects/{id}/interpolate",                "annotation.write"),
+    # V16.1.0: the preview is part of the same write flow (same gate); the
+    # middleware is fail-closed, so the GET path must be listed explicitly.
+    ("GET",    "/api/projects/{id}/interpolate/candidates",     "annotation.write"),
 
     # --- Images: write operations on annotations ---
     ("POST",   "/api/images/{id}/rename",                       "annotation.write"),

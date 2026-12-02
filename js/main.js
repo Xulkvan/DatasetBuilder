@@ -59,6 +59,9 @@ import { enhanceSelect } from './components/custom-select.js';
 // V16.1 Phase 2: the dataset import inspects the archive and asks before it
 // touches the project skeleton. See js/features/import-dataset.js.
 import { runDatasetImport } from './features/import-dataset.js';
+// V16.1.0: the interpolation dialog (preview, direction, overwrite) is its own
+// module; this file only hands it the viewer state.
+import { createInterpolation } from './features/interpolation.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -4060,27 +4063,20 @@ window.playerOpenVideo = playerOpenVideo;
 window.openVideoPlayerFromCurrent = openVideoPlayerFromCurrent;
 
 
-async function openInterpolateDialog() {
-  if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
-  if (!requireImage() || !requireBox()) return;
-  const sel = getSelectedIndices();
-  const box = boxes[sel[0]];
-  if (box.animal_id == null) { setStatus(t('msg_209ba2')); return; }
-  const annId = (currentImageId && window._currentAnnIds) ? window._currentAnnIds[sel[0]] : null;
-  if (!annId) { setStatus(t('msg_b47bca')); return; }
-  const tid = await showPrompt(t('prompt.interpolateId.title'), { okText: t('prompt.interpolateId.ok') });
-  if (!tid) return;
-  const toId = parseInt(tid, 10);
-  if (isNaN(toId)) return;
-  try {
-    const r = await api(`/api/projects/${currentProjectId}/interpolate`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ animal_id: box.animal_id, from_ann_id: annId, to_ann_id: toId }),
-    });
-    setStatus(t('msg.interpolatedFrames', { n: r.interpolated_frames }));
-    haptic('success');
-  } catch (e) { setError(String(e.message).slice(0, 160)); }
-}
+// V16.1.0 interpolation: preview, direction and overwrite live in one module.
+// The server resolves the neighbouring frame by animal_id from the selected
+// box's annotation id; nothing here asks for a to_ann_id any more.
+const openInterpolateDialog = createInterpolation({
+  api, t, showChoice, haptic, setStatus, setError,
+  requireImage,
+  save: async () => { if (isDirty) await saveAnnotations(); },
+  getProjectId: () => currentProjectId,
+  getSelectedBox: () => {
+    const sel = getSelectedIndices();
+    return sel.length ? boxes[sel[0]] : null;
+  },
+  refresh: loadImages,
+});
 window.openInterpolateDialog = openInterpolateDialog;
 
 

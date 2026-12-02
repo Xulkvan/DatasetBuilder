@@ -197,6 +197,8 @@ MAX_FREEZE_LAYERS = 9
 # === Batch ===
 BATCH_IMPORT_CHUNK = 100
 BATCH_AUTOLABEL_COMMIT_EVERY = 20
+# V16.1.0: intermediate frames written per flush by services/interpolation_service.
+INTERPOLATE_CHUNK = 500
 
 # === Validation ===
 MIN_BOX_AREA = 0.005

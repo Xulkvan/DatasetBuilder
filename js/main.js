@@ -3938,7 +3938,7 @@ async function openVideoPlayer(videoId) {
   function draw() {
     const W = el.clientWidth, H = el.clientHeight;
     if (!W || !H || !el.videoWidth || !el.videoHeight) return;
-    canvas.width = W; canvas.height = H;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, W, H);
 

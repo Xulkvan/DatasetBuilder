@@ -24,6 +24,14 @@ def _purge_projects(db, project_ids: list) -> int:
     img_ids = [im.id for im in imgs]
     img_paths = [im.path for im in imgs]
     tag_ids = [t.id for t in db.query(Tag.id).filter(Tag.project_id.in_(project_ids)).all()]
+    # §7.5: the rows' identity is read before they are deleted, because the
+    # backup cleanup below runs after the commit and must be able to tell the
+    # purged rows' files from those of a project that reuses the id.
+    schema_identities = {
+        int(row.id): row.created_at
+        for row in db.query(Project.id, Project.created_at)
+                         .filter(Project.id.in_(project_ids)).all()
+    }
 
     # Удаляем строки в таблицах с FK на projects,
     # которые не покрыты каскадом (SQLite/MySQL/PG): без этого
@@ -81,6 +89,19 @@ def _purge_projects(db, project_ids: list) -> int:
         _remove_thumb(iid)
     for vp in video_paths:
         _remove_file_safe(vp)
+    # The §7.5 schema backups, after the commit (DB first, disk second). SQLite
+    # hands a new project the id of the deleted one, so a leftover
+    # keypoint_schema_project_<id>_*.json would become the next project's
+    # history; the payload's ``project_created_at`` stamp hides it as well, this
+    # is the primary half. The identity read above keeps the files of a project
+    # that takes the id between the commit and the scan. Best effort: the rows
+    # are already gone.
+    try:
+        from services.keypoint_schema_service import remove_schema_backups
+        remove_schema_backups(project_ids, schema_identities)
+    except Exception:
+        log.warning("project purge: schema backups of %s were not removed",
+                    project_ids)
 
     log_status("warning", "trash", f"Полностью удалено проектов: {len(project_ids)}, файлов: {len(img_paths)}")
     return len(project_ids)

@@ -159,6 +159,16 @@ _RULES += [
     ("GET",    "/api/projects/{id}/versions/diff",              "project.manage"),
     ("PUT",    "/api/projects/{id}/keypoint_schema",            "project.manage"),
     ("DELETE", "/api/projects/{id}/keypoint_schema",            "project.manage"),
+    # Plan §7.4: the orphan cleanup is project configuration, same gate as the
+    # schema PUT it repairs. Registered explicitly because the middleware is
+    # fail-closed: an unlisted ``/api/`` path is 403 for everyone.
+    ("GET",    "/api/projects/{id}/keypoint_schema/orphans",    "project.manage"),
+    ("DELETE", "/api/projects/{id}/keypoint_schema/orphans",    "project.manage"),
+    # Plan §7.5: the schema history is the list of backups the schema PUT can
+    # restore, so it takes the same gate as that PUT (readable history of a
+    # project's configuration is configuration). Explicit for the same
+    # fail-closed reason as the two rules above.
+    ("GET",    "/api/projects/{id}/keypoint_schema/history",    "project.manage"),
     ("POST",   "/api/projects/{id}/interpolate",                "annotation.write"),
 
     # --- Images: write operations on annotations ---

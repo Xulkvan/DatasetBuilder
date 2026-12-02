@@ -18,12 +18,18 @@
 export const VERSION_HISTORY = [
   { version: 'V16.1.0', current: true, changes: [
     { category: 'Разметка', icon: 'target' },
-    'Импорт COCO/YOLO-pose: рамки и keypoints пересчитываются в 640-пространство, кастомный скелет создаётся из датасета, поведение работает с именами точек из датасета.',
-    'Импорт COCO/YOLO-pose и схема проекта: перед импортом видно, чем схема датасета отличается от текущей, и можно оставить её, заменить схемой датасета или отменить; заменённая схема сохраняется в резервную копию, старые точки остаются в базе.',
+    'Импорт COCO/YOLO-pose: рамки и точки скелета пересчитываются под рабочую область, скелет берётся из датасета, а проверка поведения понимает имена точек из датасета.',
+    'Перед импортом окно показывает, чем скелет датасета отличается от схемы проекта, и даёт выбрать: оставить текущую схему, заменить её схемой датасета или отменить импорт; заменённая схема уходит в резервную копию, а старые точки остаются в базе.',
+    'Если в архиве несколько файлов COCO, в этом же окне отмечаются те, которые нужно импортировать.',
+    'В настройках проекта появилась таблица соответствий: точкам с именами kp_1…kp_N можно дать понятные имена, и проверка поведения заработает без переименования разметки.',
+    'Точки, которых больше нет в схеме, удаляются одним подтверждённым действием и только вручную.',
   ], changesEn: [
     { category: 'Annotation', icon: 'target' },
-    'COCO/YOLO-pose import: boxes and keypoints are remapped into the 640 space, a custom skeleton is created from the dataset, and behavior detection works with the dataset\'s keypoint names.',
-    'COCO/YOLO-pose import and the project schema: before importing you can see how the dataset skeleton differs from the current one and keep it, replace it with the dataset schema or cancel; a replaced schema is backed up and the old points stay in the database.',
+    'COCO/YOLO-pose import: boxes and skeleton points are recalculated for the working area, the skeleton comes from the dataset, and behaviour detection understands the dataset\'s own point names.',
+    'Before importing, the dialog shows how the dataset skeleton differs from the project schema, and lets you keep the current schema, replace it with the dataset one or cancel the import; a replaced schema is backed up and the old points stay in the database.',
+    'When the archive holds several COCO files, the same dialog lets you tick the ones to import.',
+    'Project settings gained a mapping table: points named kp_1…kp_N can be given human names, so behaviour detection works without renaming the annotations.',
+    'Points that are no longer in the schema can be removed with one confirmed action, and only by hand.',
   ]},
   { version: 'V16.0.0', current: false, changes: [
     { category: 'Интерфейс', icon: 'layers' },

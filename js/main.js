@@ -31,7 +31,7 @@ import {
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
-import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
+import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js'; import './features/keypoint-orphans.js'; import './features/keypoint-canonical-map.js';
 // V16 W8: per-project autolabel confidence + the debug layer renderer.
 import { clearDebugLayer, mapSavedBoxes, renderDebugBoxes } from './features/debug-layer.js';
 import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider } from './features/confidence-threshold.js';

@@ -363,6 +363,7 @@ from schemas_backup import (
     TagEntry, ImageTagEntry, VersionEntry, BlurRegionEntry,
     BehaviorValidationEntry, KeypointSchemaEntry, StreamEntry, WebhookEntry,
 )
+from services.keypoint_schema_service import dump_schema_doc, parse_schema_doc
 
 
 def _write_json_stream(zf, arcname: str, items_iter) -> int:
@@ -472,9 +473,11 @@ def export_full_project(
     schema_entry = None
     if schema_row and schema_row.schema_json:
         try:
-            parsed = json.loads(schema_row.schema_json)
-            if isinstance(parsed, list) and parsed:
-                schema_entry = KeypointSchemaEntry(schema_list=parsed)
+            # ADR-0024: one parser for both the legacy list and the object.
+            doc = parse_schema_doc(schema_row.schema_json)
+            if doc["schema_list"]:
+                schema_entry = KeypointSchemaEntry(
+                    schema_list=doc["schema_list"], edges=doc["edges"])
         except Exception:
             warnings.append("keypoint schema unparsable, skipped")
 
@@ -871,12 +874,14 @@ def import_full_project(
         if os.path.exists(schema_path):
             try:
                 with open(schema_path, encoding="utf-8") as f:
-                    sk = json.load(f)
-                schema_list = sk.get("schema_list") if isinstance(sk, dict) else None
-                if schema_list:
+                    # A backup written before ADR-0024 has ``schema_list`` only;
+                    # the parser then yields no edges, which restores as before.
+                    doc = parse_schema_doc(f.read())
+                if doc["schema_list"]:
                     db.add(ProjectKeypointSchema(
                         project_id=new_pid,
-                        schema_json=json.dumps(schema_list, ensure_ascii=False),
+                        schema_json=dump_schema_doc(doc["schema_list"],
+                                                    doc["edges"]),
                     ))
             except Exception:
                 warnings.append("failed to restore keypoint_schema")

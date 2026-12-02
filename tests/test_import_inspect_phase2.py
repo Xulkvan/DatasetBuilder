@@ -169,7 +169,11 @@ def _schema_names(project_id: int):
                  .filter(ProjectKeypointSchema.project_id == project_id).first())
         if row is None or not row.schema_json:
             return None
-        return [item["name"] for item in json.loads(row.schema_json)]
+        raw = json.loads(row.schema_json)
+        # ADR-0024: a row may hold the legacy list or {"schema_list", "edges"}.
+        if isinstance(raw, dict):
+            raw = raw.get("schema_list") or []
+        return [item["name"] for item in raw]
     finally:
         db.close()
 

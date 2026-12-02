@@ -1269,8 +1269,36 @@ html[data-hide-hints="1"] .hint { display: none; }
 .modal h2, .modal h3 { margin: 0 0 8px; font-size: 1.0625rem; font-weight: 600; letter-spacing: -0.2px; }
 .modal p { margin: 0 0 20px; font-size: 0.875rem; color: var(--text-secondary); line-height: 1.55; }
 #dialogText {
+  margin: 0 0 var(--space-5);
+  font-size: 0.875rem; color: var(--text-secondary); line-height: 1.55;
   white-space: pre-wrap; word-break: break-word; overflow-wrap: anywhere;
   max-height: 40vh; overflow-y: auto; padding-right: 12px; }
+
+/* Phase 3.3 (import-pose, COCO file choice): the dialog body is a column. The
+   prose keeps its own 40vh cap and stays the only `aria-describedby` target;
+   a caller's block (`.dialog-extras`) is a sibling that takes the height left
+   over, so the prose scroller can never clip a checklist or the count line
+   under it (visual audit 1, P1). Empty — every dialog without a renderer — the
+   slot is `display: none` and the layout is the one it always had. Scoped to
+   `#dialogModal`: every other `.modal-body` keeps its block layout.
+
+   The wrapper adds no horizontal inset: before 7.3 `#dialogText` was a direct
+   child of `.modal` and the insets came from its own rules (left
+   `--modal-pad`, right 12px) — the wrapper must not double them, or every
+   plain `showConfirm` prose column loses 24px on the right (code audit 2, P2).
+   So the wrapper keeps `.modal-body`'s vertical flow only, the prose re-applies
+   the left inset it used to inherit, and the extras slot applies `--modal-pad`
+   itself to line the checklist up with the title and the buttons. */
+#dialogModal .modal-body {
+  display: flex; flex-direction: column;
+  flex: 0 1 auto; min-height: 0;
+  padding-left: 0; padding-right: 0; }
+#dialogModal #dialogText { padding-left: var(--modal-pad); }
+#dialogModal .dialog-extras {
+  display: flex; flex-direction: column;
+  flex: 0 1 auto; min-height: 0;
+  padding-left: var(--modal-pad); padding-right: var(--modal-pad); }
+#dialogModal .dialog-extras:empty { display: none; }
 
 #dialogText.backup-info {
   white-space: normal; margin-bottom: 0; padding-right: 0;
@@ -1310,6 +1338,57 @@ html[data-hide-hints="1"] .hint { display: none; }
    answer needs the attribute honoured explicitly: a dialog that hides it must
    not leave a hollow button behind (audit P3-7). */
 #dialogModal #dialogExtra[hidden] { display: none; }
+/* Phase 3.3 (import-pose, COCO file choice): an answer that cannot be given
+   yet is marked `.is-disabled` + `aria-disabled`, never `disabled`, so it stays
+   in the tab order and the focus ring still shows. Hover is neutralised per
+   tier: a ghost must not tint, a danger must not brighten. */
+#dialogModal .modal-actions .btn.is-disabled { opacity: 0.5; cursor: not-allowed; }
+#dialogModal .modal-actions .btn-ghost.is-disabled:hover,
+#dialogModal .modal-actions .btn-ghost.is-disabled:active {
+  background: transparent; border-color: var(--hairline-strong); }
+#dialogModal .modal-actions .btn-danger.is-disabled:hover,
+#dialogModal .modal-actions .btn-danger.is-disabled:active { filter: none; }
+
+/* Manual choice of the COCO annotation files (import-pose Phase 3.3).
+   The archive can hold several JSONs; the heuristic picks the split and this
+   list is the override. It scrolls inside the dialog instead of growing it,
+   and it is the part that gives up height when the dialog is short: the hint
+   above and the count below never shrink, so the line that explains a gated
+   answer stays on screen (visual audit 1, P1). */
+.c-import-files {
+  display: flex; flex-direction: column;
+  min-height: 0; margin: 0 0 var(--space-4); }
+.c-import-files__title {
+  flex: none;
+  font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em;
+  text-transform: uppercase; color: var(--text-secondary);
+  margin-bottom: var(--space-2); }
+.c-import-files__hint {
+  flex: none;
+  font-size: 0.8125rem; color: var(--text-secondary); line-height: 1.45;
+  margin-bottom: var(--space-2); }
+.c-import-files__list {
+  display: flex; flex-direction: column; gap: var(--space-1);
+  flex: 1 1 auto; min-height: 0;
+  max-height: calc(var(--space-10) * 4);
+  overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--separator); border-radius: var(--radius-sm);
+  background: var(--surface-2); }
+.c-import-files__row {
+  display: flex; align-items: flex-start; gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono); font-size: 0.8125rem;
+  color: var(--text-primary); cursor: pointer; }
+.c-import-files__row:hover { background: var(--fill-1); }
+.c-import-files__check { flex: none; accent-color: var(--accent); }
+.c-import-files__path { word-break: break-all; line-height: 1.45; }
+.c-import-files__count {
+  flex: none;
+  margin-top: var(--space-2); font-size: 0.8125rem; font-weight: 500;
+  color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.c-import-files__count.is-empty { color: var(--danger); }
 .modal-body { overflow-y: auto; flex: 1; min-height: 0; }
 .modal-input { width: 100%; padding: 10px 14px;
   border-radius: var(--radius-sm); border: 1px solid var(--hairline-strong);
@@ -3649,6 +3728,75 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 }
 .kpschema-badge.custom  { background: var(--accent-soft); color: var(--accent); }
 .kpschema-badge.default { background: var(--bg-hover); color: var(--text-secondary); }
+/* The cleanup button keeps focus while its request is in flight: a `disabled`
+   attribute would move focus to the background page before the confirm opens,
+   so the busy look is a class next to `aria-disabled`/`aria-busy`. */
+.btn-ghost.js-orphan-cleanup.is-disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+.btn-ghost.js-orphan-cleanup.is-disabled:hover,
+.btn-ghost.js-orphan-cleanup.is-disabled:active {
+  background: transparent;
+  border-color: var(--hairline-strong);
+}
+
+/* -- kp_N -> canonical name mapping (import-pose Phase 3.6) --
+   An additive block under the schema editor: only the points a behavior
+   heuristic cannot read (`kp_1`, or one with a stored `canonical`) get a row.
+   The block is a control surface, not data, so it paints no glass: surface
+   tokens and the panel's hairline only. `[hidden]` is restated because the
+   block's own `display` would otherwise beat the UA rule. */
+.c-kpmap { display: flex; flex-direction: column; gap: var(--space-2); }
+.c-kpmap[hidden] { display: none; }
+.c-kpmap__title {
+  font-size: var(--font-11); font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-secondary); }
+.c-kpmap__hint { margin: 0; }
+.c-kpmap__note { margin: 0; }
+.c-kpmap__head,
+.c-kpmap__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: center; gap: var(--space-2);
+  min-width: 0; }
+.c-kpmap__head {
+  font-size: var(--font-11); font-weight: 600;
+  letter-spacing: 0.04em; text-transform: uppercase;
+  color: var(--text-secondary);
+  padding: 0 var(--space-2); }
+.c-kpmap__rows {
+  display: flex; flex-direction: column; gap: var(--space-1);
+  /* Sized so the common YOLO schema (5–8 points) is fully visible at 1280×720;
+     a longer vocabulary still scrolls, and the modal body owns the rest. */
+  max-height: calc(var(--space-10) * 8); overflow-y: auto;
+  padding: var(--space-1);
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm);
+  background: var(--surface-2); }
+.c-kpmap__row {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-xs);
+  font-size: 0.8125rem; color: var(--text-primary);
+  cursor: pointer; }
+.c-kpmap__row:hover { background: var(--fill-1); }
+.c-kpmap__name {
+  min-width: 0; overflow-wrap: anywhere;
+  font-family: var(--font-mono); }
+/* The row control is the app-wide native `select`: this selector is (0,2,1) and
+   cannot outrank `select:not(.custom-select > select):not(.c-select__control)`
+   at (0,2,2), so only the overflow guard below takes effect. The control renders
+   at the generic 14px / 8–12px box — 34.4px measured — not at `--control-sm`
+   (DESIGN.md, KeypointMap). Raising the specificity is a visual decision, not a
+   refactor: it would change the row geometry the visual round signed off. */
+.c-kpmap__row select.c-kpmap__select {
+  min-width: 0; }
+.c-kpmap__actions {
+  display: flex; align-items: center; gap: var(--space-3);
+  flex-wrap: wrap; }
+.c-kpmap__status { margin: 0; }
+.c-kpmap__status.is-error { color: var(--danger); }
+.c-kpmap__save.is-disabled { opacity: 0.5; cursor: progress; }
 
 /* -- Streams -- */
 .streams-list {

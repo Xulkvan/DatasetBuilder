@@ -613,58 +613,280 @@ def versions_diff(project_id: int,
 @router.get("/api/projects/{project_id}/keypoint_schema")
 def get_project_keypoint_schema(project_id: int,
                                 user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The schema in effect plus the vocabulary a point's ``canonical`` may use.
+
+    ``canonical_names`` is the exact, ordered vocabulary from
+    :data:`services.keypoint_aliases.CANONICAL_NAMES` — the settings panel's
+    ``kp_N -> canonical`` table (plan §7.6) reads it instead of keeping a second
+    copy in JavaScript, so the two halves cannot drift. Additive: the schema
+    editor reads only ``schema``/``edges`` and ignores an unknown key.
+    """
     check_project_access(db, project_id, user)
     from models import ProjectKeypointSchema
     from config import KEYPOINT_SCHEMA
+    from services.keypoint_aliases import CANONICAL_NAMES
+    from services.keypoint_schema_service import edges_from_parents, parse_schema_doc
+    canonical_names = list(CANONICAL_NAMES)
     row = (db.query(ProjectKeypointSchema)
              .filter(ProjectKeypointSchema.project_id == project_id).first())
     if row and row.schema_json:
-        import json as _json
-        try:
-            custom = _json.loads(row.schema_json)
+        doc = parse_schema_doc(row.schema_json)
+        if doc["schema_list"]:
+            # ADR-0024: a legacy list row has no stored graph, so the canvas
+            # draws the parent tree exactly as before this change.
             return {"project_id": project_id, "source": "custom",
-                    "schema": custom}
-        except Exception:
-            pass
+                    "schema": doc["schema_list"],
+                    "edges": doc["edges"] or edges_from_parents(doc["schema_list"]),
+                    "canonical_names": canonical_names}
+    default_schema = [
+        {"name": n, "label_ru": ru, "label_en": en, "parent": p}
+        for (n, ru, en, p) in KEYPOINT_SCHEMA
+    ]
     return {
         "project_id": project_id,
         "source": "default",
-        "schema": [
-            {"name": n, "label_ru": ru, "label_en": en, "parent": p}
-            for (n, ru, en, p) in KEYPOINT_SCHEMA
-        ],
+        "schema": default_schema,
+        "edges": edges_from_parents(default_schema),
+        "canonical_names": canonical_names,
     }
+
+
+@router.get("/api/projects/{project_id}/keypoint_schema/history")
+def get_project_keypoint_schema_history(
+        project_id: int,
+        user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The schemas this project replaced, newest first (plan §7.5).
+
+    Read-only and file-based: ``BACKUP_DIR`` is the whole store, nothing is
+    written and no table exists. ``403`` without ``project.manage`` comes from
+    the route table, the same gate as the ``PUT`` that restores one. A file for
+    another project, a damaged file, a linked file and a file this app did not
+    write are not listed, so a listed ``file`` is always a name the restore
+    accepts.
+
+    Only identity-stamped backups are exposed: a file without
+    ``project_created_at`` (a legacy file written before §7.5) is kept on disk
+    but not listed and cannot be restored, because it cannot prove which project
+    it belongs to. The project row's ``created_at`` is handed to the service for
+    that check and for the id reuse: a backup of a hard-deleted project whose id
+    SQLite reused is not this project's history.
+    """
+    proj = check_project_access(db, project_id, user)
+    from services.keypoint_schema_service import list_schema_backups
+    return {"project_id": project_id,
+            "backups": list_schema_backups(project_id, proj.created_at)}
 
 
 @router.put("/api/projects/{project_id}/keypoint_schema")
 def put_project_keypoint_schema(project_id: int,
                                 payload: dict = _Body(...),
                                 user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Save a schema, or restore one the history lists (plan §7.5).
+
+    Two bodies, one apply step:
+
+    * ``{"schema": [...], "edges": [...]?}`` — today's save;
+    * ``{"restore_file": "<basename>"}`` — restore a backup listed by
+      ``GET .../keypoint_schema/history``. The name is resolved *through that
+      listing* (``read_schema_backup``), so a request value is never joined to
+      ``BACKUP_DIR``; the backup's points and edges then take the same path as a
+      save: same point validation, same edges validation, and the schema being
+      replaced is backed up with reason ``restore`` (a save uses ``replace``).
+
+    The two bodies differ in one policy, and only one: a **restore replaces the
+    whole document** (the backup's points verbatim, no merge with the schema
+    being replaced), because a backup is a document, not an editor payload —
+    restoring A after B added a ``canonical`` must return A, not A with B's
+    mapping attached. A normal save keeps the by-name merge (ADR-0024), because
+    the editor sends only the fields it edits.
+
+    A body carrying both is ambiguous and gets the same ``400`` as an unknown
+    name; nothing is written in either case.
+    """
     check_project_access(db, project_id, user)
-    from models import ProjectKeypointSchema
     proj = (db.query(Project)
               .filter(Project.id == project_id).first())
     if not proj:
         raise HTTPException(404, {"key": "error.projectNotFound",
                                  "fallback": "Project not found"})
-    schema = payload.get("schema")
+    if "restore_file" in payload:
+        if "schema" in payload or "edges" in payload:
+            raise _schema_history_invalid()
+        backup = _read_restore_backup(project_id, payload.get("restore_file"),
+                                      proj.created_at)
+        result = _apply_keypoint_schema(db, project_id, backup["schema"],
+                                        backup["edges"], edges_given=True,
+                                        backup_reason="restore", merge=False,
+                                        project_created_at=proj.created_at)
+        result["restored_from"] = backup["file"]
+        log_status("info", "project",
+                   f"keypoint schema of project #{project_id} restored from "
+                   f"{backup['file']}")
+        return result
+    edges_given = "edges" in payload and payload.get("edges") is not None
+    return _apply_keypoint_schema(db, project_id, payload.get("schema"),
+                                  payload.get("edges"), edges_given=edges_given,
+                                  project_created_at=proj.created_at)
+
+
+def _apply_keypoint_schema(db, project_id: int, schema, request_edges,
+                           *, edges_given: bool,
+                           backup_reason: str = "replace",
+                           merge: bool = True,
+                           project_created_at=None) -> dict:
+    """Validate, merge and store one schema document; the only apply step.
+
+    A normal save and a restore of a listed backup both arrive here, so the point
+    validation, the edges validation and the safety copy of the schema being
+    replaced cannot drift apart between the two bodies. ``edges_given`` says the
+    caller's ``request_edges`` are authoritative; when they are not, the stored
+    graph is kept so an editor that sends only ``schema`` cannot erase it.
+
+    One implementation, two policies, and they differ only in ``merge``:
+
+    * ``merge=True`` (a save) starts every point from the stored point of the
+      same name (ADR-0024): an editor that sends only ``{name, parent}`` must not
+      erase a stored field it does not know about (``canonical`` next);
+    * ``merge=False`` (a restore) applies the backup's points **verbatim**: a
+      field that exists only in the schema being replaced (a ``canonical`` added
+      after the backup was written) does not survive, so restoring A returns A.
+
+    ``project_created_at`` is stamped into the safety copy (see
+    :func:`services.keypoint_schema_service.backup_schema`), which is what keeps
+    a purged project's backup out of the history of the project that reuses its
+    id. The replaced schema goes to ``BACKUP_DIR`` before the row is written
+    with ``backup_reason`` — ``restore`` for a restore, ``replace`` for a save.
+    The default 17 is never backed up: ``DELETE /keypoint_schema`` returns to it.
+    The canonical override cache is invalidated after the commit, so a restored
+    ``canonical`` is visible in this process at once; the 60 s TTL covers the
+    other worker processes.
+    """
+    from models import ProjectKeypointSchema
+    from services.keypoint_schema_service import (
+        backup_schema,
+        dump_schema_doc,
+        invalidate_canonical_cache,
+        merge_edges_by_name,
+        parse_schema_doc,
+    )
     if not isinstance(schema, list) or not schema:
         raise HTTPException(400, "schema должен быть непустым массивом")
     for pt in schema:
-        if not isinstance(pt, dict) or not pt.get("name"):
+        if not isinstance(pt, dict) or not str(pt.get("name") or "").strip():
             raise HTTPException(400, "Каждая точка должна иметь 'name'")
-    import json as _json
+    names = {str(pt["name"]).strip() for pt in schema}
+
     row = (db.query(ProjectKeypointSchema)
              .filter(ProjectKeypointSchema.project_id == project_id).first())
+    stored = (parse_schema_doc(row.schema_json) if row is not None
+              else {"schema_list": [], "edges": []})
+    stored_by_name = {point["name"]: point for point in stored["schema_list"]}
+
+    # Merge by name (ADR-0024): an editor that sends only ``{name, parent}``
+    # must not erase a stored field it does not know about (``canonical`` next).
+    # A restore opts out (``merge=False``): its backup is a whole document.
+    merged: list[dict] = []
+    for pt in schema:
+        name = str(pt["name"]).strip()
+        point = dict(stored_by_name.get(name) or {}) if merge else {}
+        point.update(pt)
+        point["name"] = name
+        if "canonical" in pt:
+            canonical = _clean_canonical(pt.get("canonical"))
+            if canonical is None:
+                point.pop("canonical", None)
+            else:
+                point["canonical"] = canonical
+        merged.append(point)
+
+    if edges_given:
+        _validate_schema_edges(request_edges, names)
+        edges = merge_edges_by_name(request_edges, merged)
+    else:
+        # The editor sends only ``schema``; the dataset graph must survive it.
+        edges = merge_edges_by_name(stored["edges"], merged)
+
+    stored_json = dump_schema_doc(merged, edges)
     if row is None:
         row = ProjectKeypointSchema(project_id=project_id,
-                                    schema_json=_json.dumps(schema))
+                                    schema_json=stored_json)
         db.add(row)
     else:
-        row.schema_json = _json.dumps(schema)
+        backup_schema(project_id, stored["schema_list"],
+                      reason=backup_reason, edges=stored["edges"],
+                      project_created_at=project_created_at)
+        row.schema_json = stored_json
     db.commit()
+    invalidate_canonical_cache(project_id)
     return {"project_id": project_id, "source": "custom",
-            "schema": schema, "count": len(schema)}
+            "schema": merged, "edges": edges, "count": len(merged)}
+
+
+_SCHEMA_HISTORY_INVALID = {"key": "error.schemaHistoryInvalid",
+                           "fallback": "Unknown schema backup"}
+
+
+def _schema_history_invalid() -> HTTPException:
+    """The one refusal of a restore (§7.5); it never says which rule failed."""
+    return HTTPException(400, dict(_SCHEMA_HISTORY_INVALID))
+
+
+def _read_restore_backup(project_id: int, name, project_created_at=None) -> dict:
+    """Resolve ``restore_file`` through the project's listing; ``400`` when not.
+
+    ``read_schema_backup`` does the whole check — bare name, same project, file
+    actually present in ``BACKUP_DIR``, usable and stamped for this project row —
+    so the route has no second copy of it.
+    """
+    from services.keypoint_schema_service import (
+        SchemaBackupInvalidError, read_schema_backup)
+    try:
+        return read_schema_backup(project_id, name, project_created_at)
+    except SchemaBackupInvalidError:
+        raise _schema_history_invalid()
+
+
+def _clean_canonical(value) -> str | None:
+    """Trim a request ``canonical``; ``None`` means "drop the key".
+
+    ``null`` in the request body counts as absent, not as a non-string error:
+    it can only clear a mapping, never store one (ADR-0025 §4). A non-string or
+    a value longer than :data:`MAX_CANONICAL_LENGTH` is a 400. The value is
+    **not** checked against the vocabulary: a future vocabulary must not need a
+    migration, and the resolver ignores an unknown value.
+    """
+    if value is None:
+        return None
+    from services.keypoint_schema_service import MAX_CANONICAL_LENGTH
+    if not isinstance(value, str):
+        raise HTTPException(400, {
+            "key": "error.schemaCanonicalInvalid",
+            "fallback": "canonical must be a string",
+        })
+    cleaned = value.strip()
+    if len(cleaned) > MAX_CANONICAL_LENGTH:
+        raise HTTPException(400, {
+            "key": "error.schemaCanonicalInvalid",
+            "fallback": "canonical must be a string",
+        })
+    return cleaned or None
+
+
+def _validate_schema_edges(edges, names: set[str]) -> None:
+    """400 for anything but a list of two known, distinct point names."""
+    error = HTTPException(400, {
+        "key": "error.schemaEdgeUnknownPoint",
+        "fallback": "Edge refers to a point that is not in the schema",
+    })
+    if not isinstance(edges, list):
+        raise error
+    for pair in edges:
+        if (not isinstance(pair, (list, tuple)) or len(pair) != 2
+                or not isinstance(pair[0], str) or not isinstance(pair[1], str)):
+            raise error
+        a, b = pair[0].strip(), pair[1].strip()
+        if not a or not b or a == b or a not in names or b not in names:
+            raise error
 
 
 @router.delete("/api/projects/{project_id}/keypoint_schema")
@@ -672,11 +894,180 @@ def reset_project_keypoint_schema(project_id: int,
                                   user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     check_project_access(db, project_id, user)
     from models import ProjectKeypointSchema
+    from services.keypoint_schema_service import invalidate_canonical_cache
     db.query(ProjectKeypointSchema).filter(
         ProjectKeypointSchema.project_id == project_id
     ).delete(synchronize_session=False)
     db.commit()
+    invalidate_canonical_cache(project_id)
     return {"project_id": project_id, "source": "default"}
+
+
+@router.get("/api/projects/{project_id}/keypoint_schema/orphans")
+def get_project_keypoint_schema_orphans(
+        project_id: int,
+        user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """How many keypoint rows the live schema hides (ADR-0022 D6, plan §7.4).
+
+    Read-only: the settings panel shows this number before the owner confirms a
+    cleanup. ``fingerprint`` is a stable digest of the orphan ``(name, count)``
+    set; the panel sends it back with the confirmed ``DELETE`` so the guard is
+    bound to the rows the dialog named, not only to their number. ``403``
+    without ``project.manage`` comes from the route table, not from here. A
+    stored schema row that cannot be read answers the same ``400
+    error.schemaUnreadable`` the delete does, so the panel never offers a count
+    the confirmed action will refuse.
+    """
+    check_project_access(db, project_id, user)
+    from services.keypoint_schema_service import (
+        SchemaUnreadableError, orphan_breakdown)
+    try:
+        summary = orphan_breakdown(db, project_id)
+    except SchemaUnreadableError:
+        raise HTTPException(400, {
+            "key": "error.schemaUnreadable",
+            "fallback": "The project's keypoint schema cannot be read; "
+                        "nothing was deleted",
+        })
+    return {"project_id": project_id,
+            "count": summary["count"],
+            "names": summary["names"],
+            "fingerprint": summary["fingerprint"]}
+
+
+def _confirmed_orphan_count(payload: Optional[dict]) -> Optional[int]:
+    """The count the owner confirmed in ``DELETE``'s optional body, or ``None``.
+
+    ``payload`` is the parsed JSON body: ``None`` when absent or literal
+    ``null``. ``{"expected_count": null}`` and a body without the key mean the
+    same as no body — the pre-guard behaviour — so an older client that sends a
+    body for another reason is not refused. Any other value must be a
+    non-negative ``int``: ``true`` is excluded explicitly because ``bool`` is an
+    ``int`` in Python and would otherwise pass as ``1``, which is exactly the
+    value that could authorise a confirmed count of one. A malformed value is
+    ``400 error.schemaCountInvalid`` with nothing read and nothing deleted.
+    """
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("expected_count")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise HTTPException(400, {
+            "key": "error.schemaCountInvalid",
+            "fallback": "expected_count must be a whole number of zero or "
+                        "more; nothing was deleted",
+        })
+    return int(value)
+
+
+#: The wire shape of an orphan-set fingerprint: a SHA-256 hex digest. Hex is
+#: case-insensitive, so upper case is accepted and lower-cased for comparison.
+ORPHAN_FINGERPRINT_RE = re.compile(r"[0-9a-fA-F]{64}")
+
+
+def _confirmed_orphan_fingerprint(payload: Optional[dict]) -> Optional[str]:
+    """The orphan-set fingerprint the owner confirmed, or ``None``.
+
+    The sharp half of the guard: ``GET …/keypoint_schema/orphans`` returns a
+    ``fingerprint`` of the orphan rows' ``(name, count)`` set and the panel
+    sends it back here, so a schema save that changes *which* groups are orphans
+    without changing how many is refused like any other change. The digest is a
+    lowercase SHA-256 hex string; any other shape — a number, a short or
+    non-hex string, ``true`` — is a malformed request, answered ``400
+    error.schemaFingerprintInvalid`` before the service is reached. That key is
+    its own instead of reusing ``error.schemaCountInvalid``: the latter's
+    sentence names "the number of points", which would be a false statement
+    about a digest and is still the answer for a bad ``expected_count``.
+    ``None`` (absent, ``null``) means the caller promises nothing.
+    """
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("expected_fingerprint")
+    if value is None:
+        return None
+    if not isinstance(value, str) or not ORPHAN_FINGERPRINT_RE.fullmatch(value):
+        raise HTTPException(400, {
+            "key": "error.schemaFingerprintInvalid",
+            "fallback": "expected_fingerprint must be a 64-character hex "
+                        "digest; nothing was deleted",
+        })
+    return value.lower()
+
+
+@router.delete("/api/projects/{project_id}/keypoint_schema/orphans")
+def delete_project_keypoint_schema_orphans(
+        project_id: int,
+        payload: Optional[dict] = Body(None),
+        user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Remove exactly the keypoint rows the live schema hides; explicit only.
+
+    The owner's one confirmed action for the rows a schema ``replace`` left
+    behind (plan §7.4). Nothing calls this from a save, an import or a
+    background job. Trashed images keep their rows, and no file, annotation or
+    schema is touched.
+
+    The optional body carries the confirmation the panel showed:
+
+    * ``{"expected_fingerprint": "<64 hex>"}`` — the orphan set
+      (``(name, count)`` groups) the preview returned. A schema save committed
+      between the preview and this request can swap the set while keeping the
+      number (reproduced: ``old_tail`` -> ``tail_root``, 1 both times), so the
+      delete is bound to the set, not its size: a mismatch is ``409
+      error.schemaChanged`` with ``expected`` (the sent count, or ``null``) and
+      ``count``, and no row is removed.
+    * ``{"expected_count": <int>}`` — the number the panel printed, kept for one
+      release for clients that do not send a fingerprint. **When both are sent
+      the fingerprint decides**; a count-only request keeps the previous
+      count comparison, which cannot see a set swap of equal size.
+    * absent body, ``null``, or a ``null`` value for either key — that
+      confirmation is absent. With both absent the delete is unguarded (the
+      snapshot's orphans, as before the guard); with only one absent the other
+      still guards.
+
+    A value that is not a non-negative whole number (``expected_count``) or not a
+    64-character hex digest (``expected_fingerprint``) is a malformed request —
+    ``400 error.schemaCountInvalid`` / ``400 error.schemaFingerprintInvalid`` —
+    and is refused before the service is reached, because neither can be a
+    confirmed count or set.
+    """
+    check_project_access(db, project_id, user)
+    expected_count = _confirmed_orphan_count(payload)
+    expected_fingerprint = _confirmed_orphan_fingerprint(payload)
+    from services.keypoint_schema_service import (
+        SchemaChangedError, SchemaUnreadableError, delete_orphan_keypoints)
+    try:
+        result = delete_orphan_keypoints(
+            db, project_id,
+            expected_count=expected_count,
+            expected_fingerprint=expected_fingerprint)
+    except SchemaChangedError as exc:
+        # Caught before the two ValueError handlers below, which it subclasses:
+        # a confirmed count or set that no longer matches is a state conflict,
+        # not a damaged document and not an empty schema. Nothing was deleted.
+        # `expected` is null when the caller confirmed with a fingerprint only.
+        raise HTTPException(409, {
+            "key": "error.schemaChanged",
+            "fallback": "The keypoint schema changed; nothing was deleted",
+            "expected": exc.expected,
+            "count": exc.count,
+        })
+    except SchemaUnreadableError:
+        # A stored row that does not parse must never degrade to the default 17
+        # here: for a delete that fallback would make every custom point an
+        # orphan. Nothing was deleted.
+        raise HTTPException(400, {
+            "key": "error.schemaUnreadable",
+            "fallback": "The project's keypoint schema cannot be read; "
+                        "nothing was deleted",
+        })
+    except ValueError:
+        raise HTTPException(400, {
+            "key": "error.schemaEmpty",
+            "fallback": "The project has no keypoint schema in effect",
+        })
+    return {"project_id": project_id, "deleted": result["deleted"],
+            "names": result["names"], "remaining": result["remaining"]}
 
 
 # ============================================================================

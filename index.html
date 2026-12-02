@@ -1020,6 +1020,24 @@
           <button type="button" class="btn btn-primary btn-sm" data-action="saveKeypointSchema">
             <span data-i18n="kpschema.save">Сохранить</span>
           </button>
+          <button type="button" class="btn btn-ghost btn-sm js-orphan-cleanup">
+            <span data-i18n="kpschema.orphans.btn">Очистить вне схемы</span>
+          </button>
+        </div>
+        <p class="form-hint js-orphan-hint" role="status" data-i18n="kpschema.orphans.hint">Точки, которых нет в текущей схеме, остаются в базе до явной очистки. Очистка работает только для активного проекта. Схему можно восстановить из резервной копии.</p>
+        <p class="form-hint c-kpmap__note" data-i18n="kpschema.map.unresolved" hidden>Маппинг имён точек скрыт: в списке несколько проектов с этим именем. Переименуйте проект, чтобы имя стало уникальным.</p>
+        <div class="c-kpmap" hidden>
+          <div class="c-kpmap__title" data-i18n="kpschema.map.title">Маппинг имён точек</div>
+          <p class="form-hint c-kpmap__hint" data-i18n="kpschema.map.hint">Сопоставьте точки kp_N с каноническими именами, чтобы поведение заработало без переименования. Сохраняется только маппинг: несохранённые правки таблицы выше не записываются.</p>
+          <div class="c-kpmap__head" aria-hidden="true">
+            <span data-i18n="kpschema.map.col_point">Точка</span>
+            <span data-i18n="kpschema.map.col_canonical">Каноническое имя</span>
+          </div>
+          <div class="c-kpmap__rows" role="group" data-i18n-aria-label="kpschema.map.title"></div>
+          <div class="c-kpmap__actions">
+            <button type="button" class="btn btn-primary btn-sm c-kpmap__save" data-i18n="kpschema.map.save">Сохранить маппинг</button>
+            <p class="form-hint c-kpmap__status" role="status"></p>
+          </div>
         </div>
       </div>
 
@@ -1268,7 +1286,15 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="dialogTitle" aria-describedby="dialogText">
     <h2 id="dialogTitle" data-i18n="dialog.title">Заголовок</h2>
-    <p id="dialogText"></p>
+    <!-- Dialog body. `#dialogText` is prose only: it is the dialog's
+         `aria-describedby` target and keeps its own 40vh scroller. A caller's
+         `render` nodes (a file checklist) go in the sibling slot, so the prose
+         cap can never clip them or the count line under them. No new id: the
+         shell's id set is frozen (`tests/test_shell_contract.py`). -->
+    <div class="modal-body">
+      <div id="dialogText"></div>
+      <div class="dialog-extras"></div>
+    </div>
     <div id="dialogInputWrap" style="display:none;">
       <input type="text" id="dialogInput" class="modal-input"
              data-autofocus autocomplete="off" spellcheck="false" aria-label="Ввод" data-i18n-aria-label="dialog.input.aria">

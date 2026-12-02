@@ -286,7 +286,7 @@ def test_version_py_and_package_json_are_in_sync():
     app_version = re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']',
                             version_py, re.M).group(1)
     package = json.loads(_read(ROOT / "package.json"))
-    assert app_version == "V16.0.0"
+    assert app_version == "V16.1.0"
     assert package["version"] == app_version[1:]
 
 
@@ -314,6 +314,6 @@ def test_readme_mypy_baseline_matches_the_file():
     readme = _read(ROOT / "README.md")
     baseline = _read(ROOT / "mypy-baseline.txt")
     count = len([line for line in baseline.splitlines() if line.strip()])
-    assert count == 93, "mypy-baseline.txt changed; update the README with it"
+    assert count == 91, "mypy-baseline.txt changed; update the README with it"
     assert f"{count} ошиб" in readme
     assert "~127" not in readme

@@ -764,6 +764,68 @@ def reset_project_keypoint_schema(project_id: int,
     return {"project_id": project_id, "source": "default"}
 
 
+@router.get("/api/projects/{project_id}/keypoint_schema/orphans")
+def get_project_keypoint_schema_orphans(
+        project_id: int,
+        user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """How many keypoint rows the live schema hides (ADR-0022 D6, plan §7.4).
+
+    Read-only: the settings panel shows this number before the owner confirms a
+    cleanup. ``403`` without ``project.manage`` comes from the route table, not
+    from here. A stored schema row that cannot be read answers the same ``400
+    error.schemaUnreadable`` the delete does, so the panel never offers a count
+    the confirmed action will refuse.
+    """
+    check_project_access(db, project_id, user)
+    from services.keypoint_schema_service import (
+        SchemaUnreadableError, orphan_breakdown)
+    try:
+        summary = orphan_breakdown(db, project_id)
+    except SchemaUnreadableError:
+        raise HTTPException(400, {
+            "key": "error.schemaUnreadable",
+            "fallback": "The project's keypoint schema cannot be read; "
+                        "nothing was deleted",
+        })
+    return {"project_id": project_id,
+            "count": summary["count"],
+            "names": summary["names"]}
+
+
+@router.delete("/api/projects/{project_id}/keypoint_schema/orphans")
+def delete_project_keypoint_schema_orphans(
+        project_id: int,
+        user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Remove exactly the keypoint rows the live schema hides; explicit only.
+
+    The owner's one confirmed action for the rows a schema ``replace`` left
+    behind (plan §7.4). Nothing calls this from a save, an import or a
+    background job. Trashed images keep their rows, and no file, annotation or
+    schema is touched.
+    """
+    check_project_access(db, project_id, user)
+    from services.keypoint_schema_service import (
+        SchemaUnreadableError, delete_orphan_keypoints)
+    try:
+        result = delete_orphan_keypoints(db, project_id)
+    except SchemaUnreadableError:
+        # A stored row that does not parse must never degrade to the default 17
+        # here: for a delete that fallback would make every custom point an
+        # orphan. Nothing was deleted.
+        raise HTTPException(400, {
+            "key": "error.schemaUnreadable",
+            "fallback": "The project's keypoint schema cannot be read; "
+                        "nothing was deleted",
+        })
+    except ValueError:
+        raise HTTPException(400, {
+            "key": "error.schemaEmpty",
+            "fallback": "The project has no keypoint schema in effect",
+        })
+    return {"project_id": project_id, "deleted": result["deleted"],
+            "names": result["names"], "remaining": result["remaining"]}
+
+
 # ============================================================================
 # Active Learning + RTSP streams + ML classifier.
 # ============================================================================

@@ -581,28 +581,191 @@ def keypoint_counts_by_name(db, project_id: int) -> dict[str, int]:
     return {str(name): int(count or 0) for name, count in rows if name}
 
 
+#: The orphan list in the cleanup response is a summary: ``count`` is the truth
+#: and 100 rows is far more than a settings panel can show.
+ORPHAN_NAMES_LIMIT = 100
+
+#: One ``DELETE`` statement per this many keypoint ids: under the 999-parameter
+#: limit SQLite enforces, and short enough that no statement is long-held.
+ORPHAN_DELETE_BATCH = 500
+
+
+def _orphan_filter(query, project_id: int, valid_names: Iterable[str]):
+    """Scope ``query`` to the project's live keypoints outside the schema.
+
+    This is the single definition of "orphan" (ADR-0022 §4, D6): the joins of
+    :func:`keypoint_counts_by_name` plus ``name NOT IN (live schema names)``.
+    ``query`` must select from ``Keypoint`` (or from columns of it); the joins
+    are added here so the count, the breakdown and the delete can never disagree.
+
+    An empty ``valid_names`` means the project has no point in effect at all, so
+    every row matches; a caller that deletes must refuse that case first. The
+    ``IN`` list is the schema, bounded by :data:`MAX_POINTS_PER_CATEGORY`; it is
+    never built from the table. Trashed images are excluded, same filter as
+    :func:`keypoint_counts_by_name`.
+    """
+    query = (query.join(Annotation, Annotation.id == Keypoint.annotation_id)
+                  .join(ImageModel, ImageModel.id == Annotation.image_id)
+                  .filter(ImageModel.project_id == project_id,
+                          ImageModel.is_deleted.is_(False)))
+    names = {str(name) for name in (valid_names or []) if str(name or "").strip()}
+    if names:
+        query = query.filter(~Keypoint.name.in_(names))
+    return query
+
+
 def count_orphan_keypoints(db, project_id: int, valid_names: Iterable[str]) -> int:
     """How many ``Keypoint`` rows fall outside ``valid_names`` (the live schema).
 
     A row whose name is absent from the schema in effect is invisible to the
     UI, training and export, but its data is intact (ADR-0022 §4, D6). The
     import response reports this number so a ``replace`` that hides points says
-    so instead of staying silent.
+    so instead of staying silent, and the cleanup endpoint of §7.4 reports and
+    then deletes exactly what this function counts.
 
     An empty ``valid_names`` means the project has no point in effect at all, so
-    every row counts. The ``IN`` list is the schema, bounded by
-    :data:`MAX_POINTS_PER_CATEGORY`; it is never built from the table. Trashed
-    images are excluded, same filter as :func:`keypoint_counts_by_name`.
+    every row counts. Trashed images are excluded, same filter as
+    :func:`keypoint_counts_by_name`.
     """
-    names = {str(name) for name in (valid_names or []) if str(name or "").strip()}
-    query = (db.query(func.count(Keypoint.id))
-               .join(Annotation, Annotation.id == Keypoint.annotation_id)
-               .join(ImageModel, ImageModel.id == Annotation.image_id)
-               .filter(ImageModel.project_id == project_id,
-                       ImageModel.is_deleted.is_(False)))
-    if names:
-        query = query.filter(~Keypoint.name.in_(names))
+    query = _orphan_filter(db.query(func.count(Keypoint.id)),
+                           project_id, valid_names)
     return int(query.scalar() or 0)
+
+
+def orphan_name_counts(db, project_id: int, valid_names: Iterable[str],
+                       limit: int = ORPHAN_NAMES_LIMIT) -> list[dict]:
+    """``[{"name", "count"}]`` for the orphans: biggest group first, then name.
+
+    One aggregate statement; ``limit`` keeps the response a summary (a hostile
+    or broken project cannot make it unbounded). The caller's ``count`` from
+    :func:`count_orphan_keypoints` stays the truth.
+    """
+    total = func.count(Keypoint.id)
+    query = (_orphan_filter(db.query(Keypoint.name, total), project_id, valid_names)
+             .group_by(Keypoint.name)
+             .order_by(total.desc(), Keypoint.name)
+             .limit(int(limit)))
+    return [{"name": str(name), "count": int(count or 0)}
+            for name, count in query.all() if name]
+
+
+def current_schema_names(db, project_id: int) -> list[str]:
+    """The point names in effect now, in schema order (custom row or default)."""
+    return [point["name"] for point in current_schema_dicts(db, project_id)
+            if point["name"]]
+
+
+class SchemaUnreadableError(ValueError):
+    """A stored schema row exists but does not describe a usable schema.
+
+    Deliberately distinct from "no row": a project without a row is a normal
+    state and the default 17 applies, but a row the parser cannot read must
+    never silently become the default for a destructive caller — that would
+    turn "the row is damaged" into "every custom point is an orphan".
+    """
+
+
+def schema_names_for_delete(db, project_id: int) -> list[str]:
+    """The live point names for a delete, read from the stored document itself.
+
+    :func:`config.get_keypoint_schema_for_project` catches every error and
+    answers with the default 17. That is right for a read (the app must stay
+    usable with a damaged row) and wrong for a delete, so this reader walks the
+    column directly:
+
+    * no row, or an empty value -> the default 17 (no choice was ever made, so
+      the fallback is the schema in effect);
+    * a row that exists but does not parse to a non-empty ``schema_list`` ->
+      :class:`SchemaUnreadableError`, and nothing is deleted.
+    """
+    row = (db.query(ProjectKeypointSchema)
+             .filter(ProjectKeypointSchema.project_id == project_id).first())
+    if row is None or not str(row.schema_json or "").strip():
+        return [str(point[0]) for point in KEYPOINT_SCHEMA if point[0]]
+    doc = parse_schema_doc(row.schema_json)
+    names = [str(point["name"]) for point in doc["schema_list"] if point["name"]]
+    if not names:
+        raise SchemaUnreadableError("schema_unreadable")
+    return names
+
+
+def orphan_breakdown(db, project_id: int) -> dict:
+    """``{"count": int, "names": [{"name", "count"}]}`` for the project.
+
+    The read half of the explicit cleanup (§7.4): it changes nothing, so the
+    settings panel can show the number before the owner confirms a delete.
+
+    It uses the same reader as the delete (:func:`schema_names_for_delete`), not
+    the default-17 fallback of :func:`current_schema_names`. A damaged row then
+    makes the preview refuse exactly like the delete does, instead of showing a
+    count the delete will answer with a 400. Raises
+    :class:`SchemaUnreadableError` for such a row.
+    """
+    valid_names = schema_names_for_delete(db, project_id)
+    return {"count": count_orphan_keypoints(db, project_id, valid_names),
+            "names": orphan_name_counts(db, project_id, valid_names)}
+
+
+def delete_orphan_keypoints(db, project_id: int) -> dict:
+    """Delete exactly the rows :func:`count_orphan_keypoints` counts; commit once.
+
+    ``Keypoint`` rows only: no annotation, image, file or schema is touched, and
+    a trashed image keeps its rows (they are recoverable data). Ids are read 500
+    at a time by keyset (``id > last_id``) and deleted per batch, so neither the
+    ``IN`` list nor the memory grows with the project; one :meth:`commit` closes
+    the whole delete. The predicate is :func:`_orphan_filter`, never a second
+    transcription of "orphan". ``deleted`` is the sum of the statements' own row
+    counts, so two racing cleanups cannot over-report.
+
+    The keep-set is **one snapshot** of the live schema, taken once at the start
+    of the request (after the unreadable-row guard). It is never refreshed and
+    never narrowed: every batch filters against that same snapshot. The
+    invariant this buys is that a concurrent schema change can only make the
+    run *under*-delete, never *over*-delete — a schema reset or a name removal
+    that lands mid-request cannot widen the set of rows the owner confirmed, so
+    rows that were inside the schema at confirmation time survive. The price is
+    the mirror case: a name a concurrent ``PUT`` re-admits after this snapshot
+    is still removed by this run (the schema save succeeds, the rows above it
+    are already gone). That residual is the owner's accepted trade-off; a later
+    cleanup run after a re-admission would delete nothing extra, and the next
+    import/re-label restores the points. The per-process ``_schema_lock`` is
+    deliberately not held here: the ``PUT`` route does not take it, and holding
+    it across this write transaction would invert the import path's lock order.
+
+    Returns ``{"deleted", "names", "remaining"}``; ``names`` is the breakdown
+    taken before the delete, so a caller can show what went. Raises
+    :class:`ValueError` when the project has no point in effect: an empty schema
+    must never turn "every row is an orphan" into a table wipe. Raises
+    :class:`SchemaUnreadableError` when the stored row cannot be parsed: a
+    damaged document must never be read as the default 17, because that would
+    delete every custom point. This function never runs on its own — only the
+    explicit, confirmed ``DELETE`` route reaches it.
+    """
+    valid_names = schema_names_for_delete(db, project_id)
+    if not valid_names:
+        raise ValueError("schema_empty")
+    keep = frozenset(valid_names)
+    names = orphan_name_counts(db, project_id, keep)
+    deleted = 0
+    last_id = 0
+    while True:
+        rows = (_orphan_filter(db.query(Keypoint.id), project_id, keep)
+                .filter(Keypoint.id > last_id)
+                .order_by(Keypoint.id)
+                .limit(ORPHAN_DELETE_BATCH).all())
+        batch = [int(row[0]) for row in rows]
+        if not batch:
+            break
+        removed = (db.query(Keypoint)
+                     .filter(Keypoint.id.in_(batch))
+                     .delete(synchronize_session=False))
+        deleted += int(removed or 0)
+        last_id = batch[-1]
+    remaining = count_orphan_keypoints(db, project_id, keep)
+    db.commit()
+    log.info("keypoint schema: project #%s deleted %d orphan keypoint(s), "
+             "%d remaining", project_id, deleted, remaining)
+    return {"deleted": deleted, "names": names, "remaining": remaining}
 
 
 # ---------------------------------------------------------------------------

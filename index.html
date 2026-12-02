@@ -1268,7 +1268,15 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="dialogTitle" aria-describedby="dialogText">
     <h2 id="dialogTitle" data-i18n="dialog.title">Заголовок</h2>
-    <p id="dialogText"></p>
+    <!-- Dialog body. `#dialogText` is prose only: it is the dialog's
+         `aria-describedby` target and keeps its own 40vh scroller. A caller's
+         `render` nodes (a file checklist) go in the sibling slot, so the prose
+         cap can never clip them or the count line under them. No new id: the
+         shell's id set is frozen (`tests/test_shell_contract.py`). -->
+    <div class="modal-body">
+      <div id="dialogText"></div>
+      <div class="dialog-extras"></div>
+    </div>
     <div id="dialogInputWrap" style="display:none;">
       <input type="text" id="dialogInput" class="modal-input"
              data-autofocus autocomplete="off" spellcheck="false" aria-label="Ввод" data-i18n-aria-label="dialog.input.aria">

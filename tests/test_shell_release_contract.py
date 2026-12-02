@@ -286,7 +286,7 @@ def test_version_py_and_package_json_are_in_sync():
     app_version = re.search(r'^APP_VERSION\s*=\s*["\']([^"\']+)["\']',
                             version_py, re.M).group(1)
     package = json.loads(_read(ROOT / "package.json"))
-    assert app_version == "V16.0.0"
+    assert app_version == "V16.1.0"
     assert package["version"] == app_version[1:]
 
 

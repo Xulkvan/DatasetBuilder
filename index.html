@@ -1020,7 +1020,11 @@
           <button type="button" class="btn btn-primary btn-sm" data-action="saveKeypointSchema">
             <span data-i18n="kpschema.save">Сохранить</span>
           </button>
+          <button type="button" class="btn btn-ghost btn-sm js-orphan-cleanup">
+            <span data-i18n="kpschema.orphans.btn">Очистить вне схемы</span>
+          </button>
         </div>
+        <p class="form-hint js-orphan-hint" role="status" data-i18n="kpschema.orphans.hint">Точки, которых нет в текущей схеме, остаются в базе до явной очистки. Очистка работает только для активного проекта. Схему можно восстановить из резервной копии.</p>
       </div>
 
       <div class="settings-group" id="projectCalibrationGroup" style="display:none; margin-top:16px; border-top:1px solid var(--hairline); padding-top:14px;">

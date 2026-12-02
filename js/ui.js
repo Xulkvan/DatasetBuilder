@@ -290,7 +290,14 @@ function _clearDialogExtras() {
   return host;
 }
 
-export function _openDialog({ title, text, showInput, defaultValue, hint, okText, cancelText, danger, hideCancel }) {
+/**
+ * The one dialog renderer behind `showAlert`/`showConfirm`/`showPrompt`.
+ *
+ * `focusCancel` is the destructive-action option: the initial focus goes to the
+ * safe answer and the confirm button stays one Tab away. It is off by default,
+ * so every existing call keeps its current focus target.
+ */
+export function _openDialog({ title, text, showInput, defaultValue, hint, okText, cancelText, danger, hideCancel, focusCancel }) {
   return new Promise((resolve) => {
     _dialogResolver = resolve;
     _hideDialogExtra();
@@ -320,12 +327,19 @@ export function _openDialog({ title, text, showInput, defaultValue, hint, okText
       hintEl.textContent = hint || '';
       input.setAttribute('data-autofocus', '');
       okBtn.removeAttribute('data-autofocus');
+      cancelBtn.removeAttribute('data-autofocus');
     } else {
       inputWrap.style.display = 'none';
       input.value = '';
       hintEl.textContent = '';
       input.removeAttribute('data-autofocus');
-      okBtn.setAttribute('data-autofocus', '');
+      if (focusCancel) {
+        okBtn.removeAttribute('data-autofocus');
+        cancelBtn.setAttribute('data-autofocus', '');
+      } else {
+        cancelBtn.removeAttribute('data-autofocus');
+        okBtn.setAttribute('data-autofocus', '');
+      }
     }
 
     okBtn.textContent = okText || window.t('dialog.okText');
@@ -368,6 +382,9 @@ export function showConfirm(title, text, opts = {}) {
     okText: opts.okText || window.t('dialog.okText'),
     cancelText: window.t('dialog.cancelText'),
     danger: !!opts.danger,
+    // Opt-in only: a caller of an irreversible action can put the safe answer
+    // under the initial focus. Every existing dialog is untouched.
+    focusCancel: opts.focusCancel === true,
   }).then(v => v === true);
 }
 

@@ -3728,6 +3728,18 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 }
 .kpschema-badge.custom  { background: var(--accent-soft); color: var(--accent); }
 .kpschema-badge.default { background: var(--bg-hover); color: var(--text-secondary); }
+/* The cleanup button keeps focus while its request is in flight: a `disabled`
+   attribute would move focus to the background page before the confirm opens,
+   so the busy look is a class next to `aria-disabled`/`aria-busy`. */
+.btn-ghost.js-orphan-cleanup.is-disabled {
+  opacity: 0.5;
+  cursor: progress;
+}
+.btn-ghost.js-orphan-cleanup.is-disabled:hover,
+.btn-ghost.js-orphan-cleanup.is-disabled:active {
+  background: transparent;
+  border-color: var(--hairline-strong);
+}
 
 /* -- Streams -- */
 .streams-list {

@@ -6,7 +6,7 @@
 
 От загрузки фото до обученной модели и готового B2B API — всё в одном веб-интерфейсе. Локально или в команде.
 
-[![Version](https://img.shields.io/badge/version-16.0.0-0071e3?style=flat-square)](https://github.com/Xulkvan/DatasetBuilder)
+[![Version](https://img.shields.io/badge/version-16.1.0-0071e3?style=flat-square)](https://github.com/Xulkvan/DatasetBuilder)
 [![Python](https://img.shields.io/badge/python-3.13%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![SQLite | MySQL | PostgreSQL](https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-4479A1?style=flat-square)]()
@@ -704,7 +704,7 @@ nullable-колонки и таблицы, разметка и файлы не �
 - **Флаг `UI_DISPLAY_CROP`.** По умолчанию включён. `UI_DISPLAY_CROP=0` в
   `.env` (и перезапуск) возвращает прежнее поведение — полный кадр с серыми
   полями. Координаты разметки в пространстве 640×640 при этом не меняются.
-  Флаг уйдёт в 16.1.
+  Флаг пока остаётся; решение о его удалении будет отдельным.
 - **Старые записи без `original_width/height`** показываются полным кадром —
   это безопасное поведение, а не поломка. `scripts/backfill_original_dims.py`
   теперь только диагностика: он считает, сколько строк вообще измеримо, и

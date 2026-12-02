@@ -7,8 +7,8 @@
 this file wins until the owner changes it.**
 
 **Current work:** V16.1.0 — COCO/YOLO-pose dataset import with skeletons; plan:
-`docs/import-pose-datasets-plan.md`. 16.0 release evidence stays as history:
-`docs/verification-16.0.0.md`, `docs/release-notes-16.0.0.md`. Design spec:
+`docs/import-pose-datasets-plan.md`. 16.0 release notes stay as history:
+`docs/release-notes-16.0.0.md`. Design spec:
 `docs/design/DESIGN.md`; motion: `docs/design/motion-spec.md`; i18n:
 `docs/i18n-contract.md`; images: `docs/IMAGE-PIPELINE.md`.
 

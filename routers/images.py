@@ -5,10 +5,11 @@ import sys
 import subprocess
 from collections import defaultdict
 from datetime import timedelta
-from typing import Optional
+from typing import Optional, Literal
 
 from fastapi import APIRouter, HTTPException, UploadFile, File, Depends, Body, Form, Request
 from fastapi.responses import FileResponse, Response
+from pydantic import BaseModel as _PydB
 from sqlalchemy.orm import Session
 from sqlalchemy import func, case, or_, text
 
@@ -31,6 +32,7 @@ from services.image_service import (
     _invalidate_stats_cache, find_duplicate, phash_hex, _invalidate_phash_index,
     _get_duplicate_ids_cached,
 )
+from services.interpolation_service import apply_interpolation, build_candidates
 from services.file_service import (
     sanitize_display_name, validate_user_filename, make_unique_filename,
     _unique_name_mem, _detect_image_format, _open_image_safe, _split_name_ext, letterbox,
@@ -878,71 +880,32 @@ def video_frame_annotations(video_id: int, from_frame: int = 0, to_frame: int = 
     return {"video_id": video_id, "frames": out}
 
 
+class InterpolateIn(_PydB):
+    """Body of POST /api/projects/{project_id}/interpolate (plan §5.2)."""
+    annotation_id: int
+    direction: Literal["prev", "next"]
+    overwrite: bool = False
+
+
+@router.get("/api/projects/{project_id}/interpolate/candidates")
+def interpolate_candidates(project_id: int, annotation_id: int,
+                           user: dict = Depends(get_current_user),
+                           db: Session = Depends(get_db)):
+    """Preview the resolved interpolation range for one annotation id."""
+    return build_candidates(db, project_id=project_id,
+                            annotation_id=annotation_id, user=user)
+
+
 @router.post("/api/projects/{project_id}/interpolate")
-def interpolate_track(project_id: int, payload: dict = Body(...), user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Интерполирует bbox и keypoints между двумя ключевыми кадрами."""
-    check_project_access(db, project_id, user)
-    from models import Keypoint
-    aid = payload.get("animal_id")
-    if aid is None:
-        raise HTTPException(400, "animal_id обязателен")
-    a = db.query(Annotation).filter(Annotation.id == payload.get("from_ann_id")).first() if payload.get("from_ann_id") else None
-    b = db.query(Annotation).filter(Annotation.id == payload.get("to_ann_id")).first() if payload.get("to_ann_id") else None
-    if a is None or b is None:
-        raise HTTPException(400, "Нужны from_ann_id и to_ann_id существующих рамок")
-    a_img = db.query(ImageModel).filter(ImageModel.id == a.image_id).first()
-    b_img = db.query(ImageModel).filter(ImageModel.id == b.image_id).first()
-    if not a_img or not b_img or a_img.video_id != b_img.video_id:
-        raise HTTPException(400, "Кадры должны быть из одного видео")
-    f1, f2 = a_img.frame_index or 0, b_img.frame_index or 0
-    if f2 <= f1:
-        raise HTTPException(400, "from_frame должен быть < to_frame")
-    mids = (db.query(ImageModel)
-              .filter(ImageModel.video_id == a_img.video_id,
-                      ImageModel.frame_index > f1, ImageModel.frame_index < f2,
-                      ImageModel.is_deleted.is_(False))
-              .order_by(ImageModel.frame_index).all())
-    a_kps = {k.name: k for k in db.query(Keypoint).filter(Keypoint.annotation_id == a.id).all()}
-    b_kps = {k.name: k for k in db.query(Keypoint).filter(Keypoint.annotation_id == b.id).all()}
-    common_names = set(a_kps.keys()) & set(b_kps.keys())
-    created = 0
-    for mid in mids:
-        t = (mid.frame_index - f1) / (f2 - f1)
-        existing = (db.query(Annotation)
-                      .filter(Annotation.image_id == mid.id, Annotation.animal_id == int(aid))
-                      .first())
-        nx = a.x + (b.x - a.x) * t
-        ny = a.y + (b.y - a.y) * t
-        nw = a.w + (b.w - a.w) * t
-        nh = a.h + (b.h - a.h) * t
-        if existing:
-            existing.x, existing.y, existing.w, existing.h = nx, ny, nw, nh
-            new_ann = existing
-        else:
-            new_ann = Annotation(image_id=mid.id, x=nx, y=ny, w=nw, h=nh,
-                                 label=a.label, confidence=None, is_frozen=False,
-                                 behavior=a.behavior, animal_id=int(aid))
-            db.add(new_ann); db.flush()
-        if common_names:
-            existing_kps = {k.name: k for k in db.query(Keypoint).filter(Keypoint.annotation_id == new_ann.id).all()}
-            for nm in common_names:
-                ka, kb = a_kps[nm], b_kps[nm]
-                kx = ka.x + (kb.x - ka.x) * t
-                ky = ka.y + (kb.y - ka.y) * t
-                kv = 1.0 if (ka.visibility or 0) >= 0.5 and (kb.visibility or 0) >= 0.5 else 0.0
-                if nm in existing_kps:
-                    ek = existing_kps[nm]
-                    ek.x, ek.y, ek.visibility = kx, ky, kv
-                else:
-                    db.add(Keypoint(annotation_id=new_ann.id, name=nm, x=kx, y=ky, visibility=kv))
-        created += 1
-    db.commit()
-    return {"interpolated_frames": created, "animal_id": int(aid),
-            "from_frame": f1, "to_frame": f2}
+def interpolate_track(project_id: int, payload: InterpolateIn = Body(...),
+                      user: dict = Depends(get_current_user),
+                      db: Session = Depends(get_db)):
+    """Apply the server-resolved range; the preview is never trusted."""
+    return apply_interpolation(db, project_id=project_id,
+                               annotation_id=payload.annotation_id,
+                               direction=payload.direction,
+                               overwrite=payload.overwrite, user=user)
 
-
-
-from pydantic import BaseModel as _PydB
 
 
 class BlurRegionIn(_PydB):

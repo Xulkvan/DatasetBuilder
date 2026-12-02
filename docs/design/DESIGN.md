@@ -325,6 +325,7 @@ screens use the classes, W2b screens will call the factories.
 | Toast | `.c-toast` + `.c-toaster` | — | one `role="status"` host, undo action |
 | EmptyState | `.c-empty-state` | — | icon 40 (20 compact), one sentence, one action |
 | Row | `.c-row` | 36 measured | `__title`, `__meta`, `__actions`; marker `::before` |
+| KeypointMap | `.c-kpmap` | row `<select>` is the app-wide native select (14 px text, 8/12 padding, 34.4 px measured — **not** `--control-sm`: the block's own rule is (0,2,1) and loses to the app-wide `select:not(…)` at (0,2,2)); the row list scrolls at `--space-10 × 8` (320 px, so five `kp_N` rows of ~42 px fit at 1280×720) | canonical keypoint mapping table (`.c-kpmap__rows`, `__row`, `__name`, `__select`, `__save`, `__status`): one `<label>` per row names its `<select>`; states default / hidden-empty (`[hidden]`) / busy (`is-disabled` + `aria-busy`) / saved (`role="status"`, `role="alert"` on failure) |
 - **Button** — primary (accent fill), secondary (accent outline), ghost (neutral
   outline), danger. Height 28/32/36. Press = tint for every tier
   (`background` shift, `brightness(.96)` for primary), no scale, no hover lift.
@@ -341,6 +342,10 @@ screens use the classes, W2b screens will call the factories.
   that owns the scroll and an always-visible footer. `js/ui.js` owns the trap
   and focus return. The kit also keeps `createSheet` for a future right-side
   detail panel; no 16.0 screen uses it today.
+- **Keypoint mapping (Phase 3.6)** — the `.c-kpmap` block in the project
+  settings writes only a point's `canonical` field (ADR-0025): it never renames
+  a keypoint, an annotation or a file, and the schema merge keeps `edges`,
+  `label_ru`, `label_en` and `parent`.
 - **Legacy menus (W2b)** — sort / filter / export / bulk tag / file operations
   keep their ids and content nodes; `createPopover` owns placement, outside
   click and Esc. The filter menu keeps native checkboxes and is a dialog, not a

@@ -1025,6 +1025,20 @@
           </button>
         </div>
         <p class="form-hint js-orphan-hint" role="status" data-i18n="kpschema.orphans.hint">Точки, которых нет в текущей схеме, остаются в базе до явной очистки. Очистка работает только для активного проекта. Схему можно восстановить из резервной копии.</p>
+        <p class="form-hint c-kpmap__note" data-i18n="kpschema.map.unresolved" hidden>Маппинг имён точек скрыт: в списке несколько проектов с этим именем. Переименуйте проект, чтобы имя стало уникальным.</p>
+        <div class="c-kpmap" hidden>
+          <div class="c-kpmap__title" data-i18n="kpschema.map.title">Маппинг имён точек</div>
+          <p class="form-hint c-kpmap__hint" data-i18n="kpschema.map.hint">Сопоставьте точки kp_N с каноническими именами, чтобы поведение заработало без переименования. Сохраняется только маппинг: несохранённые правки таблицы выше не записываются.</p>
+          <div class="c-kpmap__head" aria-hidden="true">
+            <span data-i18n="kpschema.map.col_point">Точка</span>
+            <span data-i18n="kpschema.map.col_canonical">Каноническое имя</span>
+          </div>
+          <div class="c-kpmap__rows" role="group" data-i18n-aria-label="kpschema.map.title"></div>
+          <div class="c-kpmap__actions">
+            <button type="button" class="btn btn-primary btn-sm c-kpmap__save" data-i18n="kpschema.map.save">Сохранить маппинг</button>
+            <p class="form-hint c-kpmap__status" role="status"></p>
+          </div>
+        </div>
       </div>
 
       <div class="settings-group" id="projectCalibrationGroup" style="display:none; margin-top:16px; border-top:1px solid var(--hairline); padding-top:14px;">

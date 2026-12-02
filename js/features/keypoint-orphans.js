@@ -4,8 +4,12 @@
  *
  * A schema replace leaves the old rows in the database (ADR-0022 D6: they are
  * hidden, never destroyed on save). This module is the one manual, confirmed
- * escape hatch: `GET` the count, ask with a danger dialog, `DELETE` exactly
- * those rows. Nothing calls it from a schema save, an import or a timer.
+ * escape hatch: `GET` the count and the set fingerprint, ask with a danger
+ * dialog, `DELETE` exactly those rows — and send the fingerprint (plus the
+ * counted number, for one release) with the delete, so a schema change
+ * committed while the dialog is open refuses (409) instead of widening or
+ * swapping the removal. Nothing calls it from a schema save, an import or a
+ * timer.
  *
  * The button lives in `#projectKeypointSchemaGroup` and carries no
  * `data-action` and no `id`: the settings group is rendered for some shells
@@ -48,12 +52,16 @@ export const NAMES_PREVIEW = 5;
  * @typedef {{ name?: unknown }} ProjectMeta
  * @typedef {(key: string, params?: Record<string, unknown>) => string} Translate
  * @typedef {(url: string, opts?: { method?: string }) => Promise<any>} ApiCall
+ * @typedef {(url: string, opts?: RequestInit) => Promise<Response>} FetchCall
+ * @typedef {(extra?: Record<string, string>) => Record<string, string>} CsrfHeaders
  * @typedef {{
  *   currentProjectId?: number | null,
  *   currentProjectMeta?: ProjectMeta | null,
  *   _cachedProjectsList?: ProjectRow[],
  *   t?: Translate,
  *   api?: ApiCall,
+ *   fetch?: FetchCall,
+ *   csrfHeaders?: CsrfHeaders,
  *   showConfirm?: (
  *     title: string,
  *     text: string,
@@ -134,6 +142,142 @@ export function orphanBodyText(count, names, t, lang) {
   return pluralText('kpschema.orphans.body', count, {
     names: orphanNamesLine(names),
   }, t, lang);
+}
+
+// ---------------------------------------------------------------------------
+// the pinned delete
+//
+// The preview and the confirmed delete used to be two independent reads of the
+// same schema: a schema replace committed between the dialog and the `DELETE`
+// widened what was removed (reproduced: confirmed 1, deleted 5). The request now
+// carries the orphan-set `fingerprint` the preview returned (plus the count for
+// one release), and the server refuses with `409 error.schemaChanged` when its
+// own snapshot disagrees — so a save that swaps the set while keeping the count
+// (old_tail -> tail_root, 1 both times) is refused as well. `detail.count` in
+// that refusal is the fresh number the sentence shows (see `schemaChangedCount`).
+// That refusal is the one response body this module has to read field by field,
+// so the delete goes through `fetch` directly: `window.api()` flattens an error
+// body into a message and no `count` survives it
+// (`js/features/import-dataset.js` does the same for its 409).
+
+/**
+ * Request headers with the CSRF double-submit token, whatever `js/api.js`
+ * publishes (`csrfHeaders`). The minimal fallback set is accepted by the same
+ * middleware when the bridge is absent (a node test or a broken shell).
+ * @param {OrphansWindow | null} host
+ * @param {Record<string, string>} [extra]
+ * @returns {Record<string, string>}
+ */
+function writeHeaders(host, extra) {
+  const builder = host && typeof host.csrfHeaders === 'function' ? host.csrfHeaders : null;
+  if (builder) {
+    try {
+      const headers = builder(extra);
+      if (headers) return headers;
+    } catch (e) {
+      // Fall through: the minimal header set below is accepted too.
+    }
+  }
+  return Object.assign({ 'X-Requested-With': 'DatasetBuilder' }, extra || {});
+}
+
+/**
+ * The current orphan count a `409 error.schemaChanged` reports.
+ *
+ * The router raises the refusal as `HTTPException(409, {...})`, so the fields
+ * arrive inside FastAPI's `detail` envelope:
+ * `{"detail": {"key": "error.schemaChanged", "expected": n, "count": m}}`.
+ * `detail.count` is the fresh number and the only value the sentence is allowed
+ * to print; a flat `{"count": m}` body is accepted too. Null when neither
+ * carries a usable number, so the caller falls back to a count-free sentence
+ * instead of printing `null`.
+ * @param {unknown} body the parsed `DELETE` response body
+ * @returns {number | null}
+ */
+export function schemaChangedCount(body) {
+  const record = body && typeof body === 'object'
+    ? /** @type {{ detail?: unknown }} */ (body) : null;
+  const envelope = record && record.detail && typeof record.detail === 'object'
+    ? record.detail : null;
+  // `detail.count` first: that is the envelope the router sends.
+  for (const source of [envelope, body]) {
+    if (!source || typeof source !== 'object') continue;
+    const value = /** @type {{ count?: unknown }} */ (source).count;
+    if (typeof value === 'number' && Number.isInteger(value) && value >= 0) return value;
+  }
+  return null;
+}
+
+/**
+ * The message of a failed response body, read the way `js/api.js` reads it: a
+ * plain string `detail`, or a `{key, fallback}` envelope at the top level or
+ * under `detail`. Empty when the body says nothing usable.
+ * @param {unknown} body
+ * @param {OrphansWindow | null} host
+ * @returns {string}
+ */
+export function responseMessage(body, host) {
+  if (!body || typeof body !== 'object') return '';
+  const record = /** @type {{
+   *   detail?: unknown, key?: unknown, fallback?: unknown, message?: unknown,
+   * }} */ (body);
+  if (typeof record.detail === 'string' && record.detail.trim()) return record.detail.trim();
+  const envelope = record.detail && typeof record.detail === 'object'
+    ? /** @type {{ key?: unknown, fallback?: unknown, message?: unknown }} */ (record.detail)
+    : record;
+  if (typeof envelope.key === 'string') {
+    const text = translate(host, envelope.key);
+    if (text !== envelope.key) return text;
+    if (typeof envelope.fallback === 'string' && envelope.fallback.trim()) {
+      return envelope.fallback.trim();
+    }
+    return envelope.key;
+  }
+  if (typeof envelope.message === 'string' && envelope.message.trim()) {
+    return envelope.message.trim();
+  }
+  return '';
+}
+
+/**
+ * `DELETE` the orphans outside the live schema, pinned to the set the user
+ * confirmed. The body is `{"expected_fingerprint": "...", "expected_count": n}`
+ * — the fingerprint decides on the server and the count is the one-release
+ * echo — and a mismatch is the server's `409`, which this function hands back
+ * instead of throwing, because the caller renders it as a sentence rather than
+ * an error toast.
+ * @param {number} projectId
+ * @param {number} expectedCount the count the confirm dialog showed
+ * @param {OrphansWindow | null} host
+ * @param {string | null} [expectedFingerprint] the set digest the preview gave
+ * @returns {Promise<{ status: number, body: any }>}
+ */
+export async function requestOrphanDelete(projectId, expectedCount, host,
+  expectedFingerprint = null) {
+  const fetchFn = host && typeof host.fetch === 'function'
+    ? host.fetch.bind(host)
+    : (typeof fetch === 'function' ? fetch : null);
+  if (!fetchFn) throw new Error('delete: no fetch available');
+  /** @type {{ expected_count: number, expected_fingerprint?: string }} */
+  const payload = { expected_count: expectedCount };
+  // A server that predates the fingerprint still answers the count contract;
+  // the shipped preview always returns one.
+  if (typeof expectedFingerprint === 'string' && expectedFingerprint) {
+    payload.expected_fingerprint = expectedFingerprint;
+  }
+  const res = await fetchFn(`/api/projects/${projectId}/keypoint_schema/orphans`, {
+    method: 'DELETE',
+    headers: writeHeaders(host, { 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  });
+  /** @type {any} */
+  let body = null;
+  try {
+    body = await res.json();
+  } catch (e) {
+    body = null;
+  }
+  return { status: res.status, body };
 }
 
 /**
@@ -240,7 +384,8 @@ function watchProjectModal(doc, hint) {
 }
 
 /**
- * GET the count, confirm with a danger dialog, DELETE. One click, one action.
+ * GET the count and set fingerprint, confirm with a danger dialog, DELETE pinned
+ * to that set. One click, one action.
  * @param {HTMLButtonElement} btn
  * @param {HTMLElement | null} hint
  * @param {Document} doc
@@ -269,6 +414,8 @@ export async function runOrphanCleanup(btn, hint, doc, host = hostWindow()) {
       return;
     }
     const names = Array.isArray(summary.names) ? summary.names : [];
+    const fingerprint = summary && typeof summary.fingerprint === 'string'
+      ? summary.fingerprint : '';
     const ok = await confirm(
       translate(host, 'kpschema.orphans.title'),
       orphanBodyText(count, names, t, currentLang()),
@@ -281,9 +428,25 @@ export async function runOrphanCleanup(btn, hint, doc, host = hostWindow()) {
       },
     );
     if (!ok) return;
-    const result = await call(
-      `/api/projects/${projectId}/keypoint_schema/orphans`, { method: 'DELETE' });
-    const deleted = Number(result && result.deleted) || 0;
+    // Pinned to the set the dialog named: the delete cannot widen — or swap to
+    // another group of the same size — under the user's back. A mismatch answers
+    // 409 and removes nothing.
+    const answer = await requestOrphanDelete(projectId, count, host, fingerprint);
+    if (answer.status === 409) {
+      const current = schemaChangedCount(answer.body);
+      // `detail.count` is the fresh number. No retry and no second dialog: the
+      // next click reads a fresh count. Without a number, the router's own
+      // `error.schemaChanged` sentence says nothing was deleted.
+      const message = current === null
+        ? (responseMessage(answer.body, host) || translate(host, 'error.schemaChanged'))
+        : pluralText('kpschema.orphans.changed', current, {}, t, currentLang());
+      if (typeof host.setError === 'function') host.setError(message, 6000);
+      return;
+    }
+    if (answer.status < 200 || answer.status >= 300) {
+      throw new Error(responseMessage(answer.body, host) || `HTTP ${answer.status}`);
+    }
+    const deleted = Number(answer.body && answer.body.deleted) || 0;
     setHint(hint, deleted > 0
       ? pluralText('kpschema.orphans.done', deleted, {}, t, currentLang())
       : translate(host, 'kpschema.orphans.none'));

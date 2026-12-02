@@ -910,8 +910,11 @@ def get_project_keypoint_schema_orphans(
     """How many keypoint rows the live schema hides (ADR-0022 D6, plan §7.4).
 
     Read-only: the settings panel shows this number before the owner confirms a
-    cleanup. ``403`` without ``project.manage`` comes from the route table, not
-    from here. A stored schema row that cannot be read answers the same ``400
+    cleanup. ``fingerprint`` is a stable digest of the orphan ``(name, count)``
+    set; the panel sends it back with the confirmed ``DELETE`` so the guard is
+    bound to the rows the dialog named, not only to their number. ``403``
+    without ``project.manage`` comes from the route table, not from here. A
+    stored schema row that cannot be read answers the same ``400
     error.schemaUnreadable`` the delete does, so the panel never offers a count
     the confirmed action will refuse.
     """
@@ -928,12 +931,74 @@ def get_project_keypoint_schema_orphans(
         })
     return {"project_id": project_id,
             "count": summary["count"],
-            "names": summary["names"]}
+            "names": summary["names"],
+            "fingerprint": summary["fingerprint"]}
+
+
+def _confirmed_orphan_count(payload: Optional[dict]) -> Optional[int]:
+    """The count the owner confirmed in ``DELETE``'s optional body, or ``None``.
+
+    ``payload`` is the parsed JSON body: ``None`` when absent or literal
+    ``null``. ``{"expected_count": null}`` and a body without the key mean the
+    same as no body — the pre-guard behaviour — so an older client that sends a
+    body for another reason is not refused. Any other value must be a
+    non-negative ``int``: ``true`` is excluded explicitly because ``bool`` is an
+    ``int`` in Python and would otherwise pass as ``1``, which is exactly the
+    value that could authorise a confirmed count of one. A malformed value is
+    ``400 error.schemaCountInvalid`` with nothing read and nothing deleted.
+    """
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("expected_count")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
+        raise HTTPException(400, {
+            "key": "error.schemaCountInvalid",
+            "fallback": "expected_count must be a whole number of zero or "
+                        "more; nothing was deleted",
+        })
+    return int(value)
+
+
+#: The wire shape of an orphan-set fingerprint: a SHA-256 hex digest. Hex is
+#: case-insensitive, so upper case is accepted and lower-cased for comparison.
+ORPHAN_FINGERPRINT_RE = re.compile(r"[0-9a-fA-F]{64}")
+
+
+def _confirmed_orphan_fingerprint(payload: Optional[dict]) -> Optional[str]:
+    """The orphan-set fingerprint the owner confirmed, or ``None``.
+
+    The sharp half of the guard: ``GET …/keypoint_schema/orphans`` returns a
+    ``fingerprint`` of the orphan rows' ``(name, count)`` set and the panel
+    sends it back here, so a schema save that changes *which* groups are orphans
+    without changing how many is refused like any other change. The digest is a
+    lowercase SHA-256 hex string; any other shape — a number, a short or
+    non-hex string, ``true`` — is a malformed request, answered ``400
+    error.schemaFingerprintInvalid`` before the service is reached. That key is
+    its own instead of reusing ``error.schemaCountInvalid``: the latter's
+    sentence names "the number of points", which would be a false statement
+    about a digest and is still the answer for a bad ``expected_count``.
+    ``None`` (absent, ``null``) means the caller promises nothing.
+    """
+    if not isinstance(payload, dict):
+        return None
+    value = payload.get("expected_fingerprint")
+    if value is None:
+        return None
+    if not isinstance(value, str) or not ORPHAN_FINGERPRINT_RE.fullmatch(value):
+        raise HTTPException(400, {
+            "key": "error.schemaFingerprintInvalid",
+            "fallback": "expected_fingerprint must be a 64-character hex "
+                        "digest; nothing was deleted",
+        })
+    return value.lower()
 
 
 @router.delete("/api/projects/{project_id}/keypoint_schema/orphans")
 def delete_project_keypoint_schema_orphans(
         project_id: int,
+        payload: Optional[dict] = Body(None),
         user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
     """Remove exactly the keypoint rows the live schema hides; explicit only.
 
@@ -941,12 +1006,52 @@ def delete_project_keypoint_schema_orphans(
     behind (plan §7.4). Nothing calls this from a save, an import or a
     background job. Trashed images keep their rows, and no file, annotation or
     schema is touched.
+
+    The optional body carries the confirmation the panel showed:
+
+    * ``{"expected_fingerprint": "<64 hex>"}`` — the orphan set
+      (``(name, count)`` groups) the preview returned. A schema save committed
+      between the preview and this request can swap the set while keeping the
+      number (reproduced: ``old_tail`` -> ``tail_root``, 1 both times), so the
+      delete is bound to the set, not its size: a mismatch is ``409
+      error.schemaChanged`` with ``expected`` (the sent count, or ``null``) and
+      ``count``, and no row is removed.
+    * ``{"expected_count": <int>}`` — the number the panel printed, kept for one
+      release for clients that do not send a fingerprint. **When both are sent
+      the fingerprint decides**; a count-only request keeps the previous
+      count comparison, which cannot see a set swap of equal size.
+    * absent body, ``null``, or a ``null`` value for either key — that
+      confirmation is absent. With both absent the delete is unguarded (the
+      snapshot's orphans, as before the guard); with only one absent the other
+      still guards.
+
+    A value that is not a non-negative whole number (``expected_count``) or not a
+    64-character hex digest (``expected_fingerprint``) is a malformed request —
+    ``400 error.schemaCountInvalid`` / ``400 error.schemaFingerprintInvalid`` —
+    and is refused before the service is reached, because neither can be a
+    confirmed count or set.
     """
     check_project_access(db, project_id, user)
+    expected_count = _confirmed_orphan_count(payload)
+    expected_fingerprint = _confirmed_orphan_fingerprint(payload)
     from services.keypoint_schema_service import (
-        SchemaUnreadableError, delete_orphan_keypoints)
+        SchemaChangedError, SchemaUnreadableError, delete_orphan_keypoints)
     try:
-        result = delete_orphan_keypoints(db, project_id)
+        result = delete_orphan_keypoints(
+            db, project_id,
+            expected_count=expected_count,
+            expected_fingerprint=expected_fingerprint)
+    except SchemaChangedError as exc:
+        # Caught before the two ValueError handlers below, which it subclasses:
+        # a confirmed count or set that no longer matches is a state conflict,
+        # not a damaged document and not an empty schema. Nothing was deleted.
+        # `expected` is null when the caller confirmed with a fingerprint only.
+        raise HTTPException(409, {
+            "key": "error.schemaChanged",
+            "fallback": "The keypoint schema changed; nothing was deleted",
+            "expected": exc.expected,
+            "count": exc.count,
+        })
     except SchemaUnreadableError:
         # A stored row that does not parse must never degrade to the default 17
         # here: for a delete that fallback would make every custom point an

@@ -25,6 +25,7 @@ kept separately in ``edges`` so the canvas can draw the dataset 1:1.
 """
 from __future__ import annotations
 
+import hashlib
 import heapq
 import json
 import logging
@@ -687,21 +688,81 @@ def count_orphan_keypoints(db, project_id: int, valid_names: Iterable[str]) -> i
     return int(query.scalar() or 0)
 
 
+def _orphan_name_totals(db, project_id: int, valid_names: Iterable[str],
+                        limit: int | None = None) -> list[tuple[Any, int]]:
+    """``[(name, count)]`` for the orphan groups: biggest first, then name.
+
+    One aggregate statement over :func:`_orphan_filter`, and the single read
+    every derived value is built from. :func:`orphan_breakdown` sums these rows
+    for ``count``, slices them for ``names`` and hashes them for ``fingerprint``,
+    so the three can never describe different result sets — a second statement
+    can see a row committed in between (reproduced: the preview printed 30 001
+    while its digest covered 30 002, and the delete that matched the digest
+    removed the late row too).
+
+    ``limit`` is applied in SQL for a summary list; a caller that needs the whole
+    set (the digest, the total) passes none.
+    """
+    total = func.count(Keypoint.id)
+    query = (_orphan_filter(db.query(Keypoint.name, total), project_id, valid_names)
+             .group_by(Keypoint.name)
+             .order_by(total.desc(), Keypoint.name))
+    if limit is not None:
+        query = query.limit(int(limit))
+    return [(name, int(count or 0)) for name, count in query.all()]
+
+
+def _fingerprint_of_totals(rows) -> str:
+    """SHA-256 of a ``(name, count)`` set; the digest input, in one place.
+
+    Each group is encoded as the JSON array ``[name, count]`` and the lines are
+    sorted before hashing, so two equal sets always produce the same hex digest
+    and any change of a name, a count or the set itself produces a different one.
+    Both the preview and the delete hash the rows they were handed — neither
+    re-derives the encoding — so the two digests can never drift.
+    """
+    pairs = sorted(
+        json.dumps([None if name is None else str(name), int(count or 0)],
+                   ensure_ascii=False, separators=(",", ":"))
+        for name, count in rows)
+    return hashlib.sha256("\n".join(pairs).encode("utf-8")).hexdigest()
+
+
 def orphan_name_counts(db, project_id: int, valid_names: Iterable[str],
                        limit: int = ORPHAN_NAMES_LIMIT) -> list[dict]:
     """``[{"name", "count"}]`` for the orphans: biggest group first, then name.
 
     One aggregate statement; ``limit`` keeps the response a summary (a hostile
-    or broken project cannot make it unbounded). The caller's ``count`` from
-    :func:`count_orphan_keypoints` stays the truth.
+    or broken project cannot make it unbounded) and is applied to the groups
+    before a nameless group is dropped, so the list stays the first ``limit``
+    rows of the order. The response's ``count`` is the truth, and
+    :func:`orphan_breakdown` sums exactly these rows for it.
     """
-    total = func.count(Keypoint.id)
-    query = (_orphan_filter(db.query(Keypoint.name, total), project_id, valid_names)
-             .group_by(Keypoint.name)
-             .order_by(total.desc(), Keypoint.name)
-             .limit(int(limit)))
-    return [{"name": str(name), "count": int(count or 0)}
-            for name, count in query.all() if name]
+    return [{"name": str(name), "count": count}
+            for name, count in _orphan_name_totals(db, project_id, valid_names,
+                                                   limit=limit) if name]
+
+
+def orphan_fingerprint(db, project_id: int, valid_names: Iterable[str]) -> str:
+    """A stable SHA-256 fingerprint of the orphan rows' ``(name, count)`` set.
+
+    The preview (``GET``) and the confirmed delete must agree on *which* rows
+    the owner saw, not only on how many. A schema save that swaps the orphan set
+    while keeping the cardinality (reproduced: ``old_tail`` -> ``tail_root``,
+    both times 1) passes a count guard and deletes a group the dialog never
+    named; this digest binds the confirmation to the set instead.
+
+    One aggregate statement over the same :func:`_orphan_filter` predicate, then
+    :func:`_fingerprint_of_totals`. Every group is hashed, not only the
+    :data:`ORPHAN_NAMES_LIMIT` the response lists: the human summary may be
+    capped, the contract behind a delete may not.
+
+    The caller passes the keep-set snapshot it will delete against, so the hash
+    describes exactly that call's orphans. Both the preview and the delete call
+    this helper — neither re-derives the digest — so they can never drift.
+    """
+    return _fingerprint_of_totals(
+        _orphan_name_totals(db, project_id, valid_names))
 
 
 def current_schema_names(db, project_id: int) -> list[str]:
@@ -718,6 +779,31 @@ class SchemaUnreadableError(ValueError):
     never silently become the default for a destructive caller — that would
     turn "the row is damaged" into "every custom point is an orphan".
     """
+
+
+class SchemaChangedError(ValueError):
+    """The orphan set no longer matches what the owner confirmed.
+
+    The preview (``GET``) and the confirmed delete are two requests; a schema
+    save committed between them changes which rows are orphans. The owner
+    confirmed a set, so deleting a different set is not what was agreed to
+    (reproduced: confirmed 1, deleted 5 — and confirmed ``old_tail``, deleted
+    ``tail_root`` with the count unchanged). Raised **before** the first
+    ``DELETE`` statement, so nothing is removed; ``count`` is the count of the
+    snapshot this call would delete, and ``expected`` is the count the caller
+    sent, or ``None`` when it confirmed with a fingerprint only. Both directions
+    are refused: more orphans (a reset or a removed name) and fewer (a re-admitted
+    name) than the confirmed set.
+
+    A :class:`ValueError` like :class:`SchemaUnreadableError`, so a caller that
+    only knows "this delete refuses" still fails closed — nothing is deleted on
+    any of these paths.
+    """
+
+    def __init__(self, expected: int | None, count: int):
+        super().__init__("schema_changed")
+        self.expected = None if expected is None else int(expected)
+        self.count = int(count)
 
 
 def schema_names_for_delete(db, project_id: int) -> list[str]:
@@ -745,7 +831,7 @@ def schema_names_for_delete(db, project_id: int) -> list[str]:
 
 
 def orphan_breakdown(db, project_id: int) -> dict:
-    """``{"count": int, "names": [{"name", "count"}]}`` for the project.
+    """``{"count", "names", "fingerprint"}`` for the project.
 
     The read half of the explicit cleanup (§7.4): it changes nothing, so the
     settings panel can show the number before the owner confirms a delete.
@@ -755,13 +841,29 @@ def orphan_breakdown(db, project_id: int) -> dict:
     makes the preview refuse exactly like the delete does, instead of showing a
     count the delete will answer with a 400. Raises
     :class:`SchemaUnreadableError` for such a row.
+
+    ``fingerprint`` is :func:`orphan_fingerprint` of this snapshot: the panel
+    sends it back with the confirmed ``DELETE`` so the guard is bound to the set
+    of rows it named, not only to their number.
+
+    ``count``, ``names`` and ``fingerprint`` all come from **one** aggregate
+    read of the ``(name, count)`` groups. They used to be three statements, so a
+    keypoint committed in between made the dialog print one number while its
+    digest covered a larger set, and the ``DELETE`` that matched the digest
+    removed the late rows too (reproduced: 30 001 vs 30 002). One read makes the
+    three describe the same rows by construction.
     """
     valid_names = schema_names_for_delete(db, project_id)
-    return {"count": count_orphan_keypoints(db, project_id, valid_names),
-            "names": orphan_name_counts(db, project_id, valid_names)}
+    totals = _orphan_name_totals(db, project_id, valid_names)
+    return {"count": sum(count for _name, count in totals),
+            "names": [{"name": str(name), "count": count}
+                      for name, count in totals[:ORPHAN_NAMES_LIMIT] if name],
+            "fingerprint": _fingerprint_of_totals(totals)}
 
 
-def delete_orphan_keypoints(db, project_id: int) -> dict:
+def delete_orphan_keypoints(db, project_id: int,
+                            expected_count: int | None = None,
+                            expected_fingerprint: str | None = None) -> dict:
     """Delete exactly the rows :func:`count_orphan_keypoints` counts; commit once.
 
     ``Keypoint`` rows only: no annotation, image, file or schema is touched, and
@@ -787,6 +889,23 @@ def delete_orphan_keypoints(db, project_id: int) -> dict:
     deliberately not held here: the ``PUT`` route does not take it, and holding
     it across this write transaction would invert the import path's lock order.
 
+    ``expected_fingerprint`` is the :func:`orphan_fingerprint` the preview showed
+    and the owner confirmed; ``expected_count`` is the number that dialog printed
+    and is kept for one release so an older client is not refused. **The
+    fingerprint decides when both are sent**: it covers every ``(name, count)``
+    group, so a schema save that swaps the orphan set while keeping the count
+    ("old_tail" -> "tail_root", 1 both times) still changes the digest and is
+    refused. A count-only request behaves as it did before this release (count
+    comparison, no set binding); the router documents that. Whichever value is
+    sent, the guard is evaluated against **this** snapshot once, before the first
+    statement, and costs one aggregate query: a mismatch — including one a
+    concurrent schema save produced — raises :class:`SchemaChangedError` and
+    deletes nothing, never a second schema read. No lock is taken between that
+    check and the statements (the snapshot's names already fix the set), so a
+    concurrent writer inserting a *new* keypoint whose name this snapshot already
+    treats as an orphan is still removed without having been counted; that window
+    predates the guard and the guard does not widen it.
+
     Returns ``{"deleted", "names", "remaining"}``; ``names`` is the breakdown
     taken before the delete, so a caller can show what went. Raises
     :class:`ValueError` when the project has no point in effect: an empty schema
@@ -800,6 +919,26 @@ def delete_orphan_keypoints(db, project_id: int) -> dict:
     if not valid_names:
         raise ValueError("schema_empty")
     keep = frozenset(valid_names)
+    if expected_fingerprint is not None:
+        # The set the preview named, against this snapshot, before any row is
+        # touched. It decides even when a count came along: the digest covers
+        # every (name, count) group, so it is the stricter of the two promises.
+        fingerprint = orphan_fingerprint(db, project_id, keep)
+        if expected_fingerprint != fingerprint:
+            total = count_orphan_keypoints(db, project_id, keep)
+            log.warning("keypoint schema: project #%s confirmed orphan set %s "
+                        "but the snapshot is %s (%d row(s)); nothing deleted",
+                        project_id, expected_fingerprint, fingerprint, total)
+            raise SchemaChangedError(expected_count, total)
+    elif expected_count is not None:
+        # Count-only compatibility path (one release): the promise is the
+        # number, so a set swap with the same cardinality is not detected here.
+        total = count_orphan_keypoints(db, project_id, keep)
+        if int(expected_count) != total:
+            log.warning("keypoint schema: project #%s confirmed %d orphan(s) "
+                        "but the snapshot holds %d; nothing deleted",
+                        project_id, int(expected_count), total)
+            raise SchemaChangedError(int(expected_count), total)
     names = orphan_name_counts(db, project_id, keep)
     deleted = 0
     last_id = 0

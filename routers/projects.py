@@ -613,10 +613,20 @@ def versions_diff(project_id: int,
 @router.get("/api/projects/{project_id}/keypoint_schema")
 def get_project_keypoint_schema(project_id: int,
                                 user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The schema in effect plus the vocabulary a point's ``canonical`` may use.
+
+    ``canonical_names`` is the exact, ordered vocabulary from
+    :data:`services.keypoint_aliases.CANONICAL_NAMES` — the settings panel's
+    ``kp_N -> canonical`` table (plan §7.6) reads it instead of keeping a second
+    copy in JavaScript, so the two halves cannot drift. Additive: the schema
+    editor reads only ``schema``/``edges`` and ignores an unknown key.
+    """
     check_project_access(db, project_id, user)
     from models import ProjectKeypointSchema
     from config import KEYPOINT_SCHEMA
+    from services.keypoint_aliases import CANONICAL_NAMES
     from services.keypoint_schema_service import edges_from_parents, parse_schema_doc
+    canonical_names = list(CANONICAL_NAMES)
     row = (db.query(ProjectKeypointSchema)
              .filter(ProjectKeypointSchema.project_id == project_id).first())
     if row and row.schema_json:
@@ -626,7 +636,8 @@ def get_project_keypoint_schema(project_id: int,
             # draws the parent tree exactly as before this change.
             return {"project_id": project_id, "source": "custom",
                     "schema": doc["schema_list"],
-                    "edges": doc["edges"] or edges_from_parents(doc["schema_list"])}
+                    "edges": doc["edges"] or edges_from_parents(doc["schema_list"]),
+                    "canonical_names": canonical_names}
     default_schema = [
         {"name": n, "label_ru": ru, "label_en": en, "parent": p}
         for (n, ru, en, p) in KEYPOINT_SCHEMA
@@ -636,6 +647,7 @@ def get_project_keypoint_schema(project_id: int,
         "source": "default",
         "schema": default_schema,
         "edges": edges_from_parents(default_schema),
+        "canonical_names": canonical_names,
     }
 
 

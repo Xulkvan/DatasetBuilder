@@ -639,24 +639,124 @@ def get_project_keypoint_schema(project_id: int,
     }
 
 
+@router.get("/api/projects/{project_id}/keypoint_schema/history")
+def get_project_keypoint_schema_history(
+        project_id: int,
+        user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The schemas this project replaced, newest first (plan §7.5).
+
+    Read-only and file-based: ``BACKUP_DIR`` is the whole store, nothing is
+    written and no table exists. ``403`` without ``project.manage`` comes from
+    the route table, the same gate as the ``PUT`` that restores one. A file for
+    another project, a damaged file, a linked file and a file this app did not
+    write are not listed, so a listed ``file`` is always a name the restore
+    accepts.
+
+    Only identity-stamped backups are exposed: a file without
+    ``project_created_at`` (a legacy file written before §7.5) is kept on disk
+    but not listed and cannot be restored, because it cannot prove which project
+    it belongs to. The project row's ``created_at`` is handed to the service for
+    that check and for the id reuse: a backup of a hard-deleted project whose id
+    SQLite reused is not this project's history.
+    """
+    proj = check_project_access(db, project_id, user)
+    from services.keypoint_schema_service import list_schema_backups
+    return {"project_id": project_id,
+            "backups": list_schema_backups(project_id, proj.created_at)}
+
+
 @router.put("/api/projects/{project_id}/keypoint_schema")
 def put_project_keypoint_schema(project_id: int,
                                 payload: dict = _Body(...),
                                 user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Save a schema, or restore one the history lists (plan §7.5).
+
+    Two bodies, one apply step:
+
+    * ``{"schema": [...], "edges": [...]?}`` — today's save;
+    * ``{"restore_file": "<basename>"}`` — restore a backup listed by
+      ``GET .../keypoint_schema/history``. The name is resolved *through that
+      listing* (``read_schema_backup``), so a request value is never joined to
+      ``BACKUP_DIR``; the backup's points and edges then take the same path as a
+      save: same point validation, same edges validation, and the schema being
+      replaced is backed up with reason ``restore`` (a save uses ``replace``).
+
+    The two bodies differ in one policy, and only one: a **restore replaces the
+    whole document** (the backup's points verbatim, no merge with the schema
+    being replaced), because a backup is a document, not an editor payload —
+    restoring A after B added a ``canonical`` must return A, not A with B's
+    mapping attached. A normal save keeps the by-name merge (ADR-0024), because
+    the editor sends only the fields it edits.
+
+    A body carrying both is ambiguous and gets the same ``400`` as an unknown
+    name; nothing is written in either case.
+    """
     check_project_access(db, project_id, user)
-    from models import ProjectKeypointSchema
-    from services.keypoint_schema_service import (
-        dump_schema_doc,
-        invalidate_canonical_cache,
-        merge_edges_by_name,
-        parse_schema_doc,
-    )
     proj = (db.query(Project)
               .filter(Project.id == project_id).first())
     if not proj:
         raise HTTPException(404, {"key": "error.projectNotFound",
                                  "fallback": "Project not found"})
-    schema = payload.get("schema")
+    if "restore_file" in payload:
+        if "schema" in payload or "edges" in payload:
+            raise _schema_history_invalid()
+        backup = _read_restore_backup(project_id, payload.get("restore_file"),
+                                      proj.created_at)
+        result = _apply_keypoint_schema(db, project_id, backup["schema"],
+                                        backup["edges"], edges_given=True,
+                                        backup_reason="restore", merge=False,
+                                        project_created_at=proj.created_at)
+        result["restored_from"] = backup["file"]
+        log_status("info", "project",
+                   f"keypoint schema of project #{project_id} restored from "
+                   f"{backup['file']}")
+        return result
+    edges_given = "edges" in payload and payload.get("edges") is not None
+    return _apply_keypoint_schema(db, project_id, payload.get("schema"),
+                                  payload.get("edges"), edges_given=edges_given,
+                                  project_created_at=proj.created_at)
+
+
+def _apply_keypoint_schema(db, project_id: int, schema, request_edges,
+                           *, edges_given: bool,
+                           backup_reason: str = "replace",
+                           merge: bool = True,
+                           project_created_at=None) -> dict:
+    """Validate, merge and store one schema document; the only apply step.
+
+    A normal save and a restore of a listed backup both arrive here, so the point
+    validation, the edges validation and the safety copy of the schema being
+    replaced cannot drift apart between the two bodies. ``edges_given`` says the
+    caller's ``request_edges`` are authoritative; when they are not, the stored
+    graph is kept so an editor that sends only ``schema`` cannot erase it.
+
+    One implementation, two policies, and they differ only in ``merge``:
+
+    * ``merge=True`` (a save) starts every point from the stored point of the
+      same name (ADR-0024): an editor that sends only ``{name, parent}`` must not
+      erase a stored field it does not know about (``canonical`` next);
+    * ``merge=False`` (a restore) applies the backup's points **verbatim**: a
+      field that exists only in the schema being replaced (a ``canonical`` added
+      after the backup was written) does not survive, so restoring A returns A.
+
+    ``project_created_at`` is stamped into the safety copy (see
+    :func:`services.keypoint_schema_service.backup_schema`), which is what keeps
+    a purged project's backup out of the history of the project that reuses its
+    id. The replaced schema goes to ``BACKUP_DIR`` before the row is written
+    with ``backup_reason`` — ``restore`` for a restore, ``replace`` for a save.
+    The default 17 is never backed up: ``DELETE /keypoint_schema`` returns to it.
+    The canonical override cache is invalidated after the commit, so a restored
+    ``canonical`` is visible in this process at once; the 60 s TTL covers the
+    other worker processes.
+    """
+    from models import ProjectKeypointSchema
+    from services.keypoint_schema_service import (
+        backup_schema,
+        dump_schema_doc,
+        invalidate_canonical_cache,
+        merge_edges_by_name,
+        parse_schema_doc,
+    )
     if not isinstance(schema, list) or not schema:
         raise HTTPException(400, "schema должен быть непустым массивом")
     for pt in schema:
@@ -672,10 +772,11 @@ def put_project_keypoint_schema(project_id: int,
 
     # Merge by name (ADR-0024): an editor that sends only ``{name, parent}``
     # must not erase a stored field it does not know about (``canonical`` next).
+    # A restore opts out (``merge=False``): its backup is a whole document.
     merged: list[dict] = []
     for pt in schema:
         name = str(pt["name"]).strip()
-        point = dict(stored_by_name.get(name) or {})
+        point = dict(stored_by_name.get(name) or {}) if merge else {}
         point.update(pt)
         point["name"] = name
         if "canonical" in pt:
@@ -686,8 +787,7 @@ def put_project_keypoint_schema(project_id: int,
                 point["canonical"] = canonical
         merged.append(point)
 
-    request_edges = payload.get("edges")
-    if "edges" in payload and request_edges is not None:
+    if edges_given:
         _validate_schema_edges(request_edges, names)
         edges = merge_edges_by_name(request_edges, merged)
     else:
@@ -700,11 +800,38 @@ def put_project_keypoint_schema(project_id: int,
                                     schema_json=stored_json)
         db.add(row)
     else:
+        backup_schema(project_id, stored["schema_list"],
+                      reason=backup_reason, edges=stored["edges"],
+                      project_created_at=project_created_at)
         row.schema_json = stored_json
     db.commit()
     invalidate_canonical_cache(project_id)
     return {"project_id": project_id, "source": "custom",
             "schema": merged, "edges": edges, "count": len(merged)}
+
+
+_SCHEMA_HISTORY_INVALID = {"key": "error.schemaHistoryInvalid",
+                           "fallback": "Unknown schema backup"}
+
+
+def _schema_history_invalid() -> HTTPException:
+    """The one refusal of a restore (§7.5); it never says which rule failed."""
+    return HTTPException(400, dict(_SCHEMA_HISTORY_INVALID))
+
+
+def _read_restore_backup(project_id: int, name, project_created_at=None) -> dict:
+    """Resolve ``restore_file`` through the project's listing; ``400`` when not.
+
+    ``read_schema_backup`` does the whole check — bare name, same project, file
+    actually present in ``BACKUP_DIR``, usable and stamped for this project row —
+    so the route has no second copy of it.
+    """
+    from services.keypoint_schema_service import (
+        SchemaBackupInvalidError, read_schema_backup)
+    try:
+        return read_schema_backup(project_id, name, project_created_at)
+    except SchemaBackupInvalidError:
+        raise _schema_history_invalid()
 
 
 def _clean_canonical(value) -> str | None:

@@ -25,11 +25,15 @@ kept separately in ``edges`` so the canvas can draw the dataset 1:1.
 """
 from __future__ import annotations
 
+import heapq
 import json
 import logging
 import os
+import re
+import stat
 import threading
 import time
+from datetime import datetime, timezone
 from typing import Any, Iterable
 
 from sqlalchemy import func
@@ -41,7 +45,13 @@ from config import (
     get_keypoint_schema_for_project,
 )
 from logger import utcnow
-from models import Annotation, ImageModel, Keypoint, ProjectKeypointSchema
+from models import (
+    Annotation,
+    ImageModel,
+    Keypoint,
+    Project,
+    ProjectKeypointSchema,
+)
 from services.keypoint_aliases import resolve_canonical_name
 
 log = logging.getLogger("db")
@@ -540,14 +550,59 @@ def invalidate_canonical_cache(project_id=None) -> None:
 
 
 def current_schema_dicts(db, project_id: int) -> list[dict]:
-    """The schema in effect now (custom row or the default 17)."""
+    """The schema in effect now, **normalised**, for the decisions that compare it.
+
+    The 4-tuple view of :func:`config.get_keypoint_schema_for_project`:
+    ``label_ru``/``label_en`` fall back to the name and ``parent`` to ``None``.
+    That is what the import path's "is this the same schema" check
+    (:func:`_same_schema` inside :func:`ensure_project_schema`) and
+    :func:`schema_diff` are defined against, and it must stay that way: the
+    editor stores ``parent: ""`` for a root and ``label_ru: ""`` for a renamed
+    point (``js/main.js``), while a dataset schema carries ``None`` and the name,
+    so a raw comparison would call the same schema different and turn a silent
+    no-op import into a rewrite.
+
+    A caller that needs the point fields as stored — ``canonical`` since
+    ADR-0025, and whatever comes next — must use :func:`schema_dicts_for_backup`
+    instead; this view deliberately drops them.
+    """
     schema = get_keypoint_schema_for_project(db, project_id)
     return [{"name": row[0], "label_ru": row[1],
              "label_en": row[2], "parent": row[3]} for row in schema]
 
 
+def schema_dicts_for_backup(db, project_id: int) -> list[dict]:
+    """The schema in effect as **stored**, for a backup payload.
+
+    The stored document's point dicts verbatim (``stored_schema_doc``), so a
+    safety copy written by :func:`backup_schema` keeps every field the row
+    carries — ``canonical`` (ADR-0025) included — and the §7.5 restore can hand
+    it back. Fields absent from the row stay absent: the caller sees the
+    document, not a normalised copy.
+
+    No row, an empty row, or a row that does not parse to a non-empty list gives
+    the default 17 in the normalised shape: the default has no stored document
+    to read, and :func:`backup_schema` never backs it up anyway.
+
+    This is a *different* view from :func:`current_schema_dicts` on purpose; see
+    its docstring for why the decision path must not use this one.
+    """
+    doc = stored_schema_doc(db, project_id)
+    if doc is not None and doc["schema_list"]:
+        return doc["schema_list"]
+    return current_schema_dicts(db, project_id)
+
+
 def _is_default_schema(schema: Iterable[dict]) -> bool:
-    pairs = [(item.get("name"), item.get("parent")) for item in schema or []]
+    """Is this the default 17, whichever way it was written down?
+
+    ``parent`` is compared the way :func:`config.get_keypoint_schema_for_project`
+    normalises it (``""`` and ``None`` are both "root"): a row saved from the
+    editor carries ``parent: ""``, and backing that copy up would create a
+    history entry for a schema the ``DELETE`` endpoint already restores.
+    """
+    pairs = [(item.get("name"), item.get("parent") or None)
+             for item in schema or []]
     return pairs == [(row[0], row[3]) for row in KEYPOINT_SCHEMA]
 
 
@@ -807,14 +862,78 @@ def schema_diff(current: Iterable[dict], incoming: Iterable[dict],
 # ---------------------------------------------------------------------------
 # Write paths
 # ---------------------------------------------------------------------------
+#: Names ``backup_schema`` tries inside one second before it gives up: the plain
+#: ``..._<stamp>.json`` and then ``..._<stamp>_001.json`` ... ``_999``. A second
+#: write in the same second must not destroy the first (§7.5 makes the backups a
+#: list users restore from); a save never fails because a backup could not be
+#: named, so the last resort is a warning and no file.
+SCHEMA_BACKUP_NAME_ATTEMPTS = 1000
+
+
+def _project_identity(project_created_at) -> str | None:
+    """The project row's creation instant as the backup payload stores it.
+
+    ``Project.created_at`` is the identity that survives an id reuse: SQLite (and
+    an unpinned MySQL) hands ``max(id) + 1`` to the next project, so the id alone
+    cannot tell the new holder of an id from the deleted one, while a new row
+    always gets a new ``created_at``. ``None`` (a row without the column) means
+    "no identity", and then nothing is stamped and nothing is compared.
+    """
+    if project_created_at is None:
+        return None
+    if isinstance(project_created_at, str):
+        return project_created_at.strip() or None
+    isoformat = getattr(project_created_at, "isoformat", None)
+    if not callable(isoformat):
+        return None
+    try:
+        return isoformat() or None
+    except (TypeError, ValueError):  # pragma: no cover - a broken row value
+        return None
+
+
+def project_row_created_at(db, project_id) -> Any:
+    """The project row's ``created_at``: the identity a backup is stamped with.
+
+    Read from the row (never from the request) so the write side and the read
+    side see the same value; ``None`` for a missing row or a row without the
+    column, which means "no identity" and leaves the stamp out.
+    """
+    row = (db.query(Project.created_at)
+             .filter(Project.id == project_id).first())
+    return row[0] if row is not None else None
+
+
 def backup_schema(project_id: int, schema_dicts: list[dict],
                   reason: str = "replace",
-                  edges: Iterable[Any] | None = None) -> str | None:
+                  edges: Iterable[Any] | None = None,
+                  project_created_at=None) -> str | None:
     """Write the current custom schema to ``BACKUP_DIR``; ``None`` when pointless.
 
     A schema equal to the default 17 is not backed up: nothing custom is lost
     and ``DELETE /api/projects/{id}/keypoint_schema`` restores it. The dataset
-    graph travels with the points so a ``replace`` does not silently drop it.
+    graph travels with the points so a ``replace`` does not silently drop it, and
+    every point field the caller holds (``canonical`` since ADR-0025) travels
+    with them unchanged — pass :func:`schema_dicts_for_backup` for that, not the
+    normalised :func:`current_schema_dicts`.
+
+    ``project_created_at`` is the project row's ``created_at``. When it is given
+    the payload carries it as ``project_created_at``, and the history only
+    accepts the file for a row with the same instant (see
+    :func:`_read_backup_entry`): a backup of a hard-deleted project must not
+    become the history of the next project that receives its id. Omitted, the
+    payload is what earlier phases wrote — a file with no identity, which the
+    history does not list and a restore refuses (fail-closed; every caller in
+    this app passes the row's ``created_at``).
+
+    The name is ``keypoint_schema_project_<pid>_<UTC stamp to the second>.json``.
+    A second write inside that second must not overwrite the first, so it takes
+    the first free ``_001``, ``_002``, ... suffix, created exclusively
+    (``"x"``) so two threads cannot choose the same name. The suffix sorts after
+    the plain name and is zero-padded, so "newest first" by file name still
+    holds; the listing's pattern accepts it. After
+    :data:`SCHEMA_BACKUP_NAME_ATTEMPTS` the write is abandoned and logged; the
+    caller's save proceeds.
     """
     schema = [dict(item) for item in (schema_dicts or [])
               if isinstance(item, dict) and item.get("name")]
@@ -825,20 +944,404 @@ def backup_schema(project_id: int, schema_dicts: list[dict],
     except (TypeError, ValueError):
         return None
     stamp = utcnow().strftime("%Y%m%dT%H%M%SZ")
-    path = os.path.join(BACKUP_DIR, f"keypoint_schema_project_{pid}_{stamp}.json")
     payload = {"schema": schema, "replaced_at": utcnow().isoformat(),
                "reason": str(reason or "replace")[:64]}
+    identity = _project_identity(project_created_at)
+    if identity is not None:
+        payload["project_created_at"] = identity
     backed_up_edges = merge_edges_by_name(edges or [], schema)
     if backed_up_edges:
         payload["edges"] = backed_up_edges
     try:
         os.makedirs(BACKUP_DIR, exist_ok=True)
-        with open(path, "w", encoding="utf-8") as handle:
-            json.dump(payload, handle, ensure_ascii=False, indent=2)
     except OSError:
         log.warning("keypoint schema backup for project #%s failed", pid)
         return None
-    return path
+    text = json.dumps(payload, ensure_ascii=False, indent=2)
+    for attempt in range(SCHEMA_BACKUP_NAME_ATTEMPTS):
+        suffix = "" if attempt == 0 else f"_{attempt:03d}"
+        path = os.path.join(
+            BACKUP_DIR, f"keypoint_schema_project_{pid}_{stamp}{suffix}.json")
+        try:
+            with open(path, "x", encoding="utf-8") as handle:
+                handle.write(text)
+        except FileExistsError:
+            continue
+        except OSError:
+            log.warning("keypoint schema backup for project #%s failed", pid)
+            return None
+        return path
+    log.warning("keypoint schema backup for project #%s: every name in the "
+                "second is taken", pid)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# The schema history: the backups ``backup_schema`` wrote (plan §7.5)
+# ---------------------------------------------------------------------------
+#: ``GET .../keypoint_schema/history`` carries at most this many entries: a
+#: settings panel cannot show more, and the cap bounds the files one request
+#: opens and parses.
+SCHEMA_BACKUP_LIST_LIMIT = 50
+
+#: Files parsed per request while collecting the newest
+#: :data:`SCHEMA_BACKUP_LIST_LIMIT` readable entries. A cluster of damaged files
+#: must not hide every older backup behind it, and a directory full of them must
+#: not turn one ``GET`` into unbounded work.
+SCHEMA_BACKUP_SCAN_LIMIT = 200
+
+#: Largest file the listing parses. ``backup_schema`` writes at most
+#: :data:`MAX_POINTS_PER_CATEGORY` points; a file far bigger than that was not
+#: written by this app, and reading it would make the request's work depend on
+#: an arbitrary file on disk.
+SCHEMA_BACKUP_MAX_BYTES = 4 * 1024 * 1024
+
+#: Total bytes of payload one request reads. The per-file cap alone would let a
+#: project with 50 near-4 MiB backups make one ``GET`` read ~200 MiB (and
+#: :data:`SCHEMA_BACKUP_SCAN_LIMIT` 200 files ~800 MiB), so the scan stops once
+#: the next file would pass this budget. A file that fails to parse is counted
+#: like a readable one — the budget bounds the reading, not the output — and a
+#: file that would cross the budget is read and dropped, so the real ceiling is
+#: this plus one :data:`SCHEMA_BACKUP_MAX_BYTES` file.
+SCHEMA_BACKUP_TOTAL_BYTES = 16 * 1024 * 1024
+
+
+class SchemaBackupInvalidError(ValueError):
+    """A ``restore_file`` that names no usable backup of this project.
+
+    The route answers ``400 error.schemaHistoryInvalid`` and nothing is written.
+    It covers every refusal the same way on purpose: an unknown name, another
+    project's name, a traversing name, a damaged file. A caller cannot learn
+    from the answer which of those it sent.
+    """
+
+
+def _backup_name_pattern(project_id: int) -> "re.Pattern[str]":
+    r"""The names :func:`backup_schema` writes for ``project_id``.
+
+    Either ``keypoint_schema_project_<pid>_<stamp>.json`` or, when an earlier
+    write took that name inside the same second,
+    ``keypoint_schema_project_<pid>_<stamp>_<001..999>.json``. The project id is
+    part of the pattern, so ``project 3`` never matches
+    ``keypoint_schema_project_30_...json``: the digit that follows ``3_`` is not
+    ``_`` and the whole-name match fails. The timestamp is captured for
+    ``saved_at``; the counter is only a disambiguator and does not affect it.
+    """
+    return re.compile(
+        r"^keypoint_schema_project_%d_(\d{8}T\d{6}Z)(?:_\d{3})?\.json$"
+        % int(project_id))
+
+
+def _saved_at_from_stamp(stamp: str) -> str | None:
+    """``20261202T101010Z`` -> ``2026-12-02T10:10:10+00:00``; ``None`` if invalid.
+
+    The name carries the write time at one-second resolution and is what the
+    listing sorts by, so it is the one source of ``saved_at``; the payload's
+    ``replaced_at`` is a courtesy copy the app's own reader does not need.
+    """
+    try:
+        moment = datetime.strptime(stamp, "%Y%m%dT%H%M%SZ")
+    except ValueError:
+        return None
+    return moment.replace(tzinfo=timezone.utc).isoformat()
+
+
+def _inside_backup_dir(path: str) -> bool:
+    """Is ``path`` a regular file inside ``BACKUP_DIR``, with no link followed?
+
+    ``BACKUP_DIR`` is a shared store and its contents are not trusted: a link
+    planted there (symbolic, or a Windows junction — ``realpath`` resolves both)
+    would turn the listing and the restore into a reader of any JSON file on the
+    host. Anything that is a link, or whose ``realpath`` leaves the directory, is
+    not a backup; this mirrors the sibling check in ``routers/backup.py:76``. A
+    hard link cannot be told apart from a regular file and is not detected — an
+    actor who can write ``BACKUP_DIR`` already owns this store.
+    """
+    if os.path.islink(path):
+        return False
+    root = os.path.normcase(os.path.realpath(BACKUP_DIR))
+    real = os.path.normcase(os.path.realpath(path))
+    return real != root and real.startswith(root + os.sep)
+
+
+def _read_backup_entry(path: str, name: str, pattern: "re.Pattern[str]",
+                       project_identity: str | None = None,
+                       ) -> tuple[dict | None, int]:
+    """One history entry from a file, plus the bytes it took to read it.
+
+    Only names :func:`_backup_name_pattern` accepted reach this function, so the
+    project id in the name has already proved the file belongs to the project.
+    Every failure (a link, a path outside ``BACKUP_DIR``, not a regular file,
+    oversized, OS error, invalid UTF-8, invalid JSON, a document with no point,
+    a document stamped for another project) is ``(None, size)``: a damaged or
+    foreign file is skipped, never a 500, and the listing only advertises
+    documents the restore would accept. ``size`` is what the file cost, so
+    :func:`_scan_schema_backups` can stop at
+    :data:`SCHEMA_BACKUP_TOTAL_BYTES`; it is ``0`` when nothing was read.
+
+    ``project_identity`` is the current row's ``created_at`` (see
+    :func:`_project_identity`). A payload that carries ``project_created_at``
+    and a different value belongs to a deleted project whose id was reused and
+    is hidden here, which is also what makes the restore refuse it. A payload
+    *without* the key is a file written before the identity existed (a legacy
+    file from a build that predates §7.5): it cannot prove which project it
+    belongs to, so it is hidden here too and the restore refuses it. It is
+    never deleted — it stays in ``BACKUP_DIR``, unread by this app.
+    """
+    match = pattern.match(name)
+    if match is None:  # pragma: no cover - the caller filters first
+        return None, 0
+    saved_at = _saved_at_from_stamp(match.group(1))
+    if saved_at is None:
+        return None, 0
+    if not _inside_backup_dir(path):
+        log.warning("keypoint schema history: %s is a link or outside "
+                    "BACKUP_DIR, ignored", name)
+        return None, 0
+    size = 0
+    try:
+        info = os.stat(path)
+        size = int(info.st_size)
+        if not stat.S_ISREG(info.st_mode) or size > SCHEMA_BACKUP_MAX_BYTES:
+            return None, size
+        with open(path, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError, RecursionError):
+        return None, size
+    if not isinstance(payload, dict):
+        return None, size
+    if "project_created_at" not in payload:
+        # A legacy file (or one written for a row without ``created_at``): no
+        # identity, so no project can claim it. It is not this project's history
+        # and naming it in a restore must not reach it either. Kept on disk.
+        log.info("keypoint schema history: %s carries no project identity, "
+                 "ignored", name)
+        return None, size
+    if (project_identity is not None
+            and payload.get("project_created_at") != project_identity):
+        log.info("keypoint schema history: %s was written by another project "
+                 "row, ignored", name)
+        return None, size
+    doc = parse_schema_doc({"schema_list": payload.get("schema"),
+                            "edges": payload.get("edges")})
+    if not doc["schema_list"]:
+        return None, size
+    reason = payload.get("reason")
+    return {"file": name, "saved_at": saved_at,
+            "reason": reason.strip()[:64] if isinstance(reason, str) else "",
+            "points": len(doc["schema_list"]),
+            "edges": doc["edges"],
+            "schema": doc["schema_list"]}, size
+
+
+def _scan_schema_backups(project_id, project_created_at=None) -> list[dict]:
+    """The project's usable backups, newest first; the shared scan of §7.5.
+
+    ``BACKUP_DIR`` is the store, so this never looks anywhere else and never
+    joins a request value to a directory: the names come from the directory
+    itself and are filtered by the project's own pattern before anything is
+    opened or stat'ed. The stamp is lexicographic, so the newest file is the
+    largest name; :func:`heapq.nlargest` takes the newest
+    :data:`SCHEMA_BACKUP_SCAN_LIMIT` without sorting the whole directory.
+
+    ``project_created_at`` is the current row's ``created_at``: only a file
+    stamped with exactly that value is this project's history. A file stamped
+    for another project row is skipped (see :func:`_read_backup_entry`), so a
+    hard-deleted project's history cannot be read by the next holder of its id,
+    and a file with no stamp at all — a legacy file written before the identity
+    existed — is skipped as well: it cannot prove which project it belongs to.
+    Such files are left in ``BACKUP_DIR`` untouched; this function only reads.
+
+    Work is bounded twice: at most :data:`SCHEMA_BACKUP_SCAN_LIMIT` candidate
+    names, and at most :data:`SCHEMA_BACKUP_TOTAL_BYTES` of payloads read — the
+    scan stops before it would pass that budget, and a file that fails to parse
+    costs its size like any other (the file that would cross the budget is read
+    and dropped, so the ceiling is the budget plus one
+    :data:`SCHEMA_BACKUP_MAX_BYTES` file).
+
+    Entries carry ``schema`` (the cleaned point list) as well as the response
+    fields, because :func:`read_schema_backup` returns the same dict the listing
+    built — one scan, one definition of "a usable backup of this project".
+    """
+    try:
+        pid = int(project_id)
+    except (TypeError, ValueError):
+        return []
+    pattern = _backup_name_pattern(pid)
+    identity = _project_identity(project_created_at)
+    candidates: list[tuple[str, str]] = []
+    try:
+        with os.scandir(BACKUP_DIR) as scan:
+            for entry in scan:
+                if pattern.match(entry.name):
+                    candidates.append((entry.name, entry.path))
+    except OSError:
+        return []
+    backups: list[dict] = []
+    parsed_bytes = 0
+    for name, path in heapq.nlargest(SCHEMA_BACKUP_SCAN_LIMIT, candidates):
+        item, size = _read_backup_entry(path, name, pattern, identity)
+        # Every file that was opened counts toward the budget, including one that
+        # failed to parse: otherwise a directory of damaged files is unbounded
+        # work, which is exactly what the budget exists to prevent.
+        if parsed_bytes + size > SCHEMA_BACKUP_TOTAL_BYTES:
+            log.info("keypoint schema history: project #%s reached the %d-byte "
+                     "scan budget, older backups are not listed", pid,
+                     SCHEMA_BACKUP_TOTAL_BYTES)
+            break
+        parsed_bytes += size
+        if item is None:
+            continue
+        backups.append(item)
+        if len(backups) >= SCHEMA_BACKUP_LIST_LIMIT:
+            break
+    return backups
+
+
+def list_schema_backups(project_id, project_created_at=None) -> list[dict]:
+    """``[{"file", "saved_at", "reason", "points", "edges"}]``, newest first.
+
+    The read half of the history (§7.5): a project lists the schemas it replaced,
+    so a settings panel can offer them back. Only backups **stamped for this
+    project row** are listed — see :func:`_scan_schema_backups`; a legacy file
+    without ``project_created_at`` is retained on disk but never exposed, because
+    it cannot prove which project it belongs to. At most
+    :data:`SCHEMA_BACKUP_LIST_LIMIT` entries, at most
+    :data:`SCHEMA_BACKUP_TOTAL_BYTES` of payload read per call; a damaged,
+    linked or foreign file is skipped. ``project_created_at`` is the current
+    project row's ``created_at`` — a backup written for another row is not this
+    project's history. ``edges`` are the pairs the backup held once filtered to
+    the points it also held, i.e. exactly what the restore would apply.
+    """
+    fields = ("file", "saved_at", "reason", "points", "edges")
+    return [{key: item[key] for key in fields}
+            for item in _scan_schema_backups(project_id, project_created_at)]
+
+
+def read_schema_backup(project_id, name, project_created_at=None) -> dict:
+    """The backup whose listing entry is exactly ``name``.
+
+    The name must be a bare file name (no ``/``, no ``\\`` and no ``..``), and it
+    is then matched against the project's own listing: the path that is opened
+    is the one :func:`_scan_schema_backups` read from ``BACKUP_DIR``, never a
+    path built from the request. A foreign project's file, a traversing name, a
+    name that does not exist, a linked file, a damaged file, a file stamped for
+    another project row and a legacy file without the identity stamp all raise
+    :class:`SchemaBackupInvalidError`, so a request value can select a file only
+    by naming one the listing already accepted for this project.
+
+    Returns the listing entry plus ``schema``: the cleaned point list and the
+    edges, i.e. exactly what a ``{"schema", "edges"}`` PUT body would carry.
+    Note the ``..`` rule also rejects an honest file name that contains two dots
+    in a row; no name :func:`backup_schema` writes does.
+    """
+    if not isinstance(name, str):
+        raise SchemaBackupInvalidError("schema_backup_name")
+    candidate = name.strip()
+    if (not candidate or "/" in candidate or "\\" in candidate
+            or ".." in candidate):
+        raise SchemaBackupInvalidError("schema_backup_name")
+    for item in _scan_schema_backups(project_id, project_created_at):
+        if item["file"] == candidate:
+            return item
+    raise SchemaBackupInvalidError("schema_backup_unknown")
+
+
+def _backup_payload_identity(path: str) -> str | None:
+    """The ``project_created_at`` a file carries; ``None`` when it carries none.
+
+    The purge's counterpart of :func:`_read_backup_entry`: the name proves only
+    which id a file was written under, and the id is reusable, so the purge asks
+    the payload too. An unreadable, oversized, non-object or unstamped file
+    answers ``None`` — it cannot prove whose it is, and a file with no identity
+    is part of no project's history anyway (see :func:`_read_backup_entry`).
+    """
+    try:
+        info = os.stat(path)
+        if not stat.S_ISREG(info.st_mode) or info.st_size > SCHEMA_BACKUP_MAX_BYTES:
+            return None
+        with open(path, "r", encoding="utf-8") as handle:
+            payload = json.load(handle)
+    except (OSError, ValueError, RecursionError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    return _project_identity(payload.get("project_created_at"))
+
+
+def remove_schema_backups(project_ids: Iterable[Any],
+                          identities: dict | None = None) -> int:
+    """Delete the backups of projects that no longer exist; best effort.
+
+    Called by ``_purge_projects`` **after** its commit — DB first, disk second,
+    the ``services/trash_service.py`` discipline — so a hard-deleted project
+    leaves no history behind for the next project that receives its id.
+
+    A name is not enough. The id is reusable, and a project created in the
+    instant between the purge's commit and this scan writes its own
+    ``keypoint_schema_project_<the same id>_*.json``; deleting by name would take
+    those files with it. ``identities`` is the purged rows' ``created_at``,
+    captured before the delete, and a file is removed only when it carries no
+    identity (a legacy file, which no project's history exposes) or the purged
+    row's own one. A file stamped for another row is kept — it belongs to that
+    row and to nobody else. The residue is the stamp's resolution: on a column
+    that truncates to the second, a successor row created in the same second
+    shares the purged row's identity and its files would match; the payload
+    stamp cannot separate two rows that look identical.
+    Without ``identities`` only unstamped files are removed — a purge that cannot
+    prove a file is the deleted row's leaves it behind, and the reader hides it
+    anyway; the caller that holds the rows must pass their ``created_at``.
+
+    A failure is logged and swallowed: the rows are already gone and a leftover
+    file must never turn a delete into an error. Links are left in place (the
+    reader refuses them) and a missing ``BACKUP_DIR`` is not an error.
+    """
+    known: dict[int, str | None] = {}
+    for key, value in (identities or {}).items():
+        try:
+            known[int(key)] = _project_identity(value)
+        except (TypeError, ValueError):
+            continue
+    wanted = []
+    for project_id in project_ids or []:
+        try:
+            pid = int(project_id)
+        except (TypeError, ValueError):
+            continue
+        wanted.append((_backup_name_pattern(pid), known.get(pid)))
+    if not wanted:
+        return 0
+    removed = 0
+    try:
+        with os.scandir(BACKUP_DIR) as scan:
+            for entry in scan:
+                # At most one pattern matches a name; every branch below decides
+                # the entry and breaks out of the inner loop.
+                for pattern, identity in wanted:
+                    if not pattern.match(entry.name):
+                        continue
+                    if not entry.is_file(follow_symlinks=False):
+                        break
+                    stamp = _backup_payload_identity(entry.path)
+                    if stamp is not None and stamp != identity:
+                        log.info("keypoint schema: %s belongs to another "
+                                 "project row, kept", entry.name)
+                        break
+                    try:
+                        os.remove(entry.path)
+                    except OSError:
+                        log.warning(
+                            "keypoint schema backup %s could not be removed",
+                            entry.name)
+                        break
+                    removed += 1
+                    break
+    except OSError:
+        return removed
+    if removed:
+        log.info("keypoint schema: removed %d backup(s) of %d purged project(s)",
+                 removed, len(wanted))
+    return removed
 
 
 def _same_schema(current: Iterable[dict], incoming: Iterable[dict],
@@ -955,8 +1458,13 @@ def ensure_project_schema(db, project_id: int, incoming: list[dict],
                      .filter(ProjectKeypointSchema.project_id == project_id)
                      .first())
             if row is not None:
+                # The payload is the stored document, not the normalised view
+                # ``current`` above: an import-written backup must keep
+                # ``canonical`` (ADR-0025) and every future point field.
                 result["backup_path"] = backup_schema(
-                    project_id, current, edges=current_edges)
+                    project_id, schema_dicts_for_backup(db, project_id),
+                    edges=current_edges,
+                    project_created_at=project_row_created_at(db, project_id))
                 row.schema_json = payload
                 result["replaced"] = True
                 db.flush()

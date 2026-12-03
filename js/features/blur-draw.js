@@ -18,7 +18,7 @@ import { normalizedRectFromPoints } from './display-crop.js';
  * @typedef {{ x: number, y: number, w: number, h: number }} BlurRect
  * @typedef {(regions: BlurRect[], options?: { persist?: boolean }) => void} ApplyBlurState
  * @typedef {Window & typeof globalThis & {
- *   AppState?: { crop?: import('../types.js').Crop, panX?: number, panY?: number, zoom?: number },
+ *   AppState?: { crop?: import('../types.js').Crop, panX?: number, panY?: number, effective?: number },
  *   _blurDrawMode?: boolean,
  *   _blurDrawing?: { startX: number, startY: number, curX: number, curY: number } | null,
  *   _currentBlurRegions?: BlurRect[],
@@ -50,9 +50,9 @@ function currentPanY() {
   return (w.AppState && w.AppState.panY) || 0;
 }
 
-/** @returns {number} */
+/** @returns {number} effective scale (fit × zoom) */
 function currentZoom() {
-  return (w.AppState && w.AppState.zoom) || 1;
+  return (w.AppState && w.AppState.effective) || 1;
 }
 
 /**

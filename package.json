@@ -14,6 +14,7 @@
     "test:e2e": "node tests/e2e/drag-trash.mjs",
     "test:e2e:shell": "node tests/e2e/shell-behavior.mjs",
     "test:e2e:fixes": "node tests/e2e/v16-fixes.mjs",
+    "test:e2e:fit": "node tests/e2e/canvas-fit.mjs",
     "lint": "eslint js/",
     "check:ui": "python scripts/check_ui_rules.py",
     "check:i18n": "python scripts/check_i18n.py",

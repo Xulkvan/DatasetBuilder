@@ -25,6 +25,7 @@ export const VERSION_HISTORY = [
     'Точки, которых больше нет в схеме, удаляются одним подтверждённым действием и только вручную.',
     'Интерполяция: диалог с направлением и перезаписью, сервер сам находит соседний кадр по animal_id; запись больше не выходит за пределы проекта.',
     'Видеоплеер: рамки в режиме «Плавные рамки» двигаются непрерывно и не уезжают за последний размеченный кадр.',
+    'Фото автоматически подгоняется под свободное место: сайдбар, инспектор, тулбар и подсказки учтены, скроллов у холста больше нет; 100% — фото целиком.',
   ], changesEn: [
     { category: 'Annotation', icon: 'target' },
     'COCO/YOLO-pose import: boxes and skeleton points are recalculated for the working area, the skeleton comes from the dataset, and behaviour detection understands the dataset\'s own point names.',
@@ -34,6 +35,7 @@ export const VERSION_HISTORY = [
     'Points that are no longer in the schema can be removed with one confirmed action, and only by hand.',
     'Interpolation: a dialog with direction and overwrite choice; the server finds the neighbouring frame by animal_id and never writes outside the project.',
     'Video player: boxes in Smooth boxes mode move continuously and no longer fly past the last annotated frame.',
+    'The photo now fits the free space automatically — sidebar, inspector, toolbar and hints are accounted for, the canvas no longer scrolls, and 100% means the whole photo.',
   ]},
   { version: 'V16.0.0', current: false, changes: [
     { category: 'Интерфейс', icon: 'layers' },

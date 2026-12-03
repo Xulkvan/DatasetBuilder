@@ -239,8 +239,8 @@ inspector.
   Images rail panel.
 - **Focus mode** (`html[data-focus-mode="1"]`) hides sidebar, rail, inspector
   and the workspace's sidebar toggle, and closes any open rail panel; the
-  toolbar and content stay. The photo card hugs the image and `#canvasHost` is
-  the only scroller.
+  toolbar and content stay. `#canvasHost` is the photo area and never scrolls:
+  the card hugs the fitted image, and the hints stay a footer row below it.
 
 Responsive width table (measured Phase 6):
 
@@ -255,9 +255,10 @@ Responsive width table (measured Phase 6):
 no command is ever lost, only moved into `More`.
 
 - **Content.** `.c-content` is the only large scrolling area; the toolbar and
-  rail never scroll away. The stage inside `#canvasHost` scrolls within the
-  content column instead of pushing chrome below the fold; `scrollbar-gutter:
-  stable` keeps chrome width constant.
+  rail never scroll away. The canvas never scrolls: the photo is fitted to the
+  space left by the toolbar, the sidebar/rail, the inspector and the hints row,
+  capped at 2× (V16.1.0). The hints are a fixed footer row of `.main`, so they
+  stay visible and are subtracted from the photo budget.
 - **Surfaces.** Toolbar, sidebar, rail, inspector, rail panels and sheets are
   **solid** (`surface-1`/`surface-2`), separated by 1px hairlines. No Liquid
   Glass in the shell or the content layer; glass is limited to transient
@@ -278,6 +279,12 @@ no command is ever lost, only moved into `More`.
   inside the box), a 9:16 asset at 460×762. `/display` and `/thumb?v=2` send
   `no-cache` + ETag: their URL does not encode the blur state, so a 24h
   max-age would serve an unblurred asset after a region is added.
+- **Canvas fit (V16.1.0).** `fit ≤ 2` is the base scale of the visible crop and
+  `zoom` is the user factor `1…8` on top of it, so the badge reads 100% when the
+  whole photo is visible. The viewport is `crop × fit`, pan is in viewport CSS
+  px, and `S = fit × zoom` feeds every 640-space mapping (pointer input, stage
+  translate, blur regions, chrome-inside). Annotation coordinates, the 640
+  letterbox and export metadata are unchanged; only display scaling moves.
 - Sticky section headers inside long lists; 1px separator, no shadow.
 - Modals: max 720px wide; sheets slide from the right for detail/edit,
   centre for decisions. 38 legacy modals — migrate the top 10 only.

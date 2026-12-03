@@ -3992,13 +3992,14 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
 }
 
 /* =========================================================
-   W2a вЂ” screen layout: chrome fixed, canvas scrolls
+   W2a вЂ” screen layout: chrome fixed, photo fitted, no scroller
    The attribute bar is the primary editing surface: it stays
    inside the viewport at 1280x900 instead of falling below the
    fold (baseline defect #7). The canvas gets the remaining
-   height and scrolls on its own; `.main` never scrolls, so the
-   toolbar width cannot change when a vertical scrollbar appears
-   (#8, `scrollbar-gutter: stable` on both scrollers).
+   height and the photo is fitted into it (V16.1.0); the hints
+   are a footer row of `.main`, so they never scroll and never
+   eat the photo budget twice (#8). `.main` never scrolls, so the
+   toolbar width cannot change when a vertical scrollbar appears.
    ========================================================= */
 .main {
   display: flex;
@@ -4015,12 +4016,15 @@ html[data-ui-mode="simple"] [data-expert-only="true"] {
 #canvasHost {
   flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
-  scrollbar-gutter: stable;
-  padding-bottom: var(--space-2);
-  text-align: center;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;                 /* was: auto - the photo is fitted, not scrolled */
+  scrollbar-gutter: auto;           /* was: stable - there is no scrollbar now */
+  padding: var(--space-1);          /* 4px halo so the card shadow is not clipped */
 }
-#canvasHost > .hint { margin-bottom: var(--space-3); margin-inline: auto; text-align: left; }
+.main > .hint { flex: 0 0 auto; margin: var(--space-3) auto var(--space-2); text-align: left; }
 .attr-bar { margin-top: var(--space-3); margin-bottom: var(--space-3); }
 
 @media (max-width: 720px) {

@@ -1656,7 +1656,7 @@ def copy_annotations(target_id: int, source_id: int, db: Session = Depends(get_d
         raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
     if target.project_id != source.project_id:
         raise HTTPException(400, "Изображения из разных проектов")
-    src_anns = db.query(Annotation).filter(Annotation.image_id == source_id).all()
+    src_anns = db.query(Annotation).filter(Annotation.image_id == source_id).order_by(Annotation.id).all()
     # V10.4.1: сначала чистим keypoints target-а (иначе orphan + FK-конфликт),
     # потом аннотации; behavior и animal_id сохраняем (это смысл "скопировать
     # разметку с похожего кадра").

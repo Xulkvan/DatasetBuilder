@@ -10,18 +10,99 @@ import { haptic } from './utils.js';
 import { hideTooltip } from './ui.js';
 import { clampPanFor, clampRectToCrop, cropFromOriginal, stageTranslate, toNormalized } from './features/display-crop.js';
 import { nearestKeypointIndex } from './features/keypoint-hit.js';
+import { effectiveScale, fitForAvailable, anchorFromPan, panForAnchor } from './features/canvas-fit.js';
 
 export { cropFromOriginal };
 
-const ZOOM_MIN = 0.5, ZOOM_MAX = 8;
+// V16.1.0: `zoom` is the user factor on top of the fitted scale (D3).
+const ZOOM_MIN = 1, ZOOM_MAX = 8;
 const viewport = document.getElementById('canvasViewport');
 const FULL_CROP = { padX: 0, padY: 0, width: 640, height: 640 };
+// Which crop the stored `fit` belongs to; a new image must refit even if the
+// host did not resize.
+let _fitCropKey = '';
+// The layout observer is installed once per page.
+let _fitObserved = false;
 
 /**
  * @returns {import('./types.js').Crop}
  */
 function _crop() {
   return (window.AppState && window.AppState.crop) || FULL_CROP;
+}
+
+/** @param {string} value */
+function _px(value) {
+  return parseFloat(value) || 0;
+}
+
+/**
+ * The card's padding+border in CSS px. Computed styles only: the card is
+ * `display:none` at boot, so `offsetWidth` would read 0 and the fit would lie.
+ * @returns {{ x: number, y: number }}
+ */
+function _cardChrome() {
+  const card = document.getElementById('canvasCard');
+  if (!card) return { x: 0, y: 0 };
+  const cs = getComputedStyle(card);
+  return {
+    x: _px(cs.paddingLeft) + _px(cs.paddingRight)
+      + _px(cs.borderLeftWidth) + _px(cs.borderRightWidth),
+    y: _px(cs.paddingTop) + _px(cs.paddingBottom)
+      + _px(cs.borderTopWidth) + _px(cs.borderBottomWidth),
+  };
+}
+
+/**
+ * Fit the visible crop into the space `#canvasHost` leaves after its own padding
+ * and the card's chrome. Runs at boot while the card is hidden, so it never
+ * reads the card's box.
+ * @returns {number}
+ */
+function _computeFit() {
+  const host = document.getElementById('canvasHost');
+  const crop = _crop();
+  _fitCropKey = `${crop.padX},${crop.padY},${crop.width},${crop.height}`;
+  if (!host) { window.AppState.fit = 0; return 0; }
+  const hs = getComputedStyle(host);
+  const card = _cardChrome();
+  const availW = host.clientWidth - _px(hs.paddingLeft) - _px(hs.paddingRight) - card.x;
+  const availH = host.clientHeight - _px(hs.paddingTop) - _px(hs.paddingBottom) - card.y;
+  window.AppState.fit = fitForAvailable(crop, availW, availH).fit;
+  return window.AppState.fit;
+}
+
+/**
+ * Make sure `AppState.fit` belongs to the current crop and a known layout.
+ * Cheap: a four-number key comparison, no style reads unless it changed.
+ */
+function _ensureFit() {
+  const crop = _crop();
+  const key = `${crop.padX},${crop.padY},${crop.width},${crop.height}`;
+  if (!window.AppState.fit || key !== _fitCropKey) _computeFit();
+}
+
+/**
+ * Recompute `fit` after a layout change and keep the point at the viewport
+ * centre where it was (D5). rAF-coalesced by the caller.
+ */
+function _refit() {
+  const crop = _crop();
+  const zoom = window.AppState.zoom;
+  const oldFit = window.AppState.fit;
+  const anchor = oldFit > 0
+    ? anchorFromPan(crop, crop.width * oldFit, crop.height * oldFit,
+      effectiveScale(oldFit, zoom), window.AppState.panX, window.AppState.panY)
+    : { x: crop.padX + crop.width / 2, y: crop.padY + crop.height / 2 };
+  const fit = _computeFit();
+  if (!fit) { applyTransform(); return; }
+  const vw = crop.width * fit;
+  const vh = crop.height * fit;
+  const pan = panForAnchor(crop, vw, vh, effectiveScale(fit, zoom), anchor.x, anchor.y);
+  window.AppState.panX = pan.x;
+  window.AppState.panY = pan.y;
+  clampPan();
+  applyTransform();
 }
 
 let preDragSnapshot = null;
@@ -32,7 +113,7 @@ export function getRel(e) {
   const vp = viewport.getBoundingClientRect();
   return toNormalized(
     e.clientX - vp.left, e.clientY - vp.top,
-    _crop(), window.AppState.panX, window.AppState.panY, window.AppState.zoom,
+    _crop(), window.AppState.panX, window.AppState.panY, window.AppState.effective || 1,
   );
 }
 
@@ -86,12 +167,19 @@ export function clampBox(b) {
 export function applyTransform() {
   const stage = document.getElementById('canvasStage');
   const crop = _crop();
+  // Boot: the card may be hidden and no fit exists yet. A new image has a new
+  // crop, so its fit must be recomputed even if the host never resized.
+  _ensureFit();
+  const fit = window.AppState.fit || 1;               // a hidden host must not scale(0)
+  const s = effectiveScale(fit, window.AppState.zoom);
+  window.AppState.effective = s;
   const offset = stageTranslate(
-    window.AppState.panX, window.AppState.panY, crop, window.AppState.zoom);
-  viewport.style.width = crop.width + 'px';
-  viewport.style.height = crop.height + 'px';
-  stage.style.transform = `translate(${offset.x}px, ${offset.y}px) scale(${window.AppState.zoom})`;
-  stage.style.setProperty('--inv-zoom', (1 / window.AppState.zoom).toFixed(4));
+    window.AppState.panX, window.AppState.panY, crop, s);
+  viewport.style.width = crop.width * fit + 'px';
+  viewport.style.height = crop.height * fit + 'px';
+  stage.style.transform = `translate(${offset.x}px, ${offset.y}px) scale(${s})`;
+  stage.style.setProperty('--inv-zoom', (1 / s).toFixed(4));
+  // The badge shows the user factor, never the effective scale (D3).
   const badge = document.getElementById('zoomBadge');
   badge.textContent = Math.round(window.AppState.zoom * 100) + '%';
   badge.setAttribute('aria-label',
@@ -107,8 +195,11 @@ function _updateCanvasCursor() {
 }
 
 export function clampPan() {
+  const crop = _crop();
+  const fit = window.AppState.fit || 1;
   const next = clampPanFor(
-    window.AppState.panX, window.AppState.panY, _crop(), window.AppState.zoom);
+    window.AppState.panX, window.AppState.panY,
+    crop.width * fit, crop.height * fit, window.AppState.zoom);
   window.AppState.panX = next.x;
   window.AppState.panY = next.y;
 }
@@ -116,18 +207,52 @@ export function clampPan() {
 export function zoomAt(vx, vy, factor) {
   const nz = Math.min(Math.max(window.AppState.zoom * factor, ZOOM_MIN), ZOOM_MAX);
   if (nz === window.AppState.zoom) return;
+  // `fit` is constant during a zoom, so nz/old is also the effective-scale ratio.
   const k = nz / window.AppState.zoom;
   window.AppState.panX = vx - (vx - window.AppState.panX) * k;
   window.AppState.panY = vy - (vy - window.AppState.panY) * k;
   window.AppState.zoom = nz; clampPan(); applyTransform();
 }
 
-export function zoomToCenter(f) {
+/**
+ * The viewport centre in viewport CSS pixels (the fitted crop, not the crop).
+ * @returns {{ x: number, y: number }}
+ */
+function _viewportCenter() {
   const crop = _crop();
-  zoomAt(crop.width / 2, crop.height / 2, f);
+  const fit = window.AppState.fit || 1;
+  return { x: crop.width * fit / 2, y: crop.height * fit / 2 };
+}
+
+export function zoomToCenter(f) {
+  const c = _viewportCenter();
+  zoomAt(c.x, c.y, f);
 }
 export function zoomReset() { window.AppState.zoom = 1; window.AppState.panX = 0; window.AppState.panY = 0; clampPan(); applyTransform(); }
 export function zoomFit() { zoomReset(); }
+
+/**
+ * Set the user zoom factor while keeping the point at the viewport centre (D5).
+ * Used by the project's `default_zoom` at load and by any absolute zoom set.
+ * @param {number} z
+ */
+export function zoomSet(z) {
+  const crop = _crop();
+  _ensureFit();                       // an image switch may have changed the crop
+  const fit = window.AppState.fit || 1;
+  const vw = crop.width * fit;
+  const vh = crop.height * fit;
+  const next = Math.min(Math.max(Number(z) || 1, ZOOM_MIN), ZOOM_MAX);
+  const anchor = anchorFromPan(
+    crop, vw, vh, effectiveScale(fit, window.AppState.zoom),
+    window.AppState.panX, window.AppState.panY);
+  window.AppState.zoom = next;
+  const pan = panForAnchor(crop, vw, vh, effectiveScale(fit, next), anchor.x, anchor.y);
+  window.AppState.panX = pan.x;
+  window.AppState.panY = pan.y;
+  clampPan();
+  applyTransform();
+}
 
 export function zoomToSelection() {
   const indices = window.getSelectedIndices();
@@ -146,14 +271,19 @@ export function zoomToSelection() {
   if (bboxW <= 0 || bboxH <= 0) return;
   const PAD = 0.15;
   const crop = _crop();
+  const fit = window.AppState.fit || 1;
+  const vw = crop.width * fit;
+  const vh = crop.height * fit;
   const targetW = bboxW * 640 * (1 + 2 * PAD);
   const targetH = bboxH * 640 * (1 + 2 * PAD);
-  const newZoom = Math.max(Math.min(Math.min(crop.width / targetW, crop.height / targetH), ZOOM_MAX), ZOOM_MIN);
+  const targetS = Math.min(vw / targetW, vh / targetH);
+  const newZoom = Math.min(Math.max(targetS / fit, ZOOM_MIN), ZOOM_MAX);
   const cx = ((x1 + x2) / 2) * 640;
   const cy = ((y1 + y2) / 2) * 640;
   window.AppState.zoom = newZoom;
-  window.AppState.panX = crop.width / 2 - (cx - crop.padX) * window.AppState.zoom;
-  window.AppState.panY = crop.height / 2 - (cy - crop.padY) * window.AppState.zoom;
+  const pan = panForAnchor(crop, vw, vh, effectiveScale(fit, newZoom), cx, cy);
+  window.AppState.panX = pan.x;
+  window.AppState.panY = pan.y;
   clampPan();
   applyTransform();
   haptic('selection');
@@ -546,7 +676,7 @@ export function installCanvasListeners() {
     e.preventDefault();
 
     const kps = Array.isArray(window.keypoints) ? window.keypoints : [];
-    const zoom = window.AppState.zoom || 1;
+    const scale = window.AppState.effective || 1;
 
     // Click point in the 640 space through the same crop/pan/zoom mapping the
     // drawing uses. The old (vx - panX) / zoom ignored crop.padX/padY, so a
@@ -554,7 +684,7 @@ export function installCanvasListeners() {
     const click = getRel(e);
 
     // Threshold 12px on screen; on a zoomed-in photo it is easier to hit.
-    const threshold = (12 / zoom) / 640;
+    const threshold = (12 / scale) / 640;
 
     const bestIdx = nearestKeypointIndex(click.x, click.y, kps, threshold);
 
@@ -564,4 +694,18 @@ export function installCanvasListeners() {
       window._removeLastKeypoint();
     }
   });
+
+  // V16.1.0 (D1): one observer covers window resize, sidebar/rail mode, inspector
+  // open/close/drag, focus mode and hints shown/hidden. Observe the host only —
+  // the card's size follows the viewport, so observing it would loop. Refits are
+  // rAF-coalesced: the inspector's grid transition deliberately refits per frame.
+  const host = document.getElementById('canvasHost');
+  if (host && !_fitObserved) {
+    _fitObserved = true;
+    let raf = 0;
+    new ResizeObserver(() => {
+      if (raf) return;
+      raf = requestAnimationFrame(() => { raf = 0; _refit(); });
+    }).observe(host);
+  }
 }

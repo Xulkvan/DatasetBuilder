@@ -13,7 +13,7 @@ import {
   onActivate, getExt, getStem, fmtSize, _fmtBytes, animateNumber,
   fmtDate, fmtNumber
 } from './utils.js';
-import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomToSelection, installCanvasListeners, cropFromOriginal } from './canvas.js';
+import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomSet, zoomToSelection, installCanvasListeners, cropFromOriginal } from './canvas.js';
 import { installKeyboardListeners } from './keyboard.js';
 import {
   getThemeMode, applyTheme, setThemeMode, updateThemeSegment,
@@ -4981,15 +4981,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   resetHistory();
   markClean();
   const dz = currentProjectMeta && currentProjectMeta.default_zoom;
-  if (dz && Number.isFinite(dz) && dz !== 1.0) {
-    State.zoom = Math.min(Math.max(dz, ZOOM_MIN), ZOOM_MAX);
-    State.panX = State.crop.width * (1 - State.zoom) / 2;
-    State.panY = State.crop.height * (1 - State.zoom) / 2;
-    clampPan();
-    applyTransform();
-  } else {
-    zoomReset();
-  }
+  if (dz && Number.isFinite(dz) && dz !== 1.0) zoomSet(dz); else zoomReset();
   updateHardBtn();
   updateSimilarBtn();
   updateFreezeBtn();
@@ -7676,7 +7668,7 @@ function _createBoxElement(b, i) {
   if (b.frozen) div.classList.add('frozen');
   if (i === selectedIndex) div.classList.add('selected');
   if (multiSelected.has(i)) div.classList.add('multi-selected');
-  if (chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom))) div.classList.add('chrome-inside');
+  if (chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.effective))) div.classList.add('chrome-inside');
   div.dataset.idx = i;
   div.style.setProperty('--box-color', confColor(b.confidence));
   div.style.left = (b.x * 640) + 'px';
@@ -7754,7 +7746,7 @@ function updateBoxInPlace(idx) {
   el.style.height = (b.h * 640) + 'px';
   el.style.setProperty('--box-color', confColor(b.confidence));
   el.setAttribute('aria-label', _boxAriaLabel(b));
-  el.classList.toggle('chrome-inside', chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom)));
+  el.classList.toggle('chrome-inside', chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.effective)));
   // V8.3.0 / W3.3: update the chrome row in place, never rebuild the box.
   updateBoxChrome(/** @type {HTMLElement|null} */ (el.querySelector('.box-chrome')),
     { labelText: confLabelText(b), behavior: b.behavior, animalId: b.animal_id, t });

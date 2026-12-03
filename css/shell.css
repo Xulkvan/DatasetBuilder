@@ -884,6 +884,15 @@ html[data-inspector-open="1"] .c-workspace .c-inspector {
     z-index: 40;
     box-shadow: var(--elev-2);
   }
+  /* The drawer floats over the content column, so the column gives its width
+     back on the right: `#canvasHost` then measures the visible strip and the
+     fit maths centres the photo in it, and `.main > .hint` wraps there instead
+     of running under the pane. The column keeps its own right padding, and the
+     drawer width mirrors the two lines above (300px, capped at 100vw - 52px);
+     `--inspector-w` is the persisted column width, not the overlay's width. */
+  html[data-inspector-overlay="1"] .c-window .c-workspace > .c-content.main {
+    padding-right: calc(var(--space-6) + min(300px, 100vw - 52px));
+  }
   html[data-inspector-overlay="1"] .c-inspector__scrim:not([hidden]) {
     display: block;
   }
@@ -938,9 +947,9 @@ html[data-focus-mode="1"] .c-content.main {
 html[data-focus-mode="1"] #canvasHost {
   display: flex;
   justify-content: center;
-  align-items: flex-start;
+  align-items: center;
   width: 100%;
-  overflow: auto;
+  overflow: hidden;
 }
 html[data-focus-mode="1"] .canvas-card { flex: 0 0 auto; }
 

@@ -52,6 +52,8 @@ export const State = new Proxy({
   multiSelected: new Set(),
   currentImageId: null,
   zoom: 1,
+  fit: 0,
+  effective: 1,
   panX: 0,
   panY: 0,
   crop: { padX: 0, padY: 0, width: 640, height: 640 },

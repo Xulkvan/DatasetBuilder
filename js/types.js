@@ -58,6 +58,8 @@
  * @property {Set<number>} multiSelected
  * @property {number|null} currentImageId
  * @property {number} zoom
+ * @property {number} fit
+ * @property {number} effective
  * @property {number} panX
  * @property {number} panY
  * @property {Crop} crop

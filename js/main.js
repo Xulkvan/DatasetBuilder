@@ -13,7 +13,7 @@ import {
   onActivate, getExt, getStem, fmtSize, _fmtBytes, animateNumber,
   fmtDate, fmtNumber
 } from './utils.js';
-import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomToSelection, installCanvasListeners, cropFromOriginal } from './canvas.js';
+import { getRel, clampBox, applyTransform, clampPan, zoomAt, zoomToCenter, zoomReset, zoomFit, zoomSet, zoomToSelection, installCanvasListeners, cropFromOriginal } from './canvas.js';
 import { installKeyboardListeners } from './keyboard.js';
 import {
   getThemeMode, applyTheme, setThemeMode, updateThemeSegment,
@@ -25,13 +25,13 @@ import {
 } from './command_palette.js';
 import {
   MODAL_STACK, openModal, closeModal, isModalOpen, trapFocus,
-  showAlert, showConfirm, showPrompt, _openDialog, _closeDialog, _openCustomDialog,
-  _installTooltipObserver, hideTooltip, convertTitlesIn
+  showAlert, showConfirm, showPrompt, showChoice, _openDialog, _closeDialog, _openCustomDialog,
+  _hideDialogExtra, _installTooltipObserver, hideTooltip, convertTitlesIn
 } from './ui.js';
 // V16 W2a screen wiring (one import, no globals). See js/features/w2a.js.
 import './features/w2a.js';
 // V16 W2b screens 4–7 (settings, auth, export/import, toast host).
-import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js';
+import './features/w2b.js'; import './features/m4.js'; import './features/toolbar-overflow.js'; import './features/tour-guard.js'; import './features/workspace-shell.js'; import './features/inspector-shell.js'; import './features/shell-title.js'; import './features/keypoint-orphans.js'; import './features/keypoint-canonical-map.js';
 // V16 W8: per-project autolabel confidence + the debug layer renderer.
 import { clearDebugLayer, mapSavedBoxes, renderDebugBoxes } from './features/debug-layer.js';
 import { bindConfidenceSlider, debugDetections, droppedMessage, fillConfidenceSlider } from './features/confidence-threshold.js';
@@ -56,6 +56,14 @@ import { buildImageRowActions } from './features/image-row-menu.js';
 import { samRequestId, cancelSamRequest } from './features/sam-cancel.js';   // S5 W7: one id per predict, cancelled on abort
 // S4 W5: one listbox for every select — the moved `upgradeSelect` body.
 import { enhanceSelect } from './components/custom-select.js';
+// V16.1 Phase 2: the dataset import inspects the archive and asks before it
+// touches the project skeleton. See js/features/import-dataset.js.
+import { runDatasetImport } from './features/import-dataset.js';
+// V16.1.0: the interpolation dialog (preview, direction, overwrite) is its own
+// module; this file only hands it the viewer state.
+import { createInterpolation } from './features/interpolation.js';
+// V16.1.0: the video overlay's frame/box maths is pure and node-tested.
+import { pickKeyframes, lerpBox, indexByAnimalId } from './features/video-overlay.js';
 /* ===========================================
    Dataset Builder — JavaScript
    V11.2.0
@@ -2109,7 +2117,7 @@ function showBackupResult(r) {
     const cancelBtn = document.getElementById('dialogCancel');
     const okBtn = document.getElementById('dialogOk');
 
-    titleEl.textContent = t('backup.created');
+    _hideDialogExtra(); titleEl.textContent = t('backup.created');
     textEl.className = 'backup-info';
     textEl.innerHTML = `
       <div class="backup-info-block">
@@ -3869,26 +3877,41 @@ window.openTrackMgmtModal = openTrackMgmtModal;
 window.closeTrackMgmtModal = closeTrackMgmtModal;
 
 
+let _vpRaf = 0;
+/** @type {null | (() => void)} */ let _vpDraw = null;
+
+function _stopVpLoop() {
+  if (_vpRaf) { cancelAnimationFrame(_vpRaf); _vpRaf = 0; }
+}
+function _startVpLoop() {
+  _stopVpLoop();
+  const tick = () => { if (!_vpDraw) { _stopVpLoop(); return; } _vpDraw(); _vpRaf = requestAnimationFrame(tick); };
+  _vpRaf = requestAnimationFrame(tick);
+}
+
 async function openVideoPlayer(videoId) {
   const el = document.getElementById('videoPlayerEl');
   const canvas = document.getElementById('videoPlayerCanvas');
-  const meta = document.getElementById('videoPlayerMeta');
   const seekBar = document.getElementById('vpSeekBar');
   const timeEl = document.getElementById('vpTime');
   const playBtn = document.getElementById('vpPlayBtn');
   const interpCb = document.getElementById('vpInterpolateToggle');
 
+  _stopVpLoop();
+  _vpDraw = null;
+  el.onplay = el.onpause = el.onended = el.onloadedmetadata = el.onseeked = el.ontimeupdate = null; // drop the old open's handlers
+
   el.src = `/api/videos/${videoId}/stream`;
   openModal('videoPlayerModal');
 
   let frameAnns = {};
-  let currentKey = null;
   let _vidInfo = null;
 
   try {
     const r = await api(`/api/videos/${videoId}/frame_annotations`);
     frameAnns = r.frames || {};
   } catch (e) {}
+  const keys = Object.keys(frameAnns).map(Number).sort((a, b) => a - b);
 
   async function awaitVidInfo() {
     if (_vidInfo) return _vidInfo;
@@ -3915,7 +3938,7 @@ async function openVideoPlayer(videoId) {
   function draw() {
     const W = el.clientWidth, H = el.clientHeight;
     if (!W || !H || !el.videoWidth || !el.videoHeight) return;
-    canvas.width = W; canvas.height = H;
+    if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
     const ctx = canvas.getContext('2d');
     ctx.clearRect(0, 0, W, H);
 
@@ -3936,45 +3959,24 @@ async function openVideoPlayer(videoId) {
     if (!showBoxes) return;
 
     const extractFps = vid.extract_fps || vid.fps;
-    const currentFrame = el.currentTime * extractFps;
+    const kf = pickKeyframes(keys, el.currentTime * extractFps);
+    if (!kf) return;
+    const { k1, k2, t } = kf;
 
-    const keys = Object.keys(frameAnns).map(Number).sort((a,b)=>a-b);
-    if (!keys.length) return;
-
-    let k1 = keys[0], k2 = keys[0];
-    for (let i=0; i<keys.length; i++) {
-      if (keys[i] <= currentFrame) k1 = keys[i];
-      if (keys[i] >= currentFrame) { k2 = keys[i]; break; }
-    }
-    if (k1 === k2) k2 = k1;
-
-    let t = 0;
-    if (k1 !== k2) t = (currentFrame - k1) / (k2 - k1);
-
-    const isInterp = interpCb && interpCb.checked;
+    const isInterp = !!(interpCb && interpCb.checked) && k1 !== k2;
     const anns1 = frameAnns[String(k1)] || [];
-    const anns2 = isInterp ? (frameAnns[String(k2)] || []) : anns1;
+    const byId = isInterp ? indexByAnimalId(frameAnns[String(k2)] || []) : null;
     const _vw = el.videoWidth, _vh = el.videoHeight;
 
     anns1.forEach(a => {
       const ca = _annBboxToVideo(a, _vw, _vh);
-      let b;
-      if (isInterp) {
-        const match = anns2.find(x => x.animal_id === a.animal_id || x.ann_id === a.ann_id);
+      let b = { ...ca, animal_id: a.animal_id, behavior: a.behavior };
+      if (isInterp && byId && a.animal_id != null) {
+        const match = byId.get(a.animal_id);
         if (match) {
           const cm = _annBboxToVideo(match, _vw, _vh);
-          b = {
-            x: ca.x + (cm.x - ca.x) * t,
-            y: ca.y + (cm.y - ca.y) * t,
-            w: ca.w + (cm.w - ca.w) * t,
-            h: ca.h + (cm.h - ca.h) * t,
-            animal_id: a.animal_id, behavior: a.behavior,
-          };
-        } else {
-          b = { ...ca, animal_id: a.animal_id, behavior: a.behavior };
+          b = { ...lerpBox(ca, cm, t), animal_id: a.animal_id, behavior: a.behavior };
         }
-      } else {
-        b = { ...ca, animal_id: a.animal_id, behavior: a.behavior };
       }
       const BEH_COLORS = {eat:'#34c759',walk:'#0a84ff',lie:'#8e8e93',drink:'#5ac8fa',stand:'#ffcc00',active:'#ff3b30'};
       ctx.strokeStyle = b.behavior ? (BEH_COLORS[b.behavior] || '#0a84ff') : '#ff9500';
@@ -3992,18 +3994,18 @@ async function openVideoPlayer(videoId) {
   // toggle showBoxes
   window.vpToggleBoxes = () => draw();
 
-  el.addEventListener('timeupdate', () => {
+  el.onloadedmetadata = el.onseeked = () => draw();
+  el.onplay = () => { setMediaIcon(playBtn, 'pause', t); _startVpLoop(); };
+  el.onpause = el.onended = () => { setMediaIcon(playBtn, 'play', t); _stopVpLoop(); };
+  el.ontimeupdate = () => {
     if (!el.duration) return;
     seekBar.value = (el.currentTime / el.duration) * 100;
     const m = Math.floor(el.currentTime / 60), s = Math.floor(el.currentTime % 60);
     const dm = Math.floor(el.duration / 60), ds = Math.floor(el.duration % 60);
     timeEl.textContent = `${m}:${s.toString().padStart(2,'0')} / ${dm}:${ds.toString().padStart(2,'0')}`;
-    draw();
-  });
+  };
 
   el.onclick = () => { el.paused ? el.play() : el.pause(); };
-  el.addEventListener('play', () => setMediaIcon(playBtn, 'pause', t));
-  el.addEventListener('pause', () => setMediaIcon(playBtn, 'play', t));
 
   seekBar.oninput = () => { if(el.duration) el.currentTime = (seekBar.value/100) * el.duration; };
 
@@ -4018,11 +4020,15 @@ async function openVideoPlayer(videoId) {
   window.vpToggleInterp = () => draw();
 
   await awaitVidInfo();
+  _vpDraw = draw;
+  draw();
   el.play().catch(()=>{});
 }
 
 function closeVideoPlayer() {
   const el = document.getElementById('videoPlayerEl');
+  _stopVpLoop();
+  _vpDraw = null;
   if (el) { el.pause(); el.removeAttribute('src'); el.load(); }
   closeModal('videoPlayerModal');
 }
@@ -4057,27 +4063,20 @@ window.playerOpenVideo = playerOpenVideo;
 window.openVideoPlayerFromCurrent = openVideoPlayerFromCurrent;
 
 
-async function openInterpolateDialog() {
-  if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
-  if (!requireImage() || !requireBox()) return;
-  const sel = getSelectedIndices();
-  const box = boxes[sel[0]];
-  if (box.animal_id == null) { setStatus(t('msg_209ba2')); return; }
-  const annId = (currentImageId && window._currentAnnIds) ? window._currentAnnIds[sel[0]] : null;
-  if (!annId) { setStatus(t('msg_b47bca')); return; }
-  const tid = await showPrompt(t('prompt.interpolateId.title'), { okText: t('prompt.interpolateId.ok') });
-  if (!tid) return;
-  const toId = parseInt(tid, 10);
-  if (isNaN(toId)) return;
-  try {
-    const r = await api(`/api/projects/${currentProjectId}/interpolate`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ animal_id: box.animal_id, from_ann_id: annId, to_ann_id: toId }),
-    });
-    setStatus(t('msg.interpolatedFrames', { n: r.interpolated_frames }));
-    haptic('success');
-  } catch (e) { setError(String(e.message).slice(0, 160)); }
-}
+// V16.1.0 interpolation: preview, direction and overwrite live in one module.
+// The server resolves the neighbouring frame by animal_id from the selected
+// box's annotation id; nothing here asks for a to_ann_id any more.
+const openInterpolateDialog = createInterpolation({
+  api, t, showChoice, haptic, setStatus, setError,
+  requireImage,
+  save: async () => { if (isDirty) await saveAnnotations(); },
+  getProjectId: () => currentProjectId,
+  getSelectedBox: () => {
+    const sel = getSelectedIndices();
+    return sel.length ? boxes[sel[0]] : null;
+  },
+  refresh: loadImages,
+});
 window.openInterpolateDialog = openInterpolateDialog;
 
 
@@ -4429,8 +4428,8 @@ function _showSmartCopyCaseCDialog(sourceName) {
     textEl.style.display = '';
     inputWrap.style.display = 'none';
 
-    cancelBtn.style.display = 'none';
-    okBtn.style.display = 'none';
+    // Own buttons only: drop a third action button left by `showChoice`.
+    _hideDialogExtra(); cancelBtn.style.display = 'none'; okBtn.style.display = 'none';
 
     // Кастомные кнопки живут в отдельном контейнере — .modal-actions
     // (cancel/OK) НЕ удаляются из DOM, поэтому _closeDialog и
@@ -4711,136 +4710,15 @@ async function uploadImages() {
   }
 }
 async function handleImport() {
-  const input = document.getElementById('importInput');
-  if (!input.files.length) return;
+  /** @type {HTMLInputElement | null} */
+  const input = /** @type {HTMLInputElement | null} */ (document.getElementById('importInput'));
+  if (!input || !input.files || !input.files.length) return;
   const file = input.files[0];
+  if (!file) return;
   input.value = '';
   if (!currentProjectId) { setStatus(t('toast.pickProject')); return; }
-  const status = document.getElementById('importStatus');
-  const result = document.getElementById('importResult');
-  const closeBtn = document.getElementById('importCloseBtn');
-  const progressWrap = document.getElementById('importProgressWrap');
-  const progressFill = document.getElementById('importProgressFill');
-  const progressText = document.getElementById('importProgressText');
-  const progressPhase = document.getElementById('importProgressPhase');
-  const progressBar = document.getElementById('importProgressBar');
-  const importTitle = document.getElementById('importTitle');
-  if (importTitle) importTitle.textContent = t('importModal.title');
-  status.textContent = t('importModal.loading');
-  status.style.color = '';
-  result.style.display = 'none'; result.innerHTML = '';
-  closeBtn.style.display = 'none';
-  if (progressWrap) progressWrap.style.display = 'block';
-  if (progressFill) progressFill.style.width = '0%';
-  if (progressText) progressText.textContent = '0%';
-  if (progressPhase) progressPhase.textContent = t('import.uploading');
-  if (progressBar) progressBar.setAttribute('aria-valuenow', '0');
-  openModal('importModal');
-  // V7.8.2: убран поллинг /api/import/status — такого эндпоинта нет.
-  // Сервер отдаёт результат одним запросом, поэтому промежуточный
-  // прогресс всё равно недоступен. Показываем indeterminate-состояние.
-  if (progressPhase) progressPhase.textContent = t('importModal.working');
-  if (progressFill) progressFill.style.width = '30%';
-  if (progressText) progressText.textContent = '…';
-  if (progressBar) progressBar.setAttribute('aria-valuenow', '30');
-  const fd = new FormData();
-  fd.append('file', file);
-
-  const poll = setInterval(async () => {
-    try {
-      const s = await api(`/api/import/status?project_id=${currentProjectId}`);
-      if (s.stage === 'idle') { clearInterval(poll); return; }
-      const pct = s.total > 0 ? Math.round(s.done / s.total * 100) : 0;
-      if (progressPhase) progressPhase.textContent = `${t('import.' + s.stage) || s.stage}... (${s.done}/${s.total})`;
-      if (progressFill) progressFill.style.width = pct + '%';
-      if (progressText) progressText.textContent = pct + '%';
-    } catch(e){}
-  }, 500);
-
-  // V10.4.1: AbortController + кооперативная отмена на сервере.
-  const ac = new AbortController();
-  startOperation('import', async () => {
-    try {
-      await fetch('/api/import/cancel', {
-        method: 'POST',
-        headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' },
-      });
-    } catch (e) {}
-    try { ac.abort(); } catch (e) {}
-  });
-  try {
-    const res = await fetch(`/api/projects/${currentProjectId}/import`, {
-      method: 'POST', body: fd,
-      headers: window.csrfHeaders ? window.csrfHeaders() : { 'X-Requested-With': 'DatasetBuilder' },
-      signal: ac.signal,
-    });
-    const data = await res.json().catch(() => ({}));
-    if (progressWrap) progressWrap.style.display = 'none';
-    if (!res.ok) {
-      // 409 + importCancelled -> cancellation, not error
-      if (res.status === 409 && data.detail && data.detail.key === 'error.importCancelled') {
-        status.textContent = t('error.importCancelled');
-        status.style.color = 'var(--warning)';
-        result.style.display = 'block';
-        result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
-        try { await loadImages(); } catch (er) {}
-      } else {
-        status.textContent = t('error.importFailed');
-        status.style.color = 'var(--danger)';
-        result.style.display = 'block';
-        result.textContent = data.detail || t('import.failed');
-      }
-    } else {
-      status.textContent = t('import.done');
-      status.style.color = 'var(--success)';
-      result.style.display = 'block';
-      const fmt = ({ coco: 'COCO', yolo: 'YOLO', cvat: 'CVAT XML', ls: 'Label Studio', images_only: t('import.format.imagesOnly') })[data.format] || data.format;
-      let html = `<div>${t('import.result.format')}: <b>${escapeHtml(fmt)}</b></div>`;
-      if (data.imported_images) html += `<div>${t('import.result.images')}: <b>${data.imported_images}</b></div>`;
-      if (data.skipped_duplicates) html += `<div>${t('import.result.duplicates')}: <b>${data.skipped_duplicates}</b></div>`;
-      if (data.failed_images) html += `<div>${t('import.result.unreadable')}: <b>${data.failed_images}</b></div>`;
-      html += `<div>${t('import.result.matched')}: <b>${data.matched_images}</b></div>`;
-      html += `<div>${t('import.result.added')}: <b>${data.added_annotations}</b></div>`;
-      if (data.unmatched_count) html += `<div style="margin-top:8px;">${t('import.result.unmatched')}: <b>${data.unmatched_count}</b></div>`;
-      result.innerHTML = html;
-      await loadImages();
-      if (data.is_full_backup) {
-        status.textContent = window.t('import.fullBackup.success');
-        status.style.color = 'var(--success)';
-        result.style.display = 'block';
-        result.innerHTML = window.t('import.fullBackup.created', { name: escapeHtml(data.project_name) });
-        haptic('success');
-        await loadProjects();
-        setTimeout(() => {
-          const el = document.querySelector(`#projects > div[data-project-id="${data.project_id}"]`);
-          if (el) el.click();
-          closeImportModal();
-        }, 1500);
-        return;
-      }
-      haptic('success');
-    }
-  } catch (e) {
-    if (e && e.name === 'AbortError') {
-      // V10.4.1: пользователь нажал «Отменить» — это не ошибка.
-      if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = t('error.importCancelled');
-      status.style.color = 'var(--warning)';
-      result.style.display = 'block';
-      result.innerHTML = `<div>${t('import.cancelled.text')}</div>`;
-      try { await loadImages(); } catch (er) {}
-    } else {
-      if (progressWrap) progressWrap.style.display = 'none';
-      status.textContent = t('error.network');
-      status.style.color = 'var(--danger)';
-      result.style.display = 'block';
-      result.textContent = String(e.message || e);
-    }
-  } finally {
-    clearInterval(poll);
-    endOperation();
-  }
-  closeBtn.style.display = 'inline-flex';
+  // V16.1 Phase 2: inspect the archive, ask about the schema, then commit.
+  await runDatasetImport({ file, projectId: currentProjectId, showChoice });
 }
 function closeImportModal() { closeModal('importModal'); }
 
@@ -5103,15 +4981,7 @@ async function selectImage(id, { autoAutolabel = false, skipDirtyCheck = false }
   resetHistory();
   markClean();
   const dz = currentProjectMeta && currentProjectMeta.default_zoom;
-  if (dz && Number.isFinite(dz) && dz !== 1.0) {
-    State.zoom = Math.min(Math.max(dz, ZOOM_MIN), ZOOM_MAX);
-    State.panX = State.crop.width * (1 - State.zoom) / 2;
-    State.panY = State.crop.height * (1 - State.zoom) / 2;
-    clampPan();
-    applyTransform();
-  } else {
-    zoomReset();
-  }
+  if (dz && Number.isFinite(dz) && dz !== 1.0) zoomSet(dz); else zoomReset();
   updateHardBtn();
   updateSimilarBtn();
   updateFreezeBtn();
@@ -7798,7 +7668,7 @@ function _createBoxElement(b, i) {
   if (b.frozen) div.classList.add('frozen');
   if (i === selectedIndex) div.classList.add('selected');
   if (multiSelected.has(i)) div.classList.add('multi-selected');
-  if (chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom))) div.classList.add('chrome-inside');
+  if (chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.effective))) div.classList.add('chrome-inside');
   div.dataset.idx = i;
   div.style.setProperty('--box-color', confColor(b.confidence));
   div.style.left = (b.x * 640) + 'px';
@@ -7876,7 +7746,7 @@ function updateBoxInPlace(idx) {
   el.style.height = (b.h * 640) + 'px';
   el.style.setProperty('--box-color', confColor(b.confidence));
   el.setAttribute('aria-label', _boxAriaLabel(b));
-  el.classList.toggle('chrome-inside', chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.zoom)));
+  el.classList.toggle('chrome-inside', chromeIsInside(b, visibleTopPx(State.crop, State.panY, State.effective)));
   // V8.3.0 / W3.3: update the chrome row in place, never rebuild the box.
   updateBoxChrome(/** @type {HTMLElement|null} */ (el.querySelector('.box-chrome')),
     { labelText: confLabelText(b), behavior: b.behavior, animalId: b.animal_id, t });

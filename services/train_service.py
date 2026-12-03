@@ -3,6 +3,7 @@ import os
 import csv
 import json
 import logging
+import re
 from typing import Any
 import random
 import shutil
@@ -45,23 +46,49 @@ def _ann_keypoints_as_list(db, ann_id, n_points, name_to_idx):
         else: out += [item[0], item[1], item[2]]
     return out
 
+def _normalize_keypoint_name(name) -> str:
+    """Lower-case tokens separated by single spaces; ``_FL`` and ``FL`` agree."""
+    return re.sub(r"[^a-z0-9]+", " ", str(name or "").lower()).strip()
+
+
+#: A side token and its mirror. ``fl``/``rl`` keep the default schema's
+#: ``knee_FL`` / ``hock_RL`` suffixes working.
+_SIDE_SWAPS = {
+    "left": "right", "right": "left",
+    "l": "r", "r": "l",
+    "fl": "fr", "fr": "fl",
+    "rl": "rr", "rr": "rl",
+}
+
+
+def _mirror_keypoint_name(name) -> str | None:
+    """The name with its first side token swapped, or ``None`` when it has none."""
+    tokens = _normalize_keypoint_name(name).split()
+    for index, token in enumerate(tokens):
+        replacement = _SIDE_SWAPS.get(token)
+        if replacement is None:
+            continue
+        tokens[index] = replacement
+        return " ".join(tokens)
+    return None
+
+
 def _compute_flip_by_names(names):
-    """flip_idx for custom schema by L/R suffix matching (fallback: identity)."""
-    result = list(range(len(names)))
-    swaps = [
-        ("_FL", "_FR"), ("_FR", "_FL"),
-        ("_RL", "_RR"), ("_RR", "_RL"),
-        ("_L", "_R"), ("_R", "_L"),
-    ]
-    for i, name in enumerate(names):
-        for a, b in swaps:
-            if name.endswith(a):
-                mirror = name[:-len(a)] + b
-                try:
-                    result[i] = names.index(mirror)
-                except ValueError:
-                    pass
-                break
+    """``flip_idx`` for a custom schema by Left/Right name matching.
+
+    Understands the default suffixes (``_FL/_FR/_RL/_RR/_L/_R``), the prefix and
+    word forms of external datasets (``Left shoulder``, ``l_ear``, ``L_Hip``,
+    ``Base left ear``) and leaves every unmatched point pointing at itself.
+    """
+    names = list(names or [])
+    index_by_name: dict[str, int] = {}
+    for index, name in enumerate(names):
+        index_by_name.setdefault(_normalize_keypoint_name(name), index)
+    result = []
+    for index, name in enumerate(names):
+        mirror = _mirror_keypoint_name(name)
+        counterpart = index_by_name.get(mirror) if mirror else None
+        result.append(counterpart if counterpart is not None else index)
     return result
 
 
@@ -153,6 +180,14 @@ def prepare_training_dataset_pose(db, project_id, run_dir):
     else:
         _flip = _compute_flip_by_names(_schema_names)
     flip_str = "[" + ", ".join(str(x) for x in _flip) + "]"
+    # Name the points in the yaml too: the pairs are otherwise anonymous and a
+    # round-trip through our own importer (ADR-0022) needs them.
+    names_str = json.dumps(_schema_names, ensure_ascii=False)
+    skeleton_str = json.dumps([
+        [name_to_idx[par] + 1, name_to_idx[name] + 1]
+        for (name, _ru, _en, par) in _schema
+        if par in name_to_idx and par != name
+    ])
     val_ref = "images/val" if val_pairs else "images/train"
 
     with open(yaml_path, "w", encoding="utf-8") as f:
@@ -163,6 +198,8 @@ def prepare_training_dataset_pose(db, project_id, run_dir):
         print("names: ['" + class_yaml + "']", file=f)
         print("kpt_shape: [" + str(n_points) + ", 3]", file=f)
         print("flip_idx: " + flip_str, file=f)
+        print("kpt_names: " + names_str, file=f)
+        print("skeleton: " + skeleton_str, file=f)
 
     log.info("pose-датасет: %d train / %d val", len(train_pairs), len(val_pairs))
     return yaml_path

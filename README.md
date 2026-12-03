@@ -6,7 +6,7 @@
 
 От загрузки фото до обученной модели и готового B2B API — всё в одном веб-интерфейсе. Локально или в команде.
 
-[![Version](https://img.shields.io/badge/version-16.0.0-0071e3?style=flat-square)](https://github.com/Xulkvan/DatasetBuilder)
+[![Version](https://img.shields.io/badge/version-16.1.0-0071e3?style=flat-square)](https://github.com/Xulkvan/DatasetBuilder)
 [![Python](https://img.shields.io/badge/python-3.13%2B-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.111-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![SQLite | MySQL | PostgreSQL](https://img.shields.io/badge/DB-SQLite%20%7C%20MySQL%20%7C%20PostgreSQL-4479A1?style=flat-square)]()
@@ -22,7 +22,7 @@
 **DatasetBuilder** — веб-приложение и B2B-платформа для быстрой разметки датасетов с полным циклом. Работает как в локальном режиме (один пользователь, SQLite), так и в командном режиме (Team Edition с PostgreSQL, ролями и назначением задач).
 
 0. **🚀 Full Pipeline** — нажатие одной кнопки прогоняет весь проект по 4 этапам (рамки → скелеты → треки → поведение) и выдает готовый датасет.
-1. **Загрузка** фото, RTSP-потоков, видео или импорт готового датасета (COCO / YOLO / CVAT / Label Studio / Roboflow / Supervisely / Labelbox / Scale AI / V7 Darwin).
+1. **Загрузка** фото, RTSP-потоков, видео или импорт готового датасета (COCO / COCO-keypoints / YOLO / YOLO-pose / CVAT / Label Studio / Roboflow / Supervisely / Labelbox / Scale AI / V7 Darwin). Рамки и точки скелета пересчитываются в 640-пространство, схема скелета при необходимости создаётся из датасета.
 2. **Авторазметка** — YOLOv8 рисует рамки сам, ты правишь.
 3. **Скелет (17 точек)** — разметка позы животного, обучение pose-модели YOLOv8, авто-скелет одним кликом, **кастомные схемы скелета**.
 4. **Поведение** — эвристика по геометрии или **ML-классификатор** (RandomForest), обученный на ваших данных.
@@ -586,6 +586,8 @@ Deep-режим (`?deep=true`) дополнительно декодирует �
 
 ### Кастомные схемы скелета
 В настройках проекта можно переопределить дефолтные 17 точек. Эта схема используется при разметке, авто-скелете, экспорте в YOLO-pose / COCO и при обучении pose-модели. Экспорт учитывает кастомную схему (`kpt_shape`, `flip_idx`).
+При импорте COCO / YOLO-pose граф скелета датасета сохраняется точно, включая циклы: редактор схемы его не теряет, а полный backup переносит.
+Точка схемы может нести явное каноническое имя (`canonical`): эвристики поведения понимают датасеты с именами вроде `p1` без переименования точек.
 
 ### Active Learning (очередь неуверенных)
 Фильтр «Неуверенные (Active Learning)» в меню фильтров запрашивает `/api/projects/{id}/active_learning_queue`. Сервер прогоняет активную YOLO по неразмеченным кадрам (conf=0.10) и ранжирует по `max_conf` в диапазоне `[0.3, 0.6]` — это кадры, где модель «не уверена», их разметка даст максимальный прирост качества. Инференс батчится по 8, чтобы не забивать память на больших проектах.
@@ -674,7 +676,7 @@ Deep-режим (`?deep=true`) дополнительно декодирует �
 При найденных уязвимостях публикуется artifact `audit-report`.
 
 ### mypy baseline
-Текущий baseline — 93 ошибки (см. `mypy-baseline.txt`). Цель — снижать
+Текущий baseline — 89 ошибок (см. `mypy-baseline.txt`). Цель — снижать
 по ~20 за релиз, к 4-му релизу — `≤50`. Стратегия: удалять по одной
 категории из `disable_error_code` в `pyproject.toml::[tool.mypy]` и
 исправлять ошибки.
@@ -702,7 +704,7 @@ nullable-колонки и таблицы, разметка и файлы не �
 - **Флаг `UI_DISPLAY_CROP`.** По умолчанию включён. `UI_DISPLAY_CROP=0` в
   `.env` (и перезапуск) возвращает прежнее поведение — полный кадр с серыми
   полями. Координаты разметки в пространстве 640×640 при этом не меняются.
-  Флаг уйдёт в 16.1.
+  Флаг пока остаётся; решение о его удалении будет отдельным.
 - **Старые записи без `original_width/height`** показываются полным кадром —
   это безопасное поведение, а не поломка. `scripts/backfill_original_dims.py`
   теперь только диагностика: он считает, сколько строк вообще измеримо, и
@@ -796,7 +798,7 @@ TLS-прокси:
 ## ⚠️ Known limitations
 
 - **Rate limiter in-memory**: см. выше.
-- **mypy baseline** (`mypy-baseline.txt`): 93 известные ошибки;
+- **mypy baseline** (`mypy-baseline.txt`): 89 известных ошибок;
   цель — снижать.
 - **Auto-blur** не скачивает `yolov8n.pt` автоматически. Положите файл
   в `models/` или установите `AUTO_BLUR_ALLOW_DOWNLOAD=1`.
@@ -819,8 +821,7 @@ TLS-прокси:
 ## 📚 Документация
 
 Архитектурные решения (ADR) — в [docs/adr/](docs/adr/).
-Заметки к выпуску 16.0.0 — [docs/release-notes-16.0.0.md](docs/release-notes-16.0.0.md),
-фактические результаты проверок — [docs/verification-16.0.0.md](docs/verification-16.0.0.md).
+Заметки к выпуску 16.0.0 — [docs/release-notes-16.0.0.md](docs/release-notes-16.0.0.md).
 
 ## 📝 Лицензия
 

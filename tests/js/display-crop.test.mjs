@@ -59,15 +59,21 @@ test('pan and zoom are honoured in the pointer mapping', () => {
 });
 
 test('clampPanFor centres small content and locks panned content', () => {
-  assert.deepEqual(clampPanFor(0, 0, wide, 1), { x: 0, y: 0 });
-  assert.deepEqual(clampPanFor(999, -999, wide, 0.5),
+  assert.deepEqual(clampPanFor(0, 0, 640, 360, 1), { x: 0, y: 0 });
+  assert.deepEqual(clampPanFor(999, -999, 640, 360, 0.5),
     { x: 160, y: 90 });
-  assert.deepEqual(clampPanFor(999, -999, wide, 2),
+  assert.deepEqual(clampPanFor(999, -999, 640, 360, 2),
     { x: 0, y: -360 });
-  assert.deepEqual(clampPanFor(-9999, 9999, wide, 2),
+  assert.deepEqual(clampPanFor(-9999, 9999, 640, 360, 2),
     { x: -640, y: 0 });
 });
 
+test('clampPanFor takes the viewport size, not the crop', () => {
+  assert.deepEqual(clampPanFor(50, 50, 480, 270, 1), { x: 0, y: 0 });
+  assert.deepEqual(clampPanFor(-10000, -10000, 480, 270, 2), { x: -480, y: -270 });
+  // and the old numbers hold when the viewport equals the crop:
+  assert.deepEqual(clampPanFor(-10000, -10000, 640, 360, 2), { x: -640, y: -360 });
+});
 test('stageTranslate removes the letterbox padding before scaling', () => {
   assert.deepEqual(stageTranslate(0, 0, wide, 1), { x: 0, y: -140 });
   assert.deepEqual(stageTranslate(10, 20, wide, 2), { x: 10, y: -260 });

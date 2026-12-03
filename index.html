@@ -648,6 +648,8 @@
         </div>
       </div>
 
+    </div>
+
       <div class="hint" id="hintBlock">
         <div>
           <kbd>A</kbd> — <span data-i18n="hint.keys.autolabel">авторазметка</span>, <kbd>S</kbd> / <kbd>⌘S</kbd> — <span data-i18n="hint.keys.save">сохранить</span>, <kbd>Enter</kbd> — <span data-i18n="hint.keys.acceptNext">принять и далее</span>,
@@ -680,7 +682,6 @@
           </span>
         </div>
       </div>
-    </div>
 
   </main>
 
@@ -1020,6 +1021,24 @@
           <button type="button" class="btn btn-primary btn-sm" data-action="saveKeypointSchema">
             <span data-i18n="kpschema.save">Сохранить</span>
           </button>
+          <button type="button" class="btn btn-ghost btn-sm js-orphan-cleanup">
+            <span data-i18n="kpschema.orphans.btn">Очистить вне схемы</span>
+          </button>
+        </div>
+        <p class="form-hint js-orphan-hint" role="status" data-i18n="kpschema.orphans.hint">Точки, которых нет в текущей схеме, остаются в базе до явной очистки. Очистка работает только для активного проекта. Схему можно восстановить из резервной копии.</p>
+        <p class="form-hint c-kpmap__note" data-i18n="kpschema.map.unresolved" hidden>Маппинг имён точек скрыт: в списке несколько проектов с этим именем. Переименуйте проект, чтобы имя стало уникальным.</p>
+        <div class="c-kpmap" hidden>
+          <div class="c-kpmap__title" data-i18n="kpschema.map.title">Маппинг имён точек</div>
+          <p class="form-hint c-kpmap__hint" data-i18n="kpschema.map.hint">Сопоставьте точки kp_N с каноническими именами, чтобы поведение заработало без переименования. Сохраняется только маппинг: несохранённые правки таблицы выше не записываются.</p>
+          <div class="c-kpmap__head" aria-hidden="true">
+            <span data-i18n="kpschema.map.col_point">Точка</span>
+            <span data-i18n="kpschema.map.col_canonical">Каноническое имя</span>
+          </div>
+          <div class="c-kpmap__rows" role="group" data-i18n-aria-label="kpschema.map.title"></div>
+          <div class="c-kpmap__actions">
+            <button type="button" class="btn btn-primary btn-sm c-kpmap__save" data-i18n="kpschema.map.save">Сохранить маппинг</button>
+            <p class="form-hint c-kpmap__status" role="status"></p>
+          </div>
         </div>
       </div>
 
@@ -1107,7 +1126,7 @@
           <input type="checkbox" id="vpShowBoxesToggle" checked data-change-action="vpToggleBoxes"> <span data-i18n="video.showBoxes">Показывать рамки</span>
         </label>
       </div>
-      <canvas id="videoPlayerCanvas" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;"></canvas>
+      <canvas id="videoPlayerCanvas" class="vp-canvas"></canvas>
     </div>
     <div id="videoPlayerMeta" style="margin-top:10px;font-size:0.8125rem;color:var(--text-secondary);"></div>
   </div>
@@ -1268,7 +1287,15 @@
   <div class="modal" role="dialog" aria-modal="true"
        aria-labelledby="dialogTitle" aria-describedby="dialogText">
     <h2 id="dialogTitle" data-i18n="dialog.title">Заголовок</h2>
-    <p id="dialogText"></p>
+    <!-- Dialog body. `#dialogText` is prose only: it is the dialog's
+         `aria-describedby` target and keeps its own 40vh scroller. A caller's
+         `render` nodes (a file checklist) go in the sibling slot, so the prose
+         cap can never clip them or the count line under them. No new id: the
+         shell's id set is frozen (`tests/test_shell_contract.py`). -->
+    <div class="modal-body">
+      <div id="dialogText"></div>
+      <div class="dialog-extras"></div>
+    </div>
     <div id="dialogInputWrap" style="display:none;">
       <input type="text" id="dialogInput" class="modal-input"
              data-autofocus autocomplete="off" spellcheck="false" aria-label="Ввод" data-i18n-aria-label="dialog.input.aria">
@@ -1277,6 +1304,7 @@
     <div id="dialogCustomActions"></div>
     <div class="modal-actions">
       <button class="btn btn-ghost" id="dialogCancel" data-i18n="common.cancel">Отмена</button>
+      <button class="btn btn-ghost" id="dialogExtra" hidden></button>
       <button class="btn btn-primary" id="dialogOk">OK</button>
     </div>
   </div>

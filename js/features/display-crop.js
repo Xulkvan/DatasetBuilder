@@ -50,16 +50,21 @@ export function toNormalized(x, y, crop, panX, panY, zoom) {
 
 /**
  * Keep the stage covering the viewport (or centred when it is smaller).
+ *
+ * `size` is a viewport edge in CSS px (the fitted crop, not the crop itself) and
+ * `zoom` is the **user** zoom, because `stage_screen = viewport × zoom` (V16.1.0:
+ * the base fit already lives in the viewport size).
  * @param {number} panX
  * @param {number} panY
- * @param {Crop} crop
+ * @param {number} viewportW
+ * @param {number} viewportH
  * @param {number} zoom
  * @returns {{ x: number, y: number }}
  */
-export function clampPanFor(panX, panY, crop, zoom) {
+export function clampPanFor(panX, panY, viewportW, viewportH, zoom) {
   return {
-    x: clampAxis(panX, crop.width, zoom),
-    y: clampAxis(panY, crop.height, zoom),
+    x: clampAxis(panX, viewportW, zoom),
+    y: clampAxis(panY, viewportH, zoom),
   };
 }
 

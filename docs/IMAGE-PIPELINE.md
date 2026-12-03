@@ -73,6 +73,43 @@ All editing writes back into the 640-space. The overlay layer may keep its
 640×640 dimensions and be clipped by the viewport; only the visible offset
 changes. This keeps `js/canvas.js` maths stable and testable.
 
+### 2.3 Import coordinate remap
+
+An imported dataset is normalised to **its own** frame, which is not the frame we
+store. Parsers therefore report the frame they used (`_src_w` / `_src_h`) and one
+step in the importer moves box and keypoints into the 640 letterbox:
+
+```
+COCO       images[].width/height        ─┐
+CVAT       <image width height>          ├─► _src_w, _src_h ─► _remap_box_to_letterbox
+YOLO / LS  ImageModel.original_*        ─┘
+```
+
+```python
+pad_x, pad_y, cw, ch = letterbox_content_rect(src_w, src_h)   # same maths as letterbox()
+x = (x_norm * cw + pad_x) / 640
+y = (y_norm * ch + pad_y) / 640
+```
+
+A 1280×720 frame becomes 640×360 content centred in the square (`pad_y = 140`),
+so a box at `y = 0.25` of the source lands at `(0.25 * 360 + 140) / 640`. A
+`src_w x src_h` of 640×640 is a no-op, which is what keeps a re-import of our own
+export in place.
+
+Rules:
+
+- **Never** remap a COCO or CVAT import through `ImageModel.original_*`: our own
+  export is already 640, and `original_*` would apply the mapping twice. That is
+  why the parsers carry `_src_*` and the importer prefers them.
+- `letterbox_content_rect` is the single implementation of the letterbox
+  arithmetic; `display_image_service.crop_box` delegates to it, so the crop and
+  the stored annotations can never disagree.
+- Boxes and points are clamped to 0..1. After the import,
+  `Annotation.x/y/w/h` and `Keypoint.x/y` are 0..1 of the 640×640 letterbox —
+  the invariant of `AGENTS.md` §2.
+- The remap runs once per box in `_process_dataset_zip`, not inside the parsers,
+  so every current and future parser gets it.
+
 ## 3. Files and cache
 
 ```

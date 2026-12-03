@@ -233,6 +233,10 @@ def get_behavior_thresholds(project_id: int, user: dict = Depends(get_current_us
 from pydantic import BaseModel as _PydB
 from config import KEYPOINT_SCHEMA as _KP_SCHEMA
 from config import get_keypoint_schema_for_project as _gk_schema
+from services.keypoint_schema_service import (
+    edges_from_parents as _edges_from_parents,
+    stored_schema_doc as _stored_schema_doc,
+)
 from logger import utcnow as _utc
 
 
@@ -240,10 +244,17 @@ from logger import utcnow as _utc
 def get_keypoint_schema(project_id: Optional[int] = None,
                         db: Session = Depends(get_db)):
     _schema = _gk_schema(db, project_id) if project_id else _KP_SCHEMA
+    schema_list = [{"name": n, "label_ru": ru, "label_en": en, "parent": p}
+                   for (n, ru, en, p) in _schema]
+    edges: list = []
+    if project_id:
+        doc = _stored_schema_doc(db, project_id)
+        if doc is not None:
+            edges = doc["edges"]
+    # ADR-0024: stored dataset graph when there is one, else the parent tree.
     return {
-        "names": [{"name": n, "label_ru": ru, "label_en": en, "parent": p}
-                  for (n, ru, en, p) in _schema],
-        "edges": [[p, n] for (n, _ru, _en, p) in _schema if p],
+        "names": schema_list,
+        "edges": edges or _edges_from_parents(schema_list),
         "project_id": project_id,
     }
 

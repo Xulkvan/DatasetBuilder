@@ -85,7 +85,15 @@ def test_repo_agents_are_parsed_with_real_frontmatter():
     assert agents[MODULE.ORCHESTRATOR_ID].mode == "primary"
     subagents = {aid for aid, agent in agents.items()
                  if agent.mode in ("subagent", "all")}
-    assert subagents == {"implementer", "code-auditor", "visual-auditor", "fixer"}
+    assert subagents == {
+        "frontend-implementer",
+        "backend-implementer",
+        "researcher",
+        "code-auditor",
+        "visual-auditor",
+        "security-auditor",
+        "fixer",
+    }
 
 
 def test_clean_minimal_tree_has_no_findings(tmp_path):
@@ -148,6 +156,17 @@ def test_description_contract_is_enforced(tmp_path):
     }, ["implementer"])
     findings = MODULE.check(root)
     assert any(f.startswith("R5") and "Use when" in f for f in findings)
+
+
+def test_description_length_limit_is_enforced(tmp_path):
+    too_long = "Use when " + "a" * 300
+    assert len(too_long) > MODULE.MAX_DESCRIPTION
+    root = _tree(tmp_path, {
+        "orchestrator": _orchestrator(["implementer"]),
+        "implementer": _agent_text("subagent", too_long),
+    }, ["implementer"])
+    findings = MODULE.check(root)
+    assert any(f.startswith("R5") and "characters" in f for f in findings)
 
 
 def test_missing_roster_row_is_reported(tmp_path):

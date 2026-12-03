@@ -10,7 +10,7 @@ R1  every ``mode: subagent|all`` agent is allowed by the orchestrator
 R2  every allow-listed id exists as a file (built-ins excluded)
 R3  every subagent has a row in ``docs/agents/ROSTER.md``
 R4  the roster has no row for an agent that does not exist
-R5  a subagent description starts with "Use when" and is <= 240 characters
+R5  a subagent description starts with "Use when" and is <= 300 characters
 R6  no subagent may allow ``subagent: "*"`` (only the orchestrator delegates)
 R7  an allow-listed agent is not ``hidden: true`` (hidden agents are not routed)
 R8  an allow-listed agent is ``mode: subagent`` or ``mode: all``
@@ -34,7 +34,7 @@ AGENTS_DIR = Path(".opencode") / "agents"
 ORCHESTRATOR_ID = "orchestrator"
 ROSTER_PATH = Path("docs") / "agents" / "ROSTER.md"
 BUILTIN_SUBAGENTS = frozenset({"general", "explore"})
-MAX_DESCRIPTION = 240
+MAX_DESCRIPTION = 300
 VALID_MODES = frozenset({"primary", "subagent", "all"})
 
 

@@ -16,7 +16,28 @@
 
 /** @type {VersionEntry[]} */
 export const VERSION_HISTORY = [
-  { version: 'V16.0.0', current: true, changes: [
+  { version: 'V16.1.0', current: true, changes: [
+    { category: 'Разметка', icon: 'target' },
+    'Импорт COCO/YOLO-pose: рамки и точки скелета пересчитываются под рабочую область, скелет берётся из датасета, а проверка поведения понимает имена точек из датасета.',
+    'Перед импортом окно показывает, чем скелет датасета отличается от схемы проекта, и даёт выбрать: оставить текущую схему, заменить её схемой датасета или отменить импорт; заменённая схема уходит в резервную копию, а старые точки остаются в базе.',
+    'Если в архиве несколько файлов COCO, в этом же окне отмечаются те, которые нужно импортировать.',
+    'В настройках проекта появилась таблица соответствий: точкам с именами kp_1…kp_N можно дать понятные имена, и проверка поведения заработает без переименования разметки.',
+    'Точки, которых больше нет в схеме, удаляются одним подтверждённым действием и только вручную.',
+    'Интерполяция: диалог с направлением и перезаписью, сервер сам находит соседний кадр по animal_id; запись больше не выходит за пределы проекта.',
+    'Видеоплеер: рамки в режиме «Плавные рамки» двигаются непрерывно и не уезжают за последний размеченный кадр.',
+    'Фото автоматически подгоняется под свободное место: сайдбар, инспектор, тулбар и подсказки учтены, скроллов у холста больше нет; 100% — фото целиком.',
+  ], changesEn: [
+    { category: 'Annotation', icon: 'target' },
+    'COCO/YOLO-pose import: boxes and skeleton points are recalculated for the working area, the skeleton comes from the dataset, and behaviour detection understands the dataset\'s own point names.',
+    'Before importing, the dialog shows how the dataset skeleton differs from the project schema, and lets you keep the current schema, replace it with the dataset one or cancel the import; a replaced schema is backed up and the old points stay in the database.',
+    'When the archive holds several COCO files, the same dialog lets you tick the ones to import.',
+    'Project settings gained a mapping table: points named kp_1…kp_N can be given human names, so behaviour detection works without renaming the annotations.',
+    'Points that are no longer in the schema can be removed with one confirmed action, and only by hand.',
+    'Interpolation: a dialog with direction and overwrite choice; the server finds the neighbouring frame by animal_id and never writes outside the project.',
+    'Video player: boxes in Smooth boxes mode move continuously and no longer fly past the last annotated frame.',
+    'The photo now fits the free space automatically — sidebar, inspector, toolbar and hints are accounted for, the canvas no longer scrolls, and 100% means the whole photo.',
+  ]},
+  { version: 'V16.0.0', current: false, changes: [
     { category: 'Интерфейс', icon: 'layers' },
     'Новый облик боковой панели, панели инструментов и инспектора: единый тулбар в одну строку, свёрнутая боковая панель и инспектор справа с запоминаемой шириной.',
     'Панели больше не уезжают за край экрана: прокручивается только область с изображением; на ширинах 1024–1920 панели не перекрываются и команды не теряются.',

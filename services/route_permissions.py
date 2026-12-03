@@ -9,6 +9,8 @@ Order matters: first match wins. Rules are (method, path_pattern, permission).
 """
 import re
 
+from config import ROLE_PERMISSIONS
+
 
 _RULES = [
     # --- User management ---
@@ -81,6 +83,14 @@ _RULES = [
     ("PUT",    "/api/annotations/{id}/keypoints",     "annotation.write"),
     ("DELETE", "/api/annotations/{id}/keypoints",     "annotation.write"),
 
+    # --- Dataset import with a schema-conflict dialog (Phase 2, ADR-0023) ---
+    # The route itself is ``annotation.write``; the schema-mutating branch of
+    # ``commit`` (``schema_policy=replace``) keeps the ``project.manage`` gate
+    # inside the router (ADR-0022 §2.1) and answers 403 otherwise.
+    ("POST",   "/api/projects/{id}/import/inspect",        "annotation.write"),
+    ("POST",   "/api/projects/{id}/import/commit",         "annotation.write"),
+    ("POST",   "/api/projects/{id}/import/inspect/cancel", "annotation.write"),
+
     # --- Image write ---
     ("POST",   "/api/projects/{id}/images",           "annotation.write"),
     ("POST",   "/api/images/bulk_delete",             "image.delete"),
@@ -149,7 +159,20 @@ _RULES += [
     ("GET",    "/api/projects/{id}/versions/diff",              "project.manage"),
     ("PUT",    "/api/projects/{id}/keypoint_schema",            "project.manage"),
     ("DELETE", "/api/projects/{id}/keypoint_schema",            "project.manage"),
+    # Plan §7.4: the orphan cleanup is project configuration, same gate as the
+    # schema PUT it repairs. Registered explicitly because the middleware is
+    # fail-closed: an unlisted ``/api/`` path is 403 for everyone.
+    ("GET",    "/api/projects/{id}/keypoint_schema/orphans",    "project.manage"),
+    ("DELETE", "/api/projects/{id}/keypoint_schema/orphans",    "project.manage"),
+    # Plan §7.5: the schema history is the list of backups the schema PUT can
+    # restore, so it takes the same gate as that PUT (readable history of a
+    # project's configuration is configuration). Explicit for the same
+    # fail-closed reason as the two rules above.
+    ("GET",    "/api/projects/{id}/keypoint_schema/history",    "project.manage"),
     ("POST",   "/api/projects/{id}/interpolate",                "annotation.write"),
+    # V16.1.0: the preview is part of the same write flow (same gate); the
+    # middleware is fail-closed, so the GET path must be listed explicitly.
+    ("GET",    "/api/projects/{id}/interpolate/candidates",     "annotation.write"),
 
     # --- Images: write operations on annotations ---
     ("POST",   "/api/images/{id}/rename",                       "annotation.write"),
@@ -344,6 +367,26 @@ _RULES += [
 ]
 
 _COMPILED = [(m, _compile(p), perm) for (m, p, perm) in _RULES]
+
+
+def can_manage_keypoint_schema(user) -> bool:
+    """True when ``user`` may rewrite the project keypoint schema.
+
+    The keypoint schema is project configuration: ``PUT /api/projects/{id}/
+    keypoint_schema`` is guarded by ``project.manage`` (ADR-0022 §2.1). Import
+    needs only ``annotation.write``, so the schema-mutating branch of the
+    import keeps this stricter gate. A local instance has one owner, so the
+    local pseudo-user always passes.
+
+    Shared by ``app._can_manage_keypoint_schema`` (Phase 1 call sites) and the
+    Phase 2 import router, so the two can never disagree.
+    """
+    if not user:
+        return False
+    if user.get("local"):
+        return True
+    return "project.manage" in ROLE_PERMISSIONS.get(
+        user.get("role") or "", frozenset())
 
 
 def match_permission(method: str, path: str):

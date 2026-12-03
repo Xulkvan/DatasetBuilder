@@ -197,6 +197,8 @@ MAX_FREEZE_LAYERS = 9
 # === Batch ===
 BATCH_IMPORT_CHUNK = 100
 BATCH_AUTOLABEL_COMMIT_EVERY = 20
+# V16.1.0: intermediate frames written per flush by services/interpolation_service.
+INTERPOLATE_CHUNK = 500
 
 # === Validation ===
 MIN_BOX_AREA = 0.005
@@ -238,6 +240,12 @@ def get_keypoint_schema_for_project(db, project_id):
         if not row or not row.schema_json:
             return list(KEYPOINT_SCHEMA)
         raw = _json.loads(row.schema_json)
+        # ADR-0024: the row may hold {"schema_list": [...], "edges": [...]}.
+        # Inlined instead of importing the service (circular import at start-up).
+        if isinstance(raw, dict):
+            raw = raw.get("schema_list") or []
+        if not isinstance(raw, list):
+            return list(KEYPOINT_SCHEMA)
         out = []
         for item in raw:
             if not isinstance(item, dict):

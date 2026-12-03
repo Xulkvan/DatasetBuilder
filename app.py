@@ -139,6 +139,11 @@ from services.zip_import_service import (
     _collect_image_files,
     _update_import_progress,
 )
+# Cooperative import cancel, one dict for the whole process: the service owns
+# it (the commit route registers its event there too), and `from app import
+# IMPORT_CANCELS` keeps working for the legacy `/api/import/cancel`.
+from services.zip_import_service import IMPORT_CANCELS
+from services.route_permissions import can_manage_keypoint_schema
 # Thin delegate:
 # wrap impl in a local function so future signature/behaviour changes
 # don't break `from app import _process_dataset_zip` in other modules.
@@ -146,10 +151,23 @@ from services.zip_import_service import _process_dataset_zip as _process_dataset
 
 
 def _process_dataset_zip(zip_path, project_id, db, cancel_event=None,
-                         source="upload"):
+                         source="upload", can_manage_schema=False,
+                         schema_policy=None):
     """Thin delegate to services.zip_import_service._process_dataset_zip."""
     return _process_dataset_zip_impl(zip_path, project_id, db,
-                                     cancel_event, source)
+                                     cancel_event, source, can_manage_schema,
+                                     schema_policy)
+
+
+def _can_manage_keypoint_schema(user) -> bool:
+    """``project.manage`` (the schema route's own permission); local = owner.
+
+    Import needs only ``annotation.write``, so the importer must not hand a
+    dataset schema to a role that cannot edit the schema directly (S-1). The
+    rule lives in ``services.route_permissions`` because the Phase 2 import
+    router needs the same answer (ADR-0023).
+    """
+    return can_manage_keypoint_schema(user)
 
 from services.rate_limiter import (
     _rate_limit,
@@ -613,6 +631,14 @@ async def lifespan(app: FastAPI):
             log.exception("retention cleanup on startup failed")
     finally:
         db.close()
+    # Phase 2: a restart loses every inspection token, so archives nobody can
+    # commit any more are removed here (24 h grace so a restart during a long
+    # import cycle does not delete an archive another worker still holds).
+    try:
+        from routers.imports import cleanup_stale_inspections
+        cleanup_stale_inspections()
+    except Exception:
+        log.exception("stale import inspection cleanup failed")
     try:
         _check_ffmpeg()
         if _FFMPEG_PATHS.get("ok"):
@@ -963,6 +989,10 @@ from routers import videos as _videos_router
 app.include_router(_videos_router.router)
 from routers import tracks as _tracks_router
 app.include_router(_tracks_router.router)
+
+# Phase 2: import inspect / commit / cancel (schema-conflict dialog, ADR-0023).
+from routers import imports as _imports_router
+app.include_router(_imports_router.router)
 
 # V11.1.0: Раздача JS-модулей
 _js_dir = os.path.join(BASE_DIR, "js")
@@ -1626,7 +1656,7 @@ def copy_annotations(target_id: int, source_id: int, db: Session = Depends(get_d
         raise HTTPException(404, {"key": "error.imageNotFound", "fallback": "Image not found"})
     if target.project_id != source.project_id:
         raise HTTPException(400, "Изображения из разных проектов")
-    src_anns = db.query(Annotation).filter(Annotation.image_id == source_id).all()
+    src_anns = db.query(Annotation).filter(Annotation.image_id == source_id).order_by(Annotation.id).all()
     # V10.4.1: сначала чистим keypoints target-а (иначе orphan + FK-конфликт),
     # потом аннотации; behavior и animal_id сохраняем (это смысл "скопировать
     # разметку с похожего кадра").
@@ -2039,8 +2069,9 @@ def project_duplicates(project_id: int, threshold: int = PHASH_DUPLICATE_THRESHO
 # ---------------------------------------------------------------------------
 # V10.4.1: кооперативная отмена импорта zip. Клиент ставит флаг через
 # POST /api/import/cancel; _process_dataset_zip проверяет его в hot-loop
-# и завершается с HTTPException(499).
-IMPORT_CANCELS = {}  # V12.5.0: {project_id: threading.Event()}
+# и завершается с HTTPException(409 error.importCancelled).
+# IMPORT_CANCELS живёт в services/zip_import_service.py: его же наполняет
+# commit нового импорта (routers/imports.py), поэтому объект один на процесс.
 # local _process_dataset_zip removed (source of truth: services/zip_import_service.py)
 
 
@@ -2136,7 +2167,8 @@ def import_annotations(project_id: int, file: UploadFile = File(...),
                     f"{_safe_error_message(_e_smart)}",
                 )
 
-        return _process_dataset_zip(tmp_zip, project_id, db, cancel_event)
+        return _process_dataset_zip(tmp_zip, project_id, db, cancel_event,
+                                    can_manage_schema=_can_manage_keypoint_schema(user))
     finally:
         # prevent IMPORT_CANCELS memory leak
         IMPORT_CANCELS.pop(project_id, None)
@@ -2157,7 +2189,7 @@ def _external_import_tmp(prefix: str):
 
 def _finalize_external_import(tmp_zip: str, project_id: int, db,
                               source_name: str = "источник",
-                              cancel_event=None):
+                              cancel_event=None, can_manage_schema=False):
     """Проверяет, что скачался валидный zip, и передаёт его в _process_dataset_zip."""
     if not os.path.exists(tmp_zip) or os.path.getsize(tmp_zip) < 100:
         raise HTTPException(400, f"Пустой ответ от {source_name}")
@@ -2168,6 +2200,7 @@ def _finalize_external_import(tmp_zip: str, project_id: int, db,
         tmp_zip, project_id, db,
         cancel_event=cancel_event,
         source=(source_name or "external").lower().replace(" ", "_"),
+        can_manage_schema=can_manage_schema,
     )
 
 @app.post("/api/projects/{project_id}/import/roboflow")
@@ -2184,7 +2217,8 @@ def import_roboflow(project_id: int, payload: ImportRoboflowIn,
     with _external_import_tmp("roboflow") as tmp_zip:
         try:
             _download_to_file(url, tmp_zip)
-            return _finalize_external_import(tmp_zip, project_id, db, "Roboflow", cancel_event=cancel_event)
+            return _finalize_external_import(tmp_zip, project_id, db, "Roboflow", cancel_event=cancel_event,
+                                             can_manage_schema=_can_manage_keypoint_schema(user))
         except HTTPException:
             raise
         except Exception as e:
@@ -2230,7 +2264,8 @@ def import_supervisely(project_id: int, payload: ImportSuperviselyIn,
                 _download_to_file(r["url"], tmp_zip, extra_headers=headers)
             else:
                 raise HTTPException(500, "Supervisely не вернул ссылку на архив")
-            return _finalize_external_import(tmp_zip, project_id, db, "Supervisely", cancel_event=cancel_event)
+            return _finalize_external_import(tmp_zip, project_id, db, "Supervisely", cancel_event=cancel_event,
+                                             can_manage_schema=_can_manage_keypoint_schema(user))
         except HTTPException:
             raise
         except Exception as e:
@@ -2261,7 +2296,8 @@ def import_url(project_id: int, payload: ImportUrlIn,
             if head[:2] == b"PK":
                 return _process_dataset_zip(tmp_file, project_id, db,
                                             cancel_event=cancel_event,
-                                            source="url")
+                                            source="url",
+                                            can_manage_schema=_can_manage_keypoint_schema(user))
             with open(tmp_file, "rb") as f:
                 h64 = f.read(64)
             fmt = _detect_image_format(h64)
@@ -2272,7 +2308,8 @@ def import_url(project_id: int, payload: ImportUrlIn,
                         z.write(tmp_file, fname)
                     return _process_dataset_zip(single_zip, project_id, db,
                                                 cancel_event=cancel_event,
-                                                source="url")
+                                                source="url",
+                                                can_manage_schema=_can_manage_keypoint_schema(user))
             raise HTTPException(400, "Ссылка не ведёт на zip или картинку")
         except HTTPException:
             raise
@@ -2358,7 +2395,8 @@ def import_local_folder(project_id: int, payload: ImportLocalFolderIn,
                         z.write(p, arcname=os.path.basename(p))
                     except OSError:
                         continue
-            return _process_dataset_zip(tmp_zip, project_id, db, cancel_event, source="local_folder")
+            return _process_dataset_zip(tmp_zip, project_id, db, cancel_event, source="local_folder",
+                                        can_manage_schema=_can_manage_keypoint_schema(user))
         except HTTPException:
             raise
         except Exception as e:
@@ -2450,7 +2488,8 @@ def import_labelbox(project_id: int, payload: ImportLabelboxIn,
         tmp_zip = os.path.join(IMPORT_DIR, f"_labelbox_{uuid.uuid4().hex}.zip")
         try:
             _coco_to_zip(coco, image_urls, tmp_zip)
-            return _process_dataset_zip(tmp_zip, project_id, db, cancel_event, source="labelbox")
+            return _process_dataset_zip(tmp_zip, project_id, db, cancel_event, source="labelbox",
+                                        can_manage_schema=_can_manage_keypoint_schema(user))
         finally:
             _remove_file_safe(tmp_zip)
     finally:
@@ -2489,7 +2528,8 @@ def import_scale(project_id: int, payload: ImportScaleIn,
     # V7.9.3: единый context manager.
     with _external_import_tmp("scale") as tmp_zip:
         _coco_to_zip(coco, image_urls, tmp_zip)
-        return _finalize_external_import(tmp_zip, project_id, db, "Scale AI", cancel_event=cancel_event)
+        return _finalize_external_import(tmp_zip, project_id, db, "Scale AI", cancel_event=cancel_event,
+                                         can_manage_schema=_can_manage_keypoint_schema(user))
 
 @app.post("/api/projects/{project_id}/import/darwin")
 def import_darwin(project_id: int, payload: ImportDarwinIn,
@@ -2537,7 +2577,8 @@ def import_darwin(project_id: int, payload: ImportDarwinIn,
         raise HTTPException(504, "Darwin: экспорт не завершён за 10 минут")
     with _external_import_tmp("darwin") as tmp_zip:
         _download_to_file(download_url, tmp_zip)
-        return _finalize_external_import(tmp_zip, project_id, db, "Darwin", cancel_event=cancel_event)
+        return _finalize_external_import(tmp_zip, project_id, db, "Darwin", cancel_event=cancel_event,
+                                         can_manage_schema=_can_manage_keypoint_schema(user))
 
 # ---------------------------------------------------------------------------
 # Бэкап проекта
@@ -2611,15 +2652,9 @@ def export_yolo(project_id: int, naming: str = "numbered", split: str = "none",
         _use_pose_for_yaml = force_pose or _project_has_keypoints(db, project_id)
         _kp_extra = ""
         if _use_pose_for_yaml:
-            try:
-                from config import get_keypoint_schema_for_project as _gk_yaml
-                _schema_yaml = _gk_yaml(db, project_id)
-                _n_yaml = len(_schema_yaml)
-                _flip_yaml = list(range(_n_yaml))
-                _kp_extra = (f"kpt_shape: [{_n_yaml}, 3]\n"
-                             f"flip_idx: {_flip_yaml}\n")
-            except Exception:
-                _kp_extra = ""
+            # kpt_shape + a real flip_idx + kpt_names/skeleton (ADR-0022).
+            from services.export_service import pose_yaml_extras as _pose_yaml_extras
+            _kp_extra = _pose_yaml_extras(db, project_id)
         if use_split:
             data_yaml = (f"path: .\ntrain: images/train\nval: images/val\n"
                          f"test: images/test\nnc: 1\nnames: ['{class_yaml}']\n"

@@ -239,8 +239,8 @@ inspector.
   Images rail panel.
 - **Focus mode** (`html[data-focus-mode="1"]`) hides sidebar, rail, inspector
   and the workspace's sidebar toggle, and closes any open rail panel; the
-  toolbar and content stay. The photo card hugs the image and `#canvasHost` is
-  the only scroller.
+  toolbar and content stay. `#canvasHost` is the photo area and never scrolls:
+  the card hugs the fitted image, and the hints stay a footer row below it.
 
 Responsive width table (measured Phase 6):
 
@@ -255,9 +255,10 @@ Responsive width table (measured Phase 6):
 no command is ever lost, only moved into `More`.
 
 - **Content.** `.c-content` is the only large scrolling area; the toolbar and
-  rail never scroll away. The stage inside `#canvasHost` scrolls within the
-  content column instead of pushing chrome below the fold; `scrollbar-gutter:
-  stable` keeps chrome width constant.
+  rail never scroll away. The canvas never scrolls: the photo is fitted to the
+  space left by the toolbar, the sidebar/rail, the inspector and the hints row,
+  capped at 2× (V16.1.0). The hints are a fixed footer row of `.main`, so they
+  stay visible and are subtracted from the photo budget.
 - **Surfaces.** Toolbar, sidebar, rail, inspector, rail panels and sheets are
   **solid** (`surface-1`/`surface-2`), separated by 1px hairlines. No Liquid
   Glass in the shell or the content layer; glass is limited to transient
@@ -278,6 +279,12 @@ no command is ever lost, only moved into `More`.
   inside the box), a 9:16 asset at 460×762. `/display` and `/thumb?v=2` send
   `no-cache` + ETag: their URL does not encode the blur state, so a 24h
   max-age would serve an unblurred asset after a region is added.
+- **Canvas fit (V16.1.0).** `fit ≤ 2` is the base scale of the visible crop and
+  `zoom` is the user factor `1…8` on top of it, so the badge reads 100% when the
+  whole photo is visible. The viewport is `crop × fit`, pan is in viewport CSS
+  px, and `S = fit × zoom` feeds every 640-space mapping (pointer input, stage
+  translate, blur regions, chrome-inside). Annotation coordinates, the 640
+  letterbox and export metadata are unchanged; only display scaling moves.
 - Sticky section headers inside long lists; 1px separator, no shadow.
 - Modals: max 720px wide; sheets slide from the right for detail/edit,
   centre for decisions. 38 legacy modals — migrate the top 10 only.
@@ -325,6 +332,7 @@ screens use the classes, W2b screens will call the factories.
 | Toast | `.c-toast` + `.c-toaster` | — | one `role="status"` host, undo action |
 | EmptyState | `.c-empty-state` | — | icon 40 (20 compact), one sentence, one action |
 | Row | `.c-row` | 36 measured | `__title`, `__meta`, `__actions`; marker `::before` |
+| KeypointMap | `.c-kpmap` | row `<select>` is the app-wide native select (14 px text, 8/12 padding, 34.4 px measured — **not** `--control-sm`: the block's own rule is (0,2,1) and loses to the app-wide `select:not(…)` at (0,2,2)); the row list scrolls at `--space-10 × 8` (320 px, so five `kp_N` rows of ~42 px fit at 1280×720) | canonical keypoint mapping table (`.c-kpmap__rows`, `__row`, `__name`, `__select`, `__save`, `__status`): one `<label>` per row names its `<select>`; states default / hidden-empty (`[hidden]`) / busy (`is-disabled` + `aria-busy`) / saved (`role="status"`, `role="alert"` on failure) |
 - **Button** — primary (accent fill), secondary (accent outline), ghost (neutral
   outline), danger. Height 28/32/36. Press = tint for every tier
   (`background` shift, `brightness(.96)` for primary), no scale, no hover lift.
@@ -341,6 +349,10 @@ screens use the classes, W2b screens will call the factories.
   that owns the scroll and an always-visible footer. `js/ui.js` owns the trap
   and focus return. The kit also keeps `createSheet` for a future right-side
   detail panel; no 16.0 screen uses it today.
+- **Keypoint mapping (Phase 3.6)** — the `.c-kpmap` block in the project
+  settings writes only a point's `canonical` field (ADR-0025): it never renames
+  a keypoint, an annotation or a file, and the schema merge keeps `edges`,
+  `label_ru`, `label_en` and `parent`.
 - **Legacy menus (W2b)** — sort / filter / export / bulk tag / file operations
   keep their ids and content nodes; `createPopover` owns placement, outside
   click and Esc. The filter menu keeps native checkboxes and is a dialog, not a

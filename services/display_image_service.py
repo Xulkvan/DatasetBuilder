@@ -20,6 +20,7 @@ import threading
 from PIL import Image, ImageFilter
 
 from config import FIXED_SIZE, THUMB_DIR
+from services.file_service import letterbox_content_rect
 
 CROP_VERSION = 2
 DISPLAY_SIZE = FIXED_SIZE[0]
@@ -50,15 +51,11 @@ def crop_box(
 ) -> tuple[int, int, int, int]:
     """Visible rectangle ``(x, y, w, h)`` of the letterboxed model asset.
 
-    Mirrors ``services.file_service.letterbox`` so the rectangle is exact even
-    after integer rounding.
+    Delegates to :func:`services.file_service.letterbox_content_rect`, the one
+    implementation of the letterbox arithmetic (AGENTS.md section 2), so the
+    crop and the stored annotations can never disagree.
     """
-    if not org_w or not org_h or org_w <= 0 or org_h <= 0:
-        return (0, 0, size, size)
-    scale = min(size / org_w, size / org_h)
-    new_w = max(1, int(round(org_w * scale)))
-    new_h = max(1, int(round(org_h * scale)))
-    return ((size - new_w) // 2, (size - new_h) // 2, new_w, new_h)
+    return letterbox_content_rect(org_w, org_h, size)
 
 
 def clamp_display_width(width: int | str | None) -> int:

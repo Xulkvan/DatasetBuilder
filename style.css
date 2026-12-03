@@ -3523,6 +3523,26 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .vp-controls button { white-space: nowrap; }
 .btn-sm { white-space: nowrap; flex-shrink: 0; }
 
+/* 2026-12-03 (video-overlay-align, variant A): the box overlay must cover the
+   video's content box, not the wrapper's padding box. The wrapper is a direct
+   `.modal` child, so it carries `padding-left/right: var(--modal-pad)` and no
+   vertical padding; absolute offsets are measured from its padding edge, so the
+   same inset lands exactly on the video's content edge on all four sides.
+   The width is written out because a canvas is a replaced element: `width: auto`
+   would fall back to the bitmap size, while `100%` spans content + 2 pads (the
+   old 1.04× stretch). Here the box tracks the video, and since `draw()` sizes
+   the bitmap from the video box the bitmap is 1:1 in the steady state. */
+.vp-canvas {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--modal-pad);
+  right: var(--modal-pad);
+  width: calc(100% - var(--modal-pad) - var(--modal-pad));
+  height: 100%;
+  pointer-events: none;
+}
+
 /* [V13.2.0:pipeline] */
 .pipeline-stages {
   display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0;

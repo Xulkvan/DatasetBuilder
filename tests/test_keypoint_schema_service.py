@@ -345,8 +345,14 @@ def test_count_orphan_keypoints_counts_rows_outside_the_schema():
         assert kss.count_orphan_keypoints(
             db, project_id, {"nose", "withers", "left_paw"}) == 0
         # Trashed images do not count, same filter as keypoint_counts_by_name.
+        # ``nose`` is the first image this test created, so the lowest id is its
+        # row; without the ORDER BY the pick is whatever the database returns
+        # first (on Postgres it was not the nose image, and the count below
+        # became 1 instead of 2).
         image = (db.query(ImageModel)
-                   .filter(ImageModel.project_id == project_id).first())
+                   .filter(ImageModel.project_id == project_id)
+                   .order_by(ImageModel.id)
+                   .first())
         image.is_deleted = True
         db.commit()
         assert kss.count_orphan_keypoints(db, project_id, {"nose"}) == 2

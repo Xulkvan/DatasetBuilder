@@ -1168,22 +1168,6 @@ def list_streams(project_id: int, user: dict = Depends(get_current_user), db: Se
             for r in rows]
 
 
-@router.post("/api/projects/{project_id}/behavior/train_classifier")
-def train_behavior_clf(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Обучить RandomForest-классификатор поведения из текущей разметки."""
-    check_project_access(db, project_id, user)
-    from services.behavior_service import train_behavior_classifier
-    proj = (db.query(Project)
-              .filter(Project.id == project_id).first())
-    if not proj:
-        raise HTTPException(404, {"key": "error.projectNotFound",
-                                 "fallback": "Project not found"})
-    result = train_behavior_classifier(db, project_id)
-    if result.get("error"):
-        raise HTTPException(400, result["error"])
-    return result
-
-
 @router.post("/api/projects/{project_id}/streams/{stream_id}/stop")
 def stop_stream(project_id: int, stream_id: int,
                 user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -1205,18 +1189,6 @@ def stop_stream(project_id: int, stream_id: int,
     st.is_active = False
     db.commit()
     return {"id": st.id, "is_active": False}
-
-
-
-@router.get("/api/projects/{project_id}/behavior/classifier_meta")
-def behavior_classifier_meta(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    """[FIX:v1341-backend] Мета обученного классификатора."""
-    check_project_access(db, project_id, user)
-    from services.behavior_service import get_behavior_classifier_meta
-    m = get_behavior_classifier_meta(project_id)
-    if not m:
-        return {"exists": False}
-    return m
 
 
 @router.get("/api/projects/{project_id}/next_animal_id")

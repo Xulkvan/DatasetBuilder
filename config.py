@@ -137,6 +137,19 @@ BEHAVIOR_ACTIVE_BBOX_RATIO = 0.20  # сдвиг bbox относительно р
 
 BEHAVIOR_ACTIVE_DELTA = 0.20  # 0.06 → 0.20
 
+# === Behavior engine v2 (docs/behavior-v2-plan.md §3.2, §3.4) ===
+# One feature schema for the geometry layer, the rules and the ML artifact.
+BEHAVIOR_FEATURE_SCHEMA_VERSION = 1   # services/behavior_geometry re-exports it
+# Thresholds in torso lengths ("how far below the spine the nose hangs") and
+# torso lengths per second (how fast the animal moves). S1 defines them; S2 is
+# the first stage that reads them.
+BEHAVIOR_HEAD_DOWN = 1.0
+BEHAVIOR_LIE_HOOF = 0.35
+BEHAVIOR_LIE_EXTENT = 1.10
+BEHAVIOR_WALK_SPEED = 0.25
+BEHAVIOR_ACTIVE_SPEED = 1.00
+BEHAVIOR_ACTIVE_DISPLACEMENT = 0.60
+
 # === Image ===
 FIXED_SIZE = (640, 640)
 LETTERBOX_FILL = (114, 114, 114)

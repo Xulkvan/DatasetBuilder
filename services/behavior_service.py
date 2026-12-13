@@ -415,13 +415,16 @@ def calibrate_behavior_thresholds(db, project_id):
 # ============================================================================
 # RandomForest-классификатор поведения из скелета.
 # ============================================================================
-def _behavior_features(keypoints, bbox=None):
+def _behavior_features(keypoints, bbox=None, canonical_by_name=None):
     """[FIX:v1341-backend] Числовой вектор признаков из keypoints.
 
     Точки НОРМАЛИЗУЮТСЯ относительно bbox (если передан), чтобы модель
     не зависела от абсолютных пропорций кадра. Если bbox не передан —
-    используются абсолютные координаты (для обратной совместимости)."""
-    pts = _kp_lookup(keypoints)
+    используются абсолютные координаты (для обратной совместимости).
+
+    ``canonical_by_name`` (ADR-0025) — карта проекта «имя точки → каноническое
+    имя»; без неё датасет с ``p1/p2/p3`` кормил бы модель одними ``-1.0``."""
+    pts = _kp_lookup(keypoints, canonical_by_name)
     if not pts:
         return None
     if bbox and bbox.get("w") and bbox.get("h"):
@@ -485,8 +488,11 @@ def get_behavior_classifier_meta(project_id):
     return {"project_id": project_id, "exists": True}
 
 # unused `motion` param removed
-def _try_classifier(project_id, keypoints, bbox):
-    """Возвращает предсказание классификатора (>=0.6 proba) или None."""
+def _try_classifier(project_id, keypoints, bbox, canonical_by_name=None):
+    """Возвращает предсказание классификатора (>=0.6 proba) или None.
+
+    ``canonical_by_name`` forwarded to :func:`_behavior_features`: the model
+    must read the same point meanings as the rules (ADR-0025)."""
     import os
     import pickle
     if project_id is None:
@@ -494,7 +500,7 @@ def _try_classifier(project_id, keypoints, bbox):
     clf_path = _clf_path(project_id)
     if not os.path.exists(clf_path):
         return None
-    feat = _behavior_features(keypoints, bbox)
+    feat = _behavior_features(keypoints, bbox, canonical_by_name)
     if feat is None:
         return None
     try:

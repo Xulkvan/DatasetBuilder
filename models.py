@@ -94,6 +94,20 @@ class Setting(Base):
     key = Column(String(64), primary_key=True)
     value = Column(String(255), nullable=False)
 
+class BehaviorCalibration(Base):
+    """[BEHAVIOR-V2] The v2 behaviour calibration of one project (plan S2 §3.5).
+
+    A dedicated table because ``Setting.value`` is ``varchar(255)`` and the v2
+    JSON (six thresholds, the CV metrics, the fingerprint) is 600+ characters.
+    ``Base.metadata.create_all`` adds the table on an existing database, which is
+    the additive migration ``AGENTS.md`` §2 allows; ``Setting.value`` keeps its
+    declared type, no ALTER runs.
+    """
+    __tablename__ = "behavior_calibrations"
+    project_id = Column(Integer, primary_key=True)
+    payload = Column(Text, nullable=False)
+    created_at = Column(DateTime, nullable=True)
+
 class Tag(Base):
     __tablename__ = "tags"
     id = Column(Integer, primary_key=True, index=True)

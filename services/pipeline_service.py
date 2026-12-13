@@ -19,6 +19,14 @@ from config import CONF_THRESHOLD
 
 log = logging.getLogger("db")
 
+#: API ``source`` -> database ``behavior_source`` vocabulary (plan §3.7).
+#: The API names the engine that answered (``rules``/``classifier``, S3 adds
+#: ``ml``); ``Annotation.behavior_source`` keeps the shipped three words that
+#: export, statistics and backup already read, and ``schemas.py`` rejects any
+#: other word from a client. An unknown value is passed through unchanged, so a
+#: future engine becomes one entry here instead of an unlabelled row.
+_DB_BEHAVIOR_SOURCE = {"rules": "heuristic", "ml": "classifier"}
+
 PIPELINE_STATE: dict[str, Any] = {
     "status": "idle",
     "stage": None,
@@ -347,7 +355,7 @@ def _stage_behavior(db, project_id, mode):
                 # правильный source
                 _src = r.get("source") or "heuristic"
                 try:
-                    a.behavior_source = _src
+                    a.behavior_source = _DB_BEHAVIOR_SOURCE.get(_src, _src)
                 except Exception:
                     pass
                 applied += 1

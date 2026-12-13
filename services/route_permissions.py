@@ -244,6 +244,8 @@ _READ_ANNOTATION_WRITE = [
     "/api/projects/{id}/behavior_agreement",
     "/api/projects/{id}/behavior/classifier_meta",
     "/api/projects/{id}/behavior/thresholds",
+    "/api/projects/{id}/behavior/summary",
+    "/api/projects/{id}/behavior/review",
     "/api/projects/{id}/active_learning",
     "/api/projects/{id}/active_learning_queue",
     "/api/projects/{id}/skeletons_count",

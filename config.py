@@ -150,6 +150,19 @@ BEHAVIOR_WALK_SPEED = 0.25
 BEHAVIOR_ACTIVE_SPEED = 1.00
 BEHAVIOR_ACTIVE_DISPLACEMENT = 0.60
 
+# Calibration v2 (plan §3.5): the grids the search walks, and the guard that
+# keeps a calibration only when it beats the defaults by this much macro-F1.
+BEHAVIOR_CALIB_MIN_GAIN = 0.02
+# S3 reuses this number for its "enough examples per class" gate; S2 prints it
+# in the settings panel ("for ML you need >= 5"). Do not declare a second one.
+BEHAVIOR_ML_MIN_PER_CLASS = 5
+BEHAVIOR_CALIB_GRID_HEAD_DOWN = (0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6)
+BEHAVIOR_CALIB_GRID_LIE_HOOF = (0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50)
+BEHAVIOR_CALIB_GRID_LIE_EXTENT = (0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6)
+BEHAVIOR_CALIB_GRID_WALK_SPEED = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60)
+BEHAVIOR_CALIB_GRID_ACTIVE_SPEED = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
+BEHAVIOR_CALIB_GRID_ACTIVE_DISPLACEMENT = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2)
+
 # === Image ===
 FIXED_SIZE = (640, 640)
 LETTERBOX_FILL = (114, 114, 114)

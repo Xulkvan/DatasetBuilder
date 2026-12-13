@@ -1,18 +1,23 @@
-"""[BEHAVIOR-V2] ``behavior_source`` survives a save (bug 5).
+"""``behavior_source``: survives a save (bug 5) and keeps the database vocabulary.
 
 The canvas never sends ``behavior_source``, so trusting the request erased a
 stored ``heuristic``/``classifier`` on every save and every human edit stayed
 without provenance. ``save_annotations`` now derives the source from the stored
 row: unchanged label -> keep, changed label -> ``manual`` (or the source the
 request names), no label -> nothing to attribute.
+
+S2 (plan §3.7) adds a second boundary: the API names the **engine**
+(``rules``/``classifier``), the column keeps the shipped three words. The map
+lives where the pipeline writes the column.
 """
 from __future__ import annotations
 
 from datetime import datetime
 
+import pytest
 from fastapi.testclient import TestClient
 
-from app import app, SessionLocal, Project, ImageModel, Annotation
+from app import app, SessionLocal, Project, ImageModel, Annotation, Keypoint
 
 client = TestClient(app, headers={"X-Requested-With": "DatasetBuilder"})
 
@@ -232,3 +237,84 @@ class TestClassifierReadsCanonicalNames:
         assert result["behavior"] == "eat"
         # The nose slot is normalised evidence, not the "-1.0 = missing" filler.
         assert captured["features"][0] != -1.0
+
+
+class TestDatabaseVocabulary:
+    """Plan §3.7: the API says ``rules``, ``Annotation.behavior_source`` keeps
+    ``heuristic``.
+
+    ``services.pipeline_service`` is the writer that copies a predictor's
+    ``source`` into the column, so the map lives there: export, statistics
+    (``behavior_source_dist``) and backup keep reading the three shipped words,
+    and ``schemas.py`` still refuses anything else from a client. The predictor
+    is stubbed, so this needs no model, no network and no browser.
+    """
+
+    @staticmethod
+    def _add_keypoints(annotation_id):
+        """The pipeline skips an annotation without points; give it three."""
+        db = SessionLocal()
+        try:
+            for name, x, y in (("nose", 0.38, 0.50), ("withers", 0.40, 0.40),
+                               ("hip", 0.60, 0.40)):
+                db.add(Keypoint(annotation_id=annotation_id, name=name,
+                                x=x, y=y, visibility=1.0))
+            db.commit()
+        finally:
+            db.close()
+
+    def _run_pipeline(self, monkeypatch, api_source):
+        """One behaviour stage over one frame; returns the stored ``(label, source)``."""
+        from services import pipeline_service
+
+        project_id = _mk_project(f"behavior_source_pipeline_{api_source}")
+        image_id = _mk_image(project_id, f"pipeline_{api_source}.jpg")
+        annotation_id = _mk_annotation(image_id, "stand", "manual")
+        self._add_keypoints(annotation_id)
+
+        monkeypatch.setattr(
+            pipeline_service, "predict_behavior_from_keypoints",
+            lambda *a, **k: {"behavior": "eat", "confidence": 0.8,
+                             "reason": "stub", "source": api_source})
+        pipeline_service.PIPELINE_STOP.clear()
+        db = SessionLocal()
+        try:
+            assert pipeline_service._stage_behavior(db, project_id, "full") == "done"
+        finally:
+            db.close()
+        return annotation_id, _stored(annotation_id)
+
+    def test_rules_prediction_is_stored_as_heuristic(self, monkeypatch):
+        annotation_id, stored = self._run_pipeline(monkeypatch, "rules")
+
+        assert stored == ("eat", "heuristic")
+        # And the API word itself never lands in the column, for any row.
+        db = SessionLocal()
+        try:
+            leaked = (db.query(Annotation)
+                        .filter(Annotation.behavior_source == "rules")
+                        .count())
+            row = db.query(Annotation).filter(Annotation.id == annotation_id).first()
+        finally:
+            db.close()
+        assert leaked == 0
+        assert row.behavior_source == "heuristic"
+
+    @pytest.mark.parametrize("api_source,stored_source", [
+        ("classifier", "classifier"),
+        ("ml", "classifier"),
+        ("heuristic", "heuristic"),
+    ])
+    def test_api_engine_names_map_to_the_database_vocabulary(
+            self, monkeypatch, api_source, stored_source):
+        _annotation_id, stored = self._run_pipeline(monkeypatch, api_source)
+
+        assert stored == ("eat", stored_source)
+
+    def test_an_unknown_source_passes_through_unchanged(self):
+        """A future engine is one mapping entry, not an unlabelled row."""
+        from services import pipeline_service
+
+        mapping = pipeline_service._DB_BEHAVIOR_SOURCE
+        assert mapping["rules"] == "heuristic"
+        assert mapping.get("future_engine", "future_engine") == "future_engine"

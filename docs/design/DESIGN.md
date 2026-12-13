@@ -437,6 +437,55 @@ screens use the classes, W2b screens will call the factories.
   parked ghost's corner, which is the accepted icon-button badge position. The
   static `#i-trash` symbol (body + lid) stays the icon for every other surface.
 
+### Behaviour block (V16.2 S2)
+
+`#projectCalibrationGroup` — project settings → **Поведение / Behavior** — is the one place
+the rules, the calibration and the labelling check are driven from (plan
+`docs/behavior-v2-plan.md` §S2). Markup: `index.html` inside the group;
+behaviour: `js/features/behavior-panel.js` (block) and `js/features/behavior-review.js`
+(check-labelling dialog, built with `createModal` and mounted into the legacy stack).
+
+- **Classes.** `.c-behavior` (root), `__counts`, `__count`, `__flag`, `__weak`,
+  `__actions`, `__classifier`, `__status`; `__review-button` (the "Check labeling"
+  trigger — it keeps the `.btn` row layout; the list root is `__review`, never the
+  button); `__thr`, `__thr-group`, `__thr-title`,
+  `__thr-row`, `__thr-label`, `__thr-value`, `__thr-unit`, `__thr-meta`, `__thr-stale`,
+  `__thr-excluded` (thresholds dialog); `__review`, `__review-meta`, `__review-empty`,
+  `__review-scroll`, `__review-table`, `__review-row`, `__review-file`, `__review-col--*`
+  (review list). No id and no `data-action` is added: the block is addressed by these
+  classes and by the existing `#projectCalibrationGroup` / `#projectClassifierStatus`.
+- **Counts strip.** `__counts` is a gap-only flex row: every count is its own child and the
+  column gap (`--space-3`, row gap `--space-1`) **is** the separator. There is no separator
+  element and no `·` glyph, so a wrapped line starts and ends on a whole count at
+  1280/1440/1920 in RU and EN — never on a dangling separator.
+- **States.** `.is-warning` (calibration refused, labels stale after calibration),
+  `.is-success` (saved), `.is-error` (request failed, `role="alert"`;
+  `role="status"` otherwise), `.is-disagreement` (review row: the rule's answer is
+  emphasised with weight). A state is a quiet plate — neutral ink, full 1px border in the
+  semantic colour — never a one-sided bar and never a coloured sentence. The weak class in
+  the counts line carries `is-warning` **and** a `(!)` flag: colour is never the signal.
+- **`saved=false` is a warning, not a success.** The line says in words that nothing was
+  saved, the toolbar status stays neutral (never green) and the block draws only the
+  `--warning` border of that plate. `--warning` (#ff9500 light) is below AA as text and
+  below 3:1 as a lone boundary, so it is never the ink of a sentence and never the only
+  signal — the words carry the state.
+- **Tokens.** `--surface-1`/`--separator` (dialog surface, hairlines), `--fill-1` (state
+  plate, hover), `--text-secondary` for meta, `--text-primary` for values, `--accent` for
+  the file link, `--warning`/`--success`/`--danger` as state **borders** only,
+  `--font-11`/`--font-12`/`--font-13`, `--space-*`, `--radius-sm`. No raw hex, no
+  `!important`, no shadow, no gradient.
+- **Motion.** The block is static: no transition and no entrance, so
+  `prefers-reduced-motion` has nothing to disable. The thresholds and review dialogs keep
+  the shipped kit behaviour (fade; no travel under reduced motion).
+- **Content.** Numbers are `Intl`-formatted (`formatNumber`, percent and tabular figures),
+  every string is i18n in RU and EN, `drink` is listed as an excluded class in words and
+  never as a threshold, and every review row prints the backend's numeric justification
+  (`nose_drop=1.26 >= 1.00`) verbatim.
+- **Live locale switch.** Both dialogs re-render their body on `pdb-lang-change` while they
+  are open — the thresholds rows (`__thr` content) and the review list — after
+  `applyI18nToDOM` has retitled the shell, so a switch never leaves a half-translated
+  dialog and needs no close/reopen.
+
 ---
 
 ## 7. Interaction states

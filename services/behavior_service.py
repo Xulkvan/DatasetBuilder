@@ -1,11 +1,52 @@
-"""Behavior prediction from keypoints and motion."""
+"""[BEHAVIOR-V2] Behaviour orchestration: measurements -> rules, and calibration.
+
+This is the only behaviour module that touches the database. It resolves the
+project's live thresholds (v2 calibration, else the ``config.py`` defaults),
+measures the frame through :mod:`services.behavior_geometry`, asks
+:mod:`services.behavior_rules` for a class and keeps the classifier branch
+wired for S3. It also owns the three project-level read models the settings
+panel and the review mode need (:func:`behavior_summary`,
+:func:`get_behavior_thresholds`, :func:`behavior_review`) — each is O(labelled)
+in one project and chunked at 500 rows, never O(images).
+
+Settings keys and tables
+------------------------
+``behavior_calibrations`` (``project_id`` PK, ``payload`` TEXT, ``created_at``) —
+the v2 JSON ``{"version": 2, "thresholds": {...}, "metrics": {...},
+"producible_classes": [...], "data_fingerprint": "...", "manual_only": bool,
+"created_at": "..."}``. It is the only threshold store read. The payload is
+600+ characters, so it lives in its own ``TEXT`` column: ``Setting.value`` is
+``varchar(255)`` (``models.py``) and the table is created by
+``Base.metadata.create_all`` on an existing database — an additive migration.
+
+``behavior_thresholds_<id>`` / ``behavior_thresholds_global`` — the shipped v1
+settings keys. **Not read anywhere**: a stored legacy JSON must not change a
+decision (acceptance 3). ``DELETE /calibrate`` still removes them, and any
+pre-fix ``behavior_calibration_<id>`` settings row, so a project reset leaves
+nothing behind.
+
+The legacy heuristic (:func:`_predict_behavior_from_keypoints_orig`) stays
+byte-identical because ``scripts/behavior_eval.py --engine legacy`` is the S1
+baseline and must keep printing ``4/23``.
+"""
+import json
 import logging
+from collections import Counter, defaultdict
+
 from config import (
+    BEHAVIOR_CALIB_GRID_ACTIVE_DISPLACEMENT, BEHAVIOR_CALIB_GRID_ACTIVE_SPEED,
+    BEHAVIOR_CALIB_GRID_HEAD_DOWN, BEHAVIOR_CALIB_GRID_LIE_EXTENT,
+    BEHAVIOR_CALIB_GRID_LIE_HOOF, BEHAVIOR_CALIB_GRID_WALK_SPEED,
+    BEHAVIOR_CALIB_MIN_GAIN, BEHAVIOR_ML_MIN_PER_CLASS,
+    # The legacy heuristic below reads these; they are kept so its numbers and
+    # `scripts/behavior_eval.py --engine legacy` stay byte-identical.
     BEHAVIOR_DRINK_NOSE_Y, BEHAVIOR_EAT_HEAD_TILT, BEHAVIOR_EAT_MID_OFFSET,
     BEHAVIOR_EAT_HEAD_BELOW_SPINE, BEHAVIOR_HOOF_OFFSET_STAND, BEHAVIOR_BODY_H_STAND,
     BEHAVIOR_WALK_DELTA, BEHAVIOR_ACTIVE_DELTA,
     BEHAVIOR_ACTIVE_DELTA_PER_FRAME, BEHAVIOR_ACTIVE_BBOX_RATIO,
 )
+from services import behavior_rules as rules
+from services.behavior_geometry import measure
 from services.keypoint_aliases import canonical_keypoints
 
 log = logging.getLogger("db")
@@ -18,6 +59,26 @@ _CLF_CACHE_LOCK = _threading.Lock()
 _THRESHOLDS_CACHE: dict = {}
 _THRESHOLDS_CACHE_LOCK = _threading.Lock()
 _THRESHOLDS_CACHE_TTL = 60.0
+
+#: Chunk size for every "load the keypoints of these annotations" query.
+#: AGENTS.md §6: batch in 500s, never one ``IN (...)`` over a project.
+_WORK_CHUNK = 500
+
+#: Calibration refuses below this many usable labels (plan §3.5). Same number the
+#: shipped endpoint already used, and the one the plan prints in its error text.
+_CALIB_MIN_SAMPLES = 10
+
+#: A class smaller than this is excluded from the calibration metric (plan §3.5):
+#: one example cannot support a threshold. ``walk``/``active`` thresholds are
+#: only tuned when their support reaches it — otherwise the search would fit the
+#: movement rules on data where the animal never moved.
+_CALIB_MIN_CLASS_SUPPORT = 3
+
+#: ``GroupKFold(n_splits=min(5, n_groups))`` — plan §3.5.
+_CALIB_MAX_FOLDS = 5
+
+#: Coordinate descent passes over the six grids (plan §3.5: two).
+_CALIB_PASSES = 2
 
 
 def _load_classifier_cached(clf_path):
@@ -45,35 +106,102 @@ def _load_classifier_cached(clf_path):
     return clf
 
 
+def _read_calibration(db, project_id):
+    """The stored v2 calibration payload for a project, or ``None``.
+
+    Reads the ``behavior_calibrations`` row and only accepts ``version == 2``
+    with a dict of thresholds. A broken JSON, a future version or a database
+    that predates the table is treated as "no calibration" — the rules then run
+    on the defaults rather than on numbers nobody can interpret.
+
+    The lookup runs inside a savepoint: a missing table on a database that has
+    not been migrated yet (the app creates it with ``Base.metadata.create_all``
+    at start-up) must answer "no calibration", not poison the caller's session.
+    """
+    if db is None or project_id is None:
+        return None
+    from models import BehaviorCalibration
+    try:
+        with db.begin_nested():
+            row = (db.query(BehaviorCalibration)
+                     .filter(BehaviorCalibration.project_id == int(project_id))
+                     .first())
+    except Exception as exc:  # a broken session must not break prediction
+        log.debug("calibration lookup failed for project %s: %s", project_id, exc)
+        return None
+    raw = row.payload if row is not None else None
+    if not raw:
+        return None
+    try:
+        payload = json.loads(raw)
+    except (TypeError, ValueError):
+        log.warning("project #%s has an unreadable behaviour calibration; "
+                    "falling back to the defaults", project_id)
+        return None
+    if not isinstance(payload, dict) or payload.get("version") != 2:
+        return None
+    if not isinstance(payload.get("thresholds"), dict):
+        return None
+    return payload
+
+
+def _write_calibration(db, project_id, payload):
+    """Store a v2 payload in its own table, upserting the project's row.
+
+    ``merge`` covers both the first save and a recalibration. Two concurrent
+    saves can both find no row; the loser gets an ``IntegrityError`` on the
+    primary key, rolls back and retries once, by which time the row exists.
+    """
+    from sqlalchemy.exc import IntegrityError
+
+    from logger import utcnow
+    from models import BehaviorCalibration
+    values = {
+        "project_id": int(project_id),
+        "payload": json.dumps(payload, ensure_ascii=False),
+        "created_at": utcnow(),
+    }
+    for attempt in range(2):
+        db.merge(BehaviorCalibration(**values))
+        try:
+            db.commit()
+            return
+        except IntegrityError:
+            db.rollback()
+            if attempt:
+                raise
+
+
 def _get_thresholds_cached(project_id, db=None):
-    """Кэш порогов поведения с TTL 60с.
-    Если передан `db` — используем его вместо создания новой сессии.
+    """The project's live rule thresholds, cached for 60 s.
+
+    Reads the project's ``behavior_calibrations`` row and falls back to
+    ``behavior_rules.DEFAULT_THRESHOLDS`` (built from ``config.py``). The legacy
+    ``behavior_thresholds_*`` keys are never read. If a session is passed it is
+    used instead of opening a second one; without a session and without a
+    project the defaults come back and no connection is opened.
     """
     now = _time_mod.time()
     with _THRESHOLDS_CACHE_LOCK:
         hit = _THRESHOLDS_CACHE.get(project_id)
         if hit and (now - hit[0]) < _THRESHOLDS_CACHE_TTL:
             return hit[1]
-    from database import SessionLocal as _SL
-    from services.settings_service import get_setting as _gs
-    _own_db = db is None
-    _db = db if db is not None else _SL()
-    try:
-        t_json = None
-        if project_id is not None:
-            t_json = _gs(_db, f'behavior_thresholds_{project_id}', None)
-        if t_json is None:
-            t_json = _gs(_db, 'behavior_thresholds_global', None)
-        import json as _json
-        val = _json.loads(t_json) if t_json else None
-    except Exception:
-        val = None
-    finally:
-        if _own_db:
-            _db.close()
+    payload = None
+    if project_id is not None:
+        from database import SessionLocal as _SL
+        _own_db = db is None
+        _db = db if db is not None else _SL()
+        try:
+            payload = _read_calibration(_db, project_id)
+        except Exception as exc:
+            log.debug("thresholds unavailable for project %s: %s", project_id, exc)
+        finally:
+            if _own_db:
+                _db.close()
+    value = rules.resolve_thresholds(payload["thresholds"] if payload else None)
     with _THRESHOLDS_CACHE_LOCK:
-        _THRESHOLDS_CACHE[project_id] = (now, val)
-    return val
+        _THRESHOLDS_CACHE[project_id] = (now, value)
+    return value
 
 
 def invalidate_thresholds_cache(project_id=None):
@@ -283,20 +411,50 @@ def _predict_behavior_from_keypoints_orig(keypoints, motion=None, bbox=None,
             "received_names": sorted(pts.keys())}
 
 
+def _motion_block(motion, thresholds):
+    """The ``motion`` block the response has always carried, in v2 units.
+
+    ``walk_threshold``/``active_threshold`` are now the torso-relative thresholds
+    the rules compared against (``speed``), not the retired frame-fraction
+    ``BEHAVIOR_WALK_DELTA``/``BEHAVIOR_ACTIVE_DELTA``.
+    """
+    if not motion:
+        return None
+    try:
+        delta = round(float(motion.get("delta", 0.0) or 0.0), 4)
+    except (TypeError, ValueError):
+        delta = None
+    return {
+        "delta": delta,
+        "from": motion.get("from"),
+        "to": motion.get("to"),
+        "walk_threshold": thresholds["walk_speed"],
+        "active_threshold": thresholds["active_speed"],
+    }
+
+
 # public wrapper
 def predict_behavior_from_keypoints(keypoints, motion=None, bbox=None, thresholds=None, project_id=None, db=None):
+    """Behaviour of one annotated animal. Rules first, classifier second.
+
+    ``thresholds is None`` means "use the project's live thresholds"
+    (``_get_thresholds_cached``: the v2 calibration, else the defaults). An
+    explicit dict is the caller's own and is overlaid on the defaults, so
+    ``thresholds={}`` still means "defaults" and a retired v1 dict changes
+    nothing.
+
+    The response keeps every key it shipped with (``behavior``, ``confidence``,
+    ``reason``, ``motion``, ``diag``, ``received_names``, ``deprecated``,
+    ``warning``) and adds ``source`` (``rules``/``classifier``) and ``engine``
+    (``rules``/``ml``) — plan §3.7. ``diag.bbox_provided`` is always present.
+
+    Priority is unchanged: a frame the rules call ``walk``/``active`` is final
+    (the animal moved; a pose classifier must not overrule it), then a confident
+    classifier, then the rules.
+    """
     if thresholds is None:
         thresholds = _get_thresholds_cached(project_id, db=db)
-    if thresholds:
-        _t = thresholds
-    else:
-        from config import BEHAVIOR_DRINK_NOSE_Y, BEHAVIOR_ACTIVE_DELTA, BEHAVIOR_ACTIVE_DELTA_PER_FRAME, BEHAVIOR_ACTIVE_BBOX_RATIO
-        _t = {
-            "drink_thr": BEHAVIOR_DRINK_NOSE_Y,
-            "active_delta": BEHAVIOR_ACTIVE_DELTA,
-            "active_per_frame": BEHAVIOR_ACTIVE_DELTA_PER_FRAME,
-            "active_bbox_ratio": BEHAVIOR_ACTIVE_BBOX_RATIO
-        }
+    resolved = rules.resolve_thresholds(thresholds)
 
     # ADR-0025: the project's explicit canonical map, resolved once per call.
     # Without a session the map is empty and the name matcher runs unchanged;
@@ -311,105 +469,538 @@ def predict_behavior_from_keypoints(keypoints, motion=None, bbox=None, threshold
                       project_id, exc)
             canonical_by_name = {}
 
-    # Priority: motion (walk/active) > classifier > heuristic.
-    heuristic = _predict_behavior_from_keypoints_orig(
-        keypoints, motion=motion, bbox=bbox, thresholds=_t,
-        canonical_by_name=canonical_by_name)
+    measured = measure(keypoints, bbox=bbox, motion=motion,
+                       canonical_by_name=canonical_by_name)
+    prediction = rules.predict(measured, resolved)
+    result = {
+        "behavior": prediction["behavior"],
+        "confidence": prediction["confidence"],
+        "reason": prediction["reason"],
+        "source": "rules",
+        "engine": "rules",
+        "diag": dict(prediction["diag"], bbox_provided=bbox is not None),
+        "motion": _motion_block(motion, resolved),
+        "received_names": list(measured.visible),
+    }
 
     # Motion (walk/active) — эвристика не перебивается классификатором.
-    if motion and heuristic.get("behavior") in ("walk", "active"):
-        heuristic["source"] = "heuristic"
+    if motion and result["behavior"] in ("walk", "active"):
         if bbox is None:
-            heuristic["deprecated"] = True
-        _d = heuristic.setdefault("diag", {})
-        if isinstance(_d, dict):
-            _d["bbox_provided"] = bbox is not None
-        return heuristic
+            result["deprecated"] = True
+        return result
 
     # Классификатор (per-project) — если уверенно предсказал.
-    clf_pred = _try_classifier(project_id, keypoints, bbox)
+    clf_pred = _try_classifier(project_id, keypoints, bbox, canonical_by_name)
     if clf_pred is not None:
         # Если эвристика уверена сильнее — оставим её.
-        if (heuristic.get("confidence", 0) or 0) >= 0.8 \
+        if (result.get("confidence", 0) or 0) >= 0.8 \
            and (clf_pred.get("confidence", 0) or 0) < 0.7:
-            heuristic["source"] = "heuristic"
-            return heuristic
+            return result
+        clf_pred["engine"] = "ml"
         clf_pred["deprecated"] = bbox is None
         clf_pred["diag"] = {"bbox_provided": bbox is not None}
         return clf_pred
 
-    # Fallback — эвристика.
-    heuristic["source"] = "heuristic"
+    # Fallback — правила.
     if bbox is None:
-        heuristic["deprecated"] = True
-        heuristic["warning"] = "bbox not provided, aspect ratio may distort behavior"
-    _diag = heuristic.setdefault("diag", {})
-    if isinstance(_diag, dict):
-        _diag["bbox_provided"] = bbox is not None
-    return heuristic
+        result["deprecated"] = True
+        result["warning"] = ("bbox not provided, torso length falls back to the "
+                             "keypoint spread")
+    return result
+
+
+# ============================================================================
+# [BEHAVIOR-V2] Calibration v2 and the project read models.
+# ============================================================================
+def _keypoints_by_annotation(db, annotation_ids):
+    """``{annotation_id: [{"name", "x", "y", "visibility"}]}``, 500 rows at a time."""
+    from models import Keypoint
+    out: dict[int, list[dict]] = defaultdict(list)
+    ids = list(annotation_ids)
+    for start in range(0, len(ids), _WORK_CHUNK):
+        chunk = ids[start:start + _WORK_CHUNK]
+        for row in (db.query(Keypoint)
+                      .filter(Keypoint.annotation_id.in_(chunk))
+                      .order_by(Keypoint.annotation_id, Keypoint.id).all()):
+            out[row.annotation_id].append({
+                "name": row.name, "x": row.x, "y": row.y,
+                "visibility": row.visibility,
+            })
+    return out
+
+
+def _fold_group(annotation, image):
+    """CV fold group: the animal, else the video, else the frame.
+
+    Prefixed so ``animal_id == 1`` and ``video_id == 1`` can never share a fold
+    (the leak the plan forbids in §3.5, and the S1 gate's deferred item).
+    """
+    if annotation.animal_id is not None:
+        return f"animal:{int(annotation.animal_id)}"
+    if getattr(image, "video_id", None) is not None:
+        return f"video:{int(image.video_id)}"
+    return f"image:{int(image.id)}"
+
+
+def _labelled_samples(db, project_id, canonical_by_name=None):
+    """Every labelled annotation of the project, measured once.
+
+    ``motion=None``: a label describes one frame, and the review mode and
+    ``behavior_audit`` judge the same input (a frame has no seconds without a
+    previous frame). Cost is O(labelled annotations) with a 500-row keypoint
+    query per chunk — never O(images) of the project.
+    """
+    from models import Annotation, ImageModel
+    pairs = (db.query(Annotation, ImageModel)
+               .join(ImageModel, Annotation.image_id == ImageModel.id)
+               .filter(ImageModel.project_id == project_id,
+                       ImageModel.is_deleted.is_(False),
+                       Annotation.behavior.isnot(None))
+               .order_by(Annotation.id).all())
+    points_by_annotation = _keypoints_by_annotation(db, [a.id for a, _ in pairs])
+    samples = []
+    for annotation, image in pairs:
+        bbox = {"x": annotation.x, "y": annotation.y,
+                "w": annotation.w, "h": annotation.h}
+        measured = measure(points_by_annotation.get(annotation.id, ()),
+                           bbox=bbox, motion=None,
+                           canonical_by_name=canonical_by_name)
+        samples.append({
+            "annotation_id": int(annotation.id),
+            "image_id": int(image.id),
+            "filename": image.filename,
+            "animal_id": annotation.animal_id,
+            "group": _fold_group(annotation, image),
+            "human": annotation.behavior,
+            "behavior_source": annotation.behavior_source,
+            "measurements": measured,
+        })
+    return samples
+
+
+def _class_support(samples):
+    return Counter(sample["human"] for sample in samples)
+
+
+def _target_classes(support):
+    """Producible classes with enough support to justify a threshold (plan §3.5)."""
+    return [cls for cls in rules.PRODUCIBLE_CLASSES
+            if support.get(cls, 0) >= _CALIB_MIN_CLASS_SUPPORT]
+
+
+def _score(samples, thresholds, target_classes):
+    """``(macro_f1 over the target classes, accuracy over every label)``."""
+    if not samples:
+        return 0.0, 0.0
+    predictions = [rules.predict(s["measurements"], thresholds)["behavior"]
+                   for s in samples]
+    matches = sum(1 for sample, predicted in zip(samples, predictions)
+                  if predicted == sample["human"])
+    accuracy = matches / len(samples)
+    if not target_classes:
+        return 0.0, accuracy
+    return _macro_f1([s["human"] for s in samples], predictions, target_classes), accuracy
+
+
+def _macro_f1(truth, predicted, target_classes):
+    """Unweighted mean of per-class F1 over ``target_classes``.
+
+    ``f1_score(labels=..., average="macro", zero_division=0)`` semantics: a class
+    with no true positives and no false positives scores 0, not 1. Written out
+    so the number the guard compares is checkable line by line and needs no
+    vendored metric on a request path.
+    """
+    total = 0.0
+    for cls in target_classes:
+        tp = sum(1 for actual, guess in zip(truth, predicted)
+                 if actual == cls and guess == cls)
+        fp = sum(1 for actual, guess in zip(truth, predicted)
+                 if actual != cls and guess == cls)
+        fn = sum(1 for actual, guess in zip(truth, predicted)
+                 if actual == cls and guess != cls)
+        denominator = 2 * tp + fp + fn
+        total += (2.0 * tp / denominator) if denominator else 0.0
+    return total / len(target_classes)
+
+
+def _calib_grids(support):
+    """``{threshold: grid}`` for the parameters the labels can support.
+
+    ``walk_speed``/``active_speed``/``active_displacement`` are only searched when
+    that class has support: otherwise the search would fit the movement rules on
+    a project where the animal never moved and the defaults stay.
+    """
+    grids = {
+        "head_down": BEHAVIOR_CALIB_GRID_HEAD_DOWN,
+        "lie_hoof": BEHAVIOR_CALIB_GRID_LIE_HOOF,
+        "lie_extent": BEHAVIOR_CALIB_GRID_LIE_EXTENT,
+    }
+    if support.get("walk", 0) >= _CALIB_MIN_CLASS_SUPPORT:
+        grids["walk_speed"] = BEHAVIOR_CALIB_GRID_WALK_SPEED
+    if support.get("active", 0) >= _CALIB_MIN_CLASS_SUPPORT:
+        grids["active_speed"] = BEHAVIOR_CALIB_GRID_ACTIVE_SPEED
+        grids["active_displacement"] = BEHAVIOR_CALIB_GRID_ACTIVE_DISPLACEMENT
+    return grids
+
+
+def _coordinate_descent(samples, target_classes, support):
+    """Fit the six thresholds one at a time, two passes (plan §3.5).
+
+    Each pass walks the grids in a fixed order and keeps a value only when it
+    strictly improves macro-F1; ties keep the earlier value, so the defaults win
+    unless the data really prefers something else. Deterministic: same labels in,
+    same thresholds out, which is what the tests and the audit compare.
+    """
+    thresholds = dict(rules.DEFAULT_THRESHOLDS)
+    best, _ = _score(samples, thresholds, target_classes)
+    for _pass in range(_CALIB_PASSES):
+        improved = False
+        for key, grid in _calib_grids(support).items():
+            current = thresholds[key]
+            best_value = current
+            for candidate in grid:
+                if candidate == current:
+                    continue
+                tentative = dict(thresholds, **{key: float(candidate)})
+                score, _accuracy = _score(samples, tentative, target_classes)
+                if score > best + 1e-12:
+                    best = score
+                    best_value = float(candidate)
+            if best_value != current:
+                thresholds[key] = best_value
+                improved = True
+        if not improved:
+            break
+    return thresholds
+
+
+def _grouped_folds(samples, n_folds):
+    """``GroupKFold`` over the fold group: an animal never spans two folds."""
+    from sklearn.model_selection import GroupKFold
+    n_splits = max(2, min(n_folds, len({s["group"] for s in samples})))
+    splitter = GroupKFold(n_splits=n_splits)
+    placeholder = list(range(len(samples)))
+    groups = [s["group"] for s in samples]
+    return list(splitter.split(placeholder, groups=groups))
+
+
+def _cross_validated(samples, target_classes, support):
+    """Out-of-fold metrics: fit on the training folds, predict the held-out one."""
+    folds = _grouped_folds(samples, _CALIB_MAX_FOLDS)
+    out_of_fold = [None] * len(samples)
+    for train_index, test_index in folds:
+        trained = [samples[i] for i in train_index]
+        thresholds = _coordinate_descent(trained, target_classes, support)
+        for i in test_index:
+            out_of_fold[i] = rules.predict(samples[i]["measurements"],
+                                           thresholds)["behavior"]
+    truth = [s["human"] for s in samples]
+    accuracy = (sum(1 for a, b in zip(truth, out_of_fold) if a == b) / len(samples))
+    macro_f1 = (_macro_f1(truth, out_of_fold, target_classes)
+                if target_classes else 0.0)
+    return {
+        "macro_f1": macro_f1,
+        "accuracy": accuracy,
+        "folds": len(folds),
+        "predictions": out_of_fold,
+    }
+
+
+def _data_fingerprint(samples):
+    """``sha256`` over sorted ``id:label:source`` — staleness only, no secrets."""
+    import hashlib
+    lines = sorted(f"{s['annotation_id']}:{s['human']}:"
+                   f"{s['behavior_source'] or ''}" for s in samples)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def _per_class_metrics(samples, predictions, target_classes):
+    out = {}
+    for cls in target_classes:
+        tp = sum(1 for s, p in zip(samples, predictions)
+                 if s["human"] == cls and p == cls)
+        fp = sum(1 for s, p in zip(samples, predictions)
+                 if s["human"] != cls and p == cls)
+        fn = sum(1 for s, p in zip(samples, predictions)
+                 if s["human"] == cls and p != cls)
+        denominator = 2 * tp + fp + fn
+        out[cls] = {
+            "support": sum(1 for s in samples if s["human"] == cls),
+            "f1": round((2.0 * tp / denominator) if denominator else 0.0, 4),
+        }
+    return out
 
 
 def calibrate_behavior_thresholds(db, project_id):
-    """Grid search порогов для максимизации точности."""
-    import itertools, json
-    from models import Annotation, Keypoint, ImageModel, Setting
-    anns = db.query(Annotation).join(ImageModel).filter(
-        ImageModel.project_id == project_id,
-        ImageModel.is_deleted.is_(False),
-        Annotation.behavior.isnot(None)
-    ).all()
+    """Calibrate the six rule thresholds against the project's own labels.
 
-    pairs = []
-    for a in anns:
-        kps = [{"name": k.name, "x": k.x, "y": k.y, "visibility": k.visibility}
-               for k in db.query(Keypoint).filter(Keypoint.annotation_id == a.id).all()]
-        if kps:
-            pairs.append((kps, a.behavior, {"x": a.x, "y": a.y, "w": a.w, "h": a.h}))
+    Plan §3.5. The fit is a grouped cross-validation (an animal never sits on
+    both sides of a fold), the guard is ``BEHAVIOR_CALIB_MIN_GAIN`` of macro-F1
+    over the defaults, and a project that cannot be improved is left alone: the
+    settings row is written only on a real improvement.
 
-    if len(pairs) < 10:
-        return {"error": "Мало данных (нужно >= 10 размеченных поведений)"}
+    Manual labels win: with 10 or more of them only ``manual`` labels are fitted
+    (``manual_only: true``). Fewer than 10 manual but 10 or more usable labels
+    of any source falls back to all of them (``manual_only: false``). Fewer than
+    10 usable labels, or fewer than 2 fold groups, answers the plan's error
+    object and writes nothing.
 
-    grid_drink = [0.70, 0.75, 0.80, 0.85, 0.90]
-    grid_active = [0.10, 0.15, 0.20, 0.25, 0.30]
-    grid_per_frame = [0.02, 0.04, 0.06]
-    best_acc = -1
-    best_thr = {}
-
-    # ADR-0025: calibration must read the same point meanings as prediction,
-    # otherwise a mapped dataset (``p1/p2/p3`` + ``canonical``) calibrates every
-    # sample to ``no_visible_keypoints`` and stores a meaningless best set.
+    Returns the response dict of ``POST /behavior/calibrate``; ``thresholds`` is
+    what the rules will use after this call (the fitted set when saved, the set
+    already in force when the fit is refused), so the UI can render
+    "before/after" without a second GET.
+    """
     from services.keypoint_schema_service import canonical_overrides_cached
     canonical_by_name = canonical_overrides_cached(db, project_id)
 
-    for d, a_d, a_pf in itertools.product(grid_drink, grid_active, grid_per_frame):
-        thr = {
-            "drink_thr": d, "active_delta": a_d, "active_per_frame": a_pf,
-            "active_bbox_ratio": 0.20
+    labelled = _labelled_samples(db, project_id, canonical_by_name)
+    all_samples = [s for s in labelled if s["measurements"].nose_drop is not None]
+    manual = [s for s in all_samples if s["behavior_source"] == "manual"]
+    manual_only = len(manual) >= _CALIB_MIN_SAMPLES
+    samples = manual if manual_only else all_samples
+
+    if len(samples) < _CALIB_MIN_SAMPLES or len({s["group"] for s in samples}) < 2:
+        return {
+            "error": "Мало данных (нужно >= 10 размеченных поведений)",
+            "key": "behavior.calibrate.notEnough",
+            "min_required": _CALIB_MIN_SAMPLES,
         }
-        correct = 0
-        for kps, human, bbox in pairs:
-            r = _predict_behavior_from_keypoints_orig(
-                kps, bbox=bbox, thresholds=thr,
-                canonical_by_name=canonical_by_name)
-            if r.get("behavior") == human:
-                correct += 1
-        acc = correct / len(pairs)
-        if acc > best_acc:
-            best_acc = acc
-            best_thr = thr
 
-    # Сохраняем
-    json_val = json.dumps(best_thr)
-    key = f"behavior_thresholds_{project_id}"
-    row = db.query(Setting).filter(Setting.key == key).first()
-    if row: row.value = json_val
-    else: db.add(Setting(key=key, value=json_val))
-    db.commit()
-    # сбрасываем кэш,
-    # иначе новые пороги не подхватятся до истечения TTL
+    support = _class_support(samples)
+    target_classes = _target_classes(support)
+    excluded = sorted(set(support) - set(target_classes))
+
+    baseline_accuracy = _score(samples, rules.DEFAULT_THRESHOLDS,
+                               target_classes)[1]
+    baseline_macro_f1 = _score(samples, rules.DEFAULT_THRESHOLDS,
+                               target_classes)[0]
+    cross_validated = _cross_validated(samples, target_classes, support)
+    best = _coordinate_descent(samples, target_classes, support)
+
+    saved = (cross_validated["macro_f1"]
+             >= baseline_macro_f1 + BEHAVIOR_CALIB_MIN_GAIN)
+    metrics = {
+        "cv_macro_f1": round(cross_validated["macro_f1"], 4),
+        "baseline_macro_f1": round(baseline_macro_f1, 4),
+        "cv_accuracy": round(cross_validated["accuracy"], 4),
+        "baseline_accuracy": round(baseline_accuracy, 4),
+        "n_samples": len(samples),
+        "n_groups": len({s["group"] for s in samples}),
+        "folds": cross_validated["folds"],
+        "per_class": _per_class_metrics(samples, cross_validated["predictions"],
+                                        target_classes),
+        "excluded_classes": excluded,
+    }
+
+    if saved:
+        from logger import utcnow
+        payload = {
+            "version": 2,
+            "thresholds": dict(best),
+            "metrics": metrics,
+            "producible_classes": list(rules.PRODUCIBLE_CLASSES),
+            # Every labelled annotation, measurable or not: a label added,
+            # changed or re-sourced flips `stale`, which is the honest meaning of
+            # "the data this calibration saw is no longer the data we have".
+            "data_fingerprint": _data_fingerprint(labelled),
+            "manual_only": manual_only,
+            "created_at": utcnow().isoformat(),
+        }
+        _write_calibration(db, project_id, payload)
+        invalidate_thresholds_cache(project_id)
+        effective = dict(best)
+        log.info("behaviour calibration saved for project %s: cv_f1=%s "
+                 "baseline_f1=%s n=%s", project_id, metrics["cv_macro_f1"],
+                 metrics["baseline_macro_f1"], len(samples))
+    else:
+        # Nothing was written, so whatever the rules read before this call still
+        # governs: the stored calibration when the project has one, the defaults
+        # otherwise. Reporting the constants here would name thresholds the
+        # engine is not using.
+        stored = _read_calibration(db, project_id)
+        effective = rules.resolve_thresholds(
+            stored["thresholds"] if stored else None)
+        log.info("behaviour calibration refused for project %s: cv_f1=%s "
+                 "baseline_f1=%s gain<%.2f", project_id,
+                 metrics["cv_macro_f1"], metrics["baseline_macro_f1"],
+                 BEHAVIOR_CALIB_MIN_GAIN)
+
+    response = {
+        "saved": saved,
+        "accuracy": metrics["cv_accuracy"],
+        "baseline_accuracy": metrics["baseline_accuracy"],
+        "n_pairs": len(samples),
+        "thresholds": effective,
+        "metrics": metrics,
+        "manual_only": manual_only,
+    }
+    if not saved:
+        response["reason"] = "no_improvement"
+    return response
+
+
+def reset_behavior_calibration(db, project_id):
+    """Delete the v2 calibration row and the retired v1 keys, then drop the cache.
+
+    ``behavior_calibrations`` is the live store. The three settings keys are
+    removed because the plan's reset contract says so and a project reset should
+    leave nothing behind: two are the retired v1 keys (not read since S2, so
+    deleting ``behavior_thresholds_global`` cannot change a decision) and
+    ``behavior_calibration_<id>`` is where a pre-fix build wrote the payload.
+    """
+    from models import BehaviorCalibration, Setting
+    deleted = (
+        db.query(BehaviorCalibration)
+          .filter(BehaviorCalibration.project_id == int(project_id))
+          .delete()
+    )
+    keys = (f"behavior_calibration_{project_id}",
+            f"behavior_thresholds_{project_id}",
+            "behavior_thresholds_global")
+    rows = db.query(Setting).filter(Setting.key.in_(keys)).all()
+    for row in rows:
+        db.delete(row)
+    if deleted or rows:
+        db.commit()
     invalidate_thresholds_cache(project_id)
+    return {"status": "reset"}
 
-    return {"accuracy": best_acc, "n_pairs": len(pairs), "thresholds": best_thr}
+
+def get_behavior_thresholds(db, project_id):
+    """``GET /behavior/thresholds``: the live values, their source and staleness.
+
+    ``stale`` compares the fingerprint stored with the calibration against the
+    project's current labels; with no calibration it is ``false`` (there is
+    nothing to be stale). ``engine`` is ``"rules"`` in this stage — S3 adds the ML
+    engine — and ``excluded_classes`` names the class the rules never produce.
+    """
+    payload = _read_calibration(db, project_id)
+    thresholds = rules.resolve_thresholds(payload["thresholds"] if payload else None)
+    stale = False
+    if payload is not None:
+        from services.keypoint_schema_service import canonical_overrides_cached
+        try:
+            current = _data_fingerprint(
+                _labelled_samples(db, project_id,
+                                  canonical_overrides_cached(db, project_id)))
+        except Exception as exc:  # a read model must not 500 on a broken row
+            log.debug("staleness unavailable for project %s: %s", project_id, exc)
+            current = None
+        stale = bool(current is not None
+                     and payload.get("data_fingerprint") not in (None, current))
+    return {
+        "effective": thresholds,
+        "source": "calibrated" if payload is not None else "default",
+        "metrics": (payload or {}).get("metrics"),
+        "stale": stale,
+        "engine": "rules",
+        "excluded_classes": list(rules.EXCLUDED_CLASSES),
+    }
+
+
+def behavior_model_exists(project_id):
+    """Whether a classifier artifact is on disk (S2 reports existence only)."""
+    import os
+    if project_id is None:
+        return False
+    return os.path.exists(_clf_path(project_id))
+
+
+def behavior_summary(db, project_id):
+    """``GET /behavior/summary``: what the settings panel needs, in one round trip.
+
+    ``anchors_ok`` counts labelled frames the rules can measure (a nose and a
+    spine): it is the honest denominator of "how much of my labelling is readable
+    by the engine". Cost is O(labelled annotations) with 500-row keypoint
+    chunks; a human opens this panel, not the annotation hot path.
+    """
+    from services.keypoint_schema_service import canonical_overrides_cached
+    samples = _labelled_samples(db, project_id,
+                                canonical_overrides_cached(db, project_id))
+    per_class = Counter(sample["human"] for sample in samples)
+    min_per_class = int(BEHAVIOR_ML_MIN_PER_CLASS)
+    calibration_payload = _read_calibration(db, project_id)
+    source = "calibrated" if calibration_payload is not None else "default"
+    stale = False
+    if calibration_payload is not None:
+        stale = bool(calibration_payload.get("data_fingerprint")
+                     not in (None, _data_fingerprint(samples)))
+    return {
+        "labeled": len(samples),
+        "manual": sum(1 for s in samples if s["behavior_source"] == "manual"),
+        "without_source": sum(1 for s in samples if s["behavior_source"] is None),
+        "per_class": dict(sorted(per_class.items())),
+        "anchors_ok": sum(1 for s in samples
+                          if s["measurements"].nose_drop is not None),
+        "min_per_class": min_per_class,
+        "weak_classes": {cls: count for cls, count in sorted(per_class.items())
+                         if count < min_per_class},
+        "calibration": {"source": source, "stale": stale},
+        "model": {"exists": behavior_model_exists(project_id)},
+    }
+
+
+def behavior_review(db, project_id, limit=100, only_disagreements=False):
+    """``GET /behavior/review``: where the rules confidently disagree with a human.
+
+    Rows are every labelled annotation of the project, each predicted by the
+    live rules on the single frame (no motion: a frame has no seconds, the same
+    input ``behavior_audit`` uses). A row is a disagreement when the rules
+    produced a class and it differs from the human label, **or** when the human
+    label is ``drink`` — the rules never produce ``drink`` (owner decision), so an
+    unlabelled-by-the-engine ``drink`` is exactly what a reviewer must look at.
+
+    Order: disagreements first, then confidence desc, then annotation id.
+    ``total`` and ``disagreements`` always describe the whole set; ``limit``
+    clamps ``rows`` only. Cost is O(labelled annotations), chunked at 500.
+    """
+    from services.keypoint_schema_service import canonical_overrides_cached
+    thresholds = _get_thresholds_cached(project_id, db=db)
+    samples = _labelled_samples(db, project_id,
+                                canonical_overrides_cached(db, project_id))
+    rows = []
+    for sample in samples:
+        prediction = rules.predict(sample["measurements"], thresholds)
+        predicted = prediction["behavior"]
+        human = sample["human"]
+        disagreement = ((predicted is not None and predicted != human)
+                        or human == "drink")
+        if human == "drink":
+            reason = "drink_not_producible"
+        else:
+            reason = prediction["reason"]
+        rows.append({
+            "annotation_id": sample["annotation_id"],
+            "image_id": sample["image_id"],
+            "filename": sample["filename"],
+            "animal_id": sample["animal_id"],
+            "human": human,
+            "predicted": predicted,
+            "confidence": float(prediction["confidence"] or 0.0),
+            "reason": reason,
+            "measurements": {
+                "nose_drop": _round_measurement(sample["measurements"].nose_drop),
+                "hoof_offset": _round_measurement(sample["measurements"].hoof_offset),
+            },
+            "disagreement": disagreement,
+        })
+    rows.sort(key=lambda row: (0 if row["disagreement"] else 1,
+                               -row["confidence"], row["annotation_id"]))
+    total = len(rows)
+    disagreements = sum(1 for row in rows if row["disagreement"])
+    if only_disagreements:
+        rows = [row for row in rows if row["disagreement"]]
+    try:
+        limit = int(limit)
+    except (TypeError, ValueError):
+        limit = 100
+    limit = max(1, min(limit, 500))
+    return {"rows": rows[:limit], "total": total, "disagreements": disagreements}
+
+
+def _round_measurement(value):
+    return None if value is None else round(float(value), 4)
+
 
 
 # ============================================================================

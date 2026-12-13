@@ -4,9 +4,10 @@ from database import SessionLocal, DB_ENGINE
 from models import (
     Project, ImageModel, Annotation, Tag, ImageTag, Video, Keypoint,
     Webhook, DatasetVersion, Stream, ProjectKeypointSchema,
-    UserProjectAccess, BehaviorValidation, ImageLock,
+    UserProjectAccess, BehaviorValidation, ImageLock, BehaviorCalibration,
 )
 from logger import log_status
+from services.behavior_service import invalidate_thresholds_cache
 from services.image_service import _remove_thumb, _remove_file_safe
 from sqlalchemy import func
 
@@ -51,6 +52,13 @@ def _purge_projects(db, project_ids: list) -> int:
     db.query(ProjectKeypointSchema).filter(
         ProjectKeypointSchema.project_id.in_(project_ids)
     ).delete(synchronize_session=False)
+    # The v2 behaviour calibration is keyed by project id without a foreign key
+    # (models.BehaviorCalibration). SQLite hands a new project the id of the
+    # deleted one, so a surviving row would silently become the next project's
+    # thresholds and metrics — the row must go with the project.
+    db.query(BehaviorCalibration).filter(
+        BehaviorCalibration.project_id.in_(project_ids)
+    ).delete(synchronize_session=False)
     db.query(UserProjectAccess).filter(
         UserProjectAccess.project_id.in_(project_ids)
     ).delete(synchronize_session=False)
@@ -82,6 +90,12 @@ def _purge_projects(db, project_ids: list) -> int:
     db.query(Tag).filter(Tag.project_id.in_(project_ids)).delete(synchronize_session=False)
     db.query(Project).filter(Project.id.in_(project_ids)).delete(synchronize_session=False)
     db.commit()
+
+    # The thresholds cache is keyed by project id with a 60 s TTL: without this
+    # it would keep answering the purged calibration to the project that takes
+    # the id, long after the row is gone.
+    for _pid in project_ids:
+        invalidate_thresholds_cache(_pid)
 
     for p in img_paths:
         _remove_file_safe(p)

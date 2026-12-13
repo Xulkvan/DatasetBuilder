@@ -2952,10 +2952,17 @@ def system_ffmpeg_set_path(payload: FfmpegPathIn, db: Session = Depends(get_db))
 # ---------------------------------------------------------------------------
 # moved _backfill_v760
 @app.get("/api/projects/{project_id}/validate")
-def validate_project(project_id: int, deep: bool = False, db: Session = Depends(get_db)):
+def validate_project(project_id: int, deep: bool = False,
+                     user: dict = Depends(get_current_user),
+                     db: Session = Depends(get_db)):
     """Валидатор разметки. Проверяет small_box, overlap, out_of_bounds,
     nested_box, aspect + расширенные проверки Stage 1-A:
-    single_frame_track, behavior_jitter."""
+    single_frame_track, behavior_jitter.
+
+    The response names every unannotated frame of the project, so the read is
+    gated by the same per-project rule as the other project reads.
+    """
+    check_project_access(db, project_id, user)
     project = db.query(Project).filter(Project.id == project_id,
                                         Project.is_deleted.is_(False)).first()
     if not project:

@@ -51,6 +51,8 @@ import { syncVisibleRows } from './features/list-selection.js';
 // V16 W4.4 (item 29): the inspector is always visible, so its handlers ask a
 // guard first and report why nothing happened instead of hiding the control.
 import { requireBox, requireImage } from './features/inspector-guards.js';
+// S2 (behavior v2): rules, calibration and the review list are their own module.
+import { configureBehaviorPanel } from './features/behavior-panel.js';
 // S3 W9: the photo-row kebab and its menu live in their own module.
 import { buildImageRowActions } from './features/image-row-menu.js';
 import { samRequestId, cancelSamRequest } from './features/sam-cancel.js';   // S5 W7: one id per predict, cancelled on abort
@@ -1582,6 +1584,7 @@ async function openProjectEdit(projectId, preloaded) {
   const calibEdit = document.getElementById('projectCalibrationGroup');
   if (calibEdit) calibEdit.style.display = '';
   _fillProjectAdvancedSettings(info);
+  behaviorPanel.mount(info.id).catch(() => {});
   const kpEdit = document.getElementById('projectKeypointSchemaGroup');
   if (kpEdit) kpEdit.style.display = '';
   _loadKeypointSchemaForProject(info.id).catch(() => {});
@@ -8894,46 +8897,24 @@ if (typeof triggerVideoExtract !== 'undefined') window.triggerVideoExtract = tri
 if (typeof openImportSourceModal !== 'undefined') window.openImportSourceModal = openImportSourceModal;
 if (typeof uploadImages !== 'undefined') window.uploadImages = uploadImages;
 if (typeof handleImport !== 'undefined') window.handleImport = handleImport;
-if (typeof openStats !== 'undefined')
-window.runCalibration = async () => {
-  if (!currentProjectId) return;
-  setStatus(t('msg_f2f720'));
-  try {
-    const r = await api(`/api/projects/${currentProjectId}/behavior/calibrate`, { method: 'POST' });
-    if (r.error) { setError(r.error); return; }
-    setSuccess(t('stats.calibrate.done', { acc: (r.accuracy*100).toFixed(1), n: r.n_pairs }));
-  } catch(e) { setError(t('stats.calibrate.err')); }
-};
-
-window.resetCalibration = async () => {
-  if (!currentProjectId) return;
-  if (!await showConfirm(t('confirm.calibrationReset.title'), t('confirm.calibrationReset.text'))) return;
-  try {
-    await api(`/api/projects/${currentProjectId}/behavior/calibrate`, { method: 'DELETE' });
-    setSuccess(t('msg_d62da7'));
-  } catch(e) { setError(e.message); }
-};
-
-
-window.showBehaviorThresholds = async () => {
-  if (!currentProjectId) return;
-  try {
-    const tv = await api(`/api/projects/${currentProjectId}/behavior/thresholds`);
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'font-size:0.875rem; line-height:1.8; background:var(--bg-hover); padding:12px; border-radius:8px;';
-    wrap.innerHTML = `
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.drink')}:</span> <b>${tv.drink_thr}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.activeDelta')}:</span> <b>${tv.active_delta}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>active_per_frame:</span> <b>${tv.active_per_frame}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>active_bbox_ratio:</span> <b>${tv.active_bbox_ratio}</b></div>
-    `;
-    _openCustomDialog({
-      title: t('behavior.thresholds.title'),
-      selectorEl: wrap,
-      okText: 'OK'
-    });
-  } catch(e) { setError(t('msg_162c17')); }
-};
+// S2 (behavior v2): the block, the thresholds dialog and the review list live
+// in js/features/behavior-panel.js. These three window names stay because the
+// shipped buttons, the command palette and the tour call them; they now only
+// resolve the project and delegate. The settings modal edits `_projectModalTarget`,
+// everything else the active project — that is bug 4 closed without a new id.
+const _behaviorProjectId = () => (
+  isModalOpen('projectModal') && _projectModalTarget ? _projectModalTarget.id : currentProjectId
+);
+const behaviorPanel = configureBehaviorPanel({
+  t, api, setStatus, setError, setSuccess,
+  confirm: showConfirm,
+  getProjectId: _behaviorProjectId,
+  openModal, closeModal,
+  openImage: (imageId) => selectImage(imageId, { skipDirtyCheck: true }),
+});
+window.runCalibration = () => behaviorPanel.calibrate(_behaviorProjectId());
+window.resetCalibration = () => behaviorPanel.reset(_behaviorProjectId());
+window.showBehaviorThresholds = () => behaviorPanel.showThresholds(_behaviorProjectId());
 
 window.openStats = openStats;
 if (typeof clearSearch !== 'undefined') window.clearSearch = clearSearch;

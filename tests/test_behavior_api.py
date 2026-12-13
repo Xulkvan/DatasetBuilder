@@ -215,14 +215,29 @@ class TestMovedEndpointsAnswer:
         assert response.json() == {"exists": False}
 
     def test_thresholds_keep_the_shipped_default_keys(self):
+        """The endpoint answers the shipped defaults — now the v2 key set.
+
+        S2 replaced the v1 payload (``drink_thr``, ``active_delta``,
+        ``active_per_frame``, ``active_bbox_ratio``) with the six values the
+        rules actually read, plus where they came from. Same meaning, new key
+        set: a project with no calibration answers the defaults from `config.py`.
+        """
         project_id = _mk_project("behavior_api_thresholds")
 
         response = client.get(f"/api/projects/{project_id}/behavior/thresholds")
 
         assert response.status_code == 200
         body = response.json()
-        assert set(body) == {"drink_thr", "active_delta", "active_per_frame",
-                             "active_bbox_ratio"}
+        assert set(body) == {"effective", "source", "metrics", "stale",
+                             "engine", "excluded_classes"}
+        assert set(body["effective"]) == {"head_down", "lie_hoof", "lie_extent",
+                                          "walk_speed", "active_speed",
+                                          "active_displacement"}
+        assert body["source"] == "default"
+        assert body["metrics"] is None
+        assert body["stale"] is False
+        assert body["engine"] == "rules"
+        assert body["excluded_classes"] == ["drink"]
 
 
 class TestRbacTable:

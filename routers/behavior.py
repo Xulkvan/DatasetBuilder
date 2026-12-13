@@ -8,14 +8,15 @@ an unlisted ``/api/`` path fails closed with 403 even in local mode.
 Rights (docs/behavior-v2-plan.md §3.7) are enforced by
 ``_global_auth_middleware`` against that table: ``model.inference`` for predict,
 audit and calibrate, ``model.manage`` for training, ``annotation.write`` for the
-GETs. Explicit ``check_project_access`` / ``check_image_access`` calls add the
-per-project IDOR rule on top.
+GETs (thresholds, summary, review, classifier meta). Explicit
+``check_project_access`` / ``check_image_access`` calls add the per-project IDOR
+rule on top.
 """
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Annotation, ImageModel, Keypoint, Project, Setting
+from models import Annotation, ImageModel, Keypoint, Project
 from schemas import PredictBehaviorIn
 from services.auth_service import get_current_user
 from services.behavior_service import predict_behavior_from_keypoints
@@ -98,37 +99,48 @@ def run_calibration(project_id: int, user: dict = Depends(get_current_user), db:
 
 @router.delete("/api/projects/{project_id}/behavior/calibrate")
 def reset_calibration(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Delete the v2 calibration and both retired v1 keys, then drop the cache."""
     check_project_access(db, project_id, user)
-    key = f"behavior_thresholds_{project_id}"
-    row = db.query(Setting).filter(Setting.key == key).first()
-    if row:
-        db.delete(row)
-        db.commit()
-    # сбрасываем кэш,
-    # чтобы дефолты применились без ожидания TTL
-    from services.behavior_service import invalidate_thresholds_cache
-    invalidate_thresholds_cache(project_id)
-    return {"status": "reset"}
+    from services.behavior_service import reset_behavior_calibration
+    return reset_behavior_calibration(db, project_id)
 
 
 @router.get("/api/projects/{project_id}/behavior/thresholds")
 def get_behavior_thresholds(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """The live rule thresholds: values, source, metrics, staleness, engine.
+
+    Only the six thresholds the rules read are returned (torso lengths and
+    torso lengths per second); the retired v1 names (``drink_thr``,
+    ``active_delta``, ``active_per_frame``, ``active_bbox_ratio``) are gone
+    because no rule reads them any more.
+    """
     check_project_access(db, project_id, user)
-    from services.settings_service import get_setting
-    from config import (BEHAVIOR_DRINK_NOSE_Y, BEHAVIOR_ACTIVE_DELTA,
-                        BEHAVIOR_ACTIVE_DELTA_PER_FRAME, BEHAVIOR_ACTIVE_BBOX_RATIO)
-    import json
-    t_json = get_setting(db, f"behavior_thresholds_{project_id}", None)
-    if t_json is None:
-        t_json = get_setting(db, "behavior_thresholds_global", None)
-    if t_json:
-        return json.loads(t_json)
-    return {
-        "drink_thr": BEHAVIOR_DRINK_NOSE_Y,
-        "active_delta": BEHAVIOR_ACTIVE_DELTA,
-        "active_per_frame": BEHAVIOR_ACTIVE_DELTA_PER_FRAME,
-        "active_bbox_ratio": BEHAVIOR_ACTIVE_BBOX_RATIO
-    }
+    from services.behavior_service import get_behavior_thresholds as _payload
+    return _payload(db, project_id)
+
+
+@router.get("/api/projects/{project_id}/behavior/summary")
+def behavior_summary(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """What the settings panel shows: label counts, weak classes, calibration state."""
+    check_project_access(db, project_id, user)
+    from services.behavior_service import behavior_summary as _summary
+    return _summary(db, project_id)
+
+
+@router.get("/api/projects/{project_id}/behavior/review")
+def behavior_review(project_id: int, limit: int = 100,
+                    only_disagreements: bool = True,
+                    user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Frames where the rules disagree with the human label ("check labelling").
+
+    ``limit`` defaults to 100 and is clamped to 500 (not a 4xx: the panel asks
+    for a page, not for a validation error). ``only_disagreements=true`` filters
+    the rows; ``total``/``disagreements`` always describe the whole set.
+    """
+    check_project_access(db, project_id, user)
+    from services.behavior_service import behavior_review as _review
+    return _review(db, project_id, limit=limit,
+                   only_disagreements=only_disagreements)
 
 
 @router.post("/api/projects/{project_id}/behavior/train_classifier")

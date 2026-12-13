@@ -323,8 +323,12 @@ def test_put_invalidates_the_cached_override(client):
     finally:
         db.close()
 
-    assert before["reason"] != "need_nose"
-    assert after["reason"] == "need_nose", after
+    assert before["behavior"] == "lie"
+    # S2 (rules v2) folds "needs a nose" and "needs a spine" into one refusal:
+    # without a nose the pose rules cannot decide at all.
+    assert after["behavior"] is None, after
+    assert after["reason"] == "need_nose_and_spine", after
+    assert before["reason"] != after["reason"]
 
 
 # ---------------------------------------------------------------------------
@@ -534,14 +538,23 @@ def _add_behavior_sample(project_id: int, behavior: str, coords) -> None:
 
 
 def test_calibration_reads_the_canonical_overrides():
-    """Calibration must see a mapped dataset, not ``no_visible_keypoints``."""
+    """Calibration must see a mapped dataset, not ``no_visible_keypoints``.
+
+    S2 measures in torso lengths, so the fixture carries a hip (the torso) and
+    two hooves (``lie`` is decided by ``hoof_offset``; without legs the rules
+    would read the spine span and the label would not be reproducible). The
+    point of the test is unchanged: the project's ``canonical`` map is what
+    turns ``p1..p5`` into a measurable pig.
+    """
     from services.behavior_service import calibrate_behavior_thresholds
 
     project_id = _mk_project()
-    _write_doc(project_id, _points("p1", "p2", "p3",
+    _write_doc(project_id, _points("p1", "p2", "p3", "p4", "p5",
                                    canonical={"p1": "nose", "p2": "withers",
-                                              "p3": "hip"}))
-    coords = [("p1", (0.20, 0.30)), ("p2", (0.50, 0.45)), ("p3", (0.60, 0.45))]
+                                              "p3": "hip", "p4": "hoof_FL",
+                                              "p5": "hoof_FR"}))
+    coords = [("p1", (0.20, 0.30)), ("p2", (0.50, 0.45)), ("p3", (0.60, 0.45)),
+              ("p4", (0.48, 0.48)), ("p5", (0.52, 0.48))]
     for _ in range(10):
         _add_behavior_sample(project_id, "lie", coords)
 
@@ -552,7 +565,9 @@ def test_calibration_reads_the_canonical_overrides():
         db.close()
 
     assert result["n_pairs"] == 10, result
-    # Without the override every sample would be ``no_visible_keypoints`` and
-    # the best accuracy would be 0.0.
-    assert result["accuracy"] == 1.0, result
+    # Without the override every sample would be ``no_visible_keypoints``, the
+    # answer would be the "not enough data" object and there would be no CV.
+    assert "metrics" in result, result
+    assert result["metrics"]["cv_accuracy"] == 1.0, result
+    assert set(result["metrics"]["per_class"]) == {"lie"}, result["metrics"]
 

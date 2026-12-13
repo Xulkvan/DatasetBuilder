@@ -1042,16 +1042,20 @@
         </div>
       </div>
 
-      <div class="settings-group" id="projectCalibrationGroup" style="display:none; margin-top:16px; border-top:1px solid var(--hairline); padding-top:14px;">
-        <div class="settings-group-title" data-i18n="projectModal.calibrationTitle">Калибровка поведения</div>
-        <div class="form-row" style="gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+      <div class="settings-group c-behavior" id="projectCalibrationGroup" style="display:none;">
+        <div class="settings-group-title" data-i18n="behavior.panel.title">Поведение</div>
+        <p class="c-behavior__counts" data-behavior-part="counts"></p>
+        <p class="c-behavior__weak" data-behavior-part="weak" hidden></p>
+        <div class="c-behavior__actions">
+          <button type="button" class="btn btn-ghost btn-sm c-behavior__review-button" data-behavior-action="review" data-i18n="behavior.review.open">Проверить разметку</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="runCalibration" data-i18n="stats.calibrate">Калибровать</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="resetCalibration" data-i18n="stats.calibrate.reset">Сбросить</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="showBehaviorThresholds" data-i18n="stats.calibrate.show">Показать пороги</button>
           <button type="button" class="btn btn-ghost btn-sm" data-action="trainBehaviorClassifier" data-i18n="train.classifier.train">Обучить ML-классификатор</button>
         </div>
-        <div id="projectClassifierStatus" style="margin:6px 0 8px; font-size:0.75rem;"></div>
-        <p class="form-hint" data-i18n="projectModal.calibrationHint">Подбор порогов (drink, active, walk) под текущий проект.</p>
+        <div id="projectClassifierStatus" class="c-behavior__classifier"></div>
+        <p class="c-behavior__status" role="status" aria-live="polite" data-behavior-part="status"></p>
+        <p class="form-hint" data-i18n="behavior.panel.hint">Правила читают позу относительно торса. Пороги подбирает калибровка и сохраняет их только при улучшении.</p>
       </div>
 
       <div style="margin-top:14px;">

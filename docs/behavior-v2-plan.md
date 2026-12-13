@@ -1109,7 +1109,7 @@ python scripts/behavior_eval.py --project 31 --engine rules --json
 | Этап | Статус | Дата | Прогон |
 |---|---|---|---|
 | S1 | закрыт | 2026-12-13 | `docs/agents/runs/2026-12-13-behavior-v2-s1/` |
-| S2 | не начат | — | — |
+| S2 | закрыт | 2026-12-14 | `docs/agents/runs/2026-12-13-behavior-v2-s2/` |
 | S3 | не начат | — | — |
 | S4 | не начат | — | — |
 
@@ -1127,4 +1127,23 @@ python scripts/behavior_eval.py --project 31 --engine rules --json
   `gate.md`: `_try_classifier` не подключён end-to-end, `motion.delta=None`
   даёт `0.0` вместо `None`, два мёртвых импорта в `routers/ml.py`,
   префикс `group` в фикстуре (`animal:`/`video:`/`image:`).
+- **2026-12-14 — S2 закрыт.** Правила v2 читают позу относительно торса
+  (`services/behavior_rules.py`), `drink` правилами не выдаётся; калибровка
+  v2 — `GroupKFold`, macro-F1 по классам с поддержкой ≥ 3, подъём на
+  2 п.п. и честный отказ; в настройках проекта — блок «Поведение» и
+  «Проверить разметку». Числа из `gate.md`: правила **18/23 = 0.783**
+  (legacy 4/23 без изменений), review на проекте 31 — `total 24,
+  disagreements 5` (2 stand→eat, 1 stand→lie, 1 eat→stand, 1 walk→stand;
+  кадр без носа не считается) — это одобренная владельцем матрица,
+  приёмка «4 расхождения» отменена. Калибровка на 31 отказывается
+  (`saved=false`, выигрыш 0.0), сохранение доказывается на синтетике.
+  Хранение калибровки перенесено в аддитивную таблицу
+  `behavior_calibrations(project_id, payload TEXT)` — JSON калибровки
+  637+ символов не влезал в `Setting.value varchar(255)`; попутно закрыт
+  pre-existing IDOR `GET /projects/{id}/validate`. `main_js_lines`
+  11803 → 11784, `index.html` 537 id / 153 `data-action` без изменений.
+  Отложено и записано в `gate.md`: O(N) пересчёт `summary`/`review`/
+  `thresholds`, синхронный фит калибровки на 10k+ меток, гонка инвалидации
+  кэша после purge, ключ `behavior.thresholds.engine.ml` для S3,
+  `classifier_meta` без `exists` (pre-existing, S3 перепишет).
 

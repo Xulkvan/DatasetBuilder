@@ -6,8 +6,9 @@
 **Read this file before your first edit. If a rule here conflicts with a habit,
 this file wins until the owner changes it.**
 
-**Current work:** V16.1.0 — COCO/YOLO-pose dataset import with skeletons; plan:
-`docs/import-pose-datasets-plan.md`. 16.0 release notes stay as history:
+**Current work:** V16.2.0 — behaviour engine v2: torso-length measurements, rules,
+calibrated thresholds, gated ML; plan: `docs/behavior-v2-plan.md`. 16.0 release notes stay as
+history:
 `docs/release-notes-16.0.0.md`. Design spec:
 `docs/design/DESIGN.md`; motion: `docs/design/motion-spec.md`; i18n:
 `docs/i18n-contract.md`; images: `docs/IMAGE-PIPELINE.md`.
@@ -236,7 +237,7 @@ A change is done only when **all** apply:
 
 ## 8. Versioning and documentation
 
-- Version source of truth: `version.py` (`APP_VERSION = "V16.1.0"`).
+- Version source of truth: `version.py` (`APP_VERSION = "V16.2.0"`).
 - Keep `package.json` version in sync (without the `V`).
 - Add a `js/changelog.js` entry with `current: true` and unset the previous one.
 - User-visible behaviour change → changelog line in RU and EN, no emoji.

@@ -1111,7 +1111,7 @@ python scripts/behavior_eval.py --project 31 --engine rules --json
 | S1 | закрыт | 2026-12-13 | `docs/agents/runs/2026-12-13-behavior-v2-s1/` |
 | S2 | закрыт | 2026-12-14 | `docs/agents/runs/2026-12-13-behavior-v2-s2/` |
 | S3 | закрыт | 2026-12-14 | `docs/agents/runs/2026-12-13-behavior-v2-s3/` |
-| S4 | не начат | — | — |
+| S4 | закрыт | 2026-12-14 | `docs/agents/runs/2026-12-13-behavior-v2-s4/` |
 
 ### Журнал
 
@@ -1169,4 +1169,23 @@ python scripts/behavior_eval.py --project 31 --engine rules --json
   `n_samples` при потолке, `engine.effective` при вручную удалённом
   артефакте, `scripts/behavior_eval.py --engine ml`, отказ для
   одноклассового проекта (S4/ADR-0026).
+- **2026-12-14 — S4 закрыт.** Релиз V16.2.0 оформлен документально:
+  `docs/adr/0026-behavior-engine-v2.md` фиксирует измерения в длинах торса,
+  порядок правил с уверенностью по ветке, единицы каждого порога, калибровку
+  с групповой CV и guard +0.02, гейт ML +0.05 при схеме признаков 1/версии
+  артефакта 2 и политику `drink`; README больше не обещает ни `drink` от
+  правил, ни ML без гейта и не держит `bbox-relative`/`Grid Search`/старый
+  `.pkl`; changelog получил двуязычную запись V16.2.0 (`current` снят с
+  V16.1.0). Версии синхронны: `version.py` `V16.2.0`, `package.json` и бейдж
+  `16.2.0`, `AGENTS.md` §8. Итоговые числа из `final-eval.md` на проекте 31
+  (живая MySQL, только `SELECT`): legacy **4/23 = 0.174**, правила
+  **18/23 = 0.783**, калибровка не сохраняется (effective == defaults,
+  macro-F1 0.8199), ML честно отказывает (`walk 1 < 5`). Вердикты аудитов —
+  code и visual PASS WITH NOTES, 0 P0/P1; `main_js_lines` 11756 без
+  изменений, `check_i18n` 0, `npm run test:js` 267/267. Отложено и записано в
+  `gate.md`: строка стадий README и формула `body_len` в ADR (P3-формулировки),
+  контраст бейджа `текущая` (pre-existing), сообщение
+  `behavior_eval.py --engine ml`, докстринг `routers/behavior.py` против
+  таблицы прав, пробел в allow-list `backend-implementer` (README/AGENTS
+  пришлось отдать `fixer`).
 

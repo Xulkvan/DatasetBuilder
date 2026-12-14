@@ -16,7 +16,40 @@
 
 /** @type {VersionEntry[]} */
 export const VERSION_HISTORY = [
-  { version: 'V16.1.0', current: true, changes: [
+  { version: 'V16.2.0', current: true, changes: [
+    { category: 'Поведение', icon: 'target' },
+    'В настройках проекта появился блок поведения: сколько поведений размечено, разбивка по классам, отдельный счётчик ручных меток и предупреждение о слабом классе, которому не хватает примеров для обучения.',
+    'Правила читают позу относительно торса, а не относительно рамки: один и тот же набор порогов работает на разных камерах и животных разного размера, а сами пороги выражаются в длинах торса и длинах торса в секунду.',
+    'Правила больше не выдают drink: класс остаётся в словаре, экспорте и ручной разметке, а автоматически прийти может только от обученной модели.',
+    'Ручная правка поведения сохраняется с пометкой «вручную», поэтому сводка показывает, сколько меток поставил человек, а сколько — автоматика.',
+    'Режим «Проверить разметку» перечисляет кадры, где правила расходятся с ручной меткой: причина названа числами, а нажатие на строку открывает этот кадр.',
+    { category: 'Калибровка и модель', icon: 'sparkles' },
+    'Калибровка порогов идёт на отложенных животных: пороги сохраняются только при измеримом улучшении, иначе окно честно сообщает, что улучшения нет и пороги остались прежними. Ключи порогов из прошлых версий игнорируются.',
+    'Обучение модели отказывается, если примеров мало, и называет именно те классы, которых не хватает; метрики считаются на отложенных животных и сравниваются с правилами, а модель становится рабочей только при реальном выигрыше.',
+    'Старый файл модели больше не используется молча: сводка показывает его как непригодный с причиной, а обучение записывает артефакт в новом формате.',
+    'У проекта один движок предсказания — авто, правила или модель; выбранный движок виден в настройках проекта.',
+    '«Пересчитать пустые» и «Пересчитать все» запускают пересчёт поведения с прогрессом и итоговым счётчиком: сколько установлено и сколько пропущено.',
+    { category: 'Исправления', icon: 'bug' },
+    'Исправлено: рамка животного снова доходит до расчёта поведения, и длина торса берётся из неё, а не из разброса точек.',
+    'Исправлено: калибровка из окна настроек применяется к проекту этого окна, а не к открытому проекту.',
+  ], changesEn: [
+    { category: 'Behaviour', icon: 'target' },
+    'Project settings gained a behaviour block: how many behaviours are labelled, a breakdown per class, a separate count of manual labels and a warning about the weakest class that has too few examples to train on.',
+    'The rules read the pose relative to the torso instead of the box outline: one threshold set works across cameras and animals of different sizes, and the thresholds themselves are expressed in torso lengths and torso lengths per second.',
+    'The rules no longer produce drink: the class stays in the dictionary, the export and manual labelling, and can only arrive automatically from a trained model.',
+    'A manual behaviour edit is stored as manual, so the summary shows how many labels a human set and how many the machine set.',
+    'The "Check labeling" mode lists the frames where the rules disagree with the human label: the reason is stated in numbers, and clicking a row opens that frame.',
+    { category: 'Calibration and model', icon: 'sparkles' },
+    'Threshold calibration runs on held-out animals: the thresholds are saved only on a measurable improvement, otherwise the panel says honestly that nothing improved and the thresholds stay as they were. Threshold keys from older versions are ignored.',
+    'Training refuses when there are too few examples and names the exact classes that are missing; the metrics are scored on held-out animals against the rules, and a model becomes active only on a real gain.',
+    'A legacy model file is no longer used silently: the summary marks it as unusable with a reason, and training writes the artifact in the new format.',
+    'A project has one prediction engine — auto, rules or model — and the chosen engine is visible in project settings.',
+    '"Recompute empty" and "Recompute all" start the behaviour recompute with progress and a final count of what was applied and what was skipped.',
+    { category: 'Fixes', icon: 'bug' },
+    'Fixed: the animal box reaches the behaviour predictor again, so the torso length comes from it instead of the spread of the points.',
+    'Fixed: calibration started from the settings dialog applies to the project in that dialog, not to the open project.',
+  ]},
+  { version: 'V16.1.0', changes: [
     { category: 'Разметка', icon: 'target' },
     'Импорт COCO/YOLO-pose: рамки и точки скелета пересчитываются под рабочую область, скелет берётся из датасета, а проверка поведения понимает имена точек из датасета.',
     'Перед импортом окно показывает, чем скелет датасета отличается от схемы проекта, и даёт выбрать: оставить текущую схему, заменить её схемой датасета или отменить импорт; заменённая схема уходит в резервную копию, а старые точки остаются в базе.',

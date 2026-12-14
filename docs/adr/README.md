@@ -29,6 +29,7 @@
 | [0023](0023-import-schema-conflict-ux.md) | Конфликт схемы при импорте: inspect / commit / cancel, orphan-политика | Accepted (V16.1, Phase 2) |
 | [0024](0024-keypoint-schema-edges.md) | Точный граф скелета (`edges`) в схеме проекта | Accepted (V16.1, Phase 3) |
 | [0025](0025-keypoint-canonical.md) | Явное каноническое имя точки (`canonical`) в схеме проекта | Accepted (V16.1, Phase 3) |
+| [0026](0026-behavior-engine-v2.md) | Движок поведения v2: длины торса, правила, калибровка, гейт ML | Accepted (V16.2.0) |
 
 ## Шаблон нового ADR
 

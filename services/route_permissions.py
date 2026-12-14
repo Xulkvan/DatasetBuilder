@@ -190,6 +190,12 @@ _RULES += [
     # --- Behavior calibration (train_classifier covered in base rules) ---
     ("POST",   "/api/projects/{id}/behavior/calibrate",         "model.inference"),
     ("DELETE", "/api/projects/{id}/behavior/calibrate",         "model.inference"),
+    # S3: "recompute behaviour" runs a background pipeline (same gate as
+    # `pipeline/start`); the engine word is project configuration (same gate as
+    # `PATCH /settings`). Both are listed explicitly because the middleware is
+    # fail-closed: an unlisted ``/api/`` path is 403 for everyone.
+    ("POST",   "/api/projects/{id}/behavior/recompute",         "pipeline.run"),
+    ("POST",   "/api/projects/{id}/behavior/engine",            "project.manage"),
 
     # --- Streams: stop ---
     ("POST",   "/api/projects/{id}/streams/{sid}/stop",         "stream.manage"),

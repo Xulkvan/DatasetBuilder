@@ -1588,7 +1588,6 @@ async function openProjectEdit(projectId, preloaded) {
   const kpEdit = document.getElementById('projectKeypointSchemaGroup');
   if (kpEdit) kpEdit.style.display = '';
   _loadKeypointSchemaForProject(info.id).catch(() => {});
-  _refreshClassifierMeta(info.id).catch(() => {});
   openModal('projectModal');
   _validateProjectForm();
 }
@@ -3467,12 +3466,43 @@ function _applyAllToPhoto() {
 }
 
 // V8.6.0 (M2.4): запросить у сервера предсказание поведения.
+// S3: молча «у всех уже задано» больше нет — если поведение уже стоит хотя бы
+// на одной рамке, сначала спрашиваем, что перезаписывать. Автоматический вызов
+// после позы идёт через `_autoDetectBehaviorQuiet` и никогда не открывает диалог.
 async function _autoDetectBehavior() {
   if (!requireImage() || !requireBox()) return;
+  const filled = boxes.filter(b => !!b.behavior).length;
+  let overwrite = false;
+  if (filled > 0) {
+    const answer = await showChoice({
+      title: t('behavior.inspector.choiceTitle'),
+      text: t('behavior.inspector.choiceText', { n: filled }),
+      choices: [
+        { value: 'empty', label: t('behavior.inspector.onlyEmpty'), kind: 'primary', autofocus: true },
+        { value: 'all', label: t('behavior.inspector.overwrite', { n: filled }), kind: 'ghost' },
+        { value: null, label: t('dialog.cancelText'), kind: 'ghost' },
+      ],
+    });
+    if (answer === null) return;
+    overwrite = answer === 'all';
+  }
+  await _detectBehaviorForBoxes(overwrite);
+}
+
+// S3: the pose stage fills the empty boxes only, silently (today's behaviour).
+async function _autoDetectBehaviorQuiet() {
+  if (!requireImage() || !requireBox()) return;
+  await _detectBehaviorForBoxes(false);
+}
+
+// `overwrite` is the user's answer: true rewrites every box, false fills the
+// empty ones and leaves a human label alone.
+async function _detectBehaviorForBoxes(overwrite) {
   // V8.8.6: параллельные запросы вместо последовательного цикла.
   const targets = [];
   for (let i = 0; i < boxes.length; i++) {
-    if (!boxes[i].behavior) targets.push(i);
+    if (!overwrite && boxes[i].behavior) continue;
+    targets.push(i);
   }
   if (!targets.length) {
     setStatus(t('attr.predictBehavior.allSet'), 2500);
@@ -3578,9 +3608,10 @@ async function _autoSkeletonPose() {
       skipped: r.skipped_existing,
     }), 5000);
     haptic('success');
-    // Автоматически определяем поведение (как в «из похожего»).
+    // Автоматически определяем поведение (как в «из похожего»). S3: без диалога —
+    // после позы авто-вызов добирает только пустые рамки.
     try {
-      await _autoDetectBehavior();
+      await _autoDetectBehaviorQuiet();
       _updateImageMeta(currentImageId);
       _refreshRowMeta(currentImageId);
     } catch (e) { console.warn('auto behavior after pose failed:', e); }
@@ -8915,6 +8946,7 @@ const behaviorPanel = configureBehaviorPanel({
 window.runCalibration = () => behaviorPanel.calibrate(_behaviorProjectId());
 window.resetCalibration = () => behaviorPanel.reset(_behaviorProjectId());
 window.showBehaviorThresholds = () => behaviorPanel.showThresholds(_behaviorProjectId());
+window.trainBehaviorClassifier = () => behaviorPanel.train(_behaviorProjectId());
 
 window.openStats = openStats;
 if (typeof clearSearch !== 'undefined') window.clearSearch = clearSearch;
@@ -9593,69 +9625,10 @@ async function _resetKeypointSchema() {
 }
 
 // ---------- 3.2: ML behavior classifier ----------
-
-// classifier status refresh
-async function _refreshClassifierMeta(projectId) {
-  const el = document.getElementById('projectClassifierStatus');
-  if (!el || !projectId) return;
-  el.innerHTML = '<span style="color:var(--text-secondary);">' + window.t('common.loading') + '</span>';
-  try {
-    const r = await api(`/api/projects/${projectId}/behavior/classifier_meta`);
-    el.innerHTML = '';
-    if (!r || !r.exists) {
-      el.style.color = 'var(--text-secondary)';
-      el.textContent = window.t('classifier.not_trained');
-      return;
-    }
-    const curClass = (window._projectModalTarget && window._projectModalTarget.object_class) || '';
-    const trainedClass = r.object_class || '';
-    const mismatch = curClass && trainedClass && curClass !== trainedClass;
-    const line = document.createElement('div');
-    line.textContent = window.t('classifier.trained', {
-      n: r.n_samples || 0,
-      classes: (r.classes || []).join(', '),
-    });
-    line.style.color = mismatch ? 'var(--warning)' : 'var(--success)';
-    el.appendChild(line);
-    if (mismatch) {
-      const warn = document.createElement('div');
-      warn.style.cssText = 'color:var(--warning); margin-top:3px;';
-      warn.textContent = window.t('classifier.wrong_class', {
-        trained: trainedClass, current: curClass,
-      });
-      el.appendChild(warn);
-    }
-  } catch (e) {
-    el.textContent = '?';
-  }
-}
-window._refreshClassifierMeta = _refreshClassifierMeta;
-
-async function trainBehaviorClassifier() {
-  const pid = (_projectModalTarget && _projectModalTarget.id) || currentProjectId;
-  if (!pid) { window.setStatus(window.t('toast.pickProject')); return; }
-  window.setStatus(window.t('train.classifier.running'), 120000);
-  try {
-    const r = await api(
-      `/api/projects/${pid}/behavior/train_classifier`,
-      { method: 'POST' }
-    );
-    if (r.error) {
-      window.setError(String(r.error).slice(0, 200), 8000);
-      return;
-    }
-    window.setSuccess(
-      window.t('train.classifier.done', {
-        n: r.n_samples,
-        classes: (r.classes || []).join(', ').slice(0, 120),
-      }), 8000);
-    window.haptic && window.haptic('success');
-    try { await _refreshClassifierMeta(pid); } catch (e) {}
-  } catch (e) {
-    window.setError(
-      window.t('train.classifier.error', { msg: String(e.message).slice(0, 160) }), 8000);
-  }
-}
+// S3: the trainer, the model line and the engine switch live in
+// js/features/behavior-panel.js (one writer for #projectClassifierStatus).
+// `window.trainBehaviorClassifier` is a one-line wrapper beside the other S2
+// wrappers below, so `data-action="trainBehaviorClassifier"` keeps working.
 
 // ---------- 3.3: RTSP Streams ----------
 async function openStreamMgmtModal() {
@@ -9764,7 +9737,6 @@ window._renderKeypointSchemaEditor = _renderKeypointSchemaEditor;
 window._addKeypointRow = _addKeypointRow;
 window._saveKeypointSchema = _saveKeypointSchema;
 window._resetKeypointSchema = _resetKeypointSchema;
-window.trainBehaviorClassifier = trainBehaviorClassifier;
 window.openStreamMgmtModal = openStreamMgmtModal;
 window.closeStreamMgmtModal = closeStreamMgmtModal;
 window.createStream = createStream;

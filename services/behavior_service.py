@@ -2,12 +2,23 @@
 
 This is the only behaviour module that touches the database. It resolves the
 project's live thresholds (v2 calibration, else the ``config.py`` defaults),
-measures the frame through :mod:`services.behavior_geometry`, asks
-:mod:`services.behavior_rules` for a class and keeps the classifier branch
-wired for S3. It also owns the three project-level read models the settings
-panel and the review mode need (:func:`behavior_summary`,
-:func:`get_behavior_thresholds`, :func:`behavior_review`) — each is O(labelled)
-in one project and chunked at 500 rows, never O(images).
+measures the frame through :mod:`services.behavior_geometry`, and asks **one**
+engine for a class: the project's rules, or the ML artifact of
+:mod:`services.behavior_model` when the project asks for it. It also owns the
+project-level read models the settings panel and the review mode need
+(:func:`behavior_summary`, :func:`get_behavior_thresholds`,
+:func:`behavior_review`) — each is O(labelled) in one project and chunked at 500
+rows, never O(images).
+
+The engine word (plan §2.2/§3.7)
+-------------------------------
+``settings`` key ``behavior_engine_<id>`` holds ``auto`` (the default), ``rules``
+or ``ml``. One engine answers a project; the retired "heuristic beats a
+classifier" veto and the "motion wins" early return are gone. ``auto`` uses the
+model only when the artifact is loadable **and** promoted by the grouped-CV gate,
+``rules`` never loads one, and ``ml`` answers ``ml_unavailable`` rather than
+quietly falling back — a debug switch must not mix two sources. A model below
+``BEHAVIOR_ML_MIN_PROBA`` abstains, which under ``auto`` means the rules answer.
 
 Settings keys and tables
 ------------------------
@@ -37,7 +48,7 @@ from config import (
     BEHAVIOR_CALIB_GRID_ACTIVE_DISPLACEMENT, BEHAVIOR_CALIB_GRID_ACTIVE_SPEED,
     BEHAVIOR_CALIB_GRID_HEAD_DOWN, BEHAVIOR_CALIB_GRID_LIE_EXTENT,
     BEHAVIOR_CALIB_GRID_LIE_HOOF, BEHAVIOR_CALIB_GRID_WALK_SPEED,
-    BEHAVIOR_CALIB_MIN_GAIN, BEHAVIOR_ML_MIN_PER_CLASS,
+    BEHAVIOR_CALIB_MIN_GAIN, BEHAVIOR_ML_MIN_PER_CLASS, BEHAVIOR_ML_MIN_SAMPLES,
     # The legacy heuristic below reads these; they are kept so its numbers and
     # `scripts/behavior_eval.py --engine legacy` stay byte-identical.
     BEHAVIOR_DRINK_NOSE_Y, BEHAVIOR_EAT_HEAD_TILT, BEHAVIOR_EAT_MID_OFFSET,
@@ -45,17 +56,17 @@ from config import (
     BEHAVIOR_WALK_DELTA, BEHAVIOR_ACTIVE_DELTA,
     BEHAVIOR_ACTIVE_DELTA_PER_FRAME, BEHAVIOR_ACTIVE_BBOX_RATIO,
 )
-from services import behavior_rules as rules
+from services import behavior_model, behavior_rules as rules
 from services.behavior_geometry import measure
 from services.keypoint_aliases import canonical_keypoints
 
 log = logging.getLogger("db")
 
-# Кэш pickle-классификатора и порогов
+# Кэш выбранного движка и порогов; pickle-кэш живёт в services.behavior_model
 import threading as _threading
 import time as _time_mod
-_CLF_CACHE: dict = {}
-_CLF_CACHE_LOCK = _threading.Lock()
+_ENGINE_CACHE: dict = {}
+_ENGINE_CACHE_LOCK = _threading.Lock()
 _THRESHOLDS_CACHE: dict = {}
 _THRESHOLDS_CACHE_LOCK = _threading.Lock()
 _THRESHOLDS_CACHE_TTL = 60.0
@@ -79,31 +90,6 @@ _CALIB_MAX_FOLDS = 5
 
 #: Coordinate descent passes over the six grids (plan §3.5: two).
 _CALIB_PASSES = 2
-
-
-def _load_classifier_cached(clf_path):
-    """Кэш pickle по mtime — не читаем .pkl на каждый вызов."""
-    import os as _os, pickle as _pickle
-    if not _os.path.exists(clf_path):
-        return None
-    try:
-        mtime = _os.path.getmtime(clf_path)
-    except OSError:
-        mtime = 0
-    key = (clf_path, mtime)
-    with _CLF_CACHE_LOCK:
-        if key in _CLF_CACHE:
-            return _CLF_CACHE[key]
-    try:
-        with open(clf_path, 'rb') as _f:
-            clf = _pickle.load(_f)
-    except Exception:
-        return None
-    with _CLF_CACHE_LOCK:
-        for _k in [k for k in _CLF_CACHE if k[0] == clf_path]:
-            del _CLF_CACHE[_k]
-        _CLF_CACHE[key] = clf
-    return clf
 
 
 def _read_calibration(db, project_id):
@@ -210,12 +196,19 @@ def invalidate_thresholds_cache(project_id=None):
     project_id=None — сбросить весь кэш.
     Вызывается после calibrate_behavior_thresholds / reset_calibration,
     чтобы новые пороги применились без ожидания TTL (60 с).
+
+    The engine word goes with them: both caches are project-scoped settings that
+    ``services.project_service._purge_projects`` already invalidates through this
+    function, and a reused project id must not inherit the deleted project's
+    engine (the same defect the thresholds cache had). Dropping the entry costs
+    one settings read, never a stored value.
     """
     with _THRESHOLDS_CACHE_LOCK:
         if project_id is None:
             _THRESHOLDS_CACHE.clear()
         else:
             _THRESHOLDS_CACHE.pop(project_id, None)
+    invalidate_engine_cache(project_id)
 
 
 def _kp_lookup(keypoints, canonical_by_name=None):
@@ -433,9 +426,148 @@ def _motion_block(motion, thresholds):
     }
 
 
+# ============================================================================
+# Engine selection (plan §2.2/§3.7): one answer per project, no veto.
+# ============================================================================
+#: The words ``behavior_engine_<id>`` accepts, first one is the default.
+ENGINE_CHOICES: tuple[str, ...] = ("auto", "rules", "ml")
+DEFAULT_ENGINE = "auto"
+
+
+class BehaviorEngineError(Exception):
+    """A refused engine change: ``status_code`` and the body the router returns.
+
+    ``400`` for a word outside :data:`ENGINE_CHOICES`, ``409`` for ``ml`` on a
+    project without a loadable artifact — a state conflict, not malformed input.
+    """
+
+    def __init__(self, status_code: int, body: dict) -> None:
+        self.status_code = int(status_code)
+        self.body = dict(body)
+        super().__init__(str(body.get("key") or "engine_refused"))
+
+
+def _engine_key(project_id) -> str:
+    return f"behavior_engine_{int(project_id)}"
+
+
+def _get_engine(project_id, db=None) -> str:
+    """The project's stored engine word, ``auto`` when it cannot be read.
+
+    Without a session the answer is ``auto``: the prediction path never opens a
+    connection just to read a preference. Cached for ``_THRESHOLDS_CACHE_TTL``
+    like the thresholds — the pipeline predicts thousands of frames in one run
+    and one settings read per frame is pointless — and dropped by
+    :func:`set_project_engine`, so a switch is felt by the next prediction.
+    """
+    if project_id is None or db is None:
+        return DEFAULT_ENGINE
+    now = _time_mod.time()
+    with _ENGINE_CACHE_LOCK:
+        hit = _ENGINE_CACHE.get(project_id)
+        if hit and (now - hit[0]) < _THRESHOLDS_CACHE_TTL:
+            return hit[1]
+    try:
+        from services.settings_service import get_setting
+        with db.begin_nested():
+            stored = get_setting(db, _engine_key(project_id), DEFAULT_ENGINE)
+    except Exception as exc:  # an unreadable preference must not break prediction
+        log.debug("behaviour engine unreadable for project %s: %s",
+                  project_id, type(exc).__name__)
+        stored = DEFAULT_ENGINE
+    word = stored if stored in ENGINE_CHOICES else DEFAULT_ENGINE
+    with _ENGINE_CACHE_LOCK:
+        _ENGINE_CACHE[project_id] = (now, word)
+    return word
+
+
+def invalidate_engine_cache(project_id=None):
+    """Drop the cached engine word of one project, or every project's."""
+    with _ENGINE_CACHE_LOCK:
+        if project_id is None:
+            _ENGINE_CACHE.clear()
+        else:
+            _ENGINE_CACHE.pop(project_id, None)
+
+
+def set_project_engine(db, project_id, engine):
+    """Store the project's engine word (``POST /behavior/engine``).
+
+    Raises :class:`BehaviorEngineError` for a word outside the vocabulary (400)
+    and for ``ml`` on a project with no loadable artifact (409). The stored word
+    is unchanged when either fires: the panel restores its previous value.
+    """
+    word = engine.strip() if isinstance(engine, str) else ""
+    if word not in ENGINE_CHOICES:
+        raise BehaviorEngineError(
+            400, {"key": "error.badEngine", "fallback": "Unknown engine"})
+    if word == "ml" and behavior_model.load_model(project_id) is None:
+        raise BehaviorEngineError(
+            409, {"key": "error.mlUnavailable", "fallback": "No trained model"})
+    from services.settings_service import set_setting
+    set_setting(db, _engine_key(project_id), word)
+    invalidate_engine_cache(project_id)
+    return {"project_id": int(project_id), "engine": word}
+
+
+def _engine_decision(project_id, db=None):
+    """``(configured, effective, handle)`` for one project, resolved once.
+
+    ``configured`` is the stored word; ``effective`` is what the next answer
+    uses: ``ml`` for a configured ``ml`` with a loadable artifact, or ``auto``
+    with a loadable **promoted** one; ``rules`` otherwise. ``handle`` is the
+    loaded artifact (or ``None``) so a caller predicts without loading twice.
+    """
+    configured = _get_engine(project_id, db=db)
+    if configured == "rules":
+        return configured, "rules", None
+    handle = behavior_model.load_model(project_id)
+    if configured == "ml":
+        return configured, ("ml" if handle is not None else "rules"), handle
+    promoted = handle is not None and handle.promoted
+    return configured, ("ml" if promoted else "rules"), handle
+
+
+def _answer_from_engine(measured, rules_answer, decision):
+    """One answer dict (``behavior``, ``confidence``, ``reason``, ``source``,
+    ``engine``) for the project's engine.
+
+    ``engine=ml`` never falls back to the rules: no artifact, or an artifact
+    whose confidence is below the floor, answers ``ml_unavailable``. Under
+    ``auto`` an abstaining model is not an error — the rules answer, and they
+    name themselves.
+    """
+    configured, effective, handle = decision
+    if effective == "ml" and handle is not None:
+        model_answer = handle.predict(measured)
+        if model_answer is not None:
+            return {
+                "behavior": model_answer["behavior"],
+                "confidence": model_answer["confidence"],
+                "reason": "classifier proba=%.2f" % model_answer["confidence"],
+                "source": "classifier",
+                "engine": "ml",
+            }
+    if configured == "ml":
+        return {
+            "behavior": None,
+            "confidence": 0.0,
+            "reason": "ml_unavailable",
+            "source": "classifier",
+            "engine": "ml",
+        }
+    return {
+        "behavior": rules_answer["behavior"],
+        "confidence": rules_answer["confidence"],
+        "reason": rules_answer["reason"],
+        "source": "rules",
+        "engine": "rules",
+    }
+
+
 # public wrapper
 def predict_behavior_from_keypoints(keypoints, motion=None, bbox=None, thresholds=None, project_id=None, db=None):
-    """Behaviour of one annotated animal. Rules first, classifier second.
+    """Behaviour of one annotated animal, from the project's chosen engine.
 
     ``thresholds is None`` means "use the project's live thresholds"
     (``_get_thresholds_cached``: the v2 calibration, else the defaults). An
@@ -445,12 +577,14 @@ def predict_behavior_from_keypoints(keypoints, motion=None, bbox=None, threshold
 
     The response keeps every key it shipped with (``behavior``, ``confidence``,
     ``reason``, ``motion``, ``diag``, ``received_names``, ``deprecated``,
-    ``warning``) and adds ``source`` (``rules``/``classifier``) and ``engine``
-    (``rules``/``ml``) — plan §3.7. ``diag.bbox_provided`` is always present.
+    ``warning``) and reports ``source`` (``rules``/``classifier``) and ``engine``
+    (``rules``/``ml``) — plan §3.7. ``diag`` always describes the frame
+    (``diag.bbox_provided`` included), whichever engine answered.
 
-    Priority is unchanged: a frame the rules call ``walk``/``active`` is final
-    (the animal moved; a pose classifier must not overrule it), then a confident
-    classifier, then the rules.
+    Which engine answers is ``_engine_decision``: ``auto`` (the model only when
+    it is loadable *and* promoted), ``rules`` (never a model) or ``ml`` (the
+    model, or ``ml_unavailable``). Two sources never mix, and no confidence vetos
+    another engine (plan §2.2).
     """
     if thresholds is None:
         thresholds = _get_thresholds_cached(project_id, db=db)
@@ -471,41 +605,28 @@ def predict_behavior_from_keypoints(keypoints, motion=None, bbox=None, threshold
 
     measured = measure(keypoints, bbox=bbox, motion=motion,
                        canonical_by_name=canonical_by_name)
-    prediction = rules.predict(measured, resolved)
+    rules_answer = rules.predict(measured, resolved)
+    answer = _answer_from_engine(measured, rules_answer,
+                                 _engine_decision(project_id, db))
     result = {
-        "behavior": prediction["behavior"],
-        "confidence": prediction["confidence"],
-        "reason": prediction["reason"],
-        "source": "rules",
-        "engine": "rules",
-        "diag": dict(prediction["diag"], bbox_provided=bbox is not None),
+        "behavior": answer["behavior"],
+        "confidence": answer["confidence"],
+        "reason": answer["reason"],
+        "source": answer["source"],
+        "engine": answer["engine"],
+        "diag": dict(rules_answer["diag"], bbox_provided=bbox is not None),
         "motion": _motion_block(motion, resolved),
         "received_names": list(measured.visible),
     }
 
-    # Motion (walk/active) — эвристика не перебивается классификатором.
-    if motion and result["behavior"] in ("walk", "active"):
-        if bbox is None:
-            result["deprecated"] = True
-        return result
-
-    # Классификатор (per-project) — если уверенно предсказал.
-    clf_pred = _try_classifier(project_id, keypoints, bbox, canonical_by_name)
-    if clf_pred is not None:
-        # Если эвристика уверена сильнее — оставим её.
-        if (result.get("confidence", 0) or 0) >= 0.8 \
-           and (clf_pred.get("confidence", 0) or 0) < 0.7:
-            return result
-        clf_pred["engine"] = "ml"
-        clf_pred["deprecated"] = bbox is None
-        clf_pred["diag"] = {"bbox_provided": bbox is not None}
-        return clf_pred
-
-    # Fallback — правила.
-    if bbox is None:
+    if answer["engine"] == "ml":
+        # The shipped classifier branch always named it; keep it explicit.
+        result["deprecated"] = bbox is None
+    elif bbox is None:
         result["deprecated"] = True
-        result["warning"] = ("bbox not provided, torso length falls back to the "
-                             "keypoint spread")
+        if answer["source"] == "rules":
+            result["warning"] = ("bbox not provided, torso length falls back to the "
+                                 "keypoint spread")
     return result
 
 
@@ -871,8 +992,9 @@ def get_behavior_thresholds(db, project_id):
 
     ``stale`` compares the fingerprint stored with the calibration against the
     project's current labels; with no calibration it is ``false`` (there is
-    nothing to be stale). ``engine`` is ``"rules"`` in this stage — S3 adds the ML
-    engine — and ``excluded_classes`` names the class the rules never produce.
+    nothing to be stale). ``engine`` is the **effective** engine the next
+    prediction would use (plan §3.7), and ``excluded_classes`` names the class
+    the rules never produce.
     """
     payload = _read_calibration(db, project_id)
     thresholds = rules.resolve_thresholds(payload["thresholds"] if payload else None)
@@ -888,22 +1010,15 @@ def get_behavior_thresholds(db, project_id):
             current = None
         stale = bool(current is not None
                      and payload.get("data_fingerprint") not in (None, current))
+    _configured, effective, _handle = _engine_decision(project_id, db)
     return {
         "effective": thresholds,
         "source": "calibrated" if payload is not None else "default",
         "metrics": (payload or {}).get("metrics"),
         "stale": stale,
-        "engine": "rules",
+        "engine": effective,
         "excluded_classes": list(rules.EXCLUDED_CLASSES),
     }
-
-
-def behavior_model_exists(project_id):
-    """Whether a classifier artifact is on disk (S2 reports existence only)."""
-    import os
-    if project_id is None:
-        return False
-    return os.path.exists(_clf_path(project_id))
 
 
 def behavior_summary(db, project_id):
@@ -911,8 +1026,10 @@ def behavior_summary(db, project_id):
 
     ``anchors_ok`` counts labelled frames the rules can measure (a nose and a
     spine): it is the honest denominator of "how much of my labelling is readable
-    by the engine". Cost is O(labelled annotations) with 500-row keypoint
-    chunks; a human opens this panel, not the annotation hot path.
+    by the engine". ``engine`` names the stored word and the one the next
+    prediction would use; ``model`` is the artifact report. Cost is O(labelled
+    annotations) with 500-row keypoint chunks plus one fingerprint query; a human
+    opens this panel, not the annotation hot path.
     """
     from services.keypoint_schema_service import canonical_overrides_cached
     samples = _labelled_samples(db, project_id,
@@ -925,6 +1042,7 @@ def behavior_summary(db, project_id):
     if calibration_payload is not None:
         stale = bool(calibration_payload.get("data_fingerprint")
                      not in (None, _data_fingerprint(samples)))
+    configured, effective, _handle = _engine_decision(project_id, db)
     return {
         "labeled": len(samples),
         "manual": sum(1 for s in samples if s["behavior_source"] == "manual"),
@@ -936,39 +1054,70 @@ def behavior_summary(db, project_id):
         "weak_classes": {cls: count for cls, count in sorted(per_class.items())
                          if count < min_per_class},
         "calibration": {"source": source, "stale": stale},
-        "model": {"exists": behavior_model_exists(project_id)},
+        "engine": {"configured": configured, "effective": effective},
+        "model": _summary_model(project_id, db),
+    }
+
+
+def _summary_model(project_id, db):
+    """The panel's model line: the same seven keys whether or not one is trained.
+
+    A fixed key set is what lets the panel read `summary.model.stale` without a
+    branch; `exists: false` carries the "nothing trained" state and every other
+    field is its falsy value (or `None`) — the brief's contract example.
+    """
+    try:
+        report = behavior_model.classifier_report(
+            project_id, current_fingerprint=_label_fingerprint(db, project_id))
+    except Exception as exc:  # a read model must not 500 on a broken row
+        log.debug("model report unavailable for project %s: %s",
+                  project_id, type(exc).__name__)
+        report = behavior_model.classifier_report(project_id)
+    return {
+        "exists": bool(report.get("exists")),
+        "stale": bool(report.get("stale")),
+        "outdated": bool(report.get("outdated")),
+        "promoted": bool(report.get("promoted")),
+        "version": report.get("version"),
+        "reason": report.get("reason"),
+        "metrics": report.get("metrics"),
     }
 
 
 def behavior_review(db, project_id, limit=100, only_disagreements=False):
-    """``GET /behavior/review``: where the rules confidently disagree with a human.
+    """``GET /behavior/review``: where the engine confidently disagrees with a human.
 
     Rows are every labelled annotation of the project, each predicted by the
-    live rules on the single frame (no motion: a frame has no seconds, the same
-    input ``behavior_audit`` uses). A row is a disagreement when the rules
+    project's **effective engine** on the single frame (no motion: a frame has no
+    seconds, the same input ``behavior_audit`` uses), so with a promoted model a
+    row can say ``classifier proba=0.87``. A row is a disagreement when the engine
     produced a class and it differs from the human label, **or** when the human
     label is ``drink`` — the rules never produce ``drink`` (owner decision), so an
     unlabelled-by-the-engine ``drink`` is exactly what a reviewer must look at.
 
     Order: disagreements first, then confidence desc, then annotation id.
     ``total`` and ``disagreements`` always describe the whole set; ``limit``
-    clamps ``rows`` only. Cost is O(labelled annotations), chunked at 500.
+    clamps ``rows`` only. ``measurements`` stays the rules' two numbers, so the
+    panel compares like with like. Cost is O(labelled annotations), chunked at 500.
     """
     from services.keypoint_schema_service import canonical_overrides_cached
     thresholds = _get_thresholds_cached(project_id, db=db)
+    decision = _engine_decision(project_id, db)
     samples = _labelled_samples(db, project_id,
                                 canonical_overrides_cached(db, project_id))
     rows = []
     for sample in samples:
-        prediction = rules.predict(sample["measurements"], thresholds)
-        predicted = prediction["behavior"]
+        answer = _answer_from_engine(sample["measurements"],
+                                     rules.predict(sample["measurements"], thresholds),
+                                     decision)
+        predicted = answer["behavior"]
         human = sample["human"]
         disagreement = ((predicted is not None and predicted != human)
                         or human == "drink")
         if human == "drink":
             reason = "drink_not_producible"
         else:
-            reason = prediction["reason"]
+            reason = answer["reason"]
         rows.append({
             "annotation_id": sample["annotation_id"],
             "image_id": sample["image_id"],
@@ -976,7 +1125,7 @@ def behavior_review(db, project_id, limit=100, only_disagreements=False):
             "animal_id": sample["animal_id"],
             "human": human,
             "predicted": predicted,
-            "confidence": float(prediction["confidence"] or 0.0),
+            "confidence": float(answer["confidence"] or 0.0),
             "reason": reason,
             "measurements": {
                 "nose_drop": _round_measurement(sample["measurements"].nose_drop),
@@ -1004,183 +1153,110 @@ def _round_measurement(value):
 
 
 # ============================================================================
-# RandomForest-классификатор поведения из скелета.
+# [BEHAVIOR-V2] The ML training set, the label fingerprint and the model report.
+# The estimator, the cross-validation and the artifact live in
+# services/behavior_model; the database read stays here, the only DB module.
 # ============================================================================
-def _behavior_features(keypoints, bbox=None, canonical_by_name=None):
-    """[FIX:v1341-backend] Числовой вектор признаков из keypoints.
+def _label_fingerprint(db, project_id):
+    """``sha256`` over ``id:label:source`` of the project's labelled annotations.
 
-    Точки НОРМАЛИЗУЮТСЯ относительно bbox (если передан), чтобы модель
-    не зависела от абсолютных пропорций кадра. Если bbox не передан —
-    используются абсолютные координаты (для обратной совместимости).
-
-    ``canonical_by_name`` (ADR-0025) — карта проекта «имя точки → каноническое
-    имя»; без неё датасет с ``p1/p2/p3`` кормил бы модель одними ``-1.0``."""
-    pts = _kp_lookup(keypoints, canonical_by_name)
-    if not pts:
-        return None
-    if bbox and bbox.get("w") and bbox.get("h"):
-        _bx = float(bbox["x"]); _by = float(bbox["y"])
-        _bw = float(bbox["w"]) or 1e-6
-        _bh = float(bbox["h"]) or 1e-6
-        def _norm(pt):
-            return ((pt[0] - _bx) / _bw, (pt[1] - _by) / _bh)
-    else:
-        def _norm(pt):
-            return pt
-    names = ("nose", "head_top", "neck", "withers", "mid_spine", "hip",
-             "tail_base", "hoof_FL", "hoof_FR", "hoof_RL", "hoof_RR")
-    feats = []
-    npts = {}
-    for nm in names:
-        if nm in pts:
-            nx, ny = _norm(pts[nm])
-            feats.extend([float(nx), float(ny)])
-            npts[nm] = (nx, ny)
-        else:
-            feats.extend([-1.0, -1.0])
-    if "nose" in npts and "withers" in npts:
-        nx, ny = npts["nose"]; wx, wy = npts["withers"]
-        feats.append(float(ny - wy))
-        feats.append(((nx - wx) ** 2 + (ny - wy) ** 2) ** 0.5)
-    else:
-        feats.extend([0.0, 0.0])
-    if "hoof_FL" in npts and "withers" in npts:
-        feats.append(float(npts["hoof_FL"][1] - npts["withers"][1]))
-    else:
-        feats.append(0.0)
-    return feats
-
-def _clf_path(project_id):
-    import os
-    from config import MODEL_DIR
-    return os.path.join(MODEL_DIR, f"behavior_clf_project_{project_id}.pkl")
-
-def _clf_meta_path(project_id):
-    import os
-    from config import MODEL_DIR
-    return os.path.join(MODEL_DIR, f"behavior_clf_project_{project_id}.meta.json")
-
-def get_behavior_classifier_meta(project_id):
-    """Метаданные обученного классификатора или None."""
-    import os
-    import json
-    if project_id is None:
-        return None
-    mp = _clf_meta_path(project_id)
-    cp = _clf_path(project_id)
-    if not os.path.exists(cp):
-        return None
-    try:
-        if os.path.exists(mp):
-            with open(mp, "r", encoding="utf-8") as f:
-                return json.load(f)
-    except Exception:
-        pass
-    return {"project_id": project_id, "exists": True}
-
-# unused `motion` param removed
-def _try_classifier(project_id, keypoints, bbox, canonical_by_name=None):
-    """Возвращает предсказание классификатора (>=0.6 proba) или None.
-
-    ``canonical_by_name`` forwarded to :func:`_behavior_features`: the model
-    must read the same point meanings as the rules (ADR-0025)."""
-    import os
-    import pickle
-    if project_id is None:
-        return None
-    clf_path = _clf_path(project_id)
-    if not os.path.exists(clf_path):
-        return None
-    feat = _behavior_features(keypoints, bbox, canonical_by_name)
-    if feat is None:
-        return None
-    try:
-        clf = _load_classifier_cached(clf_path)
-        if clf is None:
-            return None
-        proba = clf.predict_proba([feat])[0]
-        classes = list(clf.classes_)
-        idx = int(proba.argmax())
-        pred = str(classes[idx])
-        conf = float(proba[idx])
-        if conf < 0.6:
-            return None
-        return {
-            "behavior": pred,
-            "confidence": conf,
-            "reason": f"classifier proba={conf:.2f}",
-            "source": "classifier",
-            "motion": None,
-            "received_names": sorted(
-                [p.get("name", "") for p in (keypoints or [])
-                 if isinstance(p, dict)]),
-        }
-    except Exception:
-        return None
-
-
-def train_behavior_classifier(db, project_id: int) -> dict:
-    """Обучает RandomForestClassifier на размеченных behavior из БД.
-
-    Сохраняет модель в models/behavior_clf.pkl. Требует >=20 примеров
-    с размеченным поведением и видимыми keypoints.
+    The same string :func:`_data_fingerprint` hashes, computed without measuring
+    a frame: the ML ``outdated`` hint compares "the labels the fit saw" with "the
+    labels the project has" and needs no keypoints. Cost is one query over the
+    project's labelled annotations, not one per label.
     """
-    import os as _os
-    import pickle as _pickle
-    from config import MODEL_DIR as _MODEL_DIR
-    try:
-        from sklearn.ensemble import RandomForestClassifier
-    except ImportError:
-        return {"error": "sklearn not installed (pip install scikit-learn)"}
-    from models import Annotation, Keypoint, ImageModel, Project
-    rows = (db.query(Annotation)
+    import hashlib
+    from models import Annotation, ImageModel
+    rows = (db.query(Annotation.id, Annotation.behavior, Annotation.behavior_source)
               .join(ImageModel, Annotation.image_id == ImageModel.id)
               .filter(ImageModel.project_id == project_id,
                       ImageModel.is_deleted.is_(False),
                       Annotation.behavior.isnot(None))
               .all())
-    X, y = [], []
-    for a in rows:
-        kps = [{"name": k.name, "x": k.x, "y": k.y,
-                "visibility": k.visibility}
-               for k in db.query(Keypoint)
-                          .filter(Keypoint.annotation_id == a.id).all()]
-        if not kps:
-            continue
-        feat = _behavior_features(kps,
-                                  {"x": a.x, "y": a.y, "w": a.w, "h": a.h})
-        if feat is None:
-            continue
-        X.append(feat)
-        y.append(a.behavior)
-    if len(X) < 20:
-        return {"error": f"need >=20 annotated behaviors, got {len(X)}"}
-    clf = RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)
-    clf.fit(X, y)
-    _os.makedirs(_MODEL_DIR, exist_ok=True)
-    # per-project .pkl + meta.json
-    path = _os.path.join(_MODEL_DIR, f"behavior_clf_project_{project_id}.pkl")
-    meta_path = _os.path.join(_MODEL_DIR, f"behavior_clf_project_{project_id}.meta.json")
-    with open(path, "wb") as f:
-        _pickle.dump(clf, f)
-    try:
-        import json as _json
-        from logger import utcnow as _utcnow
-        _proj = (db.query(Project)
-                   .filter(Project.id == project_id).first())
-        with open(meta_path, "w", encoding="utf-8") as mf:
-            _json.dump({
-                "project_id": project_id,
-                "object_class": (_proj.object_class if _proj else None),
-                "n_samples": len(X),
-                "classes": [str(c) for c in clf.classes_],
-                "trained_at": _utcnow().isoformat(),
-            }, mf, ensure_ascii=False, indent=2)
-    except Exception:
-        pass
+    lines = sorted(f"{int(annotation_id)}:{label}:{source or ''}"
+                   for annotation_id, label, source in rows)
+    return hashlib.sha256("\n".join(lines).encode("utf-8")).hexdigest()
+
+
+def count_trainable_labels(db, project_id) -> int:
+    """How many labels *could* train, counted without measuring a frame.
+
+    The sample ceiling (``config.BEHAVIOR_ML_MAX_SAMPLES``) guards the request
+    path: reading and measuring 12 000 labels only to refuse them is work any
+    ``model.manage`` caller can repeat at will, so the refusal happens on a
+    ``COUNT(*)`` first. The count applies the same source filter as
+    :func:`ml_training_set` — ``manual`` or no source, never the machine's own
+    answers — and is an **upper bound** of the fit's sample count: the "has a
+    visible keypoint" test needs the rows to be read, and the exact check stays
+    in front of the fit as well. So a project only gets refused here when even
+    the bound exceeds the ceiling.
+    """
+    from sqlalchemy import func, or_
+    from models import Annotation, ImageModel
+    return int((db.query(func.count(Annotation.id))
+                  .join(ImageModel, Annotation.image_id == ImageModel.id)
+                  .filter(ImageModel.project_id == project_id,
+                          ImageModel.is_deleted.is_(False),
+                          Annotation.behavior.isnot(None),
+                          or_(Annotation.behavior_source.is_(None),
+                              Annotation.behavior_source == "manual"))
+                  .scalar()) or 0)
+
+
+def ml_training_set(db, project_id):
+    """The rows :func:`services.behavior_model.train` may fit on, and its flags.
+
+    Only ``manual`` labels and rows with **no** source (projects that predate
+    ``Annotation.behavior_source``) are trainable: a ``heuristic``/``classifier``
+    label is the machine's own answer, and training on it would teach the model
+    to copy the engine it exists to beat. A frame with no visible keypoint has no
+    evidence at all and is not a sample either (plan S3, step 1).
+
+    ``manual_only`` becomes true once the project has
+    ``BEHAVIOR_ML_MIN_SAMPLES`` manual labels; the human set then wins outright,
+    exactly as the calibration does at ten. ``classes`` counts the labels of the
+    chosen set, which is what the weak-class refusal reports.
+
+    Cost is O(labelled annotations) with 500-row keypoint chunks — the same read
+    the calibration makes, never O(images).
+    """
+    from models import Project
+    from services.keypoint_schema_service import canonical_overrides_cached
+    labelled = _labelled_samples(db, project_id,
+                                 canonical_overrides_cached(db, project_id))
+    measurable = [sample for sample in labelled if sample["measurements"].visible]
+    trainable = [sample for sample in measurable
+                 if sample["behavior_source"] in (None, "manual")]
+    manual = [sample for sample in trainable
+              if sample["behavior_source"] == "manual"]
+    manual_only = len(manual) >= int(BEHAVIOR_ML_MIN_SAMPLES)
+    samples = manual if manual_only else trainable
+    project = db.query(Project).filter(Project.id == project_id).first()
     return {
-        "trained": True,
-        "n_samples": len(X),
-        "classes": [str(c) for c in clf.classes_],
-        "path": path,
+        "samples": samples,
+        "trainable": trainable,
+        "manual_only": manual_only,
+        "n_groups": len({sample["group"] for sample in samples}),
+        "classes": dict(Counter(sample["human"] for sample in samples)),
+        "fingerprint": _label_fingerprint(db, project_id),
+        "object_class": (project.object_class if project is not None else None),
     }
+
+
+def get_behavior_classifier_meta(db, project_id):
+    """``GET /behavior/classifier_meta``: what the artifact is, never a 500.
+
+    ``outdated`` compares the fingerprint stored at training time with the
+    project's current labels (a retrain hint; it does not stop the engine).
+    Without a session the report still answers, with ``outdated: false`` — a read
+    model must not depend on a connection it was not given.
+    """
+    fingerprint = None
+    if db is not None:
+        try:
+            fingerprint = _label_fingerprint(db, project_id)
+        except Exception as exc:  # a broken row must not hide a healthy artifact
+            log.debug("label fingerprint unavailable for project %s: %s",
+                      project_id, type(exc).__name__)
+    return behavior_model.classifier_report(project_id,
+                                            current_fingerprint=fingerprint)

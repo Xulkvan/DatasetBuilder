@@ -1,10 +1,13 @@
 // @ts-check
 /**
- * Behavior v2 — the "Behavior" block in the project settings (plan §S2).
+ * Behavior v2 — the "Behavior" block in the project settings (plan §S2, §S3).
  *
- * It answers three questions about the project open in the settings modal, and
- * nothing else: how much is labelled, whether the rules can be checked at all,
- * and what the calibration did.
+ * It answers five questions about the project open in the settings modal, and
+ * nothing else: how much is labelled, what the ML artifact is doing, which
+ * engine answers a prediction, whether the rules can be checked at all, and
+ * what the calibration did. S3 added the model line, the engine switch, the
+ * trainer and the "Recompute behaviour" pair to the same block, because they
+ * share one DOM host and one project id.
  *
  * Contract with the rest of the app:
  *  * the block lives inside the shipped `#projectCalibrationGroup` and carries
@@ -23,6 +26,18 @@
  *    calibration line paint `--warning` and say in words that nothing was
  *    saved. The block is static — no transition, nothing for
  *    `prefers-reduced-motion` to disable;
+ *  * S3: the model line, the engine switch and the two recompute buttons carry
+ *    `data-behavior-part` / `data-behavior-action` hooks bound here — still no
+ *    new id and no new `data-action` in `index.html`. The trainer moved out of
+ *    `js/main.js`, so `#projectClassifierStatus` has exactly one writer (this
+ *    module) and the legacy `_refreshClassifierMeta` is gone;
+ *  * the recompute progress uses one timer, cleared on a locale switch, on a
+ *    terminal pipeline status and when the settings modal closes; a tick that
+ *    fires after any of those is a no-op (a generation token guards it). The
+ *    итог renders the behaviour stage's own counts through `t()`; when the
+ *    pipeline's line carries no counts (skipped, stopped, error) that line is
+ *    printed verbatim — a server-owned sentence is honest, an invented number
+ *    is not;
  *  * it publishes no global, adds no `window.*` and imports no `main.js`.
  */
 
@@ -36,14 +51,39 @@ export const PANEL_GROUP_ID = 'projectCalibrationGroup';
 export const PANEL_COUNTS = '[data-behavior-part="counts"]';
 export const PANEL_WEAK = '[data-behavior-part="weak"]';
 export const PANEL_STATUS = '[data-behavior-part="status"]';
+/** S3 parts: the model line (the shipped `#projectClassifierStatus`), the
+ *  engine switch, the recompute progress and the two recompute buttons. */
+export const PANEL_MODEL = '[data-behavior-part="model"]';
+export const PANEL_ENGINE = '[data-behavior-part="engine"]';
+export const PANEL_PROGRESS = '[data-behavior-part="progress"]';
+export const RECOMPUTE_EMPTY_HOOK = '[data-behavior-action="recompute-empty"]';
+export const RECOMPUTE_ALL_HOOK = '[data-behavior-action="recompute-all"]';
+/** The three words the engine endpoint accepts. */
+export const ENGINE_WORDS = ['auto', 'rules', 'ml'];
+/** One pipeline status poll this often while a recompute runs. */
+export const POLL_INTERVAL_MS = 1500;
+/** Failed status polls tolerated before the line admits the poll died. */
+export const POLL_ERROR_LIMIT = 5;
 /** Dialog id assigned at runtime; never written into `index.html`. */
 export const THRESHOLDS_DIALOG_ID = 'behaviorThresholdsModal';
 /** Custom event `i18n.js::setLang` fires; generated text must follow it. */
 export const LANG_EVENT = 'pdb-lang-change';
+/**
+ * The behaviour stage's own counts inside the pipeline's log line
+ * ("Behavior завершён: установлено 3, пропущено 1"). `\u` escapes, not the
+ * words: `scripts/check_i18n.py` fails any Cyrillic literal in `js/**` that is
+ * not a `t()` call, and this is a parser for the server's string, not UI text.
+ */
+const STAGE_APPLIED_RE = /\u0443\u0441\u0442\u0430\u043d\u043e\u0432\u043b\u0435\u043d\u043e\s+(\d+)/i;
+const STAGE_SKIPPED_RE = /\u043f\u0440\u043e\u043f\u0443\u0449\u0435\u043d\u043e\s+(\d+)/i;
 
 /**
  * @typedef {(key: string, params?: Record<string, string | number>) => string} Translate
- * @typedef {(url: string, opts?: { method?: string }) => Promise<any>} ApiCall
+ * @typedef {(url: string, opts?: {
+ *   method?: string,
+ *   headers?: Record<string, string>,
+ *   body?: string,
+ * }) => Promise<any>} ApiCall
  */
 
 /**
@@ -68,6 +108,8 @@ export const LANG_EVENT = 'pdb-lang-change';
  * @property {(projectId?: number | null) => Promise<void>} calibrate
  * @property {(projectId?: number | null) => Promise<void>} reset
  * @property {(projectId?: number | null) => Promise<void>} showThresholds
+ * @property {(projectId?: number | null) => Promise<void>} train
+ * @property {(mode: 'empty' | 'all', projectId?: number | null) => Promise<void>} recompute
  */
 
 /**
@@ -143,6 +185,38 @@ function behaviorLabel(t, name) {
 }
 
 /**
+ * A 0..1 metric as a locale percentage, or an em dash when the artifact has no
+ * metrics (an unloadable file reports `null`, not a fake zero).
+ * @param {unknown} value
+ * @returns {string}
+ */
+function percent(value) {
+  const n = Number(value);
+  if (value == null || !Number.isFinite(n)) return '\u2014';
+  return formatNumber(n, { style: 'percent', maximumFractionDigits: 1 });
+}
+
+/**
+ * The "weak class" sentence, built from the **summary** and never from the 400
+ * body (`js/api.js` throws the structured detail away). Empty when every class
+ * already has enough labels.
+ * @param {Translate} t
+ * @param {any} summary
+ * @returns {string}
+ */
+function weakSentence(t, summary) {
+  const weak = toCounts(summary && summary.weak_classes);
+  const names = Object.keys(weak).sort((a, b) => (weak[a] || 0) - (weak[b] || 0) || a.localeCompare(b));
+  if (!names.length) return '';
+  return t('behavior.model.notEnough', {
+    missing: names.map((cls) => `${behaviorLabel(t, cls)}: ${formatNumber(weak[cls] || 0, {
+      maximumFractionDigits: 0,
+    })}`).join(', '),
+    min: formatNumber(toCount(summary && summary.min_per_class), { maximumFractionDigits: 0 }),
+  });
+}
+
+/**
  * The block. One instance per page; `mount` is idempotent per project.
  *
  * @param {PanelDeps} deps
@@ -160,6 +234,18 @@ export function createBehaviorPanel(deps) {
   /** The project the block currently shows; `null` until mounted. */
   let current = /** @type {number | null} */ (null);
   let mountToken = 0;
+  /** The last summary rendered: the recompute dialog needs its `labeled`. */
+  /** @type {any} */
+  let lastSummary = null;
+  /** The engine word the select currently shows (the restore target). */
+  let currentEngine = 'auto';
+  /** Re-entrancy guard: the panel writes `change` to refresh the wrapper, not to save. */
+  let syncingEngine = false;
+  /** Recompute polling: one timer, one generation token, one flag. */
+  /** @type {ReturnType<typeof setTimeout> | null} */
+  let pollTimer = null;
+  let pollToken = 0;
+  let recomputeActive = false;
   /** @type {ReturnType<typeof createModal> | null} */
   let thresholdsShell = null;
   /** @type {HTMLElement | null} */
@@ -252,6 +338,7 @@ export function createBehaviorPanel(deps) {
   function renderSummary(summary) {
     const el = group();
     if (!el) return;
+    lastSummary = summary;
     const countsHost = /** @type {HTMLElement | null} */ (el.querySelector(PANEL_COUNTS));
     const weakHost = /** @type {HTMLElement | null} */ (el.querySelector(PANEL_WEAK));
     const labeled = toCount(summary && summary.labeled);
@@ -300,6 +387,125 @@ export function createBehaviorPanel(deps) {
         weakHost.textContent = [items.join(', '), sentence].join(' \u00b7 ');
       }
     }
+
+    renderModel(summary);
+  }
+
+  /**
+   * One line of the model state. A state is the sentence; the class only sets
+   * the ink weight, so nothing is carried by colour alone.
+   * @param {string} text
+   * @param {'active' | 'warning' | null} state
+   * @returns {HTMLParagraphElement}
+   */
+  function modelLine(text, state) {
+    const line = document.createElement('p');
+    line.className = state ? `c-behavior__model-line is-${state}` : 'c-behavior__model-line';
+    line.textContent = text;
+    return line;
+  }
+
+  /**
+   * The model state, straight from `summary.model` + `summary.engine`. Four
+   * honest outcomes and no fifth: no artifact, usable + promoted, usable but
+   * not promoted, present but unusable. `outdated` is a retrain hint, never a
+   * silent shutdown of the model (a fingerprint drift does not stop the engine).
+   * @param {any} summary
+   * @returns {void}
+   */
+  function renderModel(summary) {
+    const el = group();
+    if (!el) return;
+    const host = /** @type {HTMLElement | null} */ (el.querySelector(PANEL_MODEL));
+    if (!host) return;
+    host.replaceChildren();
+    if (!summary || typeof summary !== 'object') return;
+    const model = (summary.model && typeof summary.model === 'object') ? summary.model : {};
+    const metrics = (model.metrics && typeof model.metrics === 'object') ? model.metrics : null;
+    const exists = model.exists === true;
+    const stale = model.stale === true;
+    const promoted = model.promoted === true;
+    const f1 = percent(metrics && metrics.oof_macro_f1);
+    const rules = percent(metrics && metrics.rules_macro_f1);
+
+    if (!exists) {
+      host.appendChild(modelLine(deps.t('behavior.model.none'), null));
+      // Why it cannot train yet is a fact, not a scold: the same numbers the
+      // refusal would report, read from the summary (the 400 body is gone).
+      const weak = weakSentence(deps.t, summary);
+      if (weak) host.appendChild(modelLine(weak, null));
+    } else if (stale) {
+      const reason = typeof model.reason === 'string' && model.reason ? model.reason : 'unreadable';
+      host.appendChild(modelLine(deps.t('behavior.model.stale', {
+        reason: deps.t(`behavior.model.reason.${reason}`),
+      }), 'warning'));
+    } else if (promoted) {
+      host.appendChild(modelLine(deps.t('behavior.model.active', { f1, rules }), 'active'));
+    } else {
+      host.appendChild(modelLine(deps.t('behavior.model.inactive', { f1, rules }), null));
+    }
+
+    if (exists && !stale && model.outdated === true) {
+      host.appendChild(modelLine(deps.t('behavior.model.outdated'), 'warning'));
+    }
+  }
+
+  /**
+   * Write a value into the engine `<select>` **and** make the shipped
+   * `.custom-select` wrapper show it.
+   *
+   * The `<select>` stays the single source of truth. The wrapper refreshes its
+   * trigger text and its `aria-selected` option from its own `change` listener
+   * (its `MutationObserver` watches option text, not `.value`), so a bare
+   * `select.value = word` leaves the visible combobox on the last committed
+   * word — the stale value the visual audit measured after a refused `ml` and
+   * after a reload of a project stored on `rules`. The `change` event is
+   * dispatched with `syncingEngine` set, because this module listens to `change`
+   * too and without the guard a programmatic restore would re-POST the word the
+   * server just refused.
+   * @param {HTMLSelectElement | null} select
+   * @param {string} word
+   * @returns {void}
+   */
+  function syncEngineSelect(select, word) {
+    if (!select) return;
+    syncingEngine = true;
+    try {
+      select.value = word;
+      select.dispatchEvent(new Event('change'));
+    } finally {
+      syncingEngine = false;
+    }
+  }
+
+  /**
+   * Point the switch at `summary.engine.configured` (the stored word). The
+   * option list is static markup; only the value moves.
+   * @param {any} summary
+   * @returns {void}
+   */
+  function renderEngine(summary) {
+    const el = group();
+    if (!el) return;
+    const select = /** @type {HTMLSelectElement | null} */ (el.querySelector(PANEL_ENGINE));
+    const engine = summary && summary.engine && typeof summary.engine === 'object' ? summary.engine : {};
+    const word = ENGINE_WORDS.includes(engine.configured) ? String(engine.configured) : 'auto';
+    currentEngine = word;
+    syncEngineSelect(select, word);
+  }
+
+  /**
+   * The recompute line: progress while the stage runs, the pipeline's own final
+   * sentence when it stops. Empty when nothing was started.
+   * @param {string} text
+   * @returns {void}
+   */
+  function setProgress(text) {
+    const el = group();
+    if (!el) return;
+    const host = /** @type {HTMLElement | null} */ (el.querySelector(PANEL_PROGRESS));
+    if (!host) return;
+    host.textContent = text;
   }
 
   /**
@@ -343,6 +549,176 @@ export function createBehaviorPanel(deps) {
   }
 
   /**
+   * Kill the recompute timer and invalidate any fetch it has in flight: a tick
+   * that lands after this point returns without touching the DOM.
+   * @returns {void}
+   */
+  function stopPolling() {
+    if (pollTimer !== null) {
+      clearTimeout(pollTimer);
+      pollTimer = null;
+    }
+    pollToken += 1;
+  }
+
+  /**
+   * The block is only alive while the project settings modal is open. A tick
+   * that finds it closed stops itself — nothing fires against a hidden form.
+   * @returns {boolean}
+   */
+  function panelVisible() {
+    const el = group();
+    return !!(el && el.closest('.modal-backdrop.open'));
+  }
+
+  /** @returns {void} */
+  function resumePolling() {
+    if (recomputeActive && current) startPolling(current);
+  }
+
+  /**
+   * The pipeline's own final word about the behaviour stage: the last log entry
+   * that mentions it, else the snapshot message. Printed verbatim — the server
+   * owns that sentence and this module has no per-stage counter to invent.
+   * @param {any} snapshot
+   * @returns {string}
+   */
+  function behaviorStageLine(snapshot) {
+    const log = Array.isArray(snapshot && snapshot.log) ? snapshot.log : [];
+    for (let i = log.length - 1; i >= 0; i -= 1) {
+      const entry = log[i];
+      const text = typeof entry === 'string'
+        ? entry
+        : (entry && typeof entry.message === 'string' ? entry.message : '');
+      if (text && text.toLowerCase().includes('behavior')) return text;
+    }
+    return typeof (snapshot && snapshot.message) === 'string' ? snapshot.message : '';
+  }
+
+  /**
+   * The behaviour stage's own counts, parsed from the pipeline log (the server
+   * line "Behavior завершён: установлено N, пропущено M"). `null` when the line
+   * has no counts — a skipped stage, a stopped run, a hard error — so the caller
+   * prints the pipeline's line verbatim instead of inventing a number.
+   * @param {any} snapshot
+   * @returns {{ applied: number, skipped: number | null } | null}
+   */
+  function stageCounts(snapshot) {
+    const log = Array.isArray(snapshot && snapshot.log) ? snapshot.log : [];
+    /** @type {number | null} */
+    let applied = null;
+    /** @type {number | null} */
+    let skipped = null;
+    for (const entry of log) {
+      const text = typeof entry === 'string'
+        ? entry
+        : (entry && typeof entry.message === 'string' ? entry.message : '');
+      if (!text || !text.toLowerCase().includes('behavior')) continue;
+      const appliedMatch = STAGE_APPLIED_RE.exec(text);
+      const skippedMatch = STAGE_SKIPPED_RE.exec(text);
+      if (appliedMatch) applied = Number(appliedMatch[1]);
+      if (skippedMatch) skipped = Number(skippedMatch[1]);
+    }
+    if (applied === null || !Number.isFinite(applied)) return null;
+    return {
+      applied,
+      skipped: typeof skipped === 'number' && Number.isFinite(skipped) ? skipped : null,
+    };
+  }
+
+  /**
+   * The итог line. The stage's counts are the server's numbers; rendering them
+   * through `t()` keeps an EN UI English (the brief's decision 7 is partially
+   * superseded by decision 13: a RU-only sentence in EN contradicts the i18n
+   * contract, a fabricated number would be worse). When the counts cannot be
+   * read the pipeline's own line is printed verbatim.
+   * @param {any} snapshot
+   * @returns {string}
+   */
+  function behaviorResultLine(snapshot) {
+    const counts = stageCounts(snapshot);
+    if (!counts) return behaviorStageLine(snapshot);
+    const applied = formatNumber(counts.applied, { maximumFractionDigits: 0 });
+    if (counts.skipped === null) {
+      return deps.t('behavior.recompute.stageApplied', { applied });
+    }
+    const skipped = formatNumber(counts.skipped, { maximumFractionDigits: 0 });
+    return deps.t('behavior.recompute.stageDone', { applied, skipped });
+  }
+
+  /**
+   * Poll `GET /pipeline/status` while the behaviour stage runs. One timer, one
+   * generation token; a terminal status writes the итог, stops and re-reads the
+   * summary (the model line's `outdated` may have moved).
+   * @param {number} id
+   * @returns {void}
+   */
+  function startPolling(id) {
+    stopPolling();
+    recomputeActive = true;
+    const token = pollToken;
+    let errorTicks = 0;
+
+    /** @returns {void} */
+    function schedule() {
+      pollTimer = setTimeout(tick, POLL_INTERVAL_MS);
+    }
+
+    /** @returns {void} */
+    function tick() {
+      if (token !== pollToken) return;
+      if (!panelVisible() || current !== id) {
+        // The settings modal closed: the interval must not outlive it.
+        stopPolling();
+        recomputeActive = false;
+        setProgress('');
+        return;
+      }
+      deps.api(`/api/projects/${id}/pipeline/status`).then((snapshot) => {
+        if (token !== pollToken) return;
+        errorTicks = 0;
+        const status = snapshot && typeof snapshot.status === 'string' ? snapshot.status : '';
+        if (status === 'running' || status === 'stopping') {
+          const raw = Number(snapshot && snapshot.progress);
+          const progress = Number.isFinite(raw)
+            ? formatNumber(raw / 100, { style: 'percent', maximumFractionDigits: 0 })
+            : '';
+          const message = snapshot && typeof snapshot.message === 'string' ? snapshot.message : '';
+          setProgress([
+            deps.t('behavior.recompute.running', { progress }),
+            message,
+          ].filter(Boolean).join(' \u00b7 '));
+          schedule();
+          return;
+        }
+        // `start_pipeline` publishes `status="running"` before the POST returns,
+        // so a terminal status read after it belongs to this run. Waiting a few
+        // ticks "for the worker to flip the state" only delayed the итог by up
+        // to 7.5 s on a project whose stage finishes before the first poll.
+        stopPolling();
+        recomputeActive = false;
+        const line = behaviorResultLine(snapshot);
+        setProgress([deps.t('behavior.recompute.done'), line].filter(Boolean).join(' \u00b7 '));
+        void refreshCounts(id);
+      }).catch(() => {
+        if (token !== pollToken) return;
+        errorTicks += 1;
+        if (errorTicks >= POLL_ERROR_LIMIT) {
+          stopPolling();
+          recomputeActive = false;
+          const message = deps.t('behavior.recompute.failed');
+          setProgress(message);
+          setPanelStatus(message, 'error');
+          return;
+        }
+        schedule();
+      });
+    }
+
+    tick();
+  }
+
+  /**
    * Load the project the settings modal edits and render the block.
    * @param {number | null | undefined} projectId
    * @returns {Promise<void>}
@@ -352,9 +728,13 @@ export function createBehaviorPanel(deps) {
     const el = group();
     if (!id || !el) return;
     current = id;
+    // A locale switch re-mounts the block: the old timer dies here and, if a
+    // recompute is still running, `resumePolling` starts exactly one new one.
+    stopPolling();
     const token = ++mountToken;
     const countsHost = el.querySelector(PANEL_COUNTS);
     if (countsHost) countsHost.textContent = deps.t('common.loading');
+    renderModel(null);
     /** @type {any} */
     let summary = null;
     /** @type {any} */
@@ -368,11 +748,14 @@ export function createBehaviorPanel(deps) {
       if (token !== mountToken) return;
       if (countsHost) countsHost.textContent = '';
       setPanelStatus(deps.t('behavior.panel.loadError'), 'error');
+      resumePolling();
       return;
     }
     if (token !== mountToken) return;
     renderSummary(summary);
+    renderEngine(summary);
     renderState(thresholds);
+    resumePolling();
   }
 
   /**
@@ -451,6 +834,181 @@ export function createBehaviorPanel(deps) {
     deps.setSuccess(message);
     setPanelStatus(message, 'success');
     await refreshCounts(id);
+  }
+
+  /**
+   * Train the classifier. A refusal is a result, not a crash: the sentence is
+   * `t(detail.key)` as translated by `js/api.js`, and the exact missing classes
+   * come from the summary, because `api()` does not keep the structured body.
+   * @param {number | null} [projectId]
+   * @returns {Promise<void>}
+   */
+  async function train(projectId) {
+    const id = resolve(projectId);
+    if (!id) {
+      pickProject();
+      return;
+    }
+    deps.setStatus(deps.t('train.classifier.running'));
+    setPanelStatus(deps.t('train.classifier.running'), null);
+    /** @type {any} */
+    let result = null;
+    try {
+      result = await deps.api(`/api/projects/${id}/behavior/train_classifier`, { method: 'POST' });
+    } catch (e) {
+      const err = /** @type {any} */ (e);
+      const reason = err && err.detail
+        ? String(err.detail)
+        : (err && err.message ? String(err.message) : '');
+      /** @type {string} */
+      let weak = '';
+      try {
+        weak = weakSentence(deps.t, await loadSummary(id));
+      } catch (e2) {
+        weak = '';
+      }
+      const message = [reason, weak].filter(Boolean).join(' \u00b7 ')
+        || deps.t('behavior.model.trainFailed');
+      deps.setError(message);
+      setPanelStatus(message, 'error');
+      await refreshCounts(id);
+      return;
+    }
+    const payload = result && typeof result === 'object' ? result : {};
+    const metrics = payload.metrics && typeof payload.metrics === 'object' ? payload.metrics : {};
+    const trained = deps.t('behavior.model.trained', {
+      n: formatNumber(toCount(payload.n_samples), { maximumFractionDigits: 0 }),
+      f1: percent(metrics.oof_macro_f1),
+      rules: percent(metrics.rules_macro_f1),
+    });
+    const promoted = payload.promoted === true;
+    const message = promoted
+      ? trained
+      : [trained, deps.t('behavior.model.notPromoted')].join(' \u00b7 ');
+    if (promoted) deps.setSuccess(message);
+    else deps.setStatus(message);
+    setPanelStatus(message, promoted ? 'success' : 'warning');
+    await refreshCounts(id);
+  }
+
+  /**
+   * Save the project-level engine word. A 409 (`ml` with no usable artifact) is
+   * the honest refusal: the switch snaps back to the stored word and the reason
+   * is announced as an alert.
+   * @param {string} next
+   * @returns {Promise<void>}
+   */
+  async function saveEngine(next) {
+    const el = group();
+    const select = /** @type {HTMLSelectElement | null} */ (el ? el.querySelector(PANEL_ENGINE) : null);
+    const id = resolve(undefined);
+    if (!id) {
+      syncEngineSelect(select, currentEngine);
+      pickProject();
+      return;
+    }
+    const previous = currentEngine;
+    const word = ENGINE_WORDS.includes(next) ? next : previous;
+    try {
+      await deps.api(`/api/projects/${id}/behavior/engine`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ engine: word }),
+      });
+    } catch (e) {
+      const err = /** @type {any} */ (e);
+      // The wrapper follows the restore, not just the hidden `<select>`.
+      syncEngineSelect(select, previous);
+      const message = err && err.detail
+        ? String(err.detail)
+        : (err && err.message ? String(err.message) : deps.t('behavior.engine.failed'));
+      deps.setError(message);
+      setPanelStatus(message, 'error');
+      return;
+    }
+    currentEngine = word;
+    const message = deps.t('behavior.engine.saved', {
+      engine: deps.t(`behavior.engine.${word}`),
+    });
+    deps.setStatus(message);
+    setPanelStatus(message, 'success');
+    // The effective engine moved with the word; re-read once so the model line
+    // and the switch cannot disagree with the server.
+    try {
+      const fresh = await loadSummary(id);
+      renderSummary(fresh);
+      renderEngine(fresh);
+    } catch (e) {
+      // The saved word is already on screen; a stale summary is not an error.
+    }
+  }
+
+  /**
+   * Run the behaviour stage alone, in the background. `all` asks first: it
+   * overwrites labels the user made by hand.
+   * @param {'empty' | 'all'} mode
+   * @param {number | null} [projectId]
+   * @returns {Promise<void>}
+   */
+  async function recompute(mode, projectId) {
+    const id = resolve(projectId);
+    if (!id) {
+      pickProject();
+      return;
+    }
+    const word = mode === 'all' ? 'all' : 'empty';
+    if (word === 'all') {
+      const labeled = formatNumber(toCount(lastSummary && lastSummary.labeled), {
+        maximumFractionDigits: 0,
+      });
+      const ok = await deps.confirm(
+        deps.t('behavior.recompute.confirmTitle'),
+        deps.t('behavior.recompute.confirmText', { n: labeled }),
+      );
+      if (!ok) return;
+    }
+    setProgress(deps.t('behavior.recompute.started'));
+    try {
+      await deps.api(`/api/projects/${id}/behavior/recompute`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode: word }),
+      });
+    } catch (e) {
+      const err = /** @type {any} */ (e);
+      const message = err && err.detail
+        ? String(err.detail)
+        : (err && err.message ? String(err.message) : deps.t('behavior.recompute.failed'));
+      setProgress('');
+      deps.setError(message);
+      setPanelStatus(message, 'error');
+      return;
+    }
+    deps.setStatus(deps.t('behavior.recompute.started'));
+    startPolling(id);
+  }
+
+  /**
+   * The S3 controls: one native `<select>` and two real buttons, bound once on
+   * the static markup (no id, no `data-action`, no inline handler).
+   * @returns {void}
+   */
+  function bindControls() {
+    const el = group();
+    if (!el) return;
+    const select = /** @type {HTMLSelectElement | null} */ (el.querySelector(PANEL_ENGINE));
+    if (select) {
+      select.addEventListener('change', () => {
+        // A programmatic write (renderEngine / the 409 restore) only refreshes
+        // the wrapper; it must never look like the user's choice.
+        if (syncingEngine) return;
+        void saveEngine(select.value);
+      });
+    }
+    const empty = el.querySelector(RECOMPUTE_EMPTY_HOOK);
+    if (empty) empty.addEventListener('click', () => { void recompute('empty'); });
+    const all = el.querySelector(RECOMPUTE_ALL_HOOK);
+    if (all) all.addEventListener('click', () => { void recompute('all'); });
   }
 
   /**
@@ -628,6 +1186,7 @@ export function createBehaviorPanel(deps) {
   }
 
   bindReview();
+  bindControls();
 
   if (typeof window !== 'undefined') {
     // A live locale switch re-reads the block: a result line written in the old
@@ -639,15 +1198,17 @@ export function createBehaviorPanel(deps) {
       if (lastThresholds && thresholdsShell && thresholdsShell.root.classList.contains('open')) {
         renderThresholds(lastThresholds);
       }
+      // A running recompute keeps exactly one timer across the re-mount.
+      setProgress('');
       if (current) void mount(current);
     });
   }
 
-  return { mount, calibrate, reset, showThresholds };
+  return { mount, calibrate, reset, showThresholds, train, recompute };
 }
 
 /**
- * Configure the block once from `js/main.js` and return its handle. The three
+ * Configure the block once from `js/main.js` and return its handle. The five
  * shipped `window.*` wrappers call the returned operations with the resolved
  * project id.
  *

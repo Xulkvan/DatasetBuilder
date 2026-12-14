@@ -3826,6 +3826,16 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
    words first: the warning colour is only ever a marker (border), never the ink
    of a sentence, because `--warning` is below AA as text on a light surface. */
 .c-behavior { gap: var(--space-2); }
+/* `.modal p` (0,1,1) out-specifies the component's own `margin: 0` (0,1,0), so
+   every paragraph of the block carried a 20px bottom margin and the 8px gap
+   between blocks became 28px (and the model lines sat 24px apart instead of
+   the 4px `--space-1`). The block's own paragraphs own their rhythm; the
+   `.form-hint` keeps its shipped margin (it is not listed here). */
+.modal .c-behavior .c-behavior__counts,
+.modal .c-behavior .c-behavior__weak,
+.modal .c-behavior .c-behavior__model-line,
+.modal .c-behavior .c-behavior__progress,
+.modal .c-behavior .c-behavior__status { margin: 0; }
 .c-behavior__counts {
   display: flex; flex-wrap: wrap; align-items: baseline;
   /* The column gap *is* the separator: no `·` glyph, so a wrapped line starts
@@ -3844,7 +3854,39 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
   color: var(--text-secondary); }
 .c-behavior__weak[hidden] { display: none; }
 .c-behavior__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
-.c-behavior__classifier { font-size: var(--font-11); color: var(--text-secondary); }
+/* S3 (behavior v2): the model line, the engine switch and the recompute pair.
+   Same rules as the rest of the block: static, token-only, and the state is
+   always a sentence — the warning line changes ink weight, never only colour. */
+.c-behavior__model { display: flex; flex-direction: column; gap: var(--space-1); }
+.c-behavior__model-title {
+  font-size: var(--font-11); font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-secondary); }
+.c-behavior__classifier { display: flex; flex-direction: column; gap: var(--space-1); }
+.c-behavior__classifier:empty { display: none; }
+.c-behavior__model-line {
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+.c-behavior__model-line.is-active { color: var(--text-primary); font-weight: 600; }
+.c-behavior__model-line.is-warning { color: var(--text-primary); }
+.c-behavior__engine {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-12); }
+.c-behavior__engine-label { color: var(--text-secondary); }
+.c-behavior__engine-select {
+  min-height: var(--control-sm);
+  padding: 2px var(--space-2);
+  font-size: var(--font-12); }
+.c-behavior__recompute { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.c-behavior__progress {
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+.c-behavior__progress:empty { display: none; }
 .c-behavior__status {
   margin: 0;
   font-size: var(--font-12);

@@ -7,19 +7,21 @@ an unlisted ``/api/`` path fails closed with 403 even in local mode.
 
 Rights (docs/behavior-v2-plan.md §3.7) are enforced by
 ``_global_auth_middleware`` against that table: ``model.inference`` for predict,
-audit and calibrate, ``model.manage`` for training, ``annotation.write`` for the
-GETs (thresholds, summary, review, classifier meta). Explicit
-``check_project_access`` / ``check_image_access`` calls add the per-project IDOR
-rule on top.
+audit and calibrate, ``model.manage`` for training and for the engine switch
+(project configuration), ``pipeline.run`` for "recompute behaviour" (it starts a
+background pipeline), ``annotation.write`` for the GETs (thresholds, summary,
+review, classifier meta). Explicit ``check_project_access`` /
+``check_image_access`` calls add the per-project IDOR rule on top.
 """
 from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from database import get_db
-from models import Annotation, ImageModel, Keypoint, Project
+from models import Annotation, ImageModel, Keypoint
 from schemas import PredictBehaviorIn
+from services import behavior_model
 from services.auth_service import get_current_user
-from services.behavior_service import predict_behavior_from_keypoints
+from services.behavior_service import BehaviorEngineError, predict_behavior_from_keypoints
 from services.motion_service import _check_motion
 from services.project_access import check_image_access, check_project_access
 
@@ -36,7 +38,10 @@ def predict_behavior(image_id: int,
     ``payload.bbox`` reaches the predictor: without it the rules cannot
     normalise to the frame and answer ``deprecated`` (bug 1). The project is
     the **image's** project — never a client-supplied or "current" one — because
-    the calibration and the ADR-0025 canonical map belong to it.
+    the calibration, the engine word and the ADR-0025 canonical map belong to it.
+    The session is handed over for the same reason: without it the predictor
+    cannot read the project's engine or its canonical map and would open a
+    second connection for the thresholds anyway.
     """
     img = check_image_access(db, image_id, user)
     kps = payload.keypoints or []
@@ -47,7 +52,7 @@ def predict_behavior(image_id: int,
         return {"behavior": None, "confidence": 0.0,
                 "reason": "no_keypoints_supplied"}
     result = predict_behavior_from_keypoints(kps, motion=motion, bbox=payload.bbox,
-                                             project_id=img.project_id)
+                                             project_id=img.project_id, db=db)
     result["received_points"] = len(kps)
     result["visible_names"] = sorted([
         str(p.get("name", "")) for p in kps
@@ -145,26 +150,78 @@ def behavior_review(project_id: int, limit: int = 100,
 
 @router.post("/api/projects/{project_id}/behavior/train_classifier")
 def train_behavior_clf(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    """Обучить RandomForest-классификатор поведения из текущей разметки."""
+    """Train the project's behaviour model; refusals are honest 400s.
+
+    The refusal order, the grouped CV and the promotion gate live in
+    ``services.behavior_model.train``; this handler only turns its
+    :class:`ModelRefused` body into the plan's ``{"detail": {...}}`` so the panel
+    can print ``t(detail.key)`` and the exact numbers.
+    """
     check_project_access(db, project_id, user)
-    from services.behavior_service import train_behavior_classifier
-    proj = (db.query(Project)
-              .filter(Project.id == project_id).first())
-    if not proj:
-        raise HTTPException(404, {"key": "error.projectNotFound",
-                                 "fallback": "Project not found"})
-    result = train_behavior_classifier(db, project_id)
-    if result.get("error"):
-        raise HTTPException(400, result["error"])
-    return result
+    try:
+        return behavior_model.train(db, project_id)
+    except behavior_model.ModelRefused as refusal:
+        raise HTTPException(400, refusal.body) from refusal
 
 
 @router.get("/api/projects/{project_id}/behavior/classifier_meta")
 def behavior_classifier_meta(project_id: int, user: dict = Depends(get_current_user), db: Session = Depends(get_db)):
-    """[FIX:v1341-backend] Мета обученного классификатора."""
+    """What the ML artifact is: absent, usable, or stale with a reason.
+
+    Never a 404 and never a 500 for a corrupt file: an unreadable artifact is a
+    report the settings panel renders.
+    """
     check_project_access(db, project_id, user)
     from services.behavior_service import get_behavior_classifier_meta
-    m = get_behavior_classifier_meta(project_id)
-    if not m:
-        return {"exists": False}
-    return m
+    return get_behavior_classifier_meta(db, project_id)
+
+
+@router.post("/api/projects/{project_id}/behavior/engine")
+def set_behavior_engine(project_id: int,
+                        payload: dict = Body(default_factory=dict),
+                        user: dict = Depends(get_current_user),
+                        db: Session = Depends(get_db)):
+    """Store the project's engine word: ``auto``, ``rules`` or ``ml``.
+
+    ``ml`` on a project with no loadable artifact is a 409 (a state conflict,
+    not malformed input) and leaves the stored word untouched. The service owns
+    both refusals so the panel can rely on one table of answers.
+    """
+    check_project_access(db, project_id, user)
+    from services.behavior_service import set_project_engine
+    engine = payload.get("engine") if isinstance(payload, dict) else None
+    try:
+        return set_project_engine(db, project_id, engine)
+    except BehaviorEngineError as refusal:
+        raise HTTPException(refusal.status_code, refusal.body) from refusal
+
+
+@router.post("/api/projects/{project_id}/behavior/recompute")
+def recompute_behavior(project_id: int,
+                       payload: dict = Body(default_factory=dict),
+                       user: dict = Depends(get_current_user),
+                       db: Session = Depends(get_db)):
+    """Apply the project's engine to every frame — in the background.
+
+    Only the behaviour stage runs: ``empty`` (the default, and the answer for a
+    missing or unknown mode) fills frames without a label, ``all`` rewrites them
+    (``mode="replace"``). The behaviour stage itself writes
+    ``Annotation.behavior_source`` (``heuristic``/``classifier``); progress is the
+    shipped ``GET /pipeline/status``. A pipeline that is already running is a
+    409, so two recomputes cannot interleave.
+    """
+    check_project_access(db, project_id, user)
+    mode = payload.get("mode") if isinstance(payload, dict) else None
+    mode = "all" if mode == "all" else "empty"
+    from services.pipeline_service import start_pipeline
+    try:
+        start_pipeline(
+            project_id,
+            mode=("replace" if mode == "all" else "add"),
+            enabled_stages={"autolabel": False, "pose": False,
+                            "track": False, "behavior": True},
+        )
+    except RuntimeError as busy:
+        raise HTTPException(409, {"key": "behavior.recompute.busy",
+                                 "fallback": "Pipeline is running"}) from busy
+    return {"status": "started", "mode": mode}

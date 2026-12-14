@@ -452,14 +452,41 @@ behaviour: `js/features/behavior-panel.js` (block) and `js/features/behavior-rev
   `__thr-row`, `__thr-label`, `__thr-value`, `__thr-unit`, `__thr-meta`, `__thr-stale`,
   `__thr-excluded` (thresholds dialog); `__review`, `__review-meta`, `__review-empty`,
   `__review-scroll`, `__review-table`, `__review-row`, `__review-file`, `__review-col--*`
-  (review list). No id and no `data-action` is added: the block is addressed by these
-  classes and by the existing `#projectCalibrationGroup` / `#projectClassifierStatus`.
+  (review list). S3 adds `__model`, `__model-title`, `__model-line`
+  (`is-active`, `is-warning`), `__engine`, `__engine-label`, `__engine-select`,
+  `__recompute`, `__progress`. No id and no `data-action` is added: the block is addressed by these
+  classes, by `data-behavior-part` / `data-behavior-action` hooks bound in the module, and by the
+  existing `#projectCalibrationGroup` / `#projectClassifierStatus` (`#projectClassifierStatus` is the
+  `__classifier` element inside `.c-behavior__model` — the model host — and has exactly one writer,
+  `js/features/behavior-panel.js`).
 - **Counts strip.** `__counts` is a gap-only flex row: every count is its own child and the
   column gap (`--space-3`, row gap `--space-1`) **is** the separator. There is no separator
   element and no `·` glyph, so a wrapped line starts and ends on a whole count at
   1280/1440/1920 in RU and EN — never on a dangling separator.
-- **States.** `.is-warning` (calibration refused, labels stale after calibration),
-  `.is-success` (saved), `.is-error` (request failed, `role="alert"`;
+- **Model line (`__model`).** Four honest states, each a sentence, never a badge:
+  no artifact ("model not trained", plus the weak-class sentence when the labels
+  cannot train yet), usable + promoted ("active: OOF F1 x, rules y"), usable but not
+  promoted ("not active: the rules are better"), present but unusable ("unusable:
+  <reason>"). `outdated` (labels changed since training) is a second warning line — it
+  asks for a retrain and never silently disables a promoted model. Metrics are
+  `Intl` percentages; the rules baseline sits beside the model's OOF score.
+- **Engine switch (`__engine`).** One native `<select>` (auto/rules/ml) that the module
+  binds; it mirrors `summary.engine.configured` and snaps back to the stored word when
+  the server refuses (`ml` with no artifact is a 409, announced as an alert). It carries
+  `data-behavior-part` and `data-i18n-aria-label`, no id and no `data-action`.
+- **Recompute (`__recompute`, `__progress`).** Two real buttons (empty / all). "All" goes
+  through the shipped confirm with the number of labelled frames. `__progress` is a
+  `role="status"` line: progress while the stage runs, then the итог. The итог renders the
+  behaviour stage's own counts (`установлено N, пропущено M` in the pipeline log) through
+  `t()` — `behavior.recompute.stageDone` / `stageApplied` — so an EN UI stays English; when the
+  pipeline's line carries no counts (skipped, stopped, error) it is printed verbatim, never a
+  fabricated number. The block stays static; there is no spinner and nothing for
+  `prefers-reduced-motion` to switch off. The polling timer is cleared on a locale
+  switch, on a terminal status and when the settings modal closes; the first poll happens
+  immediately after the POST, then on the interval.
+- **States.** `.is-warning` (calibration refused, labels stale after calibration,
+  unusable/stale artifact, labels changed since training), `.is-success` (saved),
+  `.is-error` (request failed, `role="alert"`;
   `role="status"` otherwise), `.is-disagreement` (review row: the rule's answer is
   emphasised with weight). A state is a quiet plate — neutral ink, full 1px border in the
   semantic colour — never a one-sided bar and never a coloured sentence. The weak class in

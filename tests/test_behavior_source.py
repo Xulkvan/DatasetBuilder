@@ -170,73 +170,124 @@ class TestCreatedAnnnotation:
 
 
 class TestClassifierReadsCanonicalNames:
-    """Bug 6: the model was fed raw dataset names, so a mapped project was noise."""
+    """Bug 6: the model was fed raw dataset names, so a mapped project was noise.
+
+    S3 keeps the meaning on the v2 artifact and its measurement vector: the model
+    reads ``services.behavior_geometry.feature_vector``, so the project's map
+    decides whether ``p1`` arrives as a nose or as missing evidence. The loader,
+    the engine and the vector are the shipped ones; only the estimator is a stub.
+    """
 
     BBOX = {"x": 0.1, "y": 0.1, "w": 0.4, "h": 0.4}
+    MAPPED = [{"name": "p1", "x": 0.30, "y": 0.35, "visibility": 1.0},
+              {"name": "withers", "x": 0.40, "y": 0.20, "visibility": 1.0},
+              {"name": "hip", "x": 0.60, "y": 0.20, "visibility": 1.0}]
+    CANONICAL = [dict(MAPPED[0], name="nose"), MAPPED[1], MAPPED[2]]
 
-    def _fake_classifier(self, captured):
-        # ``predict_proba`` must behave like sklearn's: a numpy array, because
-        # ``_try_classifier`` calls ``.argmax()`` on one row of it.
-        import numpy as np
+    @staticmethod
+    def _same_vector(left, right):
+        """Equality that treats two ``nan`` slots as the same "not measured"."""
+        import math
+        return len(left) == len(right) and all(
+            (math.isnan(a) and math.isnan(b)) or a == b
+            for a, b in zip(left, right))
 
-        class FakeClassifier:
-            classes_ = ["stand", "eat"]
+    def test_feature_vector_translates_with_the_project_map(self):
+        from services.behavior_geometry import (
+            feature_names, feature_vector, measure,
+        )
 
-            def predict_proba(self, rows):
-                captured["features"] = rows[0]
-                return np.array([[0.1, 0.9]])
+        without = feature_vector(measure(self.MAPPED, bbox=self.BBOX))
+        mapped = feature_vector(measure(self.MAPPED, bbox=self.BBOX,
+                                        canonical_by_name={"p1": "nose"}))
+        reference = feature_vector(measure(self.CANONICAL, bbox=self.BBOX))
 
-        return FakeClassifier()
+        nose_slot = feature_names().index("nose_drop")
+        # ``nan`` and not ``0.0``: an unknown name is not evidence (S3 vector).
+        assert without[nose_slot] != without[nose_slot]
+        assert self._same_vector(mapped, reference)
 
-    def test_behavior_features_translates_with_the_project_map(self):
-        from services.behavior_service import _behavior_features
-
-        mapped = [{"name": "p1", "x": 0.3, "y": 0.3, "visibility": 1.0},
-                  {"name": "withers", "x": 0.4, "y": 0.2, "visibility": 1.0}]
-        canonical = [{"name": "nose", "x": 0.3, "y": 0.3, "visibility": 1.0},
-                     {"name": "withers", "x": 0.4, "y": 0.2, "visibility": 1.0}]
-
-        without = _behavior_features(mapped, self.BBOX)
-        mapped_feats = _behavior_features(mapped, self.BBOX,
-                                          canonical_by_name={"p1": "nose"})
-        reference = _behavior_features(canonical, self.BBOX)
-
-        assert without[0:2] == [-1.0, -1.0], "an unknown name is not evidence"
-        assert mapped_feats == reference
-
-    def test_try_classifier_reads_the_map(self, monkeypatch, tmp_path):
+    def test_the_model_reads_the_project_map(self, monkeypatch):
+        import json
         import os
 
-        from config import MODEL_DIR
-        from services import behavior_service
+        import config
+        from services import behavior_model, behavior_service
 
-        project_id = 987654
-        os.makedirs(MODEL_DIR, exist_ok=True)
-        artifact = os.path.join(MODEL_DIR,
-                                f"behavior_clf_project_{project_id}.pkl")
-        with open(artifact, "wb") as fh:
-            fh.write(b"stub")
+        project_id = _mk_project("behavior_source_classifier")
         captured = {}
+        nose_slot = behavior_model.feature_names().index("nose_drop")
+
+        class StubModel:
+            """Answers ``eat`` when the nose was measured, refuses when it was not."""
+
+            classes_ = ["eat", "stand"]
+
+            def predict_proba(self, rows):
+                import numpy as np
+
+                row = list(rows[0])
+                captured["features"] = row
+                if row[nose_slot] != row[nose_slot]:
+                    raise ValueError("a missing nose is not a prediction")
+                return np.array([[0.95, 0.05]])
+
+        os.makedirs(behavior_model.artifact_directory(), exist_ok=True)
+        artifact = behavior_model.artifact_path(project_id)
+        meta_file = behavior_model.meta_path(project_id)
+        with open(artifact, "wb") as handle:
+            handle.write(b"stub")
+        with open(meta_file, "w", encoding="utf-8") as handle:
+            json.dump({
+                "model_version": config.BEHAVIOR_ML_MODEL_VERSION,
+                "feature_schema_version": 1,
+                "project_id": project_id,
+                "object_class": "pig",
+                "feature_names": list(
+                    behavior_model.feature_names()),
+                "classes": ["eat", "stand"],
+                "weak_classes": {},
+                "n_samples": 20,
+                "n_groups": 5,
+                "metrics": {"oof_macro_f1": 0.9, "rules_macro_f1": 0.3},
+                "promoted": True,
+                "sklearn_version": "0.0",
+                "trained_at": "2026-12-14T00:00:00",
+                "data_fingerprint": None,
+            }, handle)
         try:
-            monkeypatch.setattr(behavior_service, "_load_classifier_cached",
-                                lambda path: self._fake_classifier(captured))
-            keypoints = [{"name": "p1", "x": 0.3, "y": 0.3, "visibility": 1.0},
-                         {"name": "withers", "x": 0.4, "y": 0.2, "visibility": 1.0}]
+            monkeypatch.setattr(behavior_model, "_unpickle",
+                                lambda path: StubModel())
+            from services import keypoint_schema_service
+            monkeypatch.setattr(keypoint_schema_service,
+                                "canonical_overrides_cached",
+                                lambda db, project: {"p1": "nose"})
 
-            result = behavior_service._try_classifier(
-                project_id, keypoints, self.BBOX,
-                canonical_by_name={"p1": "nose"})
-        finally:
+            db = SessionLocal()
             try:
-                os.remove(artifact)
-            except OSError:
-                pass
+                mapped = behavior_service.predict_behavior_from_keypoints(
+                    self.MAPPED, bbox=self.BBOX, project_id=project_id, db=db)
+            finally:
+                db.close()
+            # The nose slot is measured evidence, not a missing-value filler.
+            assert captured["features"][nose_slot] == captured["features"][nose_slot]
 
-        assert result is not None
-        assert result["source"] == "classifier"
-        assert result["behavior"] == "eat"
-        # The nose slot is normalised evidence, not the "-1.0 = missing" filler.
-        assert captured["features"][0] != -1.0
+            # Without the project map the same frame has no nose: the model
+            # abstains and the rules answer.
+            unmapped = behavior_service.predict_behavior_from_keypoints(
+                self.MAPPED, bbox=self.BBOX, project_id=project_id)
+        finally:
+            for path in (artifact, meta_file):
+                try:
+                    os.remove(path)
+                except OSError:
+                    pass
+            behavior_model.invalidate_model_cache(project_id)
+
+        assert mapped["source"] == "classifier"
+        assert mapped["engine"] == "ml"
+        assert mapped["behavior"] == "eat"
+        assert unmapped["source"] == "rules"
 
 
 class TestDatabaseVocabulary:

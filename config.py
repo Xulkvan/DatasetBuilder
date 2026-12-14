@@ -163,6 +163,18 @@ BEHAVIOR_CALIB_GRID_WALK_SPEED = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40
 BEHAVIOR_CALIB_GRID_ACTIVE_SPEED = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
 BEHAVIOR_CALIB_GRID_ACTIVE_DISPLACEMENT = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2)
 
+# ML artifact v2 (plan §3.6/S3): the sample and group floors below which a fit
+# would learn noise, the promotion gate over the rules' grouped CV, the
+# confidence floor under which the model abstains, the artifact version the
+# loader accepts, and the ceiling above which the synchronous fit is a refusal
+# rather than a request that blocks for minutes (plan §4).
+BEHAVIOR_ML_MIN_SAMPLES = 20
+BEHAVIOR_ML_MIN_GROUPS = 3
+BEHAVIOR_ML_PROMOTE_GAIN = 0.05
+BEHAVIOR_ML_MIN_PROBA = 0.55
+BEHAVIOR_ML_MODEL_VERSION = 2
+BEHAVIOR_ML_MAX_SAMPLES = 10000
+
 # === Image ===
 FIXED_SIZE = (640, 640)
 LETTERBOX_FILL = (114, 114, 114)

@@ -1110,7 +1110,7 @@ python scripts/behavior_eval.py --project 31 --engine rules --json
 |---|---|---|---|
 | S1 | закрыт | 2026-12-13 | `docs/agents/runs/2026-12-13-behavior-v2-s1/` |
 | S2 | закрыт | 2026-12-14 | `docs/agents/runs/2026-12-13-behavior-v2-s2/` |
-| S3 | не начат | — | — |
+| S3 | закрыт | 2026-12-14 | `docs/agents/runs/2026-12-13-behavior-v2-s3/` |
 | S4 | не начат | — | — |
 
 ### Журнал
@@ -1146,4 +1146,27 @@ python scripts/behavior_eval.py --project 31 --engine rules --json
   `thresholds`, синхронный фит калибровки на 10k+ меток, гонка инвалидации
   кэша после purge, ключ `behavior.thresholds.engine.ml` для S3,
   `classifier_meta` без `exists` (pre-existing, S3 перепишет).
+- **2026-12-14 — S3 закрыт.** `services/behavior_model.py`: артефакт
+  `models/behavior/behavior_clf_project_<id>_v2.{pkl,meta.json}` с
+  `model_version 2` и схемой признаков 1 (порядок = `feature_names()` из
+  геометрии), `GroupKFold` с OOF-метриками, гейт `+0.05` над правилами и
+  честный отказ с точными числами; один движок на проект
+  (`behavior_engine_<id>`: `auto|rules|ml`), вето эвристики и «движение
+  побеждает модель» сняты; «Пересчитать поведение» запускает только стадию
+  поведения через существующий pipeline; панель показывает статус модели,
+  переключатель движка и итог пересчёта на активном языке. Числа из
+  `gate.md`: проект 31 отказывает `missing={"walk":1}` (400), синтетика
+  36 меток — OOF macro-F1 **1.0** против правил **0.8333**, `promoted`;
+  обучение на 9 999 метках **6.8 с** (было 127–171 с, найдено аудитом).
+  Закрыт P1: артефакт и `behavior_engine_<id>` переживали безвозвратное
+  удаление проекта и наследовались новым id — purge удаляет файлы, ключ и
+  кэши (P1), OOF считается пакетно под локом на проект (P2). Вердикты
+  аудитов: code PASS WITH NOTES, visual/security — FAIL в первом раунде,
+  PASS WITH NOTES после исправлений. `main_js_lines` 11784 → 11756,
+  `index.html` 537 id / 153 `data-action` без изменений, `check_i18n` 0.
+  ADR-**0026** зарезервирован за S4. Отложено и записано в `gate.md`:
+  O(N) read models, лок обучения без таймаута и рост его таблицы, поле
+  `n_samples` при потолке, `engine.effective` при вручную удалённом
+  артефакте, `scripts/behavior_eval.py --engine ml`, отказ для
+  одноклассового проекта (S4/ADR-0026).
 

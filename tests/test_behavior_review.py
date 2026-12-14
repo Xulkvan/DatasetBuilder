@@ -228,7 +228,11 @@ def test_summary_counts_labels_and_weak_classes():
     assert summary["min_per_class"] == BEHAVIOR_ML_MIN_PER_CLASS
     assert summary["weak_classes"] == {"lie": 1, "stand": 3, "walk": 1}
     assert summary["calibration"] == {"source": "default", "stale": False}
-    assert summary["model"] == {"exists": False}
+    # Decision 11 (2026-12-14): `model` carries the contract's seven keys whether
+    # or not an artifact exists. This project has none, so every field is falsy.
+    assert summary["model"] == {
+        "exists": False, "stale": False, "outdated": False, "promoted": False,
+        "version": None, "reason": None, "metrics": None}
 
 
 def test_summary_counts_manual_and_sourced_labels():
@@ -289,9 +293,10 @@ def test_summary_endpoint_shape():
     body = response.json()
     assert set(body) == {
         "labeled", "manual", "without_source", "per_class", "anchors_ok",
-        "min_per_class", "weak_classes", "calibration", "model"}
+        "min_per_class", "weak_classes", "calibration", "engine", "model"}
     assert body["calibration"] == {"source": "default", "stale": False}
-    assert set(body["model"]) == {"exists"}
+    assert set(body["model"]) == {
+        "exists", "stale", "outdated", "promoted", "version", "reason", "metrics"}
 
 
 @pytest.mark.parametrize("path", [

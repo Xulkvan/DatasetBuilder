@@ -146,3 +146,6 @@ docs/design/baseline/
 
 # Delivery pipeline: screenshots are local visual evidence, not repository content.
 docs/agents/runs/**/screens/
+
+# Practice report: local deliverable, not part of the product repository.
+referat/

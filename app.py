@@ -932,12 +932,13 @@ async def _global_auth_middleware(request: Request, call_next):
 
     return await call_next(request)
 
-from routers import system, projects, tags, images, ml
+from routers import system, projects, tags, images, ml, behavior
 app.include_router(system.router)
 app.include_router(projects.router)
 app.include_router(tags.router)
 app.include_router(images.router)
 app.include_router(ml.router)
+app.include_router(behavior.router)
 from routers import pipeline as _pipeline_router
 app.include_router(_pipeline_router.router)
 from routers import api_v2 as _api_v2_router
@@ -1744,36 +1745,7 @@ def similar_with_skeleton(image_id: int,
 
 # Images (base CRUD) moved to routers/images.py
 
-
-class PredictBehaviorIn(BaseModel):
-    """V10.5.5: точки + опционально animal_id для motion."""
-    keypoints: list[dict] = Field(default_factory=list)
-    animal_id: Optional[int] = None
-
-@app.post("/api/images/{image_id}/predict_behavior")
-def predict_behavior(image_id: int,
-                      payload: PredictBehaviorIn = Body(default_factory=PredictBehaviorIn),
-                      db: Session = Depends(get_db)):
-    """V8.8.2: определить поведение по скелету + движению."""
-    img = db.query(ImageModel).filter(ImageModel.id == image_id).first()
-    if not img:
-        raise HTTPException(404, {"key": "error.imageNotFound",
-                                 "fallback": "Image not found"})
-    kps = payload.keypoints or []
-    motion = None
-    if payload.animal_id is not None:
-        motion = _check_motion(db, image_id, payload.animal_id)
-    if not kps and not motion:
-        return {"behavior": None, "confidence": 0.0,
-                "reason": "no_keypoints_supplied"}
-    _bbox = getattr(payload, "bbox", None)
-    result = predict_behavior_from_keypoints(kps, motion=motion, bbox=_bbox, project_id=img.project_id)
-    result["received_points"] = len(kps)
-    result["visible_names"] = sorted([
-        str(p.get("name", "")) for p in kps
-        if float(p.get("visibility", 1.0)) >= 0.5
-    ])
-    return result
+# Behavior routes moved to routers/behavior.py
 
 # Autolabel routes moved to routers/ml.py
 
@@ -2980,10 +2952,17 @@ def system_ffmpeg_set_path(payload: FfmpegPathIn, db: Session = Depends(get_db))
 # ---------------------------------------------------------------------------
 # moved _backfill_v760
 @app.get("/api/projects/{project_id}/validate")
-def validate_project(project_id: int, deep: bool = False, db: Session = Depends(get_db)):
+def validate_project(project_id: int, deep: bool = False,
+                     user: dict = Depends(get_current_user),
+                     db: Session = Depends(get_db)):
     """Валидатор разметки. Проверяет small_box, overlap, out_of_bounds,
     nested_box, aspect + расширенные проверки Stage 1-A:
-    single_frame_track, behavior_jitter."""
+    single_frame_track, behavior_jitter.
+
+    The response names every unannotated frame of the project, so the read is
+    gated by the same per-project rule as the other project reads.
+    """
+    check_project_access(db, project_id, user)
     project = db.query(Project).filter(Project.id == project_id,
                                         Project.is_deleted.is_(False)).first()
     if not project:

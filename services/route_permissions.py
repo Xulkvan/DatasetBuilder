@@ -190,6 +190,12 @@ _RULES += [
     # --- Behavior calibration (train_classifier covered in base rules) ---
     ("POST",   "/api/projects/{id}/behavior/calibrate",         "model.inference"),
     ("DELETE", "/api/projects/{id}/behavior/calibrate",         "model.inference"),
+    # S3: "recompute behaviour" runs a background pipeline (same gate as
+    # `pipeline/start`); the engine word is project configuration (same gate as
+    # `PATCH /settings`). Both are listed explicitly because the middleware is
+    # fail-closed: an unlisted ``/api/`` path is 403 for everyone.
+    ("POST",   "/api/projects/{id}/behavior/recompute",         "pipeline.run"),
+    ("POST",   "/api/projects/{id}/behavior/engine",            "project.manage"),
 
     # --- Streams: stop ---
     ("POST",   "/api/projects/{id}/streams/{sid}/stop",         "stream.manage"),
@@ -244,6 +250,8 @@ _READ_ANNOTATION_WRITE = [
     "/api/projects/{id}/behavior_agreement",
     "/api/projects/{id}/behavior/classifier_meta",
     "/api/projects/{id}/behavior/thresholds",
+    "/api/projects/{id}/behavior/summary",
+    "/api/projects/{id}/behavior/review",
     "/api/projects/{id}/active_learning",
     "/api/projects/{id}/active_learning_queue",
     "/api/projects/{id}/skeletons_count",

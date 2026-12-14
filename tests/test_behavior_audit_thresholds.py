@@ -69,15 +69,17 @@ class TestBehaviorAuditThresholds:
         _add_kps(aid)
 
         captured = {}
-        import routers.ml as ml_mod
-        original = ml_mod.predict_behavior_from_keypoints
+        # The handler moved to routers/behavior.py (behavior-v2 S1); the spy must
+        # follow it, otherwise it observes a call nobody makes.
+        import routers.behavior as bh_mod
+        original = bh_mod.predict_behavior_from_keypoints
 
         def spy(*args, **kw):
             captured["project_id"] = kw.get("project_id")
             captured["db"] = kw.get("db")
             return original(*args, **kw)
 
-        monkeypatch.setattr(ml_mod, "predict_behavior_from_keypoints", spy)
+        monkeypatch.setattr(bh_mod, "predict_behavior_from_keypoints", spy)
 
         r = client.post(f"/api/images/{iid}/behavior_audit", json={})
         assert r.status_code == 200, r.text

@@ -50,7 +50,10 @@ import { syncBehaviorIndicator } from './features/behavior-icons.js';
 import { syncVisibleRows } from './features/list-selection.js';
 // V16 W4.4 (item 29): the inspector is always visible, so its handlers ask a
 // guard first and report why nothing happened instead of hiding the control.
-import { requireBox, requireImage } from './features/inspector-guards.js';
+import { requireBox, requireBoxesOnImage, requireImage } from './features/inspector-guards.js';
+import { trainSizeLabels } from './features/train-size-labels.js'; import { commitOpenImageForSwitch, closeOpenImage } from './features/project-switch.js';
+// S2 (behavior v2): rules, calibration and the review list are their own module.
+import { configureBehaviorPanel } from './features/behavior-panel.js';
 // S3 W9: the photo-row kebab and its menu live in their own module.
 import { buildImageRowActions } from './features/image-row-menu.js';
 import { samRequestId, cancelSamRequest } from './features/sam-cancel.js';   // S5 W7: one id per predict, cancelled on abort
@@ -1375,12 +1378,14 @@ function _renderProjectsList(projects) {
     del.addEventListener('click', async (e) => { e.stopPropagation(); await confirmDeleteProject(p.id, p.name, p.images_count); });
     d.appendChild(del);
 
-    d.onclick = () => {
+    d.onclick = async () => {
       if (viewMode === 'trash') { setStatus(t('toast.leaveTrash')); return; }
       if (currentProjectId === p.id) return;
-      allImages = []; imagesList = [];
+      if (!(await commitOpenImageForSwitch())) return;   // S1: false — the save failed
+      ++_selectToken; allImages = []; imagesList = [];  // an unfinished selectImage must not write boxes
       currentProjectId = p.id;
       _rememberProjectId(currentProjectId);   // V8.5.3
+      closeOpenImage();                       // S1: State + canvas + history + tags
       selectedForDelete.clear(); activeTagIds.clear(); sessionSeen = new Set();
       currentProjectMeta = {
         id: p.id, name: p.name,
@@ -1582,10 +1587,10 @@ async function openProjectEdit(projectId, preloaded) {
   const calibEdit = document.getElementById('projectCalibrationGroup');
   if (calibEdit) calibEdit.style.display = '';
   _fillProjectAdvancedSettings(info);
+  behaviorPanel.mount(info.id).catch(() => {});
   const kpEdit = document.getElementById('projectKeypointSchemaGroup');
   if (kpEdit) kpEdit.style.display = '';
   _loadKeypointSchemaForProject(info.id).catch(() => {});
-  _refreshClassifierMeta(info.id).catch(() => {});
   openModal('projectModal');
   _validateProjectForm();
 }
@@ -3464,12 +3469,43 @@ function _applyAllToPhoto() {
 }
 
 // V8.6.0 (M2.4): запросить у сервера предсказание поведения.
+// S3: молча «у всех уже задано» больше нет — если поведение уже стоит хотя бы
+// на одной рамке, сначала спрашиваем, что перезаписывать. Автоматический вызов
+// после позы идёт через `_autoDetectBehaviorQuiet` и никогда не открывает диалог.
 async function _autoDetectBehavior() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireBoxesOnImage()) return;
+  const filled = boxes.filter(b => !!b.behavior).length;
+  let overwrite = false;
+  if (filled > 0) {
+    const answer = await showChoice({
+      title: t('behavior.inspector.choiceTitle'),
+      text: t('behavior.inspector.choiceText', { n: filled }),
+      choices: [
+        { value: 'empty', label: t('behavior.inspector.onlyEmpty'), kind: 'primary', autofocus: true },
+        { value: 'all', label: t('behavior.inspector.overwrite', { n: filled }), kind: 'ghost' },
+        { value: null, label: t('dialog.cancelText'), kind: 'ghost' },
+      ],
+    });
+    if (answer === null) return;
+    overwrite = answer === 'all';
+  }
+  await _detectBehaviorForBoxes(overwrite);
+}
+
+// S3: the pose stage fills the empty boxes only, silently (today's behaviour).
+async function _autoDetectBehaviorQuiet() {
+  if (!requireImage()) return;
+  await _detectBehaviorForBoxes(false);
+}
+
+// `overwrite` is the user's answer: true rewrites every box, false fills the
+// empty ones and leaves a human label alone.
+async function _detectBehaviorForBoxes(overwrite) {
   // V8.8.6: параллельные запросы вместо последовательного цикла.
   const targets = [];
   for (let i = 0; i < boxes.length; i++) {
-    if (!boxes[i].behavior) targets.push(i);
+    if (!overwrite && boxes[i].behavior) continue;
+    targets.push(i);
   }
   if (!targets.length) {
     setStatus(t('attr.predictBehavior.allSet'), 2500);
@@ -3547,7 +3583,7 @@ async function _autoDetectBehavior() {
 
 // V8.7.1: авто-разметка скелета через pose-модель.
 async function _autoSkeletonPose() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireBoxesOnImage()) return;
   setStatus(t('attr.skelPose.running'), 60000);
   try {
     const r = await api(`/api/images/${currentImageId}/autolabel_pose`, {
@@ -3575,9 +3611,10 @@ async function _autoSkeletonPose() {
       skipped: r.skipped_existing,
     }), 5000);
     haptic('success');
-    // Автоматически определяем поведение (как в «из похожего»).
+    // Автоматически определяем поведение (как в «из похожего»). S3: без диалога —
+    // после позы авто-вызов добирает только пустые рамки.
     try {
-      await _autoDetectBehavior();
+      await _autoDetectBehaviorQuiet();
       _updateImageMeta(currentImageId);
       _refreshRowMeta(currentImageId);
     } catch (e) { console.warn('auto behavior after pose failed:', e); }
@@ -3661,7 +3698,7 @@ function _subscribeTrackEvents(videoId) {
 
 // V8.8.1: работа с треками.
 async function _linkFromPrev() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/link_from_prev`, { method: 'POST' });
     if (!r || !r.linked) {
@@ -4095,7 +4132,7 @@ function _applyMotionVectorBtnState() {
 }
 
 async function toggleMotionVector() {
-  if (!requireBox()) return;
+  if (!requireImage()) return;
   _motionVectorOn = !_motionVectorOn;
   try { localStorage.setItem('pdb_motion_vector', _motionVectorOn ? '1' : '0'); } catch (e) {}
   _applyMotionVectorBtnState();
@@ -4294,7 +4331,7 @@ function closeTrackPlayer() {
 
 // V10.5.0: умное копирование из похожего кадра.
 async function _handleSmartCopy() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
 
   // V10.5.3: автосохранение, чтобы не потерять несохранённые скелеты
   if (isDirty) {
@@ -6786,7 +6823,6 @@ function _updateTrainSelects() {
   const fam = famEl.value;
   const isActive = fam === '__active__';
   const task = window.getTrainTask();
-  const famName = fam === 'v11' ? 'YOLO11' : 'YOLOv8';
 
   // 1. Блокируем размер и предобучение, если выбрано дообучение
   const setDisabled = (el, disabled) => {
@@ -6800,12 +6836,9 @@ function _updateTrainSelects() {
   setDisabled(baseModelEl, isActive);
   setDisabled(pretrainEl, isActive);
 
-  // 2. Обновляем текст размеров (YOLOv8n -> YOLO11n)
-  Array.from(baseModelEl.options).forEach(opt => {
-    if (opt.value === 'n') opt.textContent = t('train.size.nanoFamily', { family: famName });
-    if (opt.value === 's') opt.textContent = `${famName}s (small)`;
-    if (opt.value === 'm') opt.textContent = `${famName}m (medium)`;
-  });
+  // 2. Обновляем текст размеров: семейство и размер оба берутся из словаря
+  const sizeLabels = trainSizeLabels(fam, t);
+  for (const opt of Array.from(baseModelEl.options)) if (sizeLabels[opt.value]) opt.textContent = sizeLabels[opt.value];
 
   // 3. Прячем OIV7 для YOLO11 и Pose (вызывая ре-рендер кастомного селекта)
   const oiv7Opt = pretrainEl.querySelector('option[value="oiv7"]');
@@ -8792,7 +8825,7 @@ window.subscribeBatchEvents = subscribeBatchEvents;
 window.subscribeBootstrapEvents = subscribeBootstrapEvents;
 window.subscribeTrainEvents = subscribeTrainEvents;
 async function auditBehaviorCurrent() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/behavior_audit`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
@@ -8894,46 +8927,25 @@ if (typeof triggerVideoExtract !== 'undefined') window.triggerVideoExtract = tri
 if (typeof openImportSourceModal !== 'undefined') window.openImportSourceModal = openImportSourceModal;
 if (typeof uploadImages !== 'undefined') window.uploadImages = uploadImages;
 if (typeof handleImport !== 'undefined') window.handleImport = handleImport;
-if (typeof openStats !== 'undefined')
-window.runCalibration = async () => {
-  if (!currentProjectId) return;
-  setStatus(t('msg_f2f720'));
-  try {
-    const r = await api(`/api/projects/${currentProjectId}/behavior/calibrate`, { method: 'POST' });
-    if (r.error) { setError(r.error); return; }
-    setSuccess(t('stats.calibrate.done', { acc: (r.accuracy*100).toFixed(1), n: r.n_pairs }));
-  } catch(e) { setError(t('stats.calibrate.err')); }
-};
-
-window.resetCalibration = async () => {
-  if (!currentProjectId) return;
-  if (!await showConfirm(t('confirm.calibrationReset.title'), t('confirm.calibrationReset.text'))) return;
-  try {
-    await api(`/api/projects/${currentProjectId}/behavior/calibrate`, { method: 'DELETE' });
-    setSuccess(t('msg_d62da7'));
-  } catch(e) { setError(e.message); }
-};
-
-
-window.showBehaviorThresholds = async () => {
-  if (!currentProjectId) return;
-  try {
-    const tv = await api(`/api/projects/${currentProjectId}/behavior/thresholds`);
-    const wrap = document.createElement('div');
-    wrap.style.cssText = 'font-size:0.875rem; line-height:1.8; background:var(--bg-hover); padding:12px; border-radius:8px;';
-    wrap.innerHTML = `
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.drink')}:</span> <b>${tv.drink_thr}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>${t('behavior.thresholds.activeDelta')}:</span> <b>${tv.active_delta}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--hairline);"><span>active_per_frame:</span> <b>${tv.active_per_frame}</b></div>
-      <div style="display:flex;justify-content:space-between;padding:4px 0;"><span>active_bbox_ratio:</span> <b>${tv.active_bbox_ratio}</b></div>
-    `;
-    _openCustomDialog({
-      title: t('behavior.thresholds.title'),
-      selectorEl: wrap,
-      okText: 'OK'
-    });
-  } catch(e) { setError(t('msg_162c17')); }
-};
+// S2 (behavior v2): the block, the thresholds dialog and the review list live
+// in js/features/behavior-panel.js. These three window names stay because the
+// shipped buttons, the command palette and the tour call them; they now only
+// resolve the project and delegate. The settings modal edits `_projectModalTarget`,
+// everything else the active project — that is bug 4 closed without a new id.
+const _behaviorProjectId = () => (
+  isModalOpen('projectModal') && _projectModalTarget ? _projectModalTarget.id : currentProjectId
+);
+const behaviorPanel = configureBehaviorPanel({
+  t, api, setStatus, setError, setSuccess,
+  confirm: showConfirm,
+  getProjectId: _behaviorProjectId,
+  openModal, closeModal,
+  openImage: (imageId) => selectImage(imageId, { skipDirtyCheck: true }),
+});
+window.runCalibration = () => behaviorPanel.calibrate(_behaviorProjectId());
+window.resetCalibration = () => behaviorPanel.reset(_behaviorProjectId());
+window.showBehaviorThresholds = () => behaviorPanel.showThresholds(_behaviorProjectId());
+window.trainBehaviorClassifier = () => behaviorPanel.train(_behaviorProjectId());
 
 window.openStats = openStats;
 if (typeof clearSearch !== 'undefined') window.clearSearch = clearSearch;
@@ -9082,6 +9094,7 @@ window.setError = setError;
     ['exportFormat',       () => exportFormat,       v => { exportFormat = v; }],
     ['keypoints',          () => keypoints,          v => { keypoints = v; }],
     ['selectedForDelete',  () => selectedForDelete,  null],
+    ['isDirty',            () => isDirty,            null],   // S1: read by project-switch.js
   ];
   for (const [name, get, set] of _defs) {
     try {
@@ -9612,69 +9625,10 @@ async function _resetKeypointSchema() {
 }
 
 // ---------- 3.2: ML behavior classifier ----------
-
-// classifier status refresh
-async function _refreshClassifierMeta(projectId) {
-  const el = document.getElementById('projectClassifierStatus');
-  if (!el || !projectId) return;
-  el.innerHTML = '<span style="color:var(--text-secondary);">' + window.t('common.loading') + '</span>';
-  try {
-    const r = await api(`/api/projects/${projectId}/behavior/classifier_meta`);
-    el.innerHTML = '';
-    if (!r || !r.exists) {
-      el.style.color = 'var(--text-secondary)';
-      el.textContent = window.t('classifier.not_trained');
-      return;
-    }
-    const curClass = (window._projectModalTarget && window._projectModalTarget.object_class) || '';
-    const trainedClass = r.object_class || '';
-    const mismatch = curClass && trainedClass && curClass !== trainedClass;
-    const line = document.createElement('div');
-    line.textContent = window.t('classifier.trained', {
-      n: r.n_samples || 0,
-      classes: (r.classes || []).join(', '),
-    });
-    line.style.color = mismatch ? 'var(--warning)' : 'var(--success)';
-    el.appendChild(line);
-    if (mismatch) {
-      const warn = document.createElement('div');
-      warn.style.cssText = 'color:var(--warning); margin-top:3px;';
-      warn.textContent = window.t('classifier.wrong_class', {
-        trained: trainedClass, current: curClass,
-      });
-      el.appendChild(warn);
-    }
-  } catch (e) {
-    el.textContent = '?';
-  }
-}
-window._refreshClassifierMeta = _refreshClassifierMeta;
-
-async function trainBehaviorClassifier() {
-  const pid = (_projectModalTarget && _projectModalTarget.id) || currentProjectId;
-  if (!pid) { window.setStatus(window.t('toast.pickProject')); return; }
-  window.setStatus(window.t('train.classifier.running'), 120000);
-  try {
-    const r = await api(
-      `/api/projects/${pid}/behavior/train_classifier`,
-      { method: 'POST' }
-    );
-    if (r.error) {
-      window.setError(String(r.error).slice(0, 200), 8000);
-      return;
-    }
-    window.setSuccess(
-      window.t('train.classifier.done', {
-        n: r.n_samples,
-        classes: (r.classes || []).join(', ').slice(0, 120),
-      }), 8000);
-    window.haptic && window.haptic('success');
-    try { await _refreshClassifierMeta(pid); } catch (e) {}
-  } catch (e) {
-    window.setError(
-      window.t('train.classifier.error', { msg: String(e.message).slice(0, 160) }), 8000);
-  }
-}
+// S3: the trainer, the model line and the engine switch live in
+// js/features/behavior-panel.js (one writer for #projectClassifierStatus).
+// `window.trainBehaviorClassifier` is a one-line wrapper beside the other S2
+// wrappers below, so `data-action="trainBehaviorClassifier"` keeps working.
 
 // ---------- 3.3: RTSP Streams ----------
 async function openStreamMgmtModal() {
@@ -9783,7 +9737,6 @@ window._renderKeypointSchemaEditor = _renderKeypointSchemaEditor;
 window._addKeypointRow = _addKeypointRow;
 window._saveKeypointSchema = _saveKeypointSchema;
 window._resetKeypointSchema = _resetKeypointSchema;
-window.trainBehaviorClassifier = trainBehaviorClassifier;
 window.openStreamMgmtModal = openStreamMgmtModal;
 window.closeStreamMgmtModal = closeStreamMgmtModal;
 window.createStream = createStream;
@@ -10967,9 +10920,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window._validateBehavior = async function () {
-  if (!window.currentImageId) { if (window.setStatus) window.setStatus(t('msg_c9ceb0')); return; }
+  if (!requireImage()) return;
   if (!window.currentProjectId) { if (window.setStatus) window.setStatus(t('msg.selectProject')); return; }
-  if (!requireBox()) return;
   const trueLabel = await window.showPrompt(
     t('attr.validate.prompt'),
     {

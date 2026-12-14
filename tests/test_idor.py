@@ -43,6 +43,95 @@ def test_annotator_cannot_read_foreign_project(team_ctx):
     assert r.status_code == 403, r.text
 
 
+def _grant_project_access(ann_id, project_id):
+    from app import SessionLocal
+    from models import UserProjectAccess
+
+    db = SessionLocal()
+    try:
+        db.add(UserProjectAccess(user_id=ann_id, project_id=project_id))
+        db.commit()
+    finally:
+        db.close()
+
+
+def _revoke_project_access(ann_id):
+    """Leave no FK row behind: it would block the next fixture's `users` reset."""
+    from app import SessionLocal
+    from models import UserProjectAccess
+
+    db = SessionLocal()
+    try:
+        (db.query(UserProjectAccess)
+           .filter(UserProjectAccess.user_id == ann_id)
+           .delete())
+        db.commit()
+    finally:
+        db.close()
+
+
+def test_validate_requires_a_session_and_project_access(team_ctx):
+    """`GET /projects/{id}/validate` names every frame of a project.
+
+    It used to rely on the RBAC table alone, so any authenticated annotator read
+    foreign filenames. 401 without a session, 403 without project access, 200
+    after a grant — and the manager keeps the shipped access.
+    """
+    client, ann_id, p1, p2 = team_ctx
+    try:
+        client.post("/api/auth/logout")
+        assert client.get(f"/api/projects/{p1}/validate").status_code == 401
+
+        client.post("/api/auth/login",
+                    json={"username": "ann", "password": "ann12345678"})
+        assert client.get(f"/api/projects/{p1}/validate").status_code == 403
+        assert client.get(f"/api/projects/{p2}/validate").status_code == 403
+
+        _grant_project_access(ann_id, p1)
+
+        assert client.get(f"/api/projects/{p1}/validate").status_code == 200
+        # The grant covers p1 only.
+        assert client.get(f"/api/projects/{p2}/validate").status_code == 403
+
+        client.post("/api/auth/logout")
+        client.post("/api/auth/login",
+                    json={"username": "admin", "password": "admin12345678"})
+        assert client.get(f"/api/projects/{p1}/validate").status_code == 200
+    finally:
+        _revoke_project_access(ann_id)
+
+
+BEHAVIOR_READ_PATHS = (
+    "/behavior/summary",
+    "/behavior/review",
+)
+
+
+@pytest.mark.parametrize("path", BEHAVIOR_READ_PATHS)
+def test_behavior_reads_require_a_session_and_project_access(team_ctx, path):
+    """The plan's `test_review_limit_and_permission`, over both new GETs.
+
+    They answer filenames and human labels for a whole project; a regression
+    that drops `check_project_access` must fail here, not ship green.
+    """
+    client, ann_id, p1, p2 = team_ctx
+    try:
+        client.post("/api/auth/logout")
+        assert client.get(f"/api/projects/{p1}{path}").status_code == 401
+
+        client.post("/api/auth/login",
+                    json={"username": "ann", "password": "ann12345678"})
+        assert client.get(f"/api/projects/{p1}{path}").status_code == 403
+
+        _grant_project_access(ann_id, p1)
+
+        assert client.get(f"/api/projects/{p1}{path}").status_code == 200
+        # Another project is still closed to this grant.
+        assert client.get(f"/api/projects/{p2}{path}").status_code == 403
+    finally:
+        _revoke_project_access(ann_id)
+
+
 def test_annotator_cannot_read_foreign_image(team_ctx):
     from app import SessionLocal
     from models import ImageModel

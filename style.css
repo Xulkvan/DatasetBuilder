@@ -3818,6 +3818,197 @@ html[data-focus-mode="1"] .hint { max-width: 100%; }
 .c-kpmap__status.is-error { color: var(--danger); }
 .c-kpmap__save.is-disabled { opacity: 0.5; cursor: progress; }
 
+/* -- Behavior v2: the project-settings block (plan S2) --
+   Rules / calibration / check-labelling live in `js/features/behavior-panel.js`
+   and `js/features/behavior-review.js`. The block is a control surface, not
+   data: surface tokens, one 2px accent marker and no motion at all — there is
+   nothing for `prefers-reduced-motion` to switch off. Status is carried by the
+   words first: the warning colour is only ever a marker (border), never the ink
+   of a sentence, because `--warning` is below AA as text on a light surface. */
+.c-behavior { gap: var(--space-2); }
+/* `.modal p` (0,1,1) out-specifies the component's own `margin: 0` (0,1,0), so
+   every paragraph of the block carried a 20px bottom margin and the 8px gap
+   between blocks became 28px (and the model lines sat 24px apart instead of
+   the 4px `--space-1`). The block's own paragraphs own their rhythm; the
+   `.form-hint` keeps its shipped margin (it is not listed here). */
+.modal .c-behavior .c-behavior__counts,
+.modal .c-behavior .c-behavior__weak,
+.modal .c-behavior .c-behavior__model-line,
+.modal .c-behavior .c-behavior__progress,
+.modal .c-behavior .c-behavior__status { margin: 0; }
+.c-behavior__counts {
+  display: flex; flex-wrap: wrap; align-items: baseline;
+  /* The column gap *is* the separator: no `·` glyph, so a wrapped line starts
+     and ends on a whole item at every width and in both locales. */
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+.c-behavior__count { color: var(--text-secondary); }
+.c-behavior__count.is-warning { color: var(--text-primary); font-weight: 600; }
+.c-behavior__flag { color: var(--text-secondary); font-weight: 600; }
+.c-behavior__weak {
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary); }
+.c-behavior__weak[hidden] { display: none; }
+.c-behavior__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* S3 (behavior v2): the model line, the engine switch and the recompute pair.
+   Same rules as the rest of the block: static, token-only, and the state is
+   always a sentence — the warning line changes ink weight, never only colour. */
+.c-behavior__model { display: flex; flex-direction: column; gap: var(--space-1); }
+.c-behavior__model-title {
+  font-size: var(--font-11); font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-secondary); }
+.c-behavior__classifier { display: flex; flex-direction: column; gap: var(--space-1); }
+.c-behavior__classifier:empty { display: none; }
+.c-behavior__model-line {
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+.c-behavior__model-line.is-active { color: var(--text-primary); font-weight: 600; }
+.c-behavior__model-line.is-warning { color: var(--text-primary); }
+.c-behavior__engine {
+  display: flex; flex-wrap: wrap; align-items: center;
+  gap: var(--space-2);
+  font-size: var(--font-12); }
+.c-behavior__engine-label { color: var(--text-secondary); }
+.c-behavior__engine-select {
+  min-height: var(--control-sm);
+  padding: 2px var(--space-2);
+  font-size: var(--font-12); }
+.c-behavior__recompute { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.c-behavior__progress {
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+.c-behavior__progress:empty { display: none; }
+.c-behavior__status {
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+.c-behavior__status:empty { display: none; }
+/* A state is a quiet plate the words justify: neutral ink, full 1px border in
+   the semantic colour, no one-sided bar and no coloured sentence (--warning is
+   below AA as text on the light surface). */
+.c-behavior__status.is-warning,
+.c-behavior__status.is-success,
+.c-behavior__status.is-error {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm);
+  background: var(--fill-1);
+  color: var(--text-primary);
+  font-weight: 600; }
+.c-behavior__status.is-warning { border-color: var(--warning); }
+.c-behavior__status.is-success { border-color: var(--success); }
+.c-behavior__status.is-error { border-color: var(--danger); }
+
+/* Thresholds dialog (module-owned, mounted as a legacy-stack `c-modal`). */
+.c-behavior__thr { display: flex; flex-direction: column; gap: var(--space-3); }
+.c-behavior__thr-group { display: flex; flex-direction: column; gap: var(--space-1); }
+.c-behavior__thr-title {
+  margin: 0;
+  font-size: var(--font-11); font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-secondary); }
+.c-behavior__thr-row {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--separator);
+  font-size: var(--font-13); }
+.c-behavior__thr-group .c-behavior__thr-row:last-child { border-bottom: 0; }
+.c-behavior__thr-label { color: var(--text-primary); min-width: 0; }
+.c-behavior__thr-value {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap; }
+.c-behavior__thr-unit {
+  font-size: var(--font-12);
+  font-weight: 400;
+  color: var(--text-secondary); }
+.c-behavior__thr-meta { margin: 0; font-size: var(--font-12); color: var(--text-secondary); }
+.c-behavior__thr-stale {
+  margin: 0;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--fill-1);
+  font-size: var(--font-12);
+  color: var(--text-primary); }
+.c-behavior__thr-excluded {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-12);
+  color: var(--text-secondary); }
+
+/* Check labelling: the review list. Rows are data, so no entrance animation
+   and no colour-only state — the reason column says why a row disagrees. */
+.c-behavior__review { display: flex; flex-direction: column; gap: var(--space-2); }
+.c-behavior__review-meta {
+  margin: 0;
+  font-size: var(--font-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums; }
+.c-behavior__review-empty { margin: 0; font-size: var(--font-13); color: var(--text-secondary); }
+.c-behavior__review-empty.is-error {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius-sm);
+  background: var(--fill-1);
+  color: var(--text-primary); }
+.c-behavior__review-scroll {
+  max-height: calc(var(--space-10) * 12);
+  overflow-y: auto;
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-sm); }
+.c-behavior__review-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-12); }
+.c-behavior__review-table th {
+  position: sticky; top: 0;
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+  font-size: var(--font-11); font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-secondary);
+  background: var(--surface-1);
+  border-bottom: 1px solid var(--separator); }
+.c-behavior__review-row td {
+  padding: var(--space-1) var(--space-2);
+  vertical-align: top;
+  border-bottom: 1px solid var(--separator);
+  color: var(--text-primary); }
+.c-behavior__review-row:hover td { background: var(--fill-1); }
+/* The rule's own answer is the interesting cell on a disagreeing row: weight,
+   not a marker bar, and not colour alone (the reason column carries the text). */
+.c-behavior__review-row.is-disagreement .c-behavior__review-col--predicted { font-weight: 600; }
+.c-behavior__review-file {
+  max-width: 220px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--font-12);
+  color: var(--accent);
+  text-align: left;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  cursor: pointer; }
+.c-behavior__review-file:hover { text-decoration: underline; }
+.c-behavior__review-col--confidence {
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums; }
+.c-behavior__review-col--reason { color: var(--text-secondary); }
+
 /* -- Streams -- */
 .streams-list {
   display: flex; flex-direction: column; gap: 6px;

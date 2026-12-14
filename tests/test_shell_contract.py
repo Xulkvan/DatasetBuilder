@@ -1787,16 +1787,68 @@ def test_tag_block_is_visible_without_an_image_but_not_in_trash():
     )
 
 
+# S1 guard policy: handler -> the one inspector guard it must call. A frame-level
+# action needs an open image, an action the server performs for the whole frame
+# needs a frame that has at least one box, and only the actions that edit the
+# selected box may demand a selection.
+GUARD_POLICY = {
+    "_applyBehaviorToTargets": "requireBox()",
+    "_applyAnimalIdToTargets": "requireBox()",
+    "_assignNextAnimalId": "requireBox()",
+    "_applyAllToPhoto": "requireBox()",
+    "_deleteSkeleton": "requireBox()",
+    "_autoDetectBehavior": "requireBoxesOnImage()",
+    "_autoSkeletonPose": "requireBoxesOnImage()",
+    "_linkFromPrev": "requireImage()",
+    "_handleSmartCopy": "requireImage()",
+    "auditBehaviorCurrent": "requireImage()",
+    "toggleMotionVector": "requireImage()",
+    "_autoDetectBehaviorQuiet": "requireImage()",
+    "_startTracking": "requireImage()",
+    "_validateBehavior": "requireImage()",
+}
+
+# Guards an image-level handler may use. `requireBoxesOnImage()` contains the name
+# `requireBox`, so the negative check below matches the call literal
+# `requireBox()` and never a prefix.
+IMAGE_LEVEL_GUARDS = frozenset({"requireImage()", "requireBoxesOnImage()"})
+
+
+def _handler_block(main: str, name: str) -> str:
+    """Body of a handler: a declaration, or the legacy ``window.x =`` assignment."""
+    for header in (
+        f"async function {name}(",
+        f"function {name}(",
+        f"window.{name} = async function (",
+        f"window.{name} = function (",
+    ):
+        if header in main:
+            return _function_block(main, header)
+    return ""
+
+
 def test_inspector_guards_module_is_the_single_gate():
     source = _js(INSPECTOR_GUARDS_JS)
-    for name in ("hasImage", "hasBox", "requireImage", "requireBox"):
+    for name in (
+        "hasImage",
+        "hasBox",
+        "requireImage",
+        "requireBox",
+        "hasBoxesOnImage",
+        "requireBoxesOnImage",
+    ):
         assert f"export function {name}(" in source, f"{name} must be exported"
     assert "'inspector.selectImage'" in source, "the image guard uses its own key"
     assert "'msg_dec384'" in source, "the box guard reuses the existing message"
+    assert "'inspector.noBoxes'" in source, "a frame without boxes has its own message"
     assert "'warning'" in source, "a failed guard warns through the haptic"
     box_guard = _function_block(source, "export function requireBox()")
     assert box_guard.index("hasImage()") < box_guard.index("hasBox()"), (
         "no image must be answered with the image guard, not with 'select a box'"
+    )
+    boxes_guard = _function_block(source, "export function requireBoxesOnImage()")
+    assert boxes_guard.index("hasImage()") < boxes_guard.index("hasBoxesOnImage()"), (
+        "no image must be answered with the image guard, not with 'no boxes'"
     )
     assert not re.search(r"\bwindow\.[A-Za-z_$][\w$]*\s*=(?!=)", source), (
         "the guards module must not add window globals"
@@ -1806,34 +1858,46 @@ def test_inspector_guards_module_is_the_single_gate():
     assert "from './features/inspector-guards.js'" in main, (
         "main.js must import the guards, not inline them"
     )
-    guarded = {
-        "_applyBehaviorToTargets(beh)": "requireBox()",
-        "_applyAnimalIdToTargets(aid)": "requireBox()",
-        "_assignNextAnimalId()": "requireBox()",
-        "_applyAllToPhoto()": "requireImage()",
-        "_autoDetectBehavior()": "requireImage()",
-        "_autoSkeletonPose()": "requireImage()",
-        "_startTracking()": "requireImage()",
-        "_linkFromPrev()": "requireImage()",
-        "_handleSmartCopy()": "requireImage()",
-        "auditBehaviorCurrent()": "requireImage()",
-        "_deleteSkeleton()": "requireBox()",
-        "toggleMotionVector()": "requireBox()",
-    }
-    missing = [
-        header
-        for header, guard in guarded.items()
-        if guard not in _function_block(main, f"function {header}")
-        and guard not in _function_block(main, f"async function {header}")
-    ]
+    blocks = {}
+    for handler, guard in GUARD_POLICY.items():
+        block = _handler_block(main, handler)
+        assert block, f"{handler} must exist in js/main.js: the policy names it"
+        blocks[handler] = block
+    missing = [h for h, guard in GUARD_POLICY.items() if guard not in blocks[h]]
     assert not missing, f"handlers without their inspector guard: {missing}"
 
+    # The defect S1 closes: an action the server performs for the whole frame
+    # must not ask for a selected box. Both halves of the policy are checked —
+    # the guard that is required, and the one guard that is forbidden.
+    asks_for_box = [
+        handler
+        for handler, guard in GUARD_POLICY.items()
+        if guard in IMAGE_LEVEL_GUARDS and "requireBox()" in blocks[handler]
+    ]
+    assert not asks_for_box, (
+        f"image-level handlers still demand a selected box: {asks_for_box}"
+    )
+
     # Owner decision: tracking takes video_id only, so it needs an image, never a box.
-    tracking = _function_block(main, "async function _startTracking()")
+    tracking = blocks["_startTracking"]
     assert "requireImage()" in tracking, "tracking still requires an open image"
     assert "requireBox()" not in tracking, (
         "_startTracking must not require a box: POST /api/videos/{id}/track "
         "carries no annotation selection"
+    )
+
+    # `_validateBehavior` is a `window.x =` assignment, not a declaration, so the
+    # block is located by that header. The image check answers first and the
+    # project check stays behind it.
+    assert "window._validateBehavior = async function (" in main, (
+        "the validation handler is an assignment; the policy must locate it there"
+    )
+    validate = blocks["_validateBehavior"]
+    assert "requireImage()" in validate, "validation needs an open image, not a box"
+    assert "requireBox()" not in validate, "validation works on the whole frame"
+    assert "window.currentProjectId" in validate, "the project check stays"
+    assert validate.index("requireImage()") < validate.index("window.currentProjectId"), (
+        "no image is answered before the project check"
     )
 
 

@@ -1,13 +1,21 @@
-"""Тесты predict_behavior_from_keypoints."""
+"""Тесты predict_behavior_from_keypoints.
+
+S2 (``docs/behavior-v2-plan.md`` §3.4) swapped the frame-reading heuristic for
+rules that read the pose **relative to the torso**: every threshold is in torso
+lengths (``services/behavior_geometry``), ``drink`` is never produced by the
+rules (owner decision), and ``walk``/``active`` need a measured motion. Each test
+below keeps the meaning it had before that swap and asserts the new contract.
+"""
 from __future__ import annotations
 import pytest
 
 from app import (
     predict_behavior_from_keypoints,
-    BEHAVIOR_DRINK_NOSE_Y,
-    BEHAVIOR_ACTIVE_DELTA,
-    BEHAVIOR_WALK_DELTA,
+    BEHAVIOR_HEAD_DOWN,
+    BEHAVIOR_LIE_HOOF,
+    BEHAVIOR_WALK_SPEED,
 )
+from services import behavior_rules as rules
 
 
 def kp(name, x, y, vis=1.0):
@@ -16,6 +24,25 @@ def kp(name, x, y, vis=1.0):
 
 def kps(**kv):
     return [kp(n, x, y) for n, (x, y) in kv.items()]
+
+
+def stand_rig(**overrides):
+    """Withers -> hip = 0.20 of the frame, so one torso length is 0.20.
+
+    Legal coordinates in the letterboxed 640x640 space; ``hoof`` sits 0.30 below
+    the spine (1.5 torso lengths) and the nose slightly above it, i.e. a standing
+    animal under rules v2.
+    """
+    points = {
+        "nose": (0.38, overrides.pop("nose_y", 0.38)),
+        "withers": (0.40, 0.40),
+        "mid_spine": (0.50, 0.40),
+        "hip": (0.60, 0.40),
+        "hoof_FL": (0.45, overrides.pop("hoof_y", 0.70)),
+        "hoof_FR": (0.55, overrides.pop("hoof2_y", 0.70)),
+    }
+    points.update(overrides)
+    return kps(**points)
 
 
 class TestEmptyAndIncomplete:
@@ -49,121 +76,103 @@ class TestEmptyAndIncomplete:
         assert r["reason"] == "no_visible_keypoints"
 
 
-class TestDrink:
-    def test_nose_at_bottom(self):
-        data = kps(nose=(0.5, BEHAVIOR_DRINK_NOSE_Y + 0.05),
-                   withers=(0.5, 0.4))
-        r = predict_behavior_from_keypoints(data)
-        assert r["behavior"] == "drink"
-        assert r["confidence"] >= 0.7
+class TestHeadDown:
+    """The shipped ``TestDrink``: a nose at the bottom of the frame.
 
-    def test_nose_just_below_threshold(self):
-        data = kps(nose=(0.5, BEHAVIOR_DRINK_NOSE_Y - 0.05),
-                   withers=(0.5, 0.4))
+    Rules v2 never answer ``drink`` (``eat`` and ``drink`` are one pose without a
+    drinking zone), so the same pose is now ``eat`` and the class is simply never
+    produced. The name of the class moved with the behaviour it pins.
+    """
+
+    def test_head_down_is_eat_and_never_drink(self):
+        data = stand_rig(nose_y=0.62)
+        r = predict_behavior_from_keypoints(data)
+        assert r["behavior"] == "eat", r["reason"]
+        assert r["reason"].startswith("nose_drop=")
+
+    def test_old_bottom_of_frame_pose_is_not_drink(self):
+        # The exact shape the shipped test used (no hooves, no hip): whatever the
+        # rules answer, "drink" is not in the vocabulary any more.
+        data = kps(nose=(0.5, 0.85), withers=(0.5, 0.4))
         r = predict_behavior_from_keypoints(data)
         assert r["behavior"] != "drink"
+        assert r["behavior"] in rules.PRODUCIBLE_CLASSES
 
 
 class TestEat:
-    def test_head_tilt_triggers_eat(self):
-        data = kps(
-            nose=(0.30, 0.55),
-            head_top=(0.35, 0.30),
-            withers=(0.50, 0.40),
-        )
+    def test_head_below_the_spine_triggers_eat(self):
+        # Nose 1.1 torso lengths below the spine: over the head_down threshold.
+        data = stand_rig(nose_y=0.62)
         r = predict_behavior_from_keypoints(data)
         assert r["behavior"] == "eat"
 
-    def test_no_tilt_no_eat(self):
-        data = kps(
-            nose=(0.30, 0.30),
-            head_top=(0.32, 0.29),
-            withers=(0.50, 0.40),
-            hoof_FL=(0.5, 0.85),
-            hoof_FR=(0.5, 0.85),
-        )
+    def test_head_above_the_spine_is_not_eat(self):
+        data = stand_rig(nose_y=0.34)
         r = predict_behavior_from_keypoints(data)
         assert r["behavior"] != "eat"
 
 
 class TestLieStand:
     def test_stand_when_hooves_far_below_spine(self):
-        data = kps(
-            nose=(0.30, 0.30),
-            head_top=(0.32, 0.29),
-            withers=(0.50, 0.40),
-            mid_spine=(0.50, 0.40),
-            hip=(0.50, 0.40),
-            hoof_FL=(0.5, 0.85),
-            hoof_FR=(0.5, 0.85),
-        )
+        data = stand_rig()
         r = predict_behavior_from_keypoints(data)
         assert r["behavior"] == "stand"
+        assert r["reason"].startswith("hoof_offset=")
 
     def test_lie_when_hooves_close_to_spine(self):
-        data = kps(
-            nose=(0.30, 0.30),
-            head_top=(0.32, 0.29),
-            withers=(0.50, 0.45),
-            mid_spine=(0.50, 0.45),
-            hip=(0.50, 0.45),
-            hoof_FL=(0.5, 0.50),
-            hoof_FR=(0.5, 0.50),
-        )
+        # Hooves 0.05 below the spine = 0.25 torso lengths < lie_hoof (0.35).
+        data = stand_rig(hoof_y=0.45, hoof2_y=0.45)
         r = predict_behavior_from_keypoints(data)
-        assert r["behavior"] == "lie"
+        assert r["behavior"] == "lie", r["reason"]
+        assert r["reason"].startswith("hoof_offset=")
 
 
 class TestMotion:
-    def test_active_on_large_delta(self):
-        # active требует 3 условия:
-        # delta > active_delta  И  delta/frame_gap > active_per_frame
-        # И  bbox_moved_ratio > BEHAVIOR_ACTIVE_BBOX_RATIO (0.20).
-        # Без bbox_moved_ratio поведение = walk, не active.
-        data = kps(nose=(0.5, 0.4), withers=(0.5, 0.4))
-        motion = {
-            "delta": BEHAVIOR_ACTIVE_DELTA + 0.05,
-            "from": [0.5, 0.5],
-            "to": [0.65, 0.5],
-            "bbox_moved_ratio": 0.3,
-        }
-        r = predict_behavior_from_keypoints(data, motion=motion)
-        assert r["behavior"] == "active"
+    """Motion classes are read as torso lengths per second, not per frame."""
 
-    def test_walk_on_medium_delta(self):
-        data = kps(nose=(0.5, 0.4), withers=(0.5, 0.4))
-        motion = {
-            "delta": (BEHAVIOR_WALK_DELTA + BEHAVIOR_ACTIVE_DELTA) / 2,
-            "from": [0.5, 0.5],
-            "to": [0.54, 0.5],
-        }
-        r = predict_behavior_from_keypoints(data, motion=motion)
-        assert r["behavior"] == "walk"
+    @staticmethod
+    def _motion(delta, dt_sec=None):
+        block = {"delta": delta, "from": [0.5, 0.5], "to": [0.5 + delta, 0.5]}
+        if dt_sec is not None:
+            block["dt_sec"] = dt_sec
+        return block
+
+    def test_active_on_a_fast_animal(self):
+        # 0.30 of the frame in 0.1 s across a 0.20 torso = 15 torso lengths/s,
+        # far above active_speed (1.0) with a 1.5-torso displacement.
+        data = stand_rig()
+        r = predict_behavior_from_keypoints(data, motion=self._motion(0.30, dt_sec=0.1))
+        assert r["behavior"] == "active", r["reason"]
+        assert r["motion"]["active_threshold"] == pytest.approx(
+            rules.DEFAULT_THRESHOLDS["active_speed"])
+
+    def test_walk_on_a_slow_animal(self):
+        # 0.06 of the frame in 1 s across a 0.20 torso = 0.30 torso lengths/s:
+        # above walk_speed (0.25), below active_speed (1.0).
+        data = stand_rig()
+        r = predict_behavior_from_keypoints(data, motion=self._motion(0.06, dt_sec=1.0))
+        assert r["behavior"] == "walk", r["reason"]
 
     def test_static_when_delta_small(self):
-        data = kps(
-            nose=(0.3, 0.3), head_top=(0.32, 0.29),
-            withers=(0.5, 0.4),
-            hoof_FL=(0.5, 0.85), hoof_FR=(0.5, 0.85),
-        )
-        motion = {"delta": 0.001, "from": [0.5, 0.5], "to": [0.501, 0.5]}
-        r = predict_behavior_from_keypoints(data, motion=motion)
+        data = stand_rig()
+        r = predict_behavior_from_keypoints(
+            data, motion=self._motion(0.001, dt_sec=1.0))
         assert r["behavior"] in ("stand", "lie")
 
-    def test_drink_beats_active(self):
-        # Приоритет drink выше motion — пьющая
-        # свинья может двигаться. Раньше тест ожидал active, но это
-        # расходилось с фактической логикой (drink проверяется ДО motion).
-        data = kps(nose=(0.5, 0.90), withers=(0.5, 0.4))
-        motion = {"delta": 0.20, "from": [0.3, 0.5], "to": [0.5, 0.5]}
-        r = predict_behavior_from_keypoints(data, motion=motion)
-        assert r["behavior"] == "drink"
+    def test_motion_outranks_a_low_head(self):
+        # Plan §3.4: the movement branches come first, so a drinking/eating pose
+        # on a moving animal is "active", not "eat". ``drink`` is not produced.
+        data = stand_rig(nose_y=0.62)
+        r = predict_behavior_from_keypoints(
+            data, motion=self._motion(0.30, dt_sec=0.1))
+        assert r["behavior"] == "active", r["reason"]
 
-    def test_drink_beats_walk(self):
-        data = kps(nose=(0.5, 0.90), withers=(0.5, 0.4))
-        motion = {"delta": 0.03, "from": [0.5, 0.5], "to": [0.53, 0.5]}
-        r = predict_behavior_from_keypoints(data, motion=motion)
-        assert r["behavior"] == "drink"
+    def test_motion_without_seconds_is_not_walk(self):
+        # A motion block with no dt/frame_gap measures a displacement, not a
+        # speed: rules v2 must not invent a velocity for it.
+        data = stand_rig()
+        r = predict_behavior_from_keypoints(data, motion=self._motion(0.30))
+        assert r["behavior"] not in ("walk", "active"), r["reason"]
 
 
 class TestResponseShape:
@@ -172,23 +181,33 @@ class TestResponseShape:
         for key in ("behavior", "confidence", "reason"):
             assert key in r
 
+    def test_rules_response_names_its_source_and_engine(self):
+        r = predict_behavior_from_keypoints(stand_rig())
+        assert r["source"] == "rules"
+        assert r["engine"] == "rules"
+
     def test_motion_block_is_passed_through(self):
-        data = kps(nose=(0.5, 0.4), withers=(0.5, 0.4))
+        data = stand_rig()
         motion = {"delta": 0.10, "from": [0.5, 0.5], "to": [0.6, 0.5]}
         r = predict_behavior_from_keypoints(data, motion=motion)
         assert r["motion"] is not None
         assert r["motion"]["delta"] == pytest.approx(0.10)
 
-    def test_diag_present_when_points_valid(self):
-        data = kps(
-            nose=(0.3, 0.3), head_top=(0.32, 0.29),
-            withers=(0.5, 0.4),
-            hoof_FL=(0.5, 0.85), hoof_FR=(0.5, 0.85),
-        )
+    def test_diag_carries_the_measurements(self):
+        data = stand_rig()
         r = predict_behavior_from_keypoints(data)
         assert "diag" in r
-        assert "nose_y" in r["diag"]
-        assert r["diag"]["nose_y"] == pytest.approx(0.3)
+        assert r["diag"]["nose_drop"] == pytest.approx((0.38 - 0.40) / 0.20, abs=1e-4)
+        assert r["diag"]["hoof_offset"] == pytest.approx((0.70 - 0.40) / 0.20, abs=1e-4)
+        assert r["diag"]["bbox_provided"] is False
+
+    def test_thresholds_come_from_config_by_default(self):
+        r = predict_behavior_from_keypoints(stand_rig(), thresholds={})
+        thresholds = rules.DEFAULT_THRESHOLDS
+        assert thresholds["head_down"] == pytest.approx(BEHAVIOR_HEAD_DOWN)
+        assert thresholds["lie_hoof"] == pytest.approx(BEHAVIOR_LIE_HOOF)
+        assert thresholds["walk_speed"] == pytest.approx(BEHAVIOR_WALK_SPEED)
+        assert r["behavior"] == "stand"
 
 
 def test_calibrate_invalidates_cache():

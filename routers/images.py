@@ -585,6 +585,25 @@ def get_annotations(image_id: int, user: dict = Depends(get_current_user), db: S
             kps_by_ann[kp.annotation_id].append({"name": kp.name, "x": kp.x, "y": kp.y, "visibility": kp.visibility})
     return [{"id": a.id, "x": a.x, "y": a.y, "w": a.w, "h": a.h, "label": a.label, "confidence": a.confidence, "frozen": bool(a.is_frozen), "behavior": a.behavior, "animal_id": a.animal_id, "keypoints": kps_by_ann.get(a.id, [])} for a in rows]
 
+def _behavior_source_for_save(previous_source, previous_behavior,
+                              new_behavior, requested_source):
+    """Which ``behavior_source`` a save must store — derived from the row, not the client.
+
+    The canvas never sends ``behavior_source``, so trusting the request erased a
+    stored ``heuristic``/``classifier`` on every save (bug 5). The rules:
+
+    * nothing changed about ``behavior`` -> the stored source still describes
+      the label, keep it (a request may not relabel provenance for free);
+    * ``behavior`` changed -> the human did it, so it is ``manual`` unless the
+      request names a valid source (import, pipeline, API v2 client);
+    * ``behavior=None`` -> nothing to attribute, keep whatever is stored and
+      never write ``NULL`` over a source the client merely omitted.
+    """
+    if new_behavior is None or new_behavior == previous_behavior:
+        return previous_source
+    return requested_source or "manual"
+
+
 @router.post("/api/images/{image_id}/annotations", dependencies=[Depends(require_permission("annotation.write"))])
 def save_annotations(image_id: int, annotations: list[AnnotationIn],
                      revision: Optional[int] = None,
@@ -696,9 +715,13 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
             ann.label = a.label
             ann.confidence = a.confidence
             ann.is_frozen = bool(a.frozen)
+            # Read the stored pair BEFORE overwriting: the source describes the
+            # label this row carries after the save (bug 5).
+            ann.behavior_source = _behavior_source_for_save(
+                ann.behavior_source, ann.behavior, a.behavior,
+                getattr(a, "behavior_source", None))
             ann.behavior = a.behavior
             ann.animal_id = a.animal_id
-            ann.behavior_source = getattr(a, "behavior_source", None)
             incoming_ids.add(a.id)
             updated += 1
             saved_ids.append(int(a.id))
@@ -720,7 +743,9 @@ def save_annotations(image_id: int, annotations: list[AnnotationIn],
                 label=a.label, confidence=a.confidence,
                 is_frozen=bool(a.frozen),
                 behavior=a.behavior, animal_id=a.animal_id,
-                behavior_source=getattr(a, "behavior_source", None),
+                behavior_source=_behavior_source_for_save(
+                    None, None, a.behavior,
+                    getattr(a, "behavior_source", None)),
             )
             db.add(ann)
             db.flush()

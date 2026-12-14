@@ -1,25 +1,49 @@
-"""[STAGE1-D:test-behavior-bbox] Тесты bbox-relative поведения."""
+"""Тесты поведения относительно торса (bbox в кадре, S2 rules v2)."""
 import pytest
 from services.behavior_service import predict_behavior_from_keypoints
+from services import behavior_rules as rules
 
 
 def kp(name, x, y, vis=1.0):
     return {"name": name, "x": x, "y": y, "visibility": vis}
 
 
-class TestBboxRelative:
-    def test_drink_works_on_169_frame(self):
+def head_down_rig():
+    """A pig whose nose hangs well below the spine, measured in torso lengths.
+
+    Withers -> hip is 0.10 of the frame, so the bbox and the keypoints agree on
+    the scale; the hooves keep the animal standing (``hoof_offset`` 3.5) so the
+    only branch left is ``nose_drop >= head_down``.
+    """
+    return [
+        kp("nose", 0.40, 0.84),
+        kp("head_top", 0.42, 0.45),
+        kp("withers", 0.50, 0.50),
+        kp("mid_spine", 0.55, 0.50),
+        kp("hip", 0.60, 0.50),
+        kp("hoof_FL", 0.45, 0.85),
+        kp("hoof_FR", 0.55, 0.85),
+    ]
+
+
+class TestHeadDown:
+    """The shipped ``TestDrink``: a nose at the bottom of the frame is ``eat``.
+
+    Rules v2 never answer ``drink`` (owner decision, plan §2.1), so the class
+    these frames used to receive no longer exists and the expectation moved to
+    the class a human labels such a frame with.
+    """
+
+    def test_head_down_on_169_frame(self):
         bbox = {"x": 0.1, "y": 0.3, "w": 0.6, "h": 0.6}
-        data = [kp("nose", 0.4, 0.84), kp("withers", 0.5, 0.5)]
-        r = predict_behavior_from_keypoints(data, bbox=bbox)
-        assert r["behavior"] == "drink"
+        r = predict_behavior_from_keypoints(head_down_rig(), bbox=bbox)
+        assert r["behavior"] == "eat", r["reason"]
         assert r.get("diag", {}).get("bbox_provided") is True
 
-    def test_drink_works_on_11_frame(self):
+    def test_head_down_on_11_frame(self):
         bbox = {"x": 0.2, "y": 0.2, "w": 0.6, "h": 0.6}
-        data = [kp("nose", 0.5, 0.75), kp("withers", 0.5, 0.4)]
-        r = predict_behavior_from_keypoints(data, bbox=bbox)
-        assert r["behavior"] == "drink"
+        r = predict_behavior_from_keypoints(head_down_rig(), bbox=bbox)
+        assert r["behavior"] == "eat", r["reason"]
 
     def test_deprecated_when_no_bbox(self):
         data = [kp("nose", 0.5, 0.9), kp("withers", 0.5, 0.4)]
@@ -39,6 +63,7 @@ class TestBboxRelative:
                 kp("hoof_FL", 0.3, 0.5), kp("hoof_FR", 0.3, 0.5)]
         r = predict_behavior_from_keypoints(data, bbox=bbox)
         assert r["behavior"] != "drink"
+        assert r["behavior"] in rules.PRODUCIBLE_CLASSES
 
     def test_zero_bbox_height_safe(self):
         bbox = {"x": 0.1, "y": 0.1, "w": 0.3, "h": 0.0}
@@ -49,6 +74,7 @@ class TestBboxRelative:
     def test_empty_keypoints(self):
         r = predict_behavior_from_keypoints([], bbox={"x": 0, "y": 0, "w": 1, "h": 1})
         assert r["behavior"] is None
+
 
 # _check_motion возвращает bbox_moved_ratio
 class TestCheckMotionBboxRatio:

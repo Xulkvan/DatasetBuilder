@@ -4,9 +4,11 @@ from database import SessionLocal, DB_ENGINE
 from models import (
     Project, ImageModel, Annotation, Tag, ImageTag, Video, Keypoint,
     Webhook, DatasetVersion, Stream, ProjectKeypointSchema,
-    UserProjectAccess, BehaviorValidation, ImageLock,
+    UserProjectAccess, BehaviorValidation, ImageLock, BehaviorCalibration,
+    Setting,
 )
 from logger import log_status
+from services.behavior_service import invalidate_thresholds_cache
 from services.image_service import _remove_thumb, _remove_file_safe
 from sqlalchemy import func
 
@@ -51,6 +53,20 @@ def _purge_projects(db, project_ids: list) -> int:
     db.query(ProjectKeypointSchema).filter(
         ProjectKeypointSchema.project_id.in_(project_ids)
     ).delete(synchronize_session=False)
+    # The v2 behaviour calibration is keyed by project id without a foreign key
+    # (models.BehaviorCalibration). SQLite hands a new project the id of the
+    # deleted one, so a surviving row would silently become the next project's
+    # thresholds and metrics — the row must go with the project.
+    db.query(BehaviorCalibration).filter(
+        BehaviorCalibration.project_id.in_(project_ids)
+    ).delete(synchronize_session=False)
+    # [BEHAVIOR-V2 S3] The engine word (``behavior_engine_<id>``) is one more
+    # id-keyed setting with the same defect as the calibration row: a project
+    # that takes the id must not inherit the deleted project's engine. Deleted
+    # before the commit, with the rows above.
+    db.query(Setting).filter(
+        Setting.key.in_([f"behavior_engine_{int(pid)}" for pid in project_ids])
+    ).delete(synchronize_session=False)
     db.query(UserProjectAccess).filter(
         UserProjectAccess.project_id.in_(project_ids)
     ).delete(synchronize_session=False)
@@ -82,6 +98,33 @@ def _purge_projects(db, project_ids: list) -> int:
     db.query(Tag).filter(Tag.project_id.in_(project_ids)).delete(synchronize_session=False)
     db.query(Project).filter(Project.id.in_(project_ids)).delete(synchronize_session=False)
     db.commit()
+
+    # The thresholds cache is keyed by project id with a 60 s TTL: without this
+    # it would keep answering the purged calibration to the project that takes
+    # the id, long after the row is gone.
+    for _pid in project_ids:
+        invalidate_thresholds_cache(_pid)
+
+    # [BEHAVIOR-V2 S3] The ML artifact lives under ``models/behavior`` and is
+    # keyed by the project id alone, so a project that takes the id would answer
+    # with a model trained on the deleted project's images (and its meta would
+    # report the deleted project's label distribution). DB first, disk second:
+    # the settings row went with the commit above, these files go now, best
+    # effort, and the in-process handle cache is dropped so the next prediction
+    # re-reads the (now absent) pair.
+    try:
+        from services import behavior_model
+        for _pid in project_ids:
+            behavior_model.invalidate_model_cache(_pid)
+            _legacy = behavior_model.legacy_artifact_path(_pid)
+            for _path in (behavior_model.artifact_path(_pid),
+                          behavior_model.meta_path(_pid),
+                          _legacy,
+                          os.path.splitext(_legacy)[0] + ".meta.json"):
+                _remove_file_safe(_path)
+    except Exception:
+        log.warning("project purge: behaviour artifacts of %s were not removed",
+                    project_ids)
 
     for p in img_paths:
         _remove_file_safe(p)

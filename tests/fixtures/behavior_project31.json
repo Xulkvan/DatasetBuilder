@@ -1,0 +1,2786 @@
+[
+  {
+    "annotation_id": 17764,
+    "image_id": 4207,
+    "group": "animal:1",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.0066514,
+      "y": 0.218948,
+      "w": 0.91582,
+      "h": 0.55991
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.239935,
+        "y": 0.383156,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.38894,
+        "y": 0.219343,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.203841,
+        "y": 0.223045,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.654558,
+        "y": 0.217492,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.562008,
+        "y": 0.258214,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.662888,
+        "y": 0.226747,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.754512,
+        "y": 0.225821,
+        "visibility": 0.0
+      },
+      {
+        "name": "hip",
+        "x": 0.85354,
+        "y": 0.225821,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.895187,
+        "y": 0.236002,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.699907,
+        "y": 0.588616,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.722119,
+        "y": 0.745951,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.503702,
+        "y": 0.602499,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.484267,
+        "y": 0.724665,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.829477,
+        "y": 0.431282,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.811893,
+        "y": 0.527534,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.766543,
+        "y": 0.432207,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.753586,
+        "y": 0.509024,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17765,
+    "image_id": 4208,
+    "group": "animal:1",
+    "behavior": "walk",
+    "bbox": {
+      "x": 0.0966041,
+      "y": 0.21879,
+      "w": 0.840792,
+      "h": 0.561494
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.305646,
+        "y": 0.261916,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.437066,
+        "y": 0.2323,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.244563,
+        "y": 0.219343,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.671217,
+        "y": 0.221194,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.61106,
+        "y": 0.325775,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.694354,
+        "y": 0.260065,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.761916,
+        "y": 0.24248,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.857242,
+        "y": 0.235076,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.900741,
+        "y": 0.268394,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.712864,
+        "y": 0.670986,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.728598,
+        "y": 0.765386,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.520361,
+        "y": 0.663582,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.487043,
+        "y": 0.759833,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.850763,
+        "y": 0.481259,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.838732,
+        "y": 0.580287,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.785053,
+        "y": 0.476631,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.783202,
+        "y": 0.543267,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17766,
+    "image_id": 4209,
+    "group": "animal:1",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.0551961,
+      "y": 0.21875,
+      "w": 0.884624,
+      "h": 0.5625
+    },
+    "points": [
+      {
+        "name": "ear_L",
+        "x": 0.27603,
+        "y": 0.225821,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.568487,
+        "y": 0.229523,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.41578,
+        "y": 0.32485,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.821148,
+        "y": 0.299861,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.85354,
+        "y": 0.557149,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.795234,
+        "y": 0.549746,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.691578,
+        "y": 0.783896,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.519435,
+        "y": 0.779269,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.835956,
+        "y": 0.649699,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.784128,
+        "y": 0.61453,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.693429,
+        "y": 0.75428,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.51851,
+        "y": 0.759833,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.700833,
+        "y": 0.327626,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.557381,
+        "y": 0.405368,
+        "visibility": 0.0
+      },
+      {
+        "name": "nose",
+        "x": 0.169597,
+        "y": 0.414623,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.892411,
+        "y": 0.330403,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.617538,
+        "y": 0.362795,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17767,
+    "image_id": 4210,
+    "group": "animal:2",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.0,
+      "y": 0.311056,
+      "w": 0.417772,
+      "h": 0.369425
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.0400278,
+        "y": 0.600648,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.0724202,
+        "y": 0.477557,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.00763536,
+        "y": 0.4646,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.120546,
+        "y": 0.470153,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.115919,
+        "y": 0.406293,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.199213,
+        "y": 0.360944,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.279732,
+        "y": 0.337807,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.400972,
+        "y": 0.334105,
+        "visibility": 0.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.436141,
+        "y": 0.373901,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.288987,
+        "y": 0.571032,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.28621,
+        "y": 0.633966,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.208468,
+        "y": 0.569181,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.195511,
+        "y": 0.630264,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.475937,
+        "y": 0.514577,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.460204,
+        "y": 0.558075,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.43429,
+        "y": 0.498843,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.426886,
+        "y": 0.531236,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17768,
+    "image_id": 4210,
+    "group": "animal:1",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.340004,
+      "y": 0.218441,
+      "w": 0.659211,
+      "h": 0.561607
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.589773,
+        "y": 0.347062,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.533318,
+        "y": 0.311893,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.366728,
+        "y": 0.234151,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.735076,
+        "y": 0.2323,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.677696,
+        "y": 0.386858,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.721194,
+        "y": 0.368348,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.777649,
+        "y": 0.344285,
+        "visibility": 0.0
+      },
+      {
+        "name": "hip",
+        "x": 0.85354,
+        "y": 0.325775,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.931282,
+        "y": 0.360944,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.737853,
+        "y": 0.750578,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.740629,
+        "y": 0.774641,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.544424,
+        "y": 0.752429,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.5472,
+        "y": 0.771865,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.887783,
+        "y": 0.581212,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.87205,
+        "y": 0.686719,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.833179,
+        "y": 0.571032,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.819297,
+        "y": 0.643221,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17769,
+    "image_id": 4213,
+    "group": "animal:1",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.211663,
+      "y": 0.314813,
+      "w": 0.715788,
+      "h": 0.465223
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.282508,
+        "y": 0.759833,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.348218,
+        "y": 0.582138,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.357473,
+        "y": 0.532161,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.235308,
+        "y": 0.478482,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.429662,
+        "y": 0.480333,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.546275,
+        "y": 0.41925,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.661037,
+        "y": 0.36187,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.827626,
+        "y": 0.338732,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.875752,
+        "y": 0.405368,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.646229,
+        "y": 0.732994,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.638825,
+        "y": 0.769088,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.53702,
+        "y": 0.708931,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.521286,
+        "y": 0.751504,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.842434,
+        "y": 0.593244,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.826701,
+        "y": 0.682092,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.784128,
+        "y": 0.583063,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.763767,
+        "y": 0.658954,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17770,
+    "image_id": 4213,
+    "group": "animal:2",
+    "behavior": "eat",
+    "bbox": {
+      "x": 9.68933e-05,
+      "y": 0.338751,
+      "w": 0.464108,
+      "h": 0.391357
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.0539102,
+        "y": 0.701527,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.0224433,
+        "y": 0.601573,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.0187413,
+        "y": 0.636742,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.00485888,
+        "y": 0.589542,
+        "visibility": 0.0
+      },
+      {
+        "name": "neck",
+        "x": 0.0668672,
+        "y": 0.494216,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.13813,
+        "y": 0.415548,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.242712,
+        "y": 0.37205,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.379685,
+        "y": 0.360944,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.425035,
+        "y": 0.417399,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.256594,
+        "y": 0.587691,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.261222,
+        "y": 0.652476,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.196437,
+        "y": 0.592318,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.174225,
+        "y": 0.650625,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.436141,
+        "y": 0.498843,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.419482,
+        "y": 0.546969,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.375058,
+        "y": 0.508098,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.355622,
+        "y": 0.553447,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17771,
+    "image_id": 4214,
+    "group": "animal:2",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.0,
+      "y": 0.333418,
+      "w": 0.475189,
+      "h": 0.396577
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.0520592,
+        "y": 0.6969,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.0150393,
+        "y": 0.568255,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.0141138,
+        "y": 0.621934,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.00670984,
+        "y": 0.551597,
+        "visibility": 0.0
+      },
+      {
+        "name": "neck",
+        "x": 0.0557612,
+        "y": 0.458121,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.131652,
+        "y": 0.396113,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.242712,
+        "y": 0.365571,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.400972,
+        "y": 0.365571,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.436141,
+        "y": 0.40907,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.254743,
+        "y": 0.583989,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.265849,
+        "y": 0.636742,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.20199,
+        "y": 0.58584,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.179778,
+        "y": 0.637668,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.421333,
+        "y": 0.504396,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.414854,
+        "y": 0.559001,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.396344,
+        "y": 0.509949,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.376909,
+        "y": 0.547894,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17772,
+    "image_id": 4214,
+    "group": "animal:1",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.2946,
+      "y": 0.302432,
+      "w": 0.649059,
+      "h": 0.476936
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.367654,
+        "y": 0.750578,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.400972,
+        "y": 0.598797,
+        "visibility": 0.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.363952,
+        "y": 0.599722,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.350069,
+        "y": 0.558075,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.470384,
+        "y": 0.475706,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.562934,
+        "y": 0.388709,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.70546,
+        "y": 0.341509,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.834105,
+        "y": 0.325775,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.898889,
+        "y": 0.403517,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.64808,
+        "y": 0.67839,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.646229,
+        "y": 0.753355,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.577742,
+        "y": 0.644146,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.553679,
+        "y": 0.711708,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.845211,
+        "y": 0.581212,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.822073,
+        "y": 0.680241,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.790606,
+        "y": 0.560851,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.76099,
+        "y": 0.645072,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17773,
+    "image_id": 4215,
+    "group": "animal:2",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.0,
+      "y": 0.316855,
+      "w": 0.518971,
+      "h": 0.389476
+    },
+    "points": [
+      {
+        "name": "ear_L",
+        "x": 0.114068,
+        "y": 0.598797,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.0196668,
+        "y": 0.598797,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.0992596,
+        "y": 0.566404,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.468533,
+        "y": 0.345211,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.48982,
+        "y": 0.484035,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.455576,
+        "y": 0.492365,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.326007,
+        "y": 0.63304,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.253818,
+        "y": 0.617307,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.476863,
+        "y": 0.558075,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.443545,
+        "y": 0.546044,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.321379,
+        "y": 0.564553,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.265849,
+        "y": 0.566404,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.345442,
+        "y": 0.340583,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.119621,
+        "y": 0.478482,
+        "visibility": 1.0
+      },
+      {
+        "name": "nose",
+        "x": 0.128876,
+        "y": 0.685794,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.502777,
+        "y": 0.394262,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.201064,
+        "y": 0.377603,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17774,
+    "image_id": 4215,
+    "group": "animal:1",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.408016,
+      "y": 0.281618,
+      "w": 0.59178,
+      "h": 0.49062
+    },
+    "points": [
+      {
+        "name": "ear_L",
+        "x": 0.471248,
+        "y": 0.587438,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.45859,
+        "y": 0.544596,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.505001,
+        "y": 0.586486,
+        "visibility": 0.0
+      },
+      {
+        "name": "hip",
+        "x": 0.89991,
+        "y": 0.305631,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.910036,
+        "y": 0.568397,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.86025,
+        "y": 0.547451,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.728614,
+        "y": 0.745479,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.644231,
+        "y": 0.702637,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.88894,
+        "y": 0.670267,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.833247,
+        "y": 0.634089,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.730302,
+        "y": 0.668363,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.666171,
+        "y": 0.633136,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.782618,
+        "y": 0.321816,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.568287,
+        "y": 0.459863,
+        "visibility": 1.0
+      },
+      {
+        "name": "nose",
+        "x": 0.474623,
+        "y": 0.742622,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.958977,
+        "y": 0.385603,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.65267,
+        "y": 0.37037,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17776,
+    "image_id": 4216,
+    "group": "animal:1",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.549502,
+      "y": 0.283073,
+      "w": 0.450498,
+      "h": 0.483849
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.646229,
+        "y": 0.610828,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.670292,
+        "y": 0.443313,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.797085,
+        "y": 0.352615,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.560157,
+        "y": 0.366497,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.748959,
+        "y": 0.357242,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.813744,
+        "y": 0.326701,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.899815,
+        "y": 0.31652,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.985886,
+        "y": 0.304489,
+        "visibility": 0.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.996067,
+        "y": 0.351689,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.834105,
+        "y": 0.645072,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.830403,
+        "y": 0.726516,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.722119,
+        "y": 0.598797,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.710088,
+        "y": 0.668209,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.979408,
+        "y": 0.559926,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.958121,
+        "y": 0.644146,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.917399,
+        "y": 0.537714,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.892411,
+        "y": 0.613605,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17777,
+    "image_id": 4216,
+    "group": "animal:4",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.0929786,
+      "y": 0.334326,
+      "w": 0.269368,
+      "h": 0.185162
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.120546,
+        "y": 0.498843,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.148555,
+        "y": 0.432143,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.109744,
+        "y": 0.445747,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.13015,
+        "y": 0.428541,
+        "visibility": 0.0
+      },
+      {
+        "name": "neck",
+        "x": 0.187767,
+        "y": 0.382528,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.247785,
+        "y": 0.359321,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.327408,
+        "y": 0.345317,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.356617,
+        "y": 0.349318,
+        "visibility": 0.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.369821,
+        "y": 0.376126,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.23018,
+        "y": 0.45775,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.23338,
+        "y": 0.493761,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.218976,
+        "y": 0.467753,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.217776,
+        "y": 0.492961,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.341012,
+        "y": 0.436544,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.341812,
+        "y": 0.452549,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.330609,
+        "y": 0.434543,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.326608,
+        "y": 0.452949,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17778,
+    "image_id": 4216,
+    "group": "animal:2",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.106091,
+      "y": 0.318573,
+      "w": 0.453991,
+      "h": 0.385279
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.229755,
+        "y": 0.667284,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.214947,
+        "y": 0.575659,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.251041,
+        "y": 0.575659,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.126099,
+        "y": 0.575659,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.235308,
+        "y": 0.45627,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.290838,
+        "y": 0.371124,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.389866,
+        "y": 0.340583,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.486118,
+        "y": 0.330403,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.52869,
+        "y": 0.385007,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.393568,
+        "y": 0.561777,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.396344,
+        "y": 0.601573,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.313975,
+        "y": 0.555298,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.312124,
+        "y": 0.600648,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.517584,
+        "y": 0.499769,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.512031,
+        "y": 0.552522,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.498149,
+        "y": 0.490514,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.493522,
+        "y": 0.543267,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17779,
+    "image_id": 4217,
+    "group": "animal:3",
+    "behavior": "stand",
+    "bbox": {
+      "x": 7.72953e-05,
+      "y": 0.291532,
+      "w": 0.284566,
+      "h": 0.315606
+    },
+    "points": [
+      {
+        "name": "ear_L",
+        "x": 0.00763931,
+        "y": 0.372,
+        "visibility": 0.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.0106648,
+        "y": 0.354754,
+        "visibility": 0.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.0161106,
+        "y": 0.383496,
+        "visibility": 0.0
+      },
+      {
+        "name": "hip",
+        "x": 0.166821,
+        "y": 0.341509,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.201064,
+        "y": 0.521981,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.190884,
+        "y": 0.513651,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.0215178,
+        "y": 0.538639,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.0131883,
+        "y": 0.517353,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.195511,
+        "y": 0.571032,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.182554,
+        "y": 0.582138,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.0233688,
+        "y": 0.519204,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.0150393,
+        "y": 0.500694,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.0733457,
+        "y": 0.327626,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.0197412,
+        "y": 0.366251,
+        "visibility": 0.0
+      },
+      {
+        "name": "nose",
+        "x": 0.00824439,
+        "y": 0.399229,
+        "visibility": 0.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.236233,
+        "y": 0.398889,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.0260947,
+        "y": 0.340232,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17780,
+    "image_id": 4217,
+    "group": "animal:1",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.688193,
+      "y": 0.302575,
+      "w": 0.311697,
+      "h": 0.470405
+    },
+    "points": [
+      {
+        "name": "ear_L",
+        "x": 0.9646,
+        "y": 0.379454,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.706386,
+        "y": 0.386858,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.821148,
+        "y": 0.4646,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.980294,
+        "y": 0.366536,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.975706,
+        "y": 0.555298,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.900741,
+        "y": 0.540491,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.947015,
+        "y": 0.745951,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.782277,
+        "y": 0.67839,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.972004,
+        "y": 0.608052,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.898889,
+        "y": 0.582138,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.95627,
+        "y": 0.661731,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.78783,
+        "y": 0.583989,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.96629,
+        "y": 0.34733,
+        "visibility": 0.0
+      },
+      {
+        "name": "neck",
+        "x": 0.861869,
+        "y": 0.383156,
+        "visibility": 1.0
+      },
+      {
+        "name": "nose",
+        "x": 0.825775,
+        "y": 0.649699,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.993898,
+        "y": 0.390943,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.910921,
+        "y": 0.350764,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17781,
+    "image_id": 4217,
+    "group": "animal:2",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.31521,
+      "y": 0.328989,
+      "w": 0.354193,
+      "h": 0.303039
+    },
+    "points": [
+      {
+        "name": "ear_L",
+        "x": 0.451874,
+        "y": 0.489588,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.331559,
+        "y": 0.475706,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.39727,
+        "y": 0.492365,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.609209,
+        "y": 0.345211,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.615687,
+        "y": 0.506247,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.593475,
+        "y": 0.500694,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.506478,
+        "y": 0.602499,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.422258,
+        "y": 0.571032,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.605507,
+        "y": 0.556224,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.587922,
+        "y": 0.544192,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.506478,
+        "y": 0.562702,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.425035,
+        "y": 0.528459,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.512031,
+        "y": 0.351689,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.40745,
+        "y": 0.430356,
+        "visibility": 1.0
+      },
+      {
+        "name": "nose",
+        "x": 0.392642,
+        "y": 0.597871,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.636974,
+        "y": 0.391485,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.420407,
+        "y": 0.375752,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17782,
+    "image_id": 4217,
+    "group": "animal:4",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.235916,
+      "y": 0.339532,
+      "w": 0.235792,
+      "h": 0.208127
+    },
+    "points": [
+      {
+        "name": "ear_L",
+        "x": 0.253455,
+        "y": 0.471766,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.253455,
+        "y": 0.441604,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.275151,
+        "y": 0.446367,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.442893,
+        "y": 0.352706,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.437073,
+        "y": 0.441075,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.428606,
+        "y": 0.440546,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.370399,
+        "y": 0.515686,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.327537,
+        "y": 0.540027,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.439189,
+        "y": 0.457479,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.422256,
+        "y": 0.458537,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.371986,
+        "y": 0.482349,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.337591,
+        "y": 0.505632,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.38204,
+        "y": 0.35641,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.292084,
+        "y": 0.412501,
+        "visibility": 1.0
+      },
+      {
+        "name": "nose",
+        "x": 0.253455,
+        "y": 0.507749,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.459297,
+        "y": 0.380222,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.314838,
+        "y": 0.382868,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17783,
+    "image_id": 4218,
+    "group": "animal:2",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.476783,
+      "y": 0.337499,
+      "w": 0.294756,
+      "h": 0.294154
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.556954,
+        "y": 0.580839,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.552191,
+        "y": 0.478712,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.622569,
+        "y": 0.475537,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.500863,
+        "y": 0.460192,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.550604,
+        "y": 0.432147,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.580766,
+        "y": 0.388227,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.641089,
+        "y": 0.36124,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.706176,
+        "y": 0.351186,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.754329,
+        "y": 0.397222,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.617277,
+        "y": 0.558615,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.606694,
+        "y": 0.611531,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.530496,
+        "y": 0.565494,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.517267,
+        "y": 0.597772,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.714642,
+        "y": 0.510462,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.701413,
+        "y": 0.569198,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.689243,
+        "y": 0.512578,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.679718,
+        "y": 0.558086,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17784,
+    "image_id": 4218,
+    "group": "animal:5",
+    "behavior": "stand",
+    "bbox": {
+      "x": 4.33922e-06,
+      "y": 0.279955,
+      "w": 0.31899,
+      "h": 0.499681
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.213096,
+        "y": 0.590467,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.126099,
+        "y": 0.443313,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.3149,
+        "y": 0.418325,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.00578436,
+        "y": 0.392411,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.0650162,
+        "y": 0.347987,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.0141138,
+        "y": 0.308191,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.0141138,
+        "y": 0.332254,
+        "visibility": 0.0
+      },
+      {
+        "name": "hip",
+        "x": 0.0261453,
+        "y": 0.330403,
+        "visibility": 0.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.0131883,
+        "y": 0.34336,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.144609,
+        "y": 0.692272,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.168672,
+        "y": 0.773716,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.0122628,
+        "y": 0.670986,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.0215178,
+        "y": 0.711708,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.0316983,
+        "y": 0.558075,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.0344748,
+        "y": 0.580287,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.0187413,
+        "y": 0.555298,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.0150393,
+        "y": 0.575659,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17785,
+    "image_id": 4218,
+    "group": "animal:6",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.739003,
+      "y": 0.356743,
+      "w": 0.192426,
+      "h": 0.148107
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.905624,
+        "y": 0.493932,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.913975,
+        "y": 0.453921,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.923717,
+        "y": 0.458792,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.922325,
+        "y": 0.451137,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.903885,
+        "y": 0.418432,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.872919,
+        "y": 0.389554,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.810292,
+        "y": 0.36833,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.747665,
+        "y": 0.364851,
+        "visibility": 0.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.744533,
+        "y": 0.380508,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.822469,
+        "y": 0.454268,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.821426,
+        "y": 0.486626,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.834995,
+        "y": 0.458444,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.834647,
+        "y": 0.491497,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.747317,
+        "y": 0.441395,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.748013,
+        "y": 0.461227,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.751144,
+        "y": 0.440351,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.753232,
+        "y": 0.463663,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17787,
+    "image_id": 4218,
+    "group": "animal:4",
+    "behavior": "eat",
+    "bbox": {
+      "x": 0.325543,
+      "y": 0.346802,
+      "w": 0.240316,
+      "h": 0.209142
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.33365,
+        "y": 0.524749,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.364341,
+        "y": 0.451196,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.356403,
+        "y": 0.476067,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.344233,
+        "y": 0.453842,
+        "visibility": 0.0
+      },
+      {
+        "name": "neck",
+        "x": 0.373866,
+        "y": 0.422093,
+        "visibility": 1.0
+      },
+      {
+        "name": "withers",
+        "x": 0.403498,
+        "y": 0.390343,
+        "visibility": 1.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.462764,
+        "y": 0.368648,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.54055,
+        "y": 0.36706,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.561187,
+        "y": 0.401985,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.489222,
+        "y": 0.506758,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.504038,
+        "y": 0.54274,
+        "visibility": 1.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.433131,
+        "y": 0.501995,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.425194,
+        "y": 0.540094,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.543196,
+        "y": 0.460192,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.540021,
+        "y": 0.481887,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.531554,
+        "y": 0.456488,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.532612,
+        "y": 0.477125,
+        "visibility": 0.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17822,
+    "image_id": 4211,
+    "group": "animal:1",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.257875,
+      "y": 0.220313,
+      "w": 0.694925,
+      "h": 0.557813
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.398195,
+        "y": 0.360944,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.499074,
+        "y": 0.342434,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.29454,
+        "y": 0.24248,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.657335,
+        "y": 0.233225,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.613836,
+        "y": 0.429431,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.65826,
+        "y": 0.410921,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.721194,
+        "y": 0.368348,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.823924,
+        "y": 0.340583,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.899815,
+        "y": 0.406293,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.697131,
+        "y": 0.736696,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.697131,
+        "y": 0.757982,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.503702,
+        "y": 0.755206,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.503702,
+        "y": 0.773716,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.868348,
+        "y": 0.613605,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.850763,
+        "y": 0.702453,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.809116,
+        "y": 0.593244,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.797085,
+        "y": 0.664507,
+        "visibility": 1.0
+      }
+    ]
+  },
+  {
+    "annotation_id": 17823,
+    "image_id": 4212,
+    "group": "animal:1",
+    "behavior": "stand",
+    "bbox": {
+      "x": 0.120783,
+      "y": 0.220313,
+      "w": 0.806103,
+      "h": 0.559375
+    },
+    "points": [
+      {
+        "name": "nose",
+        "x": 0.148311,
+        "y": 0.776492,
+        "visibility": 1.0
+      },
+      {
+        "name": "head_top",
+        "x": 0.389866,
+        "y": 0.4646,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_L",
+        "x": 0.178852,
+        "y": 0.283202,
+        "visibility": 1.0
+      },
+      {
+        "name": "ear_R",
+        "x": 0.590699,
+        "y": 0.248033,
+        "visibility": 1.0
+      },
+      {
+        "name": "neck",
+        "x": 0.545349,
+        "y": 0.482184,
+        "visibility": 0.0
+      },
+      {
+        "name": "withers",
+        "x": 0.619389,
+        "y": 0.444239,
+        "visibility": 0.0
+      },
+      {
+        "name": "mid_spine",
+        "x": 0.670292,
+        "y": 0.397038,
+        "visibility": 1.0
+      },
+      {
+        "name": "hip",
+        "x": 0.807265,
+        "y": 0.365571,
+        "visibility": 1.0
+      },
+      {
+        "name": "tail_base",
+        "x": 0.879454,
+        "y": 0.445164,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FL",
+        "x": 0.689727,
+        "y": 0.739473,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FL",
+        "x": 0.689727,
+        "y": 0.765386,
+        "visibility": 0.0
+      },
+      {
+        "name": "knee_FR",
+        "x": 0.507404,
+        "y": 0.735771,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_FR",
+        "x": 0.497224,
+        "y": 0.756131,
+        "visibility": 0.0
+      },
+      {
+        "name": "hock_RL",
+        "x": 0.854466,
+        "y": 0.634891,
+        "visibility": 1.0
+      },
+      {
+        "name": "hoof_RL",
+        "x": 0.84336,
+        "y": 0.716335,
+        "visibility": 1.0
+      },
+      {
+        "name": "hock_RR",
+        "x": 0.789681,
+        "y": 0.609903,
+        "visibility": 0.0
+      },
+      {
+        "name": "hoof_RR",
+        "x": 0.78783,
+        "y": 0.682092,
+        "visibility": 1.0
+      }
+    ]
+  }
+]

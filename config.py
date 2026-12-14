@@ -137,6 +137,44 @@ BEHAVIOR_ACTIVE_BBOX_RATIO = 0.20  # сдвиг bbox относительно р
 
 BEHAVIOR_ACTIVE_DELTA = 0.20  # 0.06 → 0.20
 
+# === Behavior engine v2 (docs/behavior-v2-plan.md §3.2, §3.4) ===
+# One feature schema for the geometry layer, the rules and the ML artifact.
+BEHAVIOR_FEATURE_SCHEMA_VERSION = 1   # services/behavior_geometry re-exports it
+# Thresholds in torso lengths ("how far below the spine the nose hangs") and
+# torso lengths per second (how fast the animal moves). S1 defines them; S2 is
+# the first stage that reads them.
+BEHAVIOR_HEAD_DOWN = 1.0
+BEHAVIOR_LIE_HOOF = 0.35
+BEHAVIOR_LIE_EXTENT = 1.10
+BEHAVIOR_WALK_SPEED = 0.25
+BEHAVIOR_ACTIVE_SPEED = 1.00
+BEHAVIOR_ACTIVE_DISPLACEMENT = 0.60
+
+# Calibration v2 (plan §3.5): the grids the search walks, and the guard that
+# keeps a calibration only when it beats the defaults by this much macro-F1.
+BEHAVIOR_CALIB_MIN_GAIN = 0.02
+# S3 reuses this number for its "enough examples per class" gate; S2 prints it
+# in the settings panel ("for ML you need >= 5"). Do not declare a second one.
+BEHAVIOR_ML_MIN_PER_CLASS = 5
+BEHAVIOR_CALIB_GRID_HEAD_DOWN = (0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6)
+BEHAVIOR_CALIB_GRID_LIE_HOOF = (0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50)
+BEHAVIOR_CALIB_GRID_LIE_EXTENT = (0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2, 1.3, 1.4, 1.5, 1.6)
+BEHAVIOR_CALIB_GRID_WALK_SPEED = (0.05, 0.10, 0.15, 0.20, 0.25, 0.30, 0.35, 0.40, 0.45, 0.50, 0.55, 0.60)
+BEHAVIOR_CALIB_GRID_ACTIVE_SPEED = (0.5, 0.75, 1.0, 1.25, 1.5, 1.75, 2.0)
+BEHAVIOR_CALIB_GRID_ACTIVE_DISPLACEMENT = (0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0, 1.1, 1.2)
+
+# ML artifact v2 (plan §3.6/S3): the sample and group floors below which a fit
+# would learn noise, the promotion gate over the rules' grouped CV, the
+# confidence floor under which the model abstains, the artifact version the
+# loader accepts, and the ceiling above which the synchronous fit is a refusal
+# rather than a request that blocks for minutes (plan §4).
+BEHAVIOR_ML_MIN_SAMPLES = 20
+BEHAVIOR_ML_MIN_GROUPS = 3
+BEHAVIOR_ML_PROMOTE_GAIN = 0.05
+BEHAVIOR_ML_MIN_PROBA = 0.55
+BEHAVIOR_ML_MODEL_VERSION = 2
+BEHAVIOR_ML_MAX_SAMPLES = 10000
+
 # === Image ===
 FIXED_SIZE = (640, 640)
 LETTERBOX_FILL = (114, 114, 114)

@@ -3,9 +3,67 @@ from __future__ import annotations
 
 from collections import defaultdict
 
-from models import ImageModel, Annotation, Keypoint
+from models import ImageModel, Annotation, Keypoint, Video
 from services.image_service import _iou_xywh
 from services.behavior_service import _get_stable_center
+from services.keypoint_aliases import canonical_keypoints
+
+#: Torso anchors: the body that actually travels. The head is deliberately
+#: absent — a standing pig wagging its head was measured as walking (up to 1.06
+#: torso lengths per second on project 31, docs/behavior-v2-plan.md §3.3).
+TORSO_NAMES = ("withers", "mid_spine", "hip", "tail_base")
+
+
+def torso_center(annotation, keypoints, canonical_by_name=None):
+    """Centre of the torso only: mean of the visible torso anchors.
+
+    Returns ``([x, y], source)`` where ``source`` is ``"keypoints"`` when at
+    least one torso anchor is visible and ``"bbox"`` otherwise. The head never
+    contributes, so head movement is not displacement. One visible anchor is
+    enough: replacing it with the bbox centre would lose the very evidence the
+    caller passed.
+    """
+    points = canonical_keypoints(keypoints or (), aggregate=True,
+                                 canonical_by_name=canonical_by_name)
+    visible = [name for name in TORSO_NAMES if name in points]
+    if visible:
+        cx = sum(points[name][0] for name in visible) / len(visible)
+        cy = sum(points[name][1] for name in visible) / len(visible)
+        return [round(cx, 5), round(cy, 5)], "keypoints"
+    cx = annotation.x + annotation.w / 2
+    cy = annotation.y + annotation.h / 2
+    return [round(cx, 5), round(cy, 5)], "bbox"
+
+
+def _frame_dt_sec(db, cur_img, prev_img, frame_gap: int):
+    """Seconds between two frames, with the documented fallback chain.
+
+    1. ``abs(cur.timestamp_sec - prev.timestamp_sec)`` when both are known and
+       the difference is positive. Frame 0 of a video legitimately carries
+       ``0.0``, so the values are not required to be positive — only the gap is.
+    2. ``frame_gap / video.fps`` when the video records its fps.
+    3. ``frame_gap`` frames, i.e. "one second per frame" — the last resort a
+       caller can still compare against its own frame index.
+    """
+    cur_ts = getattr(cur_img, "timestamp_sec", None)
+    prev_ts = getattr(prev_img, "timestamp_sec", None)
+    if cur_ts is not None and prev_ts is not None:
+        gap_sec = abs(float(cur_ts) - float(prev_ts))
+        if gap_sec > 0:
+            return gap_sec
+    if frame_gap <= 0:
+        return 0.0
+    fps = None
+    if getattr(cur_img, "video_id", None) is not None:
+        video = db.query(Video).filter(Video.id == cur_img.video_id).first()
+        if video is not None and video.fps is not None:
+            try:
+                fps = float(video.fps)
+            except (TypeError, ValueError):
+                fps = None
+    if fps is not None and fps > 0:
+        return float(frame_gap) / fps
+    return float(frame_gap)
 
 
 def _check_motion(db, image_id: int, animal_id: int, max_frames_back: int = 10):
@@ -20,7 +78,7 @@ def _check_motion(db, image_id: int, animal_id: int, max_frames_back: int = 10):
                                           Annotation.animal_id == aid).first()
     if not cur_ann:
         return None
-    cur_center, cur_type = _get_stable_center(
+    cur_center, cur_type = torso_center(
         cur_ann,
         db.query(Keypoint).filter(Keypoint.annotation_id == cur_ann.id).all())
     prev = (db.query(ImageModel, Annotation)
@@ -34,18 +92,20 @@ def _check_motion(db, image_id: int, animal_id: int, max_frames_back: int = 10):
     if not prev:
         return None
     prev_img, prev_ann = prev
-    prev_center, prev_type = _get_stable_center(
+    prev_center, prev_type = torso_center(
         prev_ann,
         db.query(Keypoint).filter(Keypoint.annotation_id == prev_ann.id).all())
     dx = cur_center[0] - prev_center[0]
     dy = cur_center[1] - prev_center[1]
     delta = (dx * dx + dy * dy) ** 0.5
     _bbox_size = max(float(cur_ann.w or 0.0), float(cur_ann.h or 0.0), 1e-6)
+    frame_gap = int(img.frame_index - prev_img.frame_index)
     return {
         "delta": float(delta),
         "from": prev_center,
         "to": cur_center,
-        "frame_gap": int(img.frame_index - prev_img.frame_index),
+        "frame_gap": frame_gap,
+        "dt_sec": _frame_dt_sec(db, img, prev_img, frame_gap),
         "center_source": "keypoints" if cur_type == "keypoints" and prev_type == "keypoints" else "bbox",
         "bbox_moved_ratio": float(delta) / _bbox_size,
     }

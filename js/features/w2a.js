@@ -15,6 +15,7 @@ import { installRequestDedupe } from './request-dedupe.js';
 import { installAccessibleNames } from './w2a/accessible-names.js';
 import { installAttrBar } from './w2a/attr-bar.js';
 import { installKeyboardGuard } from './w2a/keyboard-guard.js';
+import { installListFocusFollow } from './list-focus-follow.js';
 import { installListKeyboard } from './w2a/list-keyboard.js';
 import { installSaveIndicator } from './w2a/save-indicator.js';
 import { installSelectionRestore } from './w2a/selection-restore.js';
@@ -25,6 +26,7 @@ function boot() {
   installAccessibleNames();
   installSidebarRows();
   installListKeyboard();
+  installListFocusFollow();
   installAttrBar();
   installSelectionRestore();
   installKeyboardGuard();

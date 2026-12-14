@@ -10,17 +10,23 @@
  *
  * The module owns no state and assigns no globals. It reads the same legacy
  * entry points `main.js` already exposes (`t`, `setStatus`, `haptic`,
- * `getSelectedIndices`, `window.currentImageId`) through a typed readonly
- * bridge, exactly like `js/features/w2a/legacy.js`.
+ * `getSelectedIndices`, `window.currentImageId`, `window.AppState`) through a
+ * typed readonly bridge, exactly like `js/features/w2a/legacy.js`.
+ *
+ * S1: some actions work on the whole frame (behaviour detection, pose) and only
+ * need the frame to carry at least one box: `requireBoxesOnImage` is their gate.
  */
 
 /**
+ * @typedef {{ boxes?: unknown }} GuardState
+ *
  * @typedef {Window & typeof globalThis & {
  *   t?: (key: string, vars?: Record<string, string | number>) => string,
  *   setStatus?: (message: string, ttl?: number) => void,
  *   haptic?: (kind: string) => void,
  *   getSelectedIndices?: () => number[],
  *   currentImageId?: unknown,
+ *   AppState?: GuardState,
  * }} GuardWindow
  */
 
@@ -99,5 +105,31 @@ export function requireBox() {
   }
   if (hasBox()) return true;
   report(tr('msg_dec384'));
+  return false;
+}
+
+/**
+ * @returns {boolean} the open image carries at least one annotation box
+ */
+export function hasBoxesOnImage() {
+  const state = w.AppState;
+  return Boolean(state && Array.isArray(state.boxes) && state.boxes.length > 0);
+}
+
+/**
+ * Require an open image that has at least one box, without requiring a selection.
+ *
+ * S1: behaviour detection and pose work on every box of the frame, so a frame
+ * with boxes and nothing selected must pass. The messages stay distinct:
+ * no image -> "select an image", an empty frame -> "no boxes on this photo".
+ * @returns {boolean} true when the caller may continue
+ */
+export function requireBoxesOnImage() {
+  if (!hasImage()) {
+    report(tr('inspector.selectImage'));
+    return false;
+  }
+  if (hasBoxesOnImage()) return true;
+  report(tr('inspector.noBoxes'));
   return false;
 }

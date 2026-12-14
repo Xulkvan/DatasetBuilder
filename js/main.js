@@ -50,7 +50,8 @@ import { syncBehaviorIndicator } from './features/behavior-icons.js';
 import { syncVisibleRows } from './features/list-selection.js';
 // V16 W4.4 (item 29): the inspector is always visible, so its handlers ask a
 // guard first and report why nothing happened instead of hiding the control.
-import { requireBox, requireImage } from './features/inspector-guards.js';
+import { requireBox, requireBoxesOnImage, requireImage } from './features/inspector-guards.js';
+import { trainSizeLabels } from './features/train-size-labels.js'; import { commitOpenImageForSwitch, closeOpenImage } from './features/project-switch.js';
 // S2 (behavior v2): rules, calibration and the review list are their own module.
 import { configureBehaviorPanel } from './features/behavior-panel.js';
 // S3 W9: the photo-row kebab and its menu live in their own module.
@@ -1377,12 +1378,14 @@ function _renderProjectsList(projects) {
     del.addEventListener('click', async (e) => { e.stopPropagation(); await confirmDeleteProject(p.id, p.name, p.images_count); });
     d.appendChild(del);
 
-    d.onclick = () => {
+    d.onclick = async () => {
       if (viewMode === 'trash') { setStatus(t('toast.leaveTrash')); return; }
       if (currentProjectId === p.id) return;
-      allImages = []; imagesList = [];
+      if (!(await commitOpenImageForSwitch())) return;   // S1: false — the save failed
+      ++_selectToken; allImages = []; imagesList = [];  // an unfinished selectImage must not write boxes
       currentProjectId = p.id;
       _rememberProjectId(currentProjectId);   // V8.5.3
+      closeOpenImage();                       // S1: State + canvas + history + tags
       selectedForDelete.clear(); activeTagIds.clear(); sessionSeen = new Set();
       currentProjectMeta = {
         id: p.id, name: p.name,
@@ -3470,7 +3473,7 @@ function _applyAllToPhoto() {
 // на одной рамке, сначала спрашиваем, что перезаписывать. Автоматический вызов
 // после позы идёт через `_autoDetectBehaviorQuiet` и никогда не открывает диалог.
 async function _autoDetectBehavior() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireBoxesOnImage()) return;
   const filled = boxes.filter(b => !!b.behavior).length;
   let overwrite = false;
   if (filled > 0) {
@@ -3491,7 +3494,7 @@ async function _autoDetectBehavior() {
 
 // S3: the pose stage fills the empty boxes only, silently (today's behaviour).
 async function _autoDetectBehaviorQuiet() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
   await _detectBehaviorForBoxes(false);
 }
 
@@ -3580,7 +3583,7 @@ async function _detectBehaviorForBoxes(overwrite) {
 
 // V8.7.1: авто-разметка скелета через pose-модель.
 async function _autoSkeletonPose() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireBoxesOnImage()) return;
   setStatus(t('attr.skelPose.running'), 60000);
   try {
     const r = await api(`/api/images/${currentImageId}/autolabel_pose`, {
@@ -3695,7 +3698,7 @@ function _subscribeTrackEvents(videoId) {
 
 // V8.8.1: работа с треками.
 async function _linkFromPrev() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/link_from_prev`, { method: 'POST' });
     if (!r || !r.linked) {
@@ -4129,7 +4132,7 @@ function _applyMotionVectorBtnState() {
 }
 
 async function toggleMotionVector() {
-  if (!requireBox()) return;
+  if (!requireImage()) return;
   _motionVectorOn = !_motionVectorOn;
   try { localStorage.setItem('pdb_motion_vector', _motionVectorOn ? '1' : '0'); } catch (e) {}
   _applyMotionVectorBtnState();
@@ -4328,7 +4331,7 @@ function closeTrackPlayer() {
 
 // V10.5.0: умное копирование из похожего кадра.
 async function _handleSmartCopy() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
 
   // V10.5.3: автосохранение, чтобы не потерять несохранённые скелеты
   if (isDirty) {
@@ -6820,7 +6823,6 @@ function _updateTrainSelects() {
   const fam = famEl.value;
   const isActive = fam === '__active__';
   const task = window.getTrainTask();
-  const famName = fam === 'v11' ? 'YOLO11' : 'YOLOv8';
 
   // 1. Блокируем размер и предобучение, если выбрано дообучение
   const setDisabled = (el, disabled) => {
@@ -6834,12 +6836,9 @@ function _updateTrainSelects() {
   setDisabled(baseModelEl, isActive);
   setDisabled(pretrainEl, isActive);
 
-  // 2. Обновляем текст размеров (YOLOv8n -> YOLO11n)
-  Array.from(baseModelEl.options).forEach(opt => {
-    if (opt.value === 'n') opt.textContent = t('train.size.nanoFamily', { family: famName });
-    if (opt.value === 's') opt.textContent = `${famName}s (small)`;
-    if (opt.value === 'm') opt.textContent = `${famName}m (medium)`;
-  });
+  // 2. Обновляем текст размеров: семейство и размер оба берутся из словаря
+  const sizeLabels = trainSizeLabels(fam, t);
+  for (const opt of Array.from(baseModelEl.options)) if (sizeLabels[opt.value]) opt.textContent = sizeLabels[opt.value];
 
   // 3. Прячем OIV7 для YOLO11 и Pose (вызывая ре-рендер кастомного селекта)
   const oiv7Opt = pretrainEl.querySelector('option[value="oiv7"]');
@@ -8826,7 +8825,7 @@ window.subscribeBatchEvents = subscribeBatchEvents;
 window.subscribeBootstrapEvents = subscribeBootstrapEvents;
 window.subscribeTrainEvents = subscribeTrainEvents;
 async function auditBehaviorCurrent() {
-  if (!requireImage() || !requireBox()) return;
+  if (!requireImage()) return;
   try {
     const r = await api(`/api/images/${currentImageId}/behavior_audit`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
@@ -9095,6 +9094,7 @@ window.setError = setError;
     ['exportFormat',       () => exportFormat,       v => { exportFormat = v; }],
     ['keypoints',          () => keypoints,          v => { keypoints = v; }],
     ['selectedForDelete',  () => selectedForDelete,  null],
+    ['isDirty',            () => isDirty,            null],   // S1: read by project-switch.js
   ];
   for (const [name, get, set] of _defs) {
     try {
@@ -10920,9 +10920,8 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 window._validateBehavior = async function () {
-  if (!window.currentImageId) { if (window.setStatus) window.setStatus(t('msg_c9ceb0')); return; }
+  if (!requireImage()) return;
   if (!window.currentProjectId) { if (window.setStatus) window.setStatus(t('msg.selectProject')); return; }
-  if (!requireBox()) return;
   const trueLabel = await window.showPrompt(
     t('attr.validate.prompt'),
     {

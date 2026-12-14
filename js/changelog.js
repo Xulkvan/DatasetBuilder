@@ -32,6 +32,10 @@ export const VERSION_HISTORY = [
     { category: 'Исправления', icon: 'bug' },
     'Исправлено: рамка животного снова доходит до расчёта поведения, и длина торса берётся из неё, а не из разброса точек.',
     'Исправлено: калибровка из окна настроек применяется к проекту этого окна, а не к открытому проекту.',
+    'Исправлено: действия инспектора по кадру (поведение, скелет, аудит, вектор, связывание с предыдущим, копирование из похожего, валидация) больше не требуют выделенной рамки — достаточно открытого фото.',
+    'Исправлено: в окне обучения размер модели подписывается выбранным семейством (YOLOv8 / YOLO11 / YOLO26), включая large и xlarge, и переводится вместе с интерфейсом.',
+    'Исправлено: смена проекта закрывает открытый кадр прошлого проекта (несохранённые правки сохраняются заранее) и не оставляет его на экране.',
+    'Исправлено: при листании кадров с клавиатуры фокус и его обводка переходят на открытый кадр, а не остаются на исходном.',
   ], changesEn: [
     { category: 'Behaviour', icon: 'target' },
     'Project settings gained a behaviour block: how many behaviours are labelled, a breakdown per class, a separate count of manual labels and a warning about the weakest class that has too few examples to train on.',
@@ -48,6 +52,10 @@ export const VERSION_HISTORY = [
     { category: 'Fixes', icon: 'bug' },
     'Fixed: the animal box reaches the behaviour predictor again, so the torso length comes from it instead of the spread of the points.',
     'Fixed: calibration started from the settings dialog applies to the project in that dialog, not to the open project.',
+    'Fixed: frame-level inspector actions (behaviour, skeleton, audit, motion vector, link from the previous frame, copy from a similar frame, validation) no longer require a selected box — an open photo is enough.',
+    'Fixed: the training dialog labels the model size with the selected family (YOLOv8 / YOLO11 / YOLO26), including large and xlarge, and follows the interface language.',
+    'Fixed: switching project closes the previous project\'s open frame (unsaved edits are saved first) and leaves nothing of it on screen.',
+    'Fixed: paging frames with the keyboard moves the focus and its ring to the frame that is now open instead of leaving them on the starting row.',
   ]},
   { version: 'V16.1.0', changes: [
     { category: 'Разметка', icon: 'target' },

@@ -385,6 +385,7 @@ const I18N_LOCALES = {
     /* ============ Inspector (Phase 4) ============ */
     'inspector.title': 'Инспектор',
     'inspector.selectImage': 'Сначала выберите изображение',
+    'inspector.noBoxes': 'На этом фото нет ни одной рамки',
     'inspector.tags': 'Теги',
     'inspector.toggle.title': 'Инспектор (⌘⌥I)',
     'inspector.toggle.aria': 'Инспектор',
@@ -2167,6 +2168,10 @@ const I18N_LOCALES = {
     'video.ffmpegMissing': 'ffmpeg не найден в PATH',
     'video.ffmpegHelp': '. Открой Настройки → Видео (ffmpeg) → «Указать путь» или «Как установить».',
     'train.size.nanoFamily': '{family}n (nano — быстрая)',
+    'train.size.smallFamily': '{family}s (small)',
+    'train.size.mediumFamily': '{family}m (medium)',
+    'train.size.largeFamily': '{family}l (large)',
+    'train.size.xlargeFamily': '{family}x (xlarge)',
     'train.pretrain.oiv7': 'OpenImages V7 (601 класс, есть Pig) — рекомендовано',
     'train.name.placeholder': 'например, pig_v1',
     'train.name.placeholderPose': 'например, pig_v1_pose',
@@ -2639,6 +2644,7 @@ const I18N_LOCALES = {
     /* ============ Inspector (Phase 4) ============ */
     'inspector.title': 'Inspector',
     'inspector.selectImage': 'Select an image first',
+    'inspector.noBoxes': 'No boxes on this photo',
     'inspector.tags': 'Tags',
     'inspector.toggle.title': 'Inspector (⌘⌥I)',
     'inspector.toggle.aria': 'Inspector',
@@ -4418,6 +4424,10 @@ const I18N_LOCALES = {
     'video.ffmpegMissing': 'ffmpeg not found in PATH',
     'video.ffmpegHelp': '. Open Settings → Video (ffmpeg) → «Set path» or «How to install».',
     'train.size.nanoFamily': '{family}n (nano — fast)',
+    'train.size.smallFamily': '{family}s (small)',
+    'train.size.mediumFamily': '{family}m (medium)',
+    'train.size.largeFamily': '{family}l (large)',
+    'train.size.xlargeFamily': '{family}x (xlarge)',
     'train.pretrain.oiv7': 'OpenImages V7 (601 classes, includes Pig) — recommended',
     'train.name.placeholder': 'for example, pig_v1',
     'train.name.placeholderPose': 'for example, pig_v1_pose',
@@ -4558,6 +4568,9 @@ function setLang(lang) {
     // W4.4: the attribute counter is state text (no image / no box / n boxes),
     // so it is rendered by main.js and must follow a live locale switch.
     if (typeof _refreshAttrBar === 'function') _refreshAttrBar();
+    // S1: `applyI18nToDOM` rewrote the `n` size option from `train.size.nano`;
+    // the five size labels come from JS and must be re-rendered in the new locale.
+    if (typeof _updateTrainSelects === 'function') _updateTrainSelects();
     if (typeof updateCurrentProjectInfo === 'function') updateCurrentProjectInfo();
     if (typeof isModalOpen === 'function') {
       if (isModalOpen('settingsModal')) {

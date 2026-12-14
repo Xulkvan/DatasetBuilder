@@ -315,6 +315,7 @@ def test_readme_mypy_baseline_matches_the_file():
     baseline = _read(ROOT / "mypy-baseline.txt")
     count = len([line for line in baseline.splitlines() if line.strip()])
     # V16.1.0 follow-up (2026-12-03): two resolved routers/images.py entries removed; keep README in sync.
-    assert count == 89, "mypy-baseline.txt changed; update the README with it"
+    # 2026-12-14 sync: one more resolved routers/images.py entry removed.
+    assert count == 88, "mypy-baseline.txt changed; update the README with it"
     assert f"{count} ошиб" in readme
     assert "~127" not in readme

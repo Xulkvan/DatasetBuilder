@@ -416,12 +416,9 @@ def test_reset_deletes_v2_and_legacy():
     _seed_calibration(project_id, rules.DEFAULT_THRESHOLDS, fingerprint="x")
     db = SessionLocal()
     try:
-        set_setting(db, f"behavior_calibration_{project_id}", json.dumps({
-            "version": 2, "thresholds": dict(rules.DEFAULT_THRESHOLDS),
-            "metrics": {"cv_macro_f1": 0.5}, "data_fingerprint": "x",
-            "producible_classes": list(rules.PRODUCIBLE_CLASSES),
-            "created_at": "2026-12-13T00:00:00",
-        }))
+        # Short placeholder: `settings.value` is VARCHAR(255) on PostgreSQL,
+        # and the calibrated state comes from `_seed_calibration` anyway.
+        set_setting(db, f"behavior_calibration_{project_id}", "{}")
         set_setting(db, f"behavior_thresholds_{project_id}", "{}")
         set_setting(db, "behavior_thresholds_global", "{}")
         assert get_behavior_thresholds(db, project_id)["source"] == "calibrated"
